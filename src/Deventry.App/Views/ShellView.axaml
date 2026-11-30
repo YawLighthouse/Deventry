@@ -1080,6 +1080,11 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Close other tabs" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseOtherTabsCommand}" CommandParameter="{Binding}" />
+                                    <!-- Gone from its agent's own storage, not only from Deventry (DESIGN.md §9, "Deleting a session") -->
+                                    <MenuItem Header="Delete session…" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DeleteTabSessionCommand}" CommandParameter="{Binding}"
+                                              IsVisible="{Binding HasSessionId}" ToolTip.Tip="{x:Static vm:ShellViewModel.DeleteSessionTip}">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconTrash}" /></MenuItem.Icon>
+                                    </MenuItem>
                                   </ContextMenu>
                                 </Button.ContextMenu>
                               </Button>
@@ -1295,6 +1300,8 @@
                                     <Separator />
                                     <MenuItem Header="Remove from the sidebar" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).RemovePastSessionCommand, FallbackValue={x:Null}}"
                                               CommandParameter="{Binding}" ToolTip.Tip="{x:Static vm:PastSessionRow.RemoveTip}" />
+                                    <MenuItem Header="Delete session…" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DeletePastSessionCommand, FallbackValue={x:Null}}"
+                                              CommandParameter="{Binding}" ToolTip.Tip="{x:Static vm:ShellViewModel.DeleteSessionTip}" />
                                   </ContextMenu>
                                 </Button.ContextMenu>
                               </Button>
@@ -1588,6 +1595,10 @@
                               <Separator />
                               <MenuItem Header="Close" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
+                              </MenuItem>
+                              <MenuItem Header="Delete session…" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DeleteTabSessionCommand}" CommandParameter="{Binding}"
+                                        IsVisible="{Binding HasSessionId}" ToolTip.Tip="{x:Static vm:ShellViewModel.DeleteSessionTip}">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconTrash}" /></MenuItem.Icon>
                               </MenuItem>
                             </ContextMenu>
                           </Button.ContextMenu>

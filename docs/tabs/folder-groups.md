@@ -129,7 +129,7 @@ With it on:
 
 To take a session you're done with off the sidebar, point at it and click the **×** at its right, or right-click it and choose **Remove from the sidebar**. To take all of a folder's at once, right-click the group's label: a group showing only past sessions ends its menu with **Remove from the sidebar**, which takes them all and the group with them. A group with tabs open has **Remove past sessions** there instead, and stays, with its tabs. Removing a group's last past session with its **×** hides the project too.
 
-- Only the sidebar forgets them. [History](../history/history.md) still lists every one, and nothing is deleted.
+- Only the sidebar forgets them. [History](../history/history.md) still lists every one, and nothing is deleted. To delete a session itself, right-click it and choose **Delete session…** ([Deleting a session](../history/history.md#deleting-a-session)).
 - A session you use again comes back: open it from History, or pick it up in a terminal or on another computer, and it's listed again, its folder too.
 - A new session in the folder brings the group back, with only the new one listed.
 - Settings → Tabs → **Projects with past sessions** → **Past sessions removed from the sidebar** brings them all back with **Show 12 again**.

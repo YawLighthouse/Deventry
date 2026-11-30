@@ -462,6 +462,10 @@ public sealed partial class HistoryViewModel : ViewModelBase
         await _shell.OpenFromHistoryAsync(entry);
     }
 
+    /// <summary><b>Delete session…</b> on a row's menu (DESIGN.md §9, "Deleting a session"). History stays open, and lists it no more.</summary>
+    [RelayCommand]
+    private Task DeleteAsync(HistoryEntry? entry) => entry is null ? Task.CompletedTask : _shell.DeleteSessionAsync(entry);
+
     [RelayCommand]
     private void Close() => _shell.CloseHistory();
 

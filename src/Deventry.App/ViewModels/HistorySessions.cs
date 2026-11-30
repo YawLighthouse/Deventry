@@ -173,12 +173,8 @@ internal static class HistorySessions
         bool continuedElsewhere = false, string? prompts = null, long? librarySize = null, string? agent = null)
     {
         var who = lastMachine == context.Machine ? "This machine" : lastMachine;
-        var details = new List<string> { who, Formats.Ago(context.Now - last) };
-        // Codex's sessions say so; Claude Code's, as ever, say nothing (DESIGN.md §18, "Codex, a second agent").
-        if (Services.AgentsService.Find(agent) is { Kind: not Core.Agents.AgentKinds.ClaudeCode } other)
-        {
-            details.Insert(0, other.Name);
-        }
+        // Every session names its agent, Claude Code's too (DESIGN.md §18, "Codex, a second agent").
+        var details = new List<string> { Services.AgentsService.Find(agent).Name, who, Formats.Ago(context.Now - last) };
         if (messages > 0)
         {
             details.Add($"{messages} message{(messages == 1 ? "" : "s")}");

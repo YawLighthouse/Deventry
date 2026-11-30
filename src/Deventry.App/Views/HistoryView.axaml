@@ -149,6 +149,16 @@
                     </TextBlock>
                     <TextBlock Classes="muted small" Text="{Binding Details}" />
                   </StackPanel>
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Open" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenCommand, FallbackValue={x:Null}}"
+                                CommandParameter="{Binding}" />
+                      <Separator />
+                      <!-- Gone from its agent's own storage, not only from Deventry (DESIGN.md §9, "Deleting a session") -->
+                      <MenuItem Header="Delete session…" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).DeleteCommand, FallbackValue={x:Null}}"
+                                CommandParameter="{Binding}" ToolTip.Tip="{x:Static vm:ShellViewModel.DeleteSessionTip}" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
                 </Button>
               </DataTemplate>
             </ItemsControl.DataTemplates>

@@ -65,6 +65,12 @@ items:
     docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/client.ts
     test: CopilotAuthTests
     fallback: "If isAuthenticated or models (id, name, policy.state) cannot be read, report the error and keep the picker disabled. login and host are optional, and auto.tiers (id, displayName, fusionTier, status.enabled, status.pickerVisible) empty the Auto routing picker when missing. account.logoutCurrent's 'not managed by Copilot' error means GitHub CLI or GH_TOKEN signed in. Never inspect credentials or create a session to probe the account."
+  - id: "copilot --headless --stdio --no-auto-update: session.delete"
+    kind: control
+    status: undocumented
+    usedIn: src/Deventry.Core/Auth/CopilotAuth.cs
+    docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/client.ts
+    fallback: "Delete session… asks Copilot to delete its own session, never its files. 'Session file not found' is a session with nothing stored, so nothing to delete; any other error, such as 'currently in use by another process', is reported and nothing else of the session is deleted."
   - id: "copilot version"
     kind: command
     status: documented

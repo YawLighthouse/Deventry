@@ -89,6 +89,9 @@ public partial class TabViewModel
     /// <summary>Whether the tab has a session yet: not before its first turn, nor after starting afresh until the next.</summary>
     public bool HasSessionId => State.SessionId is not null;
 
+    /// <summary>The agent's process, while it runs: deleting a session tells this tab's own from another program's.</summary>
+    internal int? SessionProcessId => _session?.ProcessId;
+
     /// <summary>The tab's menu's <b>Copy session ID</b>: what <c>claude --resume</c> takes.</summary>
     [RelayCommand]
     private Task CopySessionIdAsync() => State.SessionId is { } id ? _services.Platform.SetClipboardTextAsync(id) : Task.CompletedTask;

@@ -24,7 +24,7 @@ Beside **History**, choose **Claude Code**, **Codex** or **GitHub Copilot** to l
 
 ## What a row shows
 
-Each session shows its name (after its mark, if it has one), the first prompt, and a line of details: which machine used it last (**This machine**, or the other machine's name), how long ago, how many messages, its git branch, how much it takes in the session library if it's there (*312 MB in the library*, see [Syncing a tab](syncing-a-tab.md#how-much-it-takes)), and *open in a tab* if it's open. Sessions are grouped under their project's folder, the one you used most recently first.
+Each session shows its name (after its mark, if it has one), the first prompt, and a line of details: its agent (**Claude Code**, **Codex** or **GitHub Copilot**), which machine used it last (**This machine**, or the other machine's name), how long ago, how many messages, its git branch, how much it takes in the session library if it's there (*312 MB in the library*, see [Syncing a tab](syncing-a-tab.md#how-much-it-takes)), and *open in a tab* if it's open. Sessions are grouped under their project's folder, the one you used most recently first.
 
 A session that Claude Code ran in a [worktree](../tabs/worktree-tabs.md) is listed under its repository's folder, as its tab is in the sidebar. Its details say *worktree brisk-otter*, and show its branch too when the branch isn't the worktree's own.
 
@@ -52,6 +52,16 @@ Click a session to resume it in a new tab, with the earlier conversation loaded 
 - The tab gets the session's model, effort, permission mode, check-in and process monitor choices back, and the changed files you had ticked as [reviewed](../changes/reviewed-files.md).
 - A session that came from the library, or that has a library record, opens with [syncing](syncing-a-tab.md) on. A session that only ever lived on this machine opens with it off.
 - If another machine is using the session right now, or this machine can't tell where its project is, History asks first. [Picking up on another machine](picking-up-on-another-machine.md) explains each question.
+
+## Deleting a session
+
+Right-click a session and choose **Delete session…** to delete the conversation itself. Closing its tab, or **Remove from the sidebar**, only takes it out of Deventry. The same item is on a tab's menu and a past session's menu in the [sidebar](../tabs/folder-groups.md#removing-past-sessions). Deventry asks first and says what goes:
+
+- **Claude Code** and **Codex**: the session's files on this computer go to the trash (the Recycle Bin on Windows), where you can put them back from. Claude Code's prompt history and memory, and Codex's index, stay. Where there's no trash, Deventry asks again before deleting them permanently.
+- **GitHub Copilot** deletes the conversation from this computer itself, for good, whether it came from Copilot CLI or the desktop app. A copy synced to GitHub stays.
+- A session in the [session library](the-session-library.md) leaves it too, for every computer that shares it. A conflict copy's **Delete session…** deletes only that copy.
+
+If the session is open in a tab, the tab closes first. If it's open in another Claude Code window, or in Deventry on another computer, Deventry says where and deletes nothing: close it there first.
 
 ## Old sessions
 

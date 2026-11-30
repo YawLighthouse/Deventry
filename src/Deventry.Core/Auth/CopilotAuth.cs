@@ -164,7 +164,7 @@ public sealed class CopilotAuth(
                 var message = error.GetString("message") ?? "";
                 return new(false, message.Contains("not managed by Copilot", StringComparison.OrdinalIgnoreCase)
                     ? "This sign-in comes from GitHub CLI or an environment variable such as GH_TOKEN. Sign out there instead."
-                    : $"Copilot couldn't sign out: {message[(message.IndexOf("with message: ", StringComparison.Ordinal) is var at and >= 0 ? at + 14 : 0)..]}");
+                    : $"Copilot couldn't sign out: {Reason(message)}");
             }
             return reply["result"]?.GetValueKind() == JsonValueKind.True ? new(true, "Signed out") : new(true, "Copilot wasn't signed in.");
         }
@@ -173,6 +173,37 @@ public sealed class CopilotAuth(
             return new(false, "Copilot timed out signing out.");
         }
     }
+
+    /// <summary>
+    /// Has Copilot delete a past session from this computer: its conversation, plan, checkpoints and files, and its
+    /// entries in the session store (DESIGN.md §9, "Deleting a session"). Needs no sign-in. Copilot refuses a session
+    /// another process has open; a copy synced to GitHub stays.
+    /// </summary>
+    public async Task<CopilotLoginResult> DeleteSessionAsync(string workingDirectory, string sessionId, string? host = null, CancellationToken cancellationToken = default)
+    {
+        await using var endpoint = await StartAsync(workingDirectory, host, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var reply = await endpoint.RequestAsync("session.delete", new JsonObject { ["sessionId"] = sessionId }).ConfigureAwait(false);
+            if (reply.GetObject("error") is { } error)
+            {
+                var message = error.GetString("message") ?? $"code {error.GetLong("code")}";
+                // A tab that never sent a message has an id but nothing stored: there's nothing to delete.
+                return message.Contains("Session file not found", StringComparison.OrdinalIgnoreCase)
+                    ? new(true, "Nothing to delete")
+                    : new(false, $"Copilot couldn't delete it: {Reason(message)}");
+            }
+            return reply.GetObject("result")?.GetBool("success") == false ? new(false, "Copilot didn't delete it.") : new(true, "Deleted");
+        }
+        catch (OperationCanceledException) when (endpoint.TimedOut && !cancellationToken.IsCancellationRequested)
+        {
+            return new(false, "Copilot timed out deleting it.");
+        }
+    }
+
+    /// <summary>What Copilot's error says after its own <c>Request … failed with message: </c>.</summary>
+    private static string Reason(string message) =>
+        message[(message.IndexOf("with message: ", StringComparison.Ordinal) is var at and >= 0 ? at + 14 : 0)..];
 
     private static IReadOnlyList<CopilotAutoTier> AutoTiers(JsonObject? auto) =>
         auto?.GetArray("tiers") is { } tiers
@@ -209,10 +240,10 @@ public sealed class CopilotAuth(
 
         public bool TimedOut => _timeout.IsCancellationRequested;
 
-        public async Task<JsonObject> RequestAsync(string method)
+        public async Task<JsonObject> RequestAsync(string method, JsonObject? parameters = null)
         {
             var id = ++_nextId;
-            var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = new JsonObject() };
+            var request = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters ?? new JsonObject() };
             await _process.WriteLineAsync(request.ToJsonString(), _linked.Token).ConfigureAwait(false);
             await foreach (var message in _process.StandardOutput.ReadAllAsync(_linked.Token).ConfigureAwait(false))
             {
