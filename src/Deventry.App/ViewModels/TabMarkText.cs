@@ -19,6 +19,7 @@ public static class TabMarkText
         TabMark.Star => "Star",
         TabMark.Flag => "Flag",
         TabMark.Pause => "Pause",
+        TabMark.Coordinator => "Coordinator",
         _ => mark.ToString(),
     };
 
@@ -30,6 +31,7 @@ public static class TabMarkText
         TabMark.Star => "Marked with a star",
         TabMark.Flag => "Marked with a flag",
         TabMark.Pause => "Marked with a pause sign",
+        TabMark.Coordinator => "Marked as a coordinator",
         _ => "Marked",
     };
 }
