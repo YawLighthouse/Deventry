@@ -32,7 +32,7 @@ The automatic update check runs at launch and every four hours when enabled. It 
 
 ## Open a Copilot tab
 
-Once Deventry finds the CLI, right-click a folder group and choose **New GitHub Copilot tab here**. A folder remembers the agent used for its last new tab; Claude Code remains the default when no agent has been chosen for that folder.
+Choose **GitHub Copilot** in the sidebar or the **New tab** picker, then pick the folder. New tabs now use Copilot, even in a folder you used with another agent. **All agents** returns to showing every tab and using each folder's last agent. You can also right-click a folder group and choose **New GitHub Copilot tab here** once Deventry finds the CLI.
 
 A Copilot tab has its own conversation and shows the tool calls, permission requests and plans that Copilot CLI reports through ACP. Its model and mode can be changed in the tab or in **Tab settings…**. Deventry adds the project's notes in a private instruction folder, not in the project.
 
@@ -40,7 +40,7 @@ Copilot's CLI-reported usage counters appear in the Usage panel, without quota p
 
 ## Continue an existing conversation
 
-Open [History](../history/history.md) with `Ctrl/Cmd+Shift+H`, then search for the project, session name or a prompt. Choose a **GitHub Copilot** row to open the earlier conversation in a Copilot tab. You're continuing the original session, not starting a copy. There's no import step, and opening it doesn't send a prompt.
+Open [History](../history/history.md) with `Ctrl/Cmd+Shift+H`, choose **GitHub Copilot**, then search for the project, conversation name or a prompt. A conversation shows its saved name, or its summary or first prompt if it has no name. Choose the row to continue the original session in a Copilot tab. There's no import step, and opening it doesn't send a prompt.
 
 The CLI and the GitHub Copilot desktop app [share a local session store](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/session-data). Deventry looks in `~/.copilot/session-state`, or under `COPILOT_HOME` if set. **Refresh** picks up new local conversations. Sessions that exist only in the cloud, on another computer or in an IDE aren't listed here. Copilot tabs don't sync through Deventry's session library.
 

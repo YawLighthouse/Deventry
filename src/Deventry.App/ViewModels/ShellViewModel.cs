@@ -32,6 +32,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     public ShellViewModel(AppServices services, Action onAuthenticationRequired)
     {
         _services = services;
+        _agentFilter = SessionAgentFilter.For(services.State.SidebarAgent);
         _onAuthenticationRequired = onAuthenticationRequired;
         _opener = new SessionOpener(services, this);
         Layout = new ShellLayout(services.State, services.SaveState);
@@ -278,10 +279,19 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// The tab whose project Settings' project pages show: the focused session's, with a run's or an editor's log focused
     /// its tab's, or with a Project Files tab focused, its group's first session's.
     /// </summary>
-    public TabViewModel? ProjectTab => SelectedTab ?? (SelectedLog is { } log ? TabOf(log) : null) ?? SelectedFiles?.Group.Tabs.FirstOrDefault();
+    public TabViewModel? ProjectTab => SelectedTab ?? (SelectedLog is { } log ? TabOf(log) : null) ?? SelectedFiles?.Group.SidebarTabs.FirstOrDefault();
 
     partial void OnSelectedChanged(IShellTab? oldValue, IShellTab? newValue)
     {
+        if (SessionOf(newValue) is { } session)
+        {
+            _lastTabByAgent[session.Agent.Kind] = session.Id;
+            if (!AgentFilter.Includes(session.Agent.Kind))
+            {
+                // A notification or an explicit "New … tab here" can take us to another agent.
+                AgentFilter = SessionAgentFilter.For(session.Agent.Kind);
+            }
+        }
         // On screen first, so a tab takes the focus already showing (DESIGN.md §18, "Split panes").
         PlaceSelected(oldValue, newValue);
         UpdatePanes();
@@ -390,7 +400,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         StartClaudeProjects();
         RestorePanes(snapshot is null ? state.PaneTabIds : snapshot.PaneTabIds);
         var selectedId = snapshot?.SelectedTabId ?? state.SelectedTabId;
-        Selected = OpenTabs.FirstOrDefault(t => t.Id == selectedId) ?? AllTabs.FirstOrDefault()
+        _panes.RemoveAll(t => !InAgentFilter(t));
+        Selected = OpenTabs.FirstOrDefault(t => t.Id == selectedId && InAgentFilter(t)) ?? VisibleTabs.FirstOrDefault()
             ?? (IShellTab?)Groups.Select(g => g.Files).FirstOrDefault(f => f is not null) ?? Groups.Select(g => g.Tickets).FirstOrDefault(t => t is not null);
         UpdatePanes();
         SaveTabs();
@@ -476,6 +487,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
         var normalized = FolderHistory.Normalize(folder);
         FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
+        if (select)
+        {
+            agent ??= AgentFilter.Agent;
+        }
         if (agent is not null)
         {
             AgentsService.Remember(_services.State, normalized, agent);
@@ -493,7 +508,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var tab = new TabViewModel(_services, this, state, isRestored: false);
         AddTab(tab);
         opened?.Invoke(tab);
-        if (select || Selected is null)
+        if (select || Selected is null && InAgentFilter(tab))
         {
             SelectedTab = tab;
         }
@@ -620,6 +635,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             Name = GroupNames.Saved(state, folder),
         };
+        group.FilterTabs(AgentFilter);
         group.IsPinned = state.PinnedGroups.Any(p => FolderHistory.SamePath(p, folder));
         group.MakeFolderTools = MakeFolderTools;
         SetUpGroupAccount(group);
@@ -797,12 +813,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     [RelayCommand]
     private Task CloseOtherTabsAsync(TabViewModel? keep) =>
-        CloseAllAndTidyAsync([.. AllTabs.Where(t => t != keep && !t.IsPinned)]);
+        CloseAllAndTidyAsync([.. VisibleTabs.Where(t => t != keep && !t.IsPinned)]);
 
     /// <summary><b>Close group</b>: its tabs but the pinned ones, and its Project Files tab, asking about unsaved files first.</summary>
     [RelayCommand]
     private async Task CloseGroupAsync(TabGroupViewModel? group)
     {
+        var tabs = group?.SidebarTabs.Where(t => !t.IsPinned).ToArray() ?? [];
         if (group?.Files is { } files && !await CloseProjectFilesAsync(files))
         {
             return;
@@ -811,7 +828,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             CloseTickets(tickets);
         }
-        await CloseAllAndTidyAsync(group?.Tabs.Where(t => !t.IsPinned).ToArray() ?? []);
+        await CloseAllAndTidyAsync(tabs);
     }
 
     /// <summary>
@@ -848,7 +865,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     private async Task RemoveTabAsync(TabViewModel tab, bool killProcesses = true)
     {
         LeaveThreadsOnClose(tab);
-        var ordered = AllTabs.ToList();
+        var ordered = VisibleTabs.ToList();
         var index = ordered.IndexOf(tab);
         var group = Groups.FirstOrDefault(g => g.Tabs.Contains(tab));
         // Its runs' logs go with it (DESIGN.md §18, "Project tools"), and its editor logs (DESIGN.md §18, "Editor logs").
@@ -868,7 +885,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var closedPanes = _panes.RemoveAll(going.Contains);
         if (hadFocus)
         {
-            var remaining = AllTabs.ToList();
+            var remaining = VisibleTabs.ToList();
             Selected = _panes.Count > 0 ? _panes[Math.Min(pane, _panes.Count - 1)]
                 : remaining.Count > 0 ? remaining[Math.Clamp(index, 0, remaining.Count - 1)]
                 : (IShellTab?)group?.Files ?? (IShellTab?)group?.Tickets ?? Groups.Select(g => g.Files).FirstOrDefault(f => f is not null);
@@ -910,7 +927,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// <summary>Ctrl/Cmd+1…9. Tabs in collapsed groups are still counted.</summary>
     public void SelectNumber(int number)
     {
-        var tabs = AllTabs.ToList();
+        var tabs = VisibleTabs.ToList();
         if (number >= 1 && number <= tabs.Count)
         {
             SelectedTab = tabs[number - 1];
@@ -924,14 +941,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     private void SelectOffset(int offset)
     {
-        var tabs = AllTabs.ToList();
+        var tabs = VisibleTabs.ToList();
         if (tabs.Count == 0)
         {
             return;
         }
         if (SelectedTab is null)
         {
-            var first = (SelectedFiles?.Group ?? SelectedTickets?.Group)?.Tabs.FirstOrDefault() is { } groupFirst ? tabs.IndexOf(groupFirst)
+            var first = (SelectedFiles?.Group ?? SelectedTickets?.Group)?.SidebarTabs.FirstOrDefault() is { } groupFirst ? tabs.IndexOf(groupFirst)
                 : SelectedLog is { } log && TabOf(log) is { } owner ? tabs.IndexOf(owner) + 1
                 : 0;
             SelectedTab = tabs[(offset > 0 ? first : first - 1 + tabs.Count) % tabs.Count];
@@ -1105,6 +1122,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var blocks = Blocks(group);
         var from = blocks.FindIndex(b => b[0] == tab);
         var to = from + offset;
+        while (to >= 0 && to < blocks.Count && !AgentFilter.Includes(blocks[to][0].Agent.Kind))
+        {
+            to += offset;
+        }
         if (from < 0 || to < 0 || to >= blocks.Count || blocks[to][0].IsPinned != tab.IsPinned)
         {
             return;

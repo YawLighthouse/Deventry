@@ -36,7 +36,11 @@
 
   <Border Classes="dialog" Width="620" Padding="12">
     <DockPanel>
-      <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Search folders, or press Browse…" Margin="0,0,0,8" />
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+        <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Search folders, or press Browse…" />
+        <ComboBox x:Name="AgentChoice" Grid.Column="1" AutomationProperties.Name="New tab agent"
+                  ItemsSource="{x:Static vm:SessionAgentFilter.Choices}" SelectedItem="{Binding Shell.AgentFilter}" />
+      </Grid>
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
         <TextBlock Classes="muted small" VerticalAlignment="Center"
                    Text="Enter opens · 1–9 picks · right-click for more" TextTrimming="CharacterEllipsis" />

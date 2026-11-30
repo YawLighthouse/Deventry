@@ -248,7 +248,7 @@ public sealed partial class ShellViewModel
         group.IsClaudeProject = true;
         group.LastSessionActivity = sessions[0].LastActivity;
         group.IsPastSessionsExpanded = _services.State.ExpandedPastSessions.Any(f => FolderHistory.SamePath(f, group.Folder));
-        var rows = sessions.Where(e => !open.Contains(e.SessionId)).Select(e => new PastSessionRow(e, PastSessionDetail(e, now))).ToArray();
+        var rows = sessions.Where(e => AgentFilter.Includes(e.Agent) && !open.Contains(e.SessionId)).Select(e => new PastSessionRow(e, PastSessionDetail(e, now))).ToArray();
         // Replaced only when they change, so the rows aren't built again on every tab opened elsewhere.
         if (!rows.SequenceEqual(group.PastSessions))
         {

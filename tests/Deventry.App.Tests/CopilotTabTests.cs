@@ -244,7 +244,7 @@ public sealed class CopilotTabTests
     [Fact]
     public async Task History_discovers_a_local_copilot_conversation_and_replays_it_without_sending_a_prompt()
     {
-        await using var h = new TabTestHarness();
+        await using var h = new TabTestHarness(s => s.Sidebar.ShowClaudeProjects = true);
         const string id = "39b51f6a-6d3a-40c1-bc56-31b7e3227c92";
         var home = h.Services.CopilotHome = Path.Combine(h.Root, "copilot-home");
         var folder = Directory.CreateDirectory(Path.Combine(home, "session-state", id)).FullName;
@@ -259,10 +259,26 @@ public sealed class CopilotTabTests
             "{partial",
         ];
         await File.WriteAllLinesAsync(journal, lines, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(folder, "workspace.yaml"), "summary: 'A project conversation'\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(folder, "workspace.yaml"), "name: 'A project conversation'\nsummary: 'A different summary'\n", TestContext.Current.CancellationToken);
+        h.WriteTranscript("claude", new JsonObject
+        {
+            ["type"] = "user", ["sessionId"] = "claude", ["cwd"] = h.WorkFolder,
+            ["message"] = new JsonObject { ["role"] = "user", ["content"] = "Another conversation" },
+        }.ToJsonString());
+        InlineDispatcher.Run(() => h.Shell.Restore(null));
+        await TabTestHarness.Eventually(() => h.Shell.Groups.Any(g => g.PastSessions.Count == 2), "both agents' past sessions in the same folder");
         h.OpenHistory();
         var history = h.Shell.History!;
         await TabTestHarness.Eventually(() => !history.IsLoading, "History to find Copilot's own sessions");
+        Assert.Equal(2, history.AllCount);
+        await InlineDispatcher.RunAsync(() =>
+        {
+            h.Shell.AgentFilter = SessionAgentFilter.For(AgentKinds.Copilot);
+            return history.Filtering;
+        });
+        Assert.Equal(1, history.AllCount);
+        Assert.Equal(h.WorkFolder, Assert.Single(history.Chips).Folder);
+        Assert.Equal(id, Assert.Single(Assert.Single(h.Shell.Groups).PastSessions).Entry.SessionId);
         var entry = Assert.Single(history.Groups.SelectMany(g => g.Entries));
         Assert.Equal((AgentKinds.Copilot, id, "A project conversation", "dev", h.WorkFolder, 3),
             (entry.Agent, entry.SessionId, entry.Title, entry.Branch, entry.Folder, entry.MessageCount));

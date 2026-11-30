@@ -10,8 +10,10 @@
 [button] Find a tab
 [button] History
 [button] Collapse the sidebar
-"Start a Claude Code session"
-"Pick the folder Claude should work in."
+[choice] "All agents"
+"Start a session"
+[choice] "All agents"
+"Choose a folder for your new tab."
 [button] New tab
 [button] Changed files
 [button] Agents

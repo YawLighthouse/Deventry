@@ -16,6 +16,7 @@
 [button] Find a tab
 [button] History
 [button] Collapse the sidebar
+[choice] "All agents"
 [button] work
 [button] Project tools
 [button] Project files

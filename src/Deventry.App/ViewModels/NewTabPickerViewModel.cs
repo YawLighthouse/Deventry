@@ -75,6 +75,8 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     public ShortcutTips Tips => _services.Tips;
     private readonly ShellViewModel _shell;
 
+    public ShellViewModel Shell => _shell;
+
     public NewTabPickerViewModel(AppServices services, ShellViewModel shell)
     {
         _services = services;
@@ -173,12 +175,12 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     private Task RevealAsync(FolderEntry? entry) =>
         entry is { Exists: true } ? _services.Platform.RevealFolderAsync(entry.Path) : Task.CompletedTask;
 
-    private void Refresh()
+    internal void Refresh()
     {
         var state = _services.State;
         var search = Search.Trim();
         bool Matches(string path) => search.Length == 0 || path.Contains(search, StringComparison.OrdinalIgnoreCase);
-        int OpenTabs(string path) => _shell.AllTabs.Count(t => FolderHistory.SamePath(t.GroupFolder, path));
+        int OpenTabs(string path) => _shell.VisibleTabs.Count(t => FolderHistory.SamePath(t.GroupFolder, path));
         DateTimeOffset? LastUsed(string path) => state.RecentFolders.FirstOrDefault(r => FolderHistory.SamePath(r.Path, path))?.LastUsed;
 
         var number = 1;

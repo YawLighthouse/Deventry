@@ -17,7 +17,7 @@ Every tab has a working folder, which you pick when you open it. Several tabs ca
 2. Type to narrow the list. The search box matches folder names and paths.
 3. Pick a folder with the arrow keys and `Enter`, by double-clicking it, or with `1` to `9` for one of the first nine.
 
-A tab opens in the folder you picked, in that folder's group in the sidebar.
+A tab opens in the folder you picked, in that folder's group in the sidebar. Choose an agent in the picker's dropdown to use it for the tab, or leave **All agents** selected to use the folder's last agent. A new folder starts with Claude Code when no agent was picked.
 
 Each entry shows the folder's name and its path (shortened with `~`), its current git branch when it's a repository, when you last used it, and how many tabs are open in it now (for example *2 h ago · 1 tab open*). A folder that no longer exists is dimmed and marked *not found*.
 

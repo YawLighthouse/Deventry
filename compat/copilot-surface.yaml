@@ -135,7 +135,7 @@ items:
     usedIn: src/Deventry.Core/History/CopilotHistory.cs
     docs: https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/session-data
     test: CopilotTabTests
-    fallback: "The CLI and desktop app share the documented local store. Read the journal's session.start/journal_link sessionId, context.cwd and branch, root user.message and assistant.message content; workspace summary, cwd and branch are optional. Skip malformed records; fall back to the first prompt for the title. Never write these files or open the account database."
+    fallback: "The CLI and desktop app share the documented local store. Read the journal's session.start/journal_link sessionId, context.cwd and branch, root user.message and assistant.message content; workspace name, summary, cwd and branch are optional. Prefer the workspace name for the title, then summary, then first prompt. Reply search reads assistant.message data.content without an agentId. Skip malformed records. Never write these files or open the account database."
   - id: "initialize.agentCapabilities.loadSession; session/load replay via session/update"
     kind: control
     status: documented

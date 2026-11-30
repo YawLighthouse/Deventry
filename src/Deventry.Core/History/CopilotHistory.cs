@@ -123,7 +123,7 @@ public sealed class CopilotHistory(ILogger logger)
         {
             return null;
         }
-        string? title = null;
+        string? name = null, summary = null;
         try
         {
             if (metadata.Exists && (metadata.Attributes & FileAttributes.ReparsePoint) == 0)
@@ -131,9 +131,13 @@ public sealed class CopilotHistory(ILogger logger)
                 using var workspace = new StreamReader(SharedFile.OpenRead(metadata.FullName));
                 while (workspace.ReadLine() is { } line)
                 {
-                    if (line.StartsWith("summary:", StringComparison.Ordinal))
+                    if (line.StartsWith("name:", StringComparison.Ordinal))
                     {
-                        title = Scalar(line[8..]);
+                        name = Scalar(line[5..]);
+                    }
+                    else if (line.StartsWith("summary:", StringComparison.Ordinal))
+                    {
+                        summary = Scalar(line[8..]);
                     }
                     else if (line.StartsWith("cwd:", StringComparison.Ordinal))
                     {
@@ -151,6 +155,7 @@ public sealed class CopilotHistory(ILogger logger)
             logger.LogDebug(ex, "Couldn't read a Copilot session's workspace metadata; using its journal.");
             metadataReadable = false;
         }
+        var title = string.IsNullOrWhiteSpace(name) ? summary : name;
         if (count == 0 && title is null)
         {
             return null;

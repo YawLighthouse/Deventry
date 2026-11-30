@@ -20,6 +20,8 @@ History lists your past sessions, grouped by project, so you can pick one up aga
 
 **Close**, `Esc` or a click outside History closes it without opening anything.
 
+Beside **History**, choose **Claude Code**, **Codex** or **GitHub Copilot** to list only that agent's sessions. The project chips, counts and search follow the choice, as do the tabs in the sidebar. **All agents** shows them together again.
+
 ## What a row shows
 
 Each session shows its name (after its mark, if it has one), the first prompt, and a line of details: which machine used it last (**This machine**, or the other machine's name), how long ago, how many messages, its git branch, how much it takes in the session library if it's there (*312 MB in the library*, see [Syncing a tab](syncing-a-tab.md#how-much-it-takes)), and *open in a tab* if it's open. Sessions are grouped under their project's folder, the one you used most recently first.
@@ -41,7 +43,7 @@ A row of chips under the search box lists one project's sessions at a time: **Al
 
 Type words in the search box. A session matches when every word is in its name, its folder or any of its prompts, not just the first one. The list follows when you stop typing.
 
-**Search Claude's replies too**, the button under the results (or `Enter` in the search box), also looks through what Claude said in the sessions your words didn't match. It reads each transcript, so it takes longer. Sessions appear as they're found, each with the start of the reply that matched after *Claude:*. A session matches when every word is in its name, prompts, folder or Claude's replies. Subagents' messages and tool calls don't count. Typing again, or **Refresh**, drops those results.
+Choose **Search replies too**, or press `Enter` in the search box, to look through what the selected agent said in sessions the first search didn't match. **All agents** searches all three. It reads each transcript, so it takes longer. Sessions appear as they're found, with the agent's name and the part of its reply that matched. Subagent messages and tool calls don't count. Typing again, changing agent or choosing **Refresh** clears the reply matches.
 
 ## Opening a session
 
@@ -61,7 +63,7 @@ Claude Code deletes its own transcripts after 30 days by default, and History ca
 |---|---|
 | Open from History | `Ctrl/Cmd+Shift+H` |
 | Close History | `Esc` |
-| Search Claude's replies too | `Enter` in the search box |
+| Search replies too | `Enter` in the search box |
 
 You can change the first in Settings → Keyboard.
 

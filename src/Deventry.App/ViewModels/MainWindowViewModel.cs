@@ -394,10 +394,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 // And the selected tab's agent: its plan and its account (DESIGN.md §18).
                 if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents))
                 {
-                    Usage?.ShowAgent(_shell.SelectedAgent);
-                    Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
-                    ShowsCodexAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
-                    ShowsCopilotAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
+                    ShowShellAgent(_shell);
                 }
             };
             OnPropertyChanged(nameof(Shell));
@@ -416,6 +413,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             }
             // Plan usage is asked for once Claude Code is signed in.
             StartUsage(poll: status.LoggedIn);
+            ShowShellAgent(_shell);
             // The tabs are up: a remote client Settings turns on can reach them (DESIGN.md §18, "Remote clients").
             services.RemoteClients.Start(_shell);
             StartUpdateChecks(_shell);
@@ -431,6 +429,14 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             services.Usage?.Start();
             await _shell.OnSignedInAgainAsync();
         }
+    }
+
+    private void ShowShellAgent(ShellViewModel shell)
+    {
+        Usage?.ShowAgent(shell.SelectedAgent);
+        Usage?.HasSeveralAgents = shell.HasSeveralAgents;
+        ShowsCodexAccount = shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
+        ShowsCopilotAccount = shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
     }
 
     /// <summary>Starts plan usage tracking and the header. A failure here never stops the tabs from working.</summary>
