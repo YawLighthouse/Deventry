@@ -279,7 +279,15 @@
                 <Panel>
                   <!-- The meters (DESIGN.md §6, "Header meters"). In a narrow window the panel leaves out the trendline, then the
                        countdown, then the weekly meters, and last narrows the session's bar, so the session's meter always shows. -->
-                  <controls:UsageMetersPanel Name="FullMeters" Spacing="14" LineSpacing="8" Lean="{Binding IsHeaderNarrow}" IsVisible="{Binding !Usage.IsCompact, FallbackValue=True}">
+                  <TextBlock Classes="small muted" Text="{Binding Usage.CopilotUsageText}" VerticalAlignment="Center"
+                             IsVisible="{Binding Usage.IsCopilotShown}" />
+                  <controls:UsageMetersPanel Name="FullMeters" Spacing="14" LineSpacing="8" Lean="{Binding IsHeaderNarrow}">
+                    <controls:UsageMetersPanel.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Usage.IsCompact" FallbackValue="True" />
+                        <Binding Path="!Usage.IsCopilotShown" />
+                      </MultiBinding>
+                    </controls:UsageMetersPanel.IsVisible>
                     <!-- Session, the most prominent: its name, its bar, 160 wide while there's room and 40 at the narrowest, and its percent -->
                     <TextBlock Name="SessionName" controls:UsageMetersPanel.Part="Session" Text="Session" FontWeight="SemiBold" ToolTip.Tip="{Binding Usage.Session.Tooltip}" />
                     <ProgressBar Name="SessionBar" controls:UsageMetersPanel.Part="SessionBar" Classes="meter" Value="{Binding Usage.Session.Percent}"
@@ -330,7 +338,13 @@
                   </controls:UsageMetersPanel>
                   <!-- Settings → Usage → Compact usage header (DESIGN.md §6, "Compact header"): the meters on one line, the weekly ones
                        left out in a narrow window -->
-                  <controls:UsageMetersPanel Name="CompactMeters" Spacing="12" Lean="{Binding IsHeaderNarrow}" IsVisible="{Binding Usage.IsCompact, FallbackValue=False}">
+                  <controls:UsageMetersPanel Name="CompactMeters" Spacing="12" Lean="{Binding IsHeaderNarrow}">
+                    <controls:UsageMetersPanel.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Usage.IsCompact" FallbackValue="False" />
+                        <Binding Path="!Usage.IsCopilotShown" />
+                      </MultiBinding>
+                    </controls:UsageMetersPanel.IsVisible>
                     <ContentControl Name="CompactSession" controls:UsageMetersPanel.Part="Session" Content="{Binding Usage.Session}" ContentTemplate="{StaticResource CompactMeter}" />
                     <ItemsControl Name="CompactWeekly" controls:UsageMetersPanel.Part="Weekly" ItemsSource="{Binding Usage.Weekly}" ItemTemplate="{StaticResource CompactMeter}">
                       <ItemsControl.ItemsPanel>
@@ -515,10 +529,12 @@
                     <Binding Path="Account.HeaderPlan" Converter="{x:Static ObjectConverters.IsNotNull}" />
                     <Binding Path="!IsHeaderNarrow" />
                     <Binding Path="!ShowsCodexAccount" />
+                    <Binding Path="!ShowsCopilotAccount" />
                   </MultiBinding>
                 </Button.IsVisible>
                 <TextBlock Classes="muted" Text="{Binding Account.HeaderPlan}" VerticalAlignment="Center" />
               </Button>
+              <TextBlock Classes="muted" Text="GitHub Copilot" VerticalAlignment="Center" IsVisible="{Binding ShowsCopilotAccount}" />
               <!-- Codex's account, in place of Claude Code's while a Codex tab is selected (DESIGN.md §18): its email and plan, and
                    its settings, where it signs in and out -->
               <Button Classes="header" IsVisible="{Binding ShowsCodexAccount}" ToolTip.Tip="Your Codex account" AutomationProperties.Name="Codex account">

@@ -19,6 +19,9 @@ public sealed class AppSettings
     /// <summary>Codex, the second agent (DESIGN.md §18, "Codex, a second agent").</summary>
     public CodexSettings Codex { get; set; } = new();
 
+    /// <summary>GitHub Copilot, the third agent (DESIGN.md §18).</summary>
+    public CopilotSettings Copilot { get; set; } = new();
+
     public NewTabSettings NewTabs { get; set; } = new();
 
     /// <summary>Settings → Tabs → Claude Code's projects (DESIGN.md §4, "Claude Code's projects"). Per machine, as folders are.</summary>
@@ -437,6 +440,40 @@ public sealed class CodexSettings
     /// Off by default. It's here because it's about the agents; it applies to both.
     /// </summary>
     public bool OfferOtherAgentAtLimit { get; set; }
+}
+
+/// <summary>Settings → Agents → GitHub Copilot.</summary>
+public sealed class CopilotSettings
+{
+    /// <summary>Null means find the Copilot CLI automatically.</summary>
+    public string? CopilotPath { get; set; }
+
+    /// <summary>Check the installed Copilot CLI for updates at launch and every few hours; never installs them.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>The model a new Copilot tab starts with; null for Copilot's own default.</summary>
+    public string? DefaultModel { get; set; }
+
+    /// <summary>The effort a new Copilot tab starts with; null for the model's default.</summary>
+    public string? DefaultEffort { get; set => field = Copilot.CopilotModelCatalog.IsReasoningLevel(value) ? value : null; }
+
+    /// <summary>Name Copilot's session after a tab only when the user explicitly names it.</summary>
+    public bool RenameSessions { get; set; } = true;
+
+    /// <summary>The mode a new Copilot tab starts in; null for Copilot's own default.</summary>
+    public string? DefaultMode { get; set; }
+
+    /// <summary>
+    /// The Auto routing preference (Copilot Fusion's tiers among them) a new tab whose model is Auto starts with, by the
+    /// ID Copilot advertises; null for Copilot's own default.
+    /// </summary>
+    public string? DefaultAutoTier { get; set; }
+
+    /// <summary>Null for github.com; <c>enterprise</c> for <see cref="EnterpriseHost"/> (<c>CopilotAccountTypes</c>).</summary>
+    public string? AccountType { get; set; }
+
+    /// <summary>The GitHub Enterprise Cloud host Copilot signs in to when <see cref="AccountType"/> is enterprise.</summary>
+    public string? EnterpriseHost { get; set; }
 }
 
 public sealed class ClaudeCodeSettings

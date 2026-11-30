@@ -49,7 +49,7 @@ internal sealed class SessionOpener
     /// <summary>Resumes a past session in a new tab, with its earlier conversation loaded.</summary>
     public async Task OpenAsync(HistoryEntry entry)
     {
-        if (!entry.IsConflictCopy && _host.AllTabs.FirstOrDefault(t => t.State.SessionId == entry.SessionId) is { } open)
+        if (!entry.IsConflictCopy && _host.AllTabs.FirstOrDefault(t => t.State.SessionId == entry.SessionId && t.Agent.Kind == AgentsService.Find(entry.Agent).Kind) is { } open)
         {
             _host.SelectTab(open);
             return;

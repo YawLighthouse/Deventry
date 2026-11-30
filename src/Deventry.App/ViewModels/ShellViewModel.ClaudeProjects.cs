@@ -6,17 +6,16 @@ using CommunityToolkit.Mvvm.Input;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// The offer at the top of the sidebar to show Claude Code's projects (DESIGN.md §4, "Claude Code's projects"): how many
-/// folders Claude Code has sessions in on this machine.
+/// The offer at the top of the sidebar to show projects with past sessions (DESIGN.md §4).
 /// </summary>
 public sealed record ClaudeProjectsOffer(int FolderCount)
 {
-    public string Text => $"Claude Code has sessions in {FolderCount} folder{(FolderCount == 1 ? "" : "s")} on this machine.";
+    public string Text => $"History has sessions in {FolderCount} folder{(FolderCount == 1 ? "" : "s")} on this machine.";
 }
 
 /// <summary>
-/// Claude Code's projects in the sidebar (DESIGN.md §4, "Claude Code's projects"): with Settings → Tabs → <b>Show Claude
-/// Code's projects in the sidebar</b> on, every folder Claude Code has sessions in has a group, tab or no tab, and every
+/// Projects with past sessions in the sidebar (DESIGN.md §4): with Settings → Tabs → <b>Show projects with past
+/// sessions in the sidebar</b> on, every project folder with sessions in History has a group, tab or no tab, and every
 /// group ends with its past sessions, read as History reads them, less the ones the user removed from the sidebar. Until
 /// the user has chosen, the sidebar offers once.
 /// </summary>

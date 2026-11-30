@@ -63,7 +63,7 @@ The sidebar groups the chapters into sections (`docs/guide/<section>.md`), in th
 | Downloads | Its own page. |
 | Getting started | Its own chapter. |
 | Sessions | Tabs and sessions, The conversation, The composer, Permissions and prompts, History and syncing. |
-| Agents and threads | Plans, tasks and agents, Threads, Codex. |
+| Agents and threads | Plans, tasks and agents, Threads, Codex, GitHub Copilot. |
 | Code and changes | Reviewing changes, Project files, Project tools. |
 | Usage and accounts | Usage and limits, Accounts. |
 | Make it yours | Settings, Away from your desk, Deventry. |
@@ -102,7 +102,7 @@ One page, out of the sidebar and linked from both footers and the privacy chapte
 |---|---|---|
 | Opening tabs | The new tab picker (search, favorites then recent folders in one list, **Browse…**, **Open from History…**, **Clone a repository…** and its dialog, `1`–`9`, its right-click menu), a group's **+**, dropping a folder on the sidebar, **File → Open Recent** and the Dock menu on macOS, the jump list on Windows, `--folder`, one Deventry at a time. | [Opening a tab](DESIGN.md#opening-a-tab) |
 | The sidebar | A tab's row: what the tab is doing (Tab activity's colored rows, the default, or the status dots), the second line (*Needs your input*, *Possibly stuck*, the task in progress), the badges (pin, sync, phone, gear, running tasks, task progress, branch, changelist, account, context ring), the info card on hover, the rows under it (sub-threads, subagents, editor logs, project runs), collapsing a tab (the chevron, the badge, what opens it again), resizing, the rail and narrow windows. The top and the foot, each set apart by a line. | [Sidebar](DESIGN.md#sidebar), [§4](DESIGN.md#4-tabs--sessions) |
-| Folder groups | Groups and their colors, **Rename…**, picking the color on the project's **Group** page, which saves it with the project, a project's icon in place of the dot, collapsing, dragging tabs and groups, the group's menu (**New tab here**, **History for this folder**, **Project settings…**, **Account ▸**, **Close group**), Claude Code's projects (the setting, the offer, past sessions under a group, removing them, the group menu's **Remove from the sidebar** and **Remove past sessions**, and showing them again). | [§4](DESIGN.md#4-tabs--sessions), [Claude Code's projects](DESIGN.md#sidebar) |
+| Folder groups | Groups and their colors, **Rename…**, picking the color on the project's **Group** page, which saves it with the project, a project's icon in place of the dot, collapsing, dragging tabs and groups, the group's menu (**New tab here**, **History for this folder**, **Project settings…**, **Account ▸**, **Close group**), projects with past sessions (the setting, the offer, past sessions under a group, removing them, the group menu's **Remove from the sidebar** and **Remove past sessions**, and showing them again). | [§4](DESIGN.md#4-tabs--sessions), [projects with past sessions](DESIGN.md#sidebar) |
 | Names, marks and pins | Claude Code's titles and the folder name before one, **Rename** and **Reset name**, **Name each tab's session in Claude Code after the tab**, **Mark ▸** and **Clear mark**, the reviewed icon over a mark, **Pin tab**. | [§4](DESIGN.md#4-tabs--sessions), [§13](DESIGN.md#13-architecture) |
 | The tab's menu | Every item, each with a line and a link to its page; **Copy session ID**, **Duplicate tab**, **Move up** and **Move down** are explained here. | [Sidebar](DESIGN.md#sidebar) |
 | The tab info card | Hovering a row or clicking **ⓘ**, and each row the card can show: folder and branch, model, session and **Reached as**, sync size, tokens, context, Perforce, project, Claude app, agents, running tasks, tasks, usage limit, worktree, account, extra folders. | [§4](DESIGN.md#4-tabs--sessions) |
@@ -184,6 +184,12 @@ One page, out of the sidebar and linked from both footers and the privacy chapte
 | Adding Codex | Settings → Agents → **Codex**: **Found**, **Install Codex** and **Look again**, **Path to codex**; the setup and sign-in screens' offer; **Sign in** and **Sign out** with Codex's own `codex login`; Codex's sandbox on Windows; in a Perforce workspace, **Let Codex check files out of Perforce?** with **Trust Deventry's hook** and **Not now**; the page's settings. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
 | Codex tabs | **New Codex tab here** and **New Claude Code tab here**, a folder remembering its agent, the agent icons on the rows; Codex's modes and its permission cards; what works as in a Claude Code tab (Plan mode, subagents, threads, going back, History and syncing, the project's notes); a restored tab starting as it's shown; what only Claude Code has. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
 | Codex's usage | The header and the Usage window following the selected tab's agent, Codex's alerts and **Codex:**, a Codex tab waiting for its reset, **Continue in Codex** and **Continue in Claude Code**. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
+
+### GitHub Copilot (`copilot/`)
+
+| Page | Covers | From |
+|---|---|---|
+| GitHub Copilot | The installed CLI version, **Check now**, **Path to Copilot** and **Browse to…**; signing in through the browser, **Signed in** and the account's model picker; opening a Copilot tab, resuming a local CLI or desktop conversation from History, its modes, and what isn't integrated yet (session-library sync, Deventry's thread tools and Perforce checkout hook). | [GitHub Copilot CLI, through ACP](DESIGN.md#github-copilot-cli-through-acp) |
 
 ### Reviewing changes (`changes/`)
 

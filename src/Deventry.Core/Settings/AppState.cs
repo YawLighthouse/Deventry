@@ -244,6 +244,8 @@ public sealed class AppState
     /// </summary>
     public List<ModelInfo> KnownCodexModels { get; set; } = [];
 
+    public List<ModelInfo> KnownCopilotModels { get; set; } = [];
+
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
 
@@ -428,6 +430,14 @@ public sealed class TabState
     /// <see cref="SessionOrigin.Key"/>, so the tab isn't asked again (DESIGN.md §4, "Continuing under another account").
     /// </summary>
     public string? ConfirmedOtherAccount { get; set; }
+
+    /// <summary>The GitHub login and host this Copilot session first ran under, so a resume can warn before switching accounts.</summary>
+    public string? CopilotAccountLogin { get; set; }
+
+    public string? CopilotAccountHost { get; set; }
+
+    /// <summary>The session and account the user chose to resume under, as the session id and normalized host/login.</summary>
+    public string? ConfirmedCopilotAccount { get; set; }
 
     public TabOverrides Overrides { get; set; } = new();
 

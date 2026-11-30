@@ -22,6 +22,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     partial void OnCurrentPageChanged(ViewModelBase oldValue, ViewModelBase newValue)
     {
         (oldValue switch { SetupViewModel setup => setup.Codex, SignInViewModel signIn => signIn.Codex, _ => null })?.Dispose();
+        (oldValue switch { SetupViewModel setup => setup.Copilot, SignInViewModel signIn => signIn.Copilot, _ => null })?.Dispose();
     }
 
     /// <summary>The account menu, the sign-in banner and its dialog, and signing out (DESIGN.md §11).</summary>
@@ -35,8 +36,13 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
     public partial bool ShowsCodexAccount { get; private set; }
 
-    /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't a Codex tab.</summary>
-    public bool ShowsClaudeAccount => Account.Status is not null && !ShowsCodexAccount;
+    /// <summary>The selected tab is a Copilot tab: the header doesn't imply Claude Code's account applies to it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
+    public partial bool ShowsCopilotAccount { get; private set; }
+
+    /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't another agent's.</summary>
+    public bool ShowsClaudeAccount => Account.Status is not null && !ShowsCodexAccount && !ShowsCopilotAccount;
 
     /// <summary>Claude's service status: the header's dot and the banner (DESIGN.md §18, "Service status").</summary>
     public ServiceStatusViewModel ServiceStatus { get; } = new(services);
@@ -229,8 +235,9 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 : null;
             // Codex, the second agent, is offered beside it (DESIGN.md §18, "Installing and signing in").
             _ = services.LocateCodexAsync();
+            _ = services.LocateCopilotAsync();
             CurrentPage = new SetupViewModel(result, services.Platform, CheckInstallAsync, update, () => CheckInstallAsync(path), install, new Demo.DemoStarter(services),
-                new CodexSetupViewModel(services));
+                new CodexSetupViewModel(services), new CopilotSetupViewModel(services));
             return;
         }
         if (path != services.Settings.ClaudeCode.ClaudePath)
@@ -243,6 +250,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         services.UseInstall(result.Install!);
         // Codex, the second agent, is looked for alongside, without holding up the window (DESIGN.md §18).
         _ = services.LocateCodexAsync();
+        _ = services.LocateCopilotAsync();
         if (_launchUpdate is { } launchUpdate)
         {
             services.ClaudeUpdates!.RecordLaunchUpdate(launchUpdate);
@@ -325,7 +333,13 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             }
             else
             {
-                CurrentPage = new SignInViewModel(services, CheckSignInAsync) { Error = message, Codex = new CodexSetupViewModel(services), LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync) };
+                CurrentPage = new SignInViewModel(services, CheckSignInAsync)
+                {
+                    Error = message,
+                    Codex = new CodexSetupViewModel(services),
+                    Copilot = new CopilotSetupViewModel(services),
+                    LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync),
+                };
             }
             return;
         }
@@ -346,7 +360,12 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             }
             else
             {
-                CurrentPage = new SignInViewModel(services, CheckSignInAsync) { Codex = new CodexSetupViewModel(services), LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync) };
+                CurrentPage = new SignInViewModel(services, CheckSignInAsync)
+                {
+                    Codex = new CodexSetupViewModel(services),
+                    Copilot = new CopilotSetupViewModel(services),
+                    LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync),
+                };
             }
             return;
         }
@@ -378,6 +397,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                     Usage?.ShowAgent(_shell.SelectedAgent);
                     Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
                     ShowsCodexAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
+                    ShowsCopilotAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
                 }
             };
             OnPropertyChanged(nameof(Shell));

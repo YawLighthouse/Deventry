@@ -104,6 +104,10 @@ public partial class TabViewModel
     private async Task StartAndSendHeldAsync()
     {
         await EnsureStartedAsync();
+        if (_session is null)
+        {
+            return;
+        }
         var held = _heldForTrust.ToArray();
         _heldForTrust.Clear();
         foreach (var message in held)

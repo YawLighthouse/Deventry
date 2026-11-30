@@ -4,13 +4,13 @@ using Deventry.Core.Settings;
 namespace Deventry.App.Services;
 
 /// <summary>
-/// The agents a tab can run (DESIGN.md §18, "Codex, a second agent"), as <c>ProjectToolsService.AllTypes</c> lists the
-/// project types: Claude Code, the one Deventry is made for and every tab's default, then Codex. A folder remembers the
-/// agent its last new tab used.
+/// The agents a tab can run (DESIGN.md §18), as <c>ProjectToolsService.AllTypes</c> lists the project types: Claude Code,
+/// the one Deventry is made for and every tab's default, then the optional agents. A folder remembers the agent its last
+/// new tab used.
 /// </summary>
 public static class AgentsService
 {
-    public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance];
+    public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance, CopilotAgent.Instance];
 
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;

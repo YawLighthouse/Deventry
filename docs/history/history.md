@@ -7,7 +7,7 @@ summary: "History lists your past sessions, grouped by project, so you can pick 
 
 # History
 
-History lists your past sessions, grouped by project, so you can pick one up again in a new tab. It shows the sessions Claude Code kept on this computer, including ones you started in a terminal, and the sessions in the [session library](the-session-library.md), which can come from your other machines.
+History lists your past sessions, grouped by project, so you can pick one up again in a new tab. It shows the sessions Claude Code and Codex kept on this computer, conversations saved locally by [GitHub Copilot CLI or the GitHub Copilot desktop app](../copilot/index.md#continue-an-existing-conversation), and sessions in the [session library](the-session-library.md), which can come from your other machines.
 
 {% include shot.html name="history-standard" alt="History narrowed to the starfall project by its chip, listing that project's sessions with their first prompts and details." %}
 

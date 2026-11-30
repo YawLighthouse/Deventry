@@ -218,7 +218,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         StopSearchingReplies();
         var words = Words();
         var candidates = _all
-            .Where(e => !MatchesWithoutReplies(e, words) && (e.LocalTranscript ?? e.LibraryTranscript) is not null)
+            .Where(e => e.Agent is null && !MatchesWithoutReplies(e, words) && (e.LocalTranscript ?? e.LibraryTranscript) is not null)
             .ToArray();
         var search = _replySearch = new CancellationTokenSource();
         IsSearchingReplies = true;

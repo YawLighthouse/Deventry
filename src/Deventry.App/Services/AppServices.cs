@@ -6,6 +6,7 @@ using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Claude;
 using Deventry.Core.Codex;
+using Deventry.Core.Copilot;
 using Deventry.Core.Composer;
 using Deventry.Core.Credentials;
 using Deventry.Core.Demo;
@@ -13,6 +14,7 @@ using Deventry.App.Editor;
 using Deventry.Core.Diffs;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
+using Deventry.Core.History;
 using Deventry.Core.Installation;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Power;
@@ -149,6 +151,7 @@ public sealed class AppServices : IAsyncDisposable
         Platform = platform;
         Dispatcher = dispatcher;
         Loggers = loggerFactory ?? NullLoggerFactory.Instance;
+        CopilotHistory = new CopilotHistory(Loggers.CreateLogger("CopilotHistory"));
         ProcessTrees = processTrees;
         _settingsStore = new JsonFileStore<AppSettings>(paths.SettingsFile, Loggers.CreateLogger("Settings"));
         _stateStore = new JsonFileStore<AppState>(paths.StateFile, Loggers.CreateLogger("State"));
@@ -180,6 +183,9 @@ public sealed class AppServices : IAsyncDisposable
             ? Task.FromResult(new CodexLocateResult(new CodexInstall(path, Version.Parse(StandInCodex.Version)), null, null))
             : CodexLocator.LocateAsync(path);
         CodexInstallerFactory = () => new CodexInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe, UserEnvironment);
+        CopilotLocator = new CopilotLocator(launcher, timeProvider, UserEnvironment);
+        CopilotUpdates = new CopilotUpdateService(this);
+        FindCopilot = path => CopilotLocator.LocateAsync(path);
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
@@ -218,6 +224,7 @@ public sealed class AppServices : IAsyncDisposable
             Mascot.OnSettingsChanged();
             Games.OnSettingsChanged();
             ClaudeUpdates?.OnSettingsChanged();
+            CopilotUpdates.OnSettingsChanged();
             Notifications.OnSettingsChanged();
             KeepAwake.OnSettingsChanged();
             RemoteClients.OnSettingsChanged();
@@ -602,6 +609,64 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>What looking for Codex last found, for Settings → Agents → Codex.</summary>
     public CodexLocateResult? CodexFound { get; private set; }
 
+    public CopilotInstall? CopilotInstall { get; private set; }
+
+    public ICopilotSessionFactory? CopilotSessions { get; private set; }
+
+    public event Action? CopilotChanged;
+
+    public CopilotLocateResult? CopilotFound { get; private set; }
+
+    public CopilotLocator CopilotLocator { get; }
+
+    public CopilotUpdateService CopilotUpdates { get; }
+
+    public Func<string?, Task<CopilotLocateResult>> FindCopilot { get; set; }
+
+    private int _copilotLookup;
+
+    public async Task<CopilotLocateResult> LocateCopilotAsync()
+    {
+        var lookup = Interlocked.Increment(ref _copilotLookup);
+        var result = await FindCopilot(Settings.Copilot.CopilotPath).ConfigureAwait(false);
+        Dispatcher.Post(() =>
+        {
+            if (lookup != Volatile.Read(ref _copilotLookup))
+            {
+                return;
+            }
+            CopilotFound = result;
+            if (result is { IsUsable: true, Install: { } install })
+            {
+                UseCopilotInstall(install);
+            }
+            else
+            {
+                CopilotInstall = null;
+                CopilotAuth = null;
+                CopilotSessions = null;
+                CopilotUpdates.SetInstall(null);
+            }
+            CopilotChanged?.Invoke();
+        });
+        return result;
+    }
+
+    public void UseCopilotInstall(CopilotInstall install)
+    {
+        CopilotInstall = install;
+        CopilotSessions = new CopilotSessionFactory(install.Path, _launcher, Time, Loggers, UserEnvironment);
+        CopilotAuth = new CopilotAuth(install.Path, _launcher, Time, UserEnvironment);
+        CopilotUpdates.SetInstall(install);
+        CopilotUpdates.Start();
+    }
+
+    public string? CopilotHome { get; set; }
+
+    internal CopilotHistory CopilotHistory { get; }
+
+    public CopilotAuth? CopilotAuth { get; private set; }
+
     /// <summary>
     /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can
     /// start. Called at launch, and again from Settings and the setup screen.
@@ -686,6 +751,12 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>For tests: Codex tabs' sessions come from <paramref name="factory"/> instead of a real <c>codex</c>.</summary>
     internal void UseCodexSessionFactory(ICodexSessionFactory factory) => CodexSessions = factory;
+
+    internal void UseCopilotSessionFactory(ICopilotSessionFactory factory)
+    {
+        CopilotSessions = factory;
+        CopilotChanged?.Invoke();
+    }
 
     public ClaudeAuth? Auth { get; private set; }
 
@@ -812,6 +883,10 @@ public sealed class AppServices : IAsyncDisposable
             {
                 State.KnownCodexModels = offered;
             }
+            else if (agent.Kind == AgentKinds.Copilot)
+            {
+                State.KnownCopilotModels = offered;
+            }
             else
             {
                 State.KnownModels = offered;
@@ -822,7 +897,12 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>The models <paramref name="agent"/> last offered on this machine (<see cref="RememberModels"/>).</summary>
     public IReadOnlyList<ModelInfo> KnownModels(IAgentType agent) =>
-        agent.Kind == AgentKinds.Codex ? State.KnownCodexModels : State.KnownModels;
+        agent.Kind switch
+        {
+            AgentKinds.Codex => State.KnownCodexModels,
+            AgentKinds.Copilot => State.KnownCopilotModels,
+            _ => State.KnownModels,
+        };
 
     /// <summary>For tests: sessions come from <paramref name="factory"/> instead of a real <c>claude</c>.</summary>
     internal void UseSessionFactory(IClaudeSessionFactory factory) => Sessions = factory;
@@ -970,6 +1050,7 @@ public sealed class AppServices : IAsyncDisposable
             await ClaudeUpdates.DisposeAsync();
             ClaudeUpdates = null;
         }
+        await CopilotUpdates.DisposeAsync();
         if (Usage is not null)
         {
             await Usage.DisposeAsync();
@@ -1038,7 +1119,8 @@ internal sealed class ModelInfoComparer : IEqualityComparer<ModelInfo>
     public bool Equals(ModelInfo? x, ModelInfo? y) =>
         ReferenceEquals(x, y) || x is not null && y is not null && x.Value == y.Value && x.DisplayName == y.DisplayName
             && x.SupportsEffort == y.SupportsEffort && x.SupportedEffortLevels.SequenceEqual(y.SupportedEffortLevels)
-            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort;
+            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort
+            && x.Description == y.Description && x.UsageDetails == y.UsageDetails;
 
     public int GetHashCode(ModelInfo obj) => HashCode.Combine(obj.Value, obj.DisplayName);
 }

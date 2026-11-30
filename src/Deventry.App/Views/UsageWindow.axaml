@@ -77,7 +77,7 @@
     <ScrollViewer Padding="24,20">
       <StackPanel Spacing="18">
         <!-- This session -->
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="6" IsVisible="{Binding !Header.IsCopilotShown}">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="section" Text="{Binding SessionTitle}" />
             <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center">
@@ -93,6 +93,10 @@
                                LineBrush="{DynamicResource MeterBrush}" ProjectionBrush="{DynamicResource MutedTextBrush}"
                                WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
                                GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding Header.IsCopilotShown}">
+          <TextBlock Classes="section" Text="GitHub Copilot usage" />
+          <TextBlock Classes="muted" Text="{Binding Header.CopilotUsageText}" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- The other agent's plan, while tabs of both are open (DESIGN.md §18, "Codex, a second agent") -->

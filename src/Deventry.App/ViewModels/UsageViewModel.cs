@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Deventry.App.Controls;
 using Deventry.App.Services;
+using Deventry.Core.Copilot;
 using Deventry.Usage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -83,6 +84,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _codexAlerts = new UsageAlerts(services.Time);
         _tracker.Updated += OnUpdated;
         _tracker.CodexUpdated += OnCodexUpdated;
+        _tracker.CopilotUpdated += OnCopilotUpdated;
         _tracker.TurnRecorded += OnTurnRecorded;
         _tracker.SamplesImported += OnSamplesImported;
         _tracker.TurnsImported += OnTurnsImported;
@@ -103,7 +105,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// tab's agent"). Claude Code until a Codex tab is selected.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AgentName))]
+    [NotifyPropertyChangedFor(nameof(AgentName), nameof(IsCopilotShown))]
     public partial Core.Agents.IAgentType ShownAgent { get; private set; } = Core.Agents.ClaudeCodeAgent.Instance;
 
     /// <summary>Tabs of more than one agent are open: the Usage panel names whose plan its session is, and gives the other's a line.</summary>
@@ -113,6 +115,13 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     public string AgentName => ShownAgent.Name;
 
     private bool IsCodexShown => ShownAgent.Kind == Core.Agents.AgentKinds.Codex;
+
+    public bool IsCopilotShown => ShownAgent.Kind == Core.Agents.AgentKinds.Copilot;
+
+    /// <summary>Copilot's cumulative counters, without percentages or projections it doesn't report.</summary>
+    public string? CopilotUsageText => _tracker.CopilotCurrent is { } usage
+        ? CopilotUsageTextFor(usage)
+        : null;
 
     /// <summary>Shows <paramref name="agent"/>'s plan: the selected tab changed to one of another agent.</summary>
     public void ShowAgent(Core.Agents.IAgentType agent)
@@ -125,6 +134,29 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         (Alert, _otherAgentsAlert) = (_otherAgentsAlert, Alert);
         Weekly.Clear();
         Refresh();
+    }
+
+    private static string CopilotUsageTextFor(CopilotUsageReported usage)
+    {
+        var counts = new List<string>(2);
+        if (usage.TotalNanoAiu is { } nanoAiu)
+        {
+            counts.Add($"{nanoAiu.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)} nano-AIU");
+        }
+        if (usage.TotalPremiumRequests is { } premiumRequests)
+        {
+            counts.Add($"{premiumRequests.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)} premium requests");
+        }
+        return counts.Count == 0 ? "Copilot hasn't reported usage counters yet." : $"Cumulative usage: {string.Join(" · ", counts)}";
+    }
+
+    private void OnCopilotUpdated(CopilotUsageReported usage)
+    {
+        OnPropertyChanged(nameof(CopilotUsageText));
+        if (IsCopilotShown)
+        {
+            Refresh();
+        }
     }
 
     /// <summary>The session readings the sparkline and projection go by: the shown agent's.</summary>
@@ -306,6 +338,25 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(WarnPercent));
         OnPropertyChanged(nameof(CriticalPercent));
         OnPropertyChanged(nameof(IsCompact));
+        if (IsCopilotShown)
+        {
+            HasData = CopilotUsageText is not null;
+            ProjectionText = CopilotUsageText;
+            Session.Percent = 0;
+            Session.PercentText = "";
+            Session.ResetText = null;
+            Session.Tooltip = null;
+            SessionPoints = [];
+            SessionProjection = [];
+            WindowStart = null;
+            WindowEnd = null;
+            Weekly.Clear();
+            Alert = null;
+            HitsLimitBeforeReset = false;
+            CreditsNotice = null;
+            AsOfText = null;
+            return;
+        }
         var snapshot = IsCodexShown ? _tracker.CodexCurrent : _tracker.Current;
         HasData = snapshot?.Session is not null || snapshot?.WeeklyAll is not null;
         var now = _services.Time.GetUtcNow();
@@ -421,6 +472,8 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     public void Dispose()
     {
         _tracker.Updated -= OnUpdated;
+        _tracker.CodexUpdated -= OnCodexUpdated;
+        _tracker.CopilotUpdated -= OnCopilotUpdated;
         _tracker.TurnRecorded -= OnTurnRecorded;
         _tracker.SamplesImported -= OnSamplesImported;
         _tracker.TurnsImported -= OnTurnsImported;

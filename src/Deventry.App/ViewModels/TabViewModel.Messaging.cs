@@ -26,10 +26,27 @@ public partial class TabViewModel
     /// <summary>The tab's name changed: the running session takes it too. Claude Code keeps it until it exits.</summary>
     private void SyncClaudeName()
     {
+        if (IsCopilot)
+        {
+            SyncCopilotName();
+            return;
+        }
         if (_session is not { } session || NameForClaudeCode is not { } name || name == _claudeName)
         {
             return;
         }
+        _claudeName = name;
+        _claudeNameSync = RenameInClaudeCodeAsync(session, name);
+    }
+
+    private void SyncCopilotName()
+    {
+        if (!_services.Settings.Copilot.RenameSessions || !_copilotRenameExplicitlyRequested
+            || _session is not { } session || State.UserName is not { Length: > 0 } name || name == _claudeName)
+        {
+            return;
+        }
+        _copilotRenameExplicitlyRequested = false;
         _claudeName = name;
         _claudeNameSync = RenameInClaudeCodeAsync(session, name);
     }

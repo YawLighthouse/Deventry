@@ -29,6 +29,8 @@ public static class AgentKinds
     public const string ClaudeCode = "claude-code";
 
     public const string Codex = "codex";
+
+    public const string Copilot = "github-copilot";
 }
 
 /// <summary>

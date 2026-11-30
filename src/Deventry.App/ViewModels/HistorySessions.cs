@@ -9,9 +9,8 @@ using Deventry.Core.Settings;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// The past sessions History lists (DESIGN.md §9, "History"), read for it and for the sidebar's Claude Code projects
-/// (DESIGN.md §4, "Claude Code's projects"): Claude Code's own on this machine, merged with the session library's
-/// records, off the UI thread.
+/// The past sessions History and the sidebar share: read the agents' local stores and merge them with the session
+/// library's records off the UI thread (DESIGN.md §9, "History").
 /// </summary>
 internal static class HistorySessions
 {
@@ -29,6 +28,7 @@ internal static class HistorySessions
             new Dictionary<string, SessionMark>(services.State.SessionMarks));
         var sessionLibrary = library.Library;
         var codexHome = services.CodexHome;
+        var copilotHome = services.Demo is null ? services.CopilotHome : null;
         return await Task.Run(async () =>
         {
             // Before the scan: the records name the sessions it finds, and say when another machine used one since.
@@ -36,7 +36,7 @@ internal static class HistorySessions
             var records = Records(stored);
             Action<SessionSummary>? each = found is null
                 ? null
-                : summary => found(LocalEntry(summary, records.GetValueOrDefault(summary.SessionId), context));
+                : summary => found(LocalEntry(summary, LibraryRecord(summary, records), context));
             var claude = index is null ? [] : await index.ScanAsync(each).ConfigureAwait(false);
             // Codex's sessions too, from its own folder (DESIGN.md §18, "Codex, a second agent").
             var codex = codexHome is null ? [] : CodexHistory.Scan(codexHome);
@@ -44,9 +44,16 @@ internal static class HistorySessions
             {
                 each?.Invoke(summary);
             }
-            IReadOnlyList<SessionSummary> local = [.. claude, .. codex];
+            var environment = copilotHome is null ? null : await services.UserEnvironment.GetAsync().ConfigureAwait(false);
+            var home = environment?.GetValueOrDefault("COPILOT_HOME") is { Length: > 0 } configured ? configured : copilotHome;
+            var copilot = home is null ? [] : services.CopilotHistory.Scan(home);
+            foreach (var summary in copilot)
+            {
+                each?.Invoke(summary);
+            }
+            IReadOnlyList<SessionSummary> local = [.. claude, .. codex, .. copilot];
             // Sessions only in the library are summarized from its copies, cached as Claude Code's own are.
-            var localIds = local.Select(s => s.SessionId).ToHashSet(StringComparer.Ordinal);
+            var localIds = LibrarySessionIds(local);
             var libraryOnly = stored.Where(e => e.IsConflictCopy || !localIds.Contains(e.Record.SessionId)).ToArray();
             var claudeOnly = libraryOnly.Where(e => e.Record.Agent is null).Select(e => e.TranscriptPath).ToArray();
             IReadOnlyDictionary<string, SessionSummary?> claudeSummaries = index is null
@@ -108,11 +115,18 @@ internal static class HistorySessions
     }
 
 
+    // Copilot sessions are local only. An id from its store must never claim another agent's library record.
+    private static LibraryEntry? LibraryRecord(SessionSummary summary, Dictionary<string, LibraryEntry> records) =>
+        summary.Agent == AgentKinds.Copilot ? null : records.GetValueOrDefault(summary.SessionId);
+
+    private static HashSet<string> LibrarySessionIds(IReadOnlyList<SessionSummary> sessions) =>
+        sessions.Where(s => s.Agent != AgentKinds.Copilot).Select(s => s.SessionId).ToHashSet(StringComparer.Ordinal);
+
     internal static List<HistoryEntry> Merge(IReadOnlyList<SessionSummary> local, IReadOnlyList<LibraryEntry> stored, Dictionary<string, LibraryEntry> records,
         IReadOnlyDictionary<string, SessionSummary?> librarySummaries, EntryContext context)
     {
-        var entries = local.Select(s => LocalEntry(s, records.GetValueOrDefault(s.SessionId), context)).ToList();
-        var seen = local.Select(s => s.SessionId).ToHashSet();
+        var entries = local.Select(s => LocalEntry(s, LibraryRecord(s, records), context)).ToList();
+        var seen = LibrarySessionIds(local);
         foreach (var libraryEntry in stored)
         {
             if (!libraryEntry.IsConflictCopy && seen.Contains(libraryEntry.Record.SessionId))

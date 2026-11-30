@@ -146,6 +146,34 @@
       </StackPanel>
     </Border>
 
+    <!-- Copilot's project configuration is reviewed before a session can load it; Deventry doesn't change Copilot trust or policy. -->
+    <Border Classes="codeblock" IsVisible="{Binding IsReviewingCopilotConfiguration}">
+      <StackPanel Spacing="8">
+        <TextBlock FontWeight="SemiBold" Text="Review Copilot project configuration" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="These files can provide instructions, start hooks or connect MCP servers. Review them before Copilot starts. This doesn't change Copilot's own trust or policy settings." />
+        <ScrollViewer MaxHeight="320">
+          <ItemsControl ItemsSource="{Binding CopilotConfigurationRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:TrustRow">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                  <TextBlock Classes="muted small" Text="{Binding Kind}" MinWidth="110" />
+                  <StackPanel Grid.Column="1">
+                    <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Text}" />
+                    <TextBlock Classes="muted small" Text="{Binding File}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Classes="accent" Content="Start Copilot" Command="{Binding StartWithCopilotConfigurationCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelCopilotConfigurationCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
     <!-- The session was started under another account than the one it continues under (DESIGN.md §4, "Continuing under another account") -->
     <Border Classes="codeblock" IsVisible="{Binding IsAskingOtherAccount}">
       <StackPanel Spacing="8">
@@ -157,6 +185,17 @@
           <Button Content="New chat" Command="{Binding NewChatUnderOtherAccountCommand}" />
           <Button Content="New chat with a digest" Command="{Binding NewChatWithDigestCommand}" />
           <Button Content="Cancel" Command="{Binding CancelOtherAccountCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="codeblock" IsVisible="{Binding IsAskingCopilotAccount}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="warning" FontWeight="SemiBold" Text="Continue under another GitHub account?" />
+        <TextBlock TextWrapping="Wrap" Text="{Binding CopilotAccountWarningText}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Classes="accent" Content="Continue with this account" Command="{Binding ContinueWithCopilotAccountCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelCopilotAccountCommand}" />
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -385,6 +424,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="core:ModelInfo">
                           <Button Classes="flat row" Click="OnFlyoutItemPicked"
+                                  ToolTip.Tip="{Binding PickerTip}" AutomationProperties.HelpText="{Binding PickerTip}"
                                   Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseModelCommand}" CommandParameter="{Binding}">
                             <StackPanel>
                               <TextBlock Text="{Binding DisplayName}" />

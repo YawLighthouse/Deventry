@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Deventry.Core;
+using Deventry.Core.Copilot;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.Library;
@@ -92,6 +93,9 @@ public sealed class UsageTracker : IAsyncDisposable
     /// </summary>
     public UsageSnapshot? CodexCurrent { get; private set; }
 
+    /// <summary>Copilot's cumulative ACP usage counters, without quota percentages it doesn't report.</summary>
+    public CopilotUsageReported? CopilotCurrent { get; private set; }
+
     /// <summary>Codex's session readings since its window began, for the header's sparkline and projection. Kept in memory.</summary>
     public IReadOnlyList<UsagePoint> CodexHistory => _codexHistory;
 
@@ -99,6 +103,9 @@ public sealed class UsageTracker : IAsyncDisposable
 
     /// <summary>Raised on the UI thread when Codex's plan usage changes.</summary>
     public event Action<UsageSnapshot>? CodexUpdated;
+
+    /// <summary>Raised on the UI thread when Copilot reports cumulative usage counters.</summary>
+    public event Action<CopilotUsageReported>? CopilotUpdated;
 
     /// <summary>A Codex tab reported its account's rate limits (<c>account/rateLimits/updated</c>). On the UI thread.</summary>
     public void OnCodexRateLimits(System.Text.Json.Nodes.JsonObject rateLimits)
@@ -119,6 +126,19 @@ public sealed class UsageTracker : IAsyncDisposable
         }
         CodexCurrent = snapshot;
         CodexUpdated?.Invoke(snapshot);
+    }
+
+    /// <summary>Copilot's own cumulative usage counters, reported through ACP rather than a fabricated limit reading.</summary>
+    public void OnCopilotUsage(CopilotUsageReported usage)
+    {
+        var previous = CopilotCurrent;
+        var current = usage with
+        {
+            TotalNanoAiu = usage.TotalNanoAiu ?? previous?.TotalNanoAiu,
+            TotalPremiumRequests = usage.TotalPremiumRequests ?? previous?.TotalPremiumRequests,
+        };
+        CopilotCurrent = current;
+        CopilotUpdated?.Invoke(current);
     }
 
     /// <summary>False when <c>get_usage</c> doesn't work and the <c>/usage</c> fallback is off: no model-specific meters.</summary>

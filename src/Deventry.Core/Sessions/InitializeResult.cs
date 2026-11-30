@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Deventry.Core.Claude;
 using Deventry.Core.Protocol;
 
@@ -24,6 +25,31 @@ public sealed record ModelInfo(
 
     /// <summary>Added by <see cref="ModelAliases.WithFamilyAliases"/>, not offered by Claude Code.</summary>
     public bool IsNewestAlias { get; init; }
+
+    /// <summary>Usage information advertised by the agent, not an estimate of the cost of a turn.</summary>
+    public string? UsageDetails { get; init; }
+
+    [JsonIgnore]
+    public string PickerTip
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Description) && Description != DisplayName)
+            {
+                lines.Add(Description);
+            }
+            if (SupportedEffortLevels.Count > 0)
+            {
+                lines.Add($"Reasoning: {string.Join(", ", SupportedEffortLevels)}");
+            }
+            if (UsageDetails is not null)
+            {
+                lines.Add(UsageDetails);
+            }
+            return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : "The agent didn't report details for this model.";
+        }
+    }
 }
 
 /// <summary>A slash command, as <c>initialize</c> and <c>system/commands_changed</c> list them (DESIGN.md §5, "Composer").</summary>

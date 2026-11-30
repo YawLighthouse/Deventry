@@ -13,7 +13,7 @@ The list of models and each model's effort levels come from Claude Code, not fro
 
 ## Switch the model
 
-1. Click the model, shown by its name and ▾. A menu lists the models, each with a description.
+1. Click the model, shown by its name and ▾. Hover over an option to see what the agent reports about it: for example, Claude Code's or Codex's reasoning levels, or Copilot's usage multiplier. You can compare the same information in **Tab settings…** without switching models.
 2. Pick a different one. A question appears, **Switch model?**
 3. Choose **Switch model**, or **Cancel**.
 

@@ -88,6 +88,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.Accounts.Changed += OnAccountsChanged;
         // Codex found: a group's menu offers a Codex tab (DESIGN.md §18, "Codex, a second agent").
         _services.CodexChanged += () => OnPropertyChanged(nameof(IsCodexAvailable));
+        _services.CopilotChanged += () => OnPropertyChanged(nameof(IsCopilotAvailable));
         _services.Library.LeaseLost += (sessionId, machine) =>
         {
             foreach (var tab in AllTabs.Where(t => t.State.SessionId == sessionId))
@@ -484,7 +485,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             Folder = normalized,
             Agent = AgentsService.StateKind(agent),
-            SyncToLibrary = _services.Settings.Sessions.SyncNewTabs,
+            SyncToLibrary = agent.Kind != Core.Agents.AgentKinds.Copilot && _services.Settings.Sessions.SyncNewTabs,
             // The Claude app reaches only Claude Code's sessions (DESIGN.md §18, "Remote Control").
             RemoteControl = agent.Features.HasFlag(Core.Agents.AgentFeatures.RemoteControl) && _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
             Overrides = overrides ?? new(),
@@ -514,6 +515,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     private Task NewCodexTabInGroupAsync(TabGroupViewModel? group) =>
         group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Core.Agents.CodexAgent.Instance);
 
+    [RelayCommand]
+    private Task NewCopilotTabInGroupAsync(TabGroupViewModel? group) =>
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Core.Agents.CopilotAgent.Instance);
+
     /// <summary>
     /// <b>Continue in Codex</b> (or Claude Code) at a usage limit (DESIGN.md §18, "Continuing in the other agent"): a tab of
     /// <paramref name="agent"/> in <paramref name="from"/>'s folder, beside it, named <paramref name="name"/>, with
@@ -528,6 +533,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>Codex was found, so a group's menu can offer a Codex tab (DESIGN.md §18, "Codex, a second agent").</summary>
     public bool IsCodexAvailable => _services.CodexSessions is not null;
+
+    public bool IsCopilotAvailable => _services.CopilotSessions is not null;
+
+    public bool IsOtherAgentAvailable => IsCodexAvailable || IsCopilotAvailable;
 
     /// <summary>
     /// A tab's folder moved (<b>Choose folder…</b> for a missing folder, DESIGN.md §9): the tab joins that folder's

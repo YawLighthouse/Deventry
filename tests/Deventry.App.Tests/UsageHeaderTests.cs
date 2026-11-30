@@ -3,6 +3,8 @@ using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core;
+using Deventry.Core.Agents;
+using Deventry.Core.Copilot;
 using Deventry.Core.Files;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -30,6 +32,30 @@ public class UsageHeaderTests
         var weekly = Assert.Single(header.Weekly);
         Assert.Equal("Weekly", weekly.Label);
         Assert.Equal("38%", weekly.PercentText);
+    }
+
+    [Fact]
+    public async Task Copilot_shows_only_its_cumulative_usage_counters()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+        tracker.OnRateLimitEvent(Event(0.62, h.Time.GetUtcNow().AddHours(2), 0.38));
+        await TabTestHarness.Eventually(() => header.HasData, "Claude's plan readings");
+
+        header.ShowAgent(CopilotAgent.Instance);
+        Assert.False(header.HasData);
+
+        tracker.OnCopilotUsage(new CopilotUsageReported(123456, 7, new JsonObject()));
+
+        Assert.True(header.HasData);
+        Assert.True(header.IsCopilotShown);
+        Assert.Contains("123,456 nano-AIU", header.CopilotUsageText, StringComparison.Ordinal);
+        Assert.Contains("7 premium requests", header.CopilotUsageText, StringComparison.Ordinal);
+        Assert.Equal(header.CopilotUsageText, header.ProjectionText);
+        Assert.Empty(header.Weekly);
+        Assert.False(header.ShowDetails);
+        Assert.Equal("", header.Session.PercentText);
     }
 
     /// <summary>The compact header's names (DESIGN.md §6, "Compact header"): a first letter, or as many as tell it apart.</summary>

@@ -20,14 +20,16 @@ public partial class TabViewModel
 
     public bool IsCodex => Agent.Kind == AgentKinds.Codex;
 
+    public bool IsCopilot => Agent.Kind == AgentKinds.Copilot;
+
     /// <summary>What the tab's words call its agent: "Claude", "Codex".</summary>
     public string AgentShortName => Agent.ShortName;
 
     /// <summary>The agent's icon, by its key in App.axaml (DESIGN.md §18, "Its icon").</summary>
-    public string AgentIconKey => IsCodex ? "IconAgentCodex" : "IconAgentClaudeCode";
+    public string AgentIconKey => IsCodex ? "IconAgentCodex" : IsCopilot ? "IconAgentCopilot" : "IconAgentClaudeCode";
 
     /// <summary>The icon on the agent's replies: Claude's own card icon, or the agent's.</summary>
-    public string ReplyIconKey => IsCodex ? "IconAgentCodex" : "IconCardClaude";
+    public string ReplyIconKey => IsCodex ? "IconAgentCodex" : IsCopilot ? "IconAgentCopilot" : "IconCardClaude";
 
     /// <summary>The row shows the agent's icon: while tabs of more than one agent are open, which the shell says.</summary>
     [ObservableProperty]

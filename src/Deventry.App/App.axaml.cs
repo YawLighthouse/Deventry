@@ -106,6 +106,7 @@ public partial class App : Application
                 loggerFactory: loggers,
                 demo: Demo.DemoMode.FromEnvironment());
             _services.CodexHome = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            _services.CopilotHome = CopilotLocator.HomeFor(Environment.GetEnvironmentVariable("COPILOT_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             if (_services.Demo is not null)
             {
                 // Told apart from the user's own Deventry in the taskbar and the OS's window lists (DESIGN.md §11, "Demo mode").
