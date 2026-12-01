@@ -14,18 +14,27 @@ internal static class CopilotReplay
         var items = new List<TranscriptItem>();
         var text = new StringBuilder();
         var images = new List<MessageImage>();
-        string? kind = null, id = null;
+        // A replay has no subagent.started: a subagent's words go to the one subagent call open, or are left out.
+        var subagents = new CopilotSubagents();
+        string? kind = null, id = null, parent = null;
         while (updates.TryDequeue(out var update))
         {
             var next = update.GetString("sessionUpdate");
+            var agentId = CopilotSubagents.AgentOf(update);
+            var nextParent = agentId is null ? null : subagents.ParentOf(agentId);
             if (next is "user_message_chunk" or "agent_message_chunk" or "agent_thought_chunk")
             {
+                if (agentId is not null && nextParent is null)
+                {
+                    continue;
+                }
                 var nextId = update.GetString("messageId");
-                if (next != kind || nextId != id)
+                if (next != kind || nextId != id || nextParent != parent)
                 {
                     Flush();
                     kind = next;
                     id = nextId;
+                    parent = nextParent;
                 }
                 var content = update.GetObject("content");
                 if (content?.GetString("type") == "text")
@@ -41,11 +50,17 @@ internal static class CopilotReplay
             else if (next == "tool_call")
             {
                 Flush();
-                items.Add(new TranscriptMessage(CopilotSession.ToolUse(update, model)));
+                var toolUse = CopilotSession.ToolUse(update, model, nextParent);
+                if (toolUse.Content is [ToolUseBlock block])
+                {
+                    subagents.Called(block.Id, block.Call);
+                }
+                items.Add(new TranscriptMessage(toolUse));
             }
-            else if (next == "tool_call_update" && CopilotSession.ToolResult(update) is { } result)
+            else if (next == "tool_call_update" && CopilotSession.ToolResult(update, nextParent) is { } result)
             {
                 Flush();
+                subagents.Ended(update.GetString("toolCallId")!);
                 items.Add(new TranscriptMessage(result));
             }
         }
@@ -66,7 +81,7 @@ internal static class CopilotReplay
             else
             {
                 ContentBlock block = kind == "agent_thought_chunk" ? new ThinkingBlock(message, new JsonObject()) : new TextBlock(message, new JsonObject());
-                items.Add(new TranscriptMessage(new AssistantMessage(id, model, [block], null, null, new JsonObject())));
+                items.Add(new TranscriptMessage(new AssistantMessage(id, model, [block], parent, null, new JsonObject())));
             }
             text.Clear();
             images.Clear();

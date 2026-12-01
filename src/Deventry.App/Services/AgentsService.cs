@@ -12,6 +12,16 @@ public static class AgentsService
 {
     public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance, CopilotAgent.Instance];
 
+    public static bool IsEnabled(AppSettings settings, string? kind) => kind switch
+    {
+        AgentKinds.Codex => settings.Agents.Codex,
+        AgentKinds.Copilot => settings.Agents.Copilot,
+        _ => settings.Agents.ClaudeCode,
+    };
+
+    public static IReadOnlyList<IAgentType> Enabled(AppSettings settings) =>
+        [.. AllTypes.Where(a => IsEnabled(settings, a.Kind))];
+
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 

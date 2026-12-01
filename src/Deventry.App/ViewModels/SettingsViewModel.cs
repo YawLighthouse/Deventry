@@ -109,14 +109,13 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         TicketProviders = [.. services.Tickets.Types.Select(type => new TicketProviderPage(_context, type))];
         Advanced = new AdvancedPage(_context, ClaudeCode);
         _groups = SettingsSidebar.Groups(types, services.RemoteClients.Types, services.Tickets.Types);
-        Categories = [.. _groups.SelectMany(g => g.Categories)];
+        var categories = _groups.SelectMany(g => g.Categories);
         SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, ClaudeCode, Codex, Copilot, Sessions, Files, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
-        _categoryPages = [.. Categories.Select(category => pages.Single(p => p.Title == category))];
+        _categoryPages = [.. categories.Select(category => pages.Single(p => p.Title == category))];
         foreach (var page in _categoryPages)
         {
             page.RefreshItems();
         }
-        Pages = _categoryPages;
         BuildNav();
         _context.SettingsSaved += OnSettingsChanged;
         _context.AllPagesChanged += OnSettingsChanged;
@@ -224,10 +223,18 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public AdvancedPage Advanced { get; }
 
     /// <summary>The categories, in the sidebar's order, with a page for each project type Deventry knows.</summary>
-    public IReadOnlyList<string> Categories { get; }
+    public IReadOnlyList<string> Categories => [.. Pages.Select(p => p.Title)];
 
     /// <summary>Every page, in the sidebar's order (<see cref="Categories"/>).</summary>
-    public IReadOnlyList<SettingsPage> Pages { get; }
+    public IReadOnlyList<SettingsPage> Pages => [.. _categoryPages.Where(IsPageEnabled)];
+
+    private bool IsPageEnabled(SettingsPage page) => page.Title switch
+    {
+        SettingsCategory.ClaudeCode => _services.Settings.Agents.ClaudeCode,
+        SettingsCategory.Codex => _services.Settings.Agents.Codex,
+        SettingsCategory.Copilot => _services.Settings.Agents.Copilot,
+        _ => true,
+    };
 
     /// <summary>The sidebar's list: each group's heading and its pages.</summary>
     public ObservableCollection<SettingsNavEntry> NavEntries { get; } = [];
@@ -259,6 +266,18 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     private void OnSettingsChanged()
     {
         OnPropertyChanged(nameof(IsRoundedStyle));
+        var pages = Pages;
+        if (!NavEntries.Where(e => !e.IsHeading).Select(e => e.Category).SequenceEqual(pages.Select(p => p.Title)))
+        {
+            BuildNav();
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(Categories));
+            if (!pages.Any(p => p.Title == SelectedCategory))
+            {
+                SelectedCategory = SettingsCategory.AllAgents;
+            }
+            OnSearchTextChanged(SearchText);
+        }
         RefreshNavTags();
     }
 
@@ -306,7 +325,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         foreach (var (heading, categories) in _groups)
         {
             NavEntries.Add(SettingsNavEntry.Heading(heading));
-            foreach (var page in categories.Select(category => _categoryPages.First(p => p.Title == category)))
+            foreach (var page in categories.Select(category => _categoryPages.First(p => p.Title == category)).Where(IsPageEnabled))
             {
                 NavEntries.Add(SettingsNavEntry.Page(page.Title, page.IconKey, page.NavTag, page.IsNavTagCaution));
             }

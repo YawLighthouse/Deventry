@@ -43,7 +43,7 @@ public class ServiceStatusUiTests
     /// <summary>The main window, signed in, once the status page has answered with <paramref name="summary"/>.</summary>
     private static async Task<(TabTestHarness H, MainWindow Window)> ShowAsync(string summary)
     {
-        var page = new FakeHttpHandler().OnJson(StatusFeed.SummaryUrl, summary);
+        var page = new FakeHttpHandler().OnJson(StatusPage.Claude.SummaryUrl, summary);
         var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher(), http: page);
         var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell };
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
@@ -87,8 +87,12 @@ public class ServiceStatusUiTests
         Assert.Contains("outage", dot.GetVisualDescendants().OfType<Ellipse>().Single().Classes);
         // Just before the account name, at the header's right.
         var account = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Account");
-        var row = Assert.IsType<StackPanel>(dot.Parent);
-        Assert.Equal(row.Children.IndexOf(account) - 1, row.Children.IndexOf(dot));
+        var buttons = Assert.IsType<StackPanel>(dot.Parent);
+        Assert.Equal("ServiceStatusButtons", buttons.Name);
+        var row = Assert.IsType<StackPanel>(buttons.Parent);
+        Assert.Equal(row.Children.IndexOf(account) - 1, row.Children.IndexOf(buttons));
+        // Only Claude's page is checked here: no other agent for the menu.
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServiceStatusMore").IsVisible);
         Assert.True(banner.IsEffectivelyVisible);
         Assert.DoesNotContain("info", banner.Classes);
 

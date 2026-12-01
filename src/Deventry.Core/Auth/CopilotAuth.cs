@@ -104,6 +104,20 @@ public sealed class CopilotAuth(
         };
     }
 
+    /// <summary>Read the current account's quotas without creating a session, sending a prompt or reading credentials.</summary>
+    public async Task<IReadOnlyList<CopilotQuota>> GetQuotaAsync(string workingDirectory, string? host = null, CancellationToken cancellationToken = default)
+    {
+        await using var endpoint = await StartAsync(workingDirectory, host, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return CopilotQuota.Read(Result(await endpoint.RequestAsync("account.getQuota").ConfigureAwait(false), "account.getQuota"));
+        }
+        catch (OperationCanceledException) when (endpoint.TimedOut && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("Copilot timed out checking account usage.");
+        }
+    }
+
     private async Task<CopilotAccountStatus> ReadAccountAsync(string workingDirectory, bool includeModels, string? host, CancellationToken cancellationToken)
     {
         await using var endpoint = await StartAsync(workingDirectory, host, cancellationToken).ConfigureAwait(false);

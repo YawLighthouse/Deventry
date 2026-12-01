@@ -3,6 +3,8 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Deventry.Core;
+using Deventry.Core.Agents;
+using Deventry.Core.Auth;
 using Deventry.Core.Copilot;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -204,12 +206,20 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
             {
                 return DefaultCaption("Not available");
             }
-            var id = preferences.Model is null or "fusion" ? "auto" : preferences.Model;
+            // Without a `model` preference, Copilot CLI chooses at runtime: Deventry knows which once a new tab has said.
+            if (DefaultCopilotModel(preferences) is not { } id)
+            {
+                return DefaultCaption("Chosen by Copilot CLI", "Deventry shows which model once a Copilot tab has started.");
+            }
             var model = account.Models.FirstOrDefault(m => m.Value == id);
-            return DefaultCaption(model?.DisplayName ?? (id == "auto" ? "Auto" : id),
+            return DefaultCaption(model?.DisplayName ?? CopilotModelCatalog.DisplayName(id, null),
                 id == "auto" ? CopilotModelCatalog.AutoDescription : model?.Description, model?.UsageDetails);
         }
     }
+
+    // Copilot CLI's own `model` preference, else the model its last new session started on.
+    private string? DefaultCopilotModel(CopilotModelDefaults preferences) =>
+        preferences.Model is "fusion" ? "auto" : preferences.Model ?? Services.KnownDefaultModel(CopilotAgent.Instance);
 
     private static string DefaultCaption(string name, string? description = null, string? usage = null) =>
         string.Join(Environment.NewLine + Environment.NewLine,
@@ -231,6 +241,7 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
                 Set(value.Value, v => Settings.Copilot.DefaultModel = v);
                 OnPropertyChanged(nameof(ModelCaption));
                 OnPropertyChanged(nameof(CanChooseAutoTier));
+                OnPropertyChanged(nameof(AutoTierCaption));
                 RefreshEffortChoices();
             }
         }
@@ -273,7 +284,16 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
 
     public ObservableCollection<Choice> AutoTierChoices { get; } = [new(null, "Copilot's default")];
 
-    public string? AutoTierCaption => Settings.Copilot.DefaultAutoTier is null ? TierDefault : DefaultAutoTier?.Tip;
+    public string? AutoTierCaption
+    {
+        get
+        {
+            var caption = Settings.Copilot.DefaultAutoTier is null ? TierDefault : DefaultAutoTier?.Tip;
+            return CanChooseAutoTier || Setup.Account is not { SignedIn: true, AutoTiers.Count: > 0 } ? caption
+                : string.Join(Environment.NewLine + Environment.NewLine,
+                    new[] { $"Only applies when the model is {CopilotModelCatalog.AutoName}.", caption }.OfType<string>());
+        }
+    }
 
     private string TierDefault
     {
@@ -288,8 +308,9 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
         }
     }
 
+    // The tier routes Auto alone: it's open while new tabs start on Auto, or on a model Deventry doesn't know yet.
     public bool CanChooseAutoTier => Setup.Account is { SignedIn: true, AutoTiers.Count: > 0 } account
-        && (Settings.Copilot.DefaultModel ?? account.Preferences?.Model) is null or "auto" or "fusion";
+        && (Settings.Copilot.DefaultModel ?? (account.Preferences is { } preferences ? DefaultCopilotModel(preferences) : null)) is null or "auto" or "fusion";
 
     public Choice? DefaultAutoTier
     {

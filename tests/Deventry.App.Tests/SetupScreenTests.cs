@@ -13,6 +13,23 @@ public class SetupScreenTests
     private static readonly ClaudeLocateResult Missing = new(null, ClaudeInstallProblem.NotFound, "Claude Code wasn't found.");
 
     [Fact]
+    public async Task Disabled_agents_do_not_block_startup_on_Claude_install_or_sign_in()
+    {
+        var launcher = new FakeLauncher();
+        await using var h = new TabTestHarness(launcher: launcher);
+        h.Services.Settings.Agents = new Core.Settings.AgentSettings { ClaudeCode = false, Codex = false, Copilot = false };
+        h.Services.Settings.ClaudeCode.ClaudePath = DesktopCopy(h);
+        await using var main = new MainWindowViewModel(h.Services);
+
+        await main.StartAsync();
+
+        Assert.IsType<ShellViewModel>(main.CurrentPage);
+        Assert.True(main.ShowsAllAgentUsage);
+        Assert.True(main.Usage!.ShowAllAgents);
+        Assert.DoesNotContain(launcher.Started, s => s.Arguments.Contains("--version") || s.Arguments.Contains("auth") || s.ContentLengthFraming);
+    }
+
+    [Fact]
     public async Task Install_shows_the_installers_output_then_looks_for_Claude_Code_again()
     {
         var checks = new List<string?>();

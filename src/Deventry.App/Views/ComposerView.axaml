@@ -420,15 +420,16 @@
                 <TextBlock Classes="muted small" Text="{Binding ModelName, StringFormat='{}{0} ▾', TargetNullValue='Model ▾'}" />
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
-                    <ItemsControl ItemsSource="{Binding Models}" MinWidth="240">
+                    <ItemsControl ItemsSource="{Binding ModelMenu}" MinWidth="240">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="core:ModelInfo">
+                        <DataTemplate DataType="vm:ModelMenuItem">
                           <Button Classes="flat row" Click="OnFlyoutItemPicked"
-                                  ToolTip.Tip="{Binding PickerTip}" AutomationProperties.HelpText="{Binding PickerTip}"
-                                  Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseModelCommand}" CommandParameter="{Binding}">
+                                  ToolTip.Tip="{Binding Model.PickerTip}" AutomationProperties.HelpText="{Binding Model.PickerTip}"
+                                  AutomationProperties.Name="{Binding Name}"
+                                  Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseModelCommand}" CommandParameter="{Binding Model}">
                             <StackPanel>
-                              <TextBlock Text="{Binding DisplayName}" />
-                              <TextBlock Classes="muted small" Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="320" />
+                              <TextBlock Text="{Binding Name}" />
+                              <TextBlock Classes="muted small" Text="{Binding Model.Description}" TextWrapping="Wrap" MaxWidth="320" />
                             </StackPanel>
                           </Button>
                         </DataTemplate>
@@ -443,17 +444,38 @@
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <StackPanel MinWidth="160" MaxWidth="340">
-                      <Button Classes="flat row" Content="Default" Click="OnFlyoutItemPicked" Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
-                      <ItemsControl ItemsSource="{Binding EffortLevels}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:EffortChoice">
-                            <Button Classes="flat row" Content="{Binding Label}" Click="OnFlyoutItemPicked"
-                                    Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseEffortCommand}" CommandParameter="{Binding Value}" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      <!-- Copilot's Auto routes each request by a tier rather than reasoning at an effort (DESIGN.md §18, "GitHub Copilot CLI, through ACP") -->
+                      <StackPanel IsVisible="{Binding !IsRouting}">
+                        <Button Classes="flat row" Content="{Binding EffortDefaultLabel}" Click="OnFlyoutItemPicked"
+                                ToolTip.Tip="{Binding EffortDefaultTip}" AutomationProperties.HelpText="{Binding EffortDefaultTip}"
+                                Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
+                        <ItemsControl ItemsSource="{Binding EffortLevels}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EffortChoice">
+                              <Button Classes="flat row" Content="{Binding Label}" Click="OnFlyoutItemPicked"
+                                      ToolTip.Tip="{Binding Description}" AutomationProperties.HelpText="{Binding Description}"
+                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseEffortCommand}" CommandParameter="{Binding Value}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <StackPanel IsVisible="{Binding IsRouting}">
+                        <TextBlock Classes="muted small" Margin="8,2" Text="Routing" />
+                        <Button Classes="flat row" Content="{Binding RoutingDefaultLabel}" Click="OnFlyoutItemPicked"
+                                ToolTip.Tip="{Binding RoutingDefaultTip}" AutomationProperties.HelpText="{Binding RoutingDefaultTip}"
+                                Command="{Binding ChooseRoutingCommand}" CommandParameter="{x:Null}" />
+                        <ItemsControl ItemsSource="{Binding RoutingChoices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EffortChoice">
+                              <Button Classes="flat row" Content="{Binding Label}" Click="OnFlyoutItemPicked"
+                                      ToolTip.Tip="{Binding Description}" AutomationProperties.HelpText="{Binding Description}"
+                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseRoutingCommand}" CommandParameter="{Binding Value}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
                       <!-- DESIGN.md §5, "Model and effort": ultracode and the output style -->
-                      <Separator Margin="0,4" />
+                      <Separator Margin="0,4" IsVisible="{Binding OffersUltracode}" />
                       <ToggleButton Classes="flat row" IsChecked="{Binding IsUltracode, Mode=OneWay}" Command="{Binding ToggleUltracodeCommand}" IsVisible="{Binding OffersUltracode}">
                         <StackPanel>
                           <TextBlock Text="Ultracode" />
@@ -463,11 +485,12 @@
                       </ToggleButton>
                       <StackPanel IsVisible="{Binding HasOutputStyles}">
                         <Separator Margin="0,4" />
-                        <TextBlock Classes="muted small" Margin="8,2" Text="Output style, for this folder" />
+                        <TextBlock Classes="muted small" Margin="8,2" Text="{Binding OutputStyleHeader}" />
                         <ItemsControl ItemsSource="{Binding OutputStyleChoices}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:OutputStyleChoice">
                               <Button Classes="flat row" Click="OnFlyoutItemPicked"
+                                      ToolTip.Tip="{Binding Description}" AutomationProperties.HelpText="{Binding Description}"
                                       Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseOutputStyleCommand}" CommandParameter="{Binding}">
                                 <TextBlock Text="{Binding Label}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:Converters.BoldIfTrue}}" />
                               </Button>

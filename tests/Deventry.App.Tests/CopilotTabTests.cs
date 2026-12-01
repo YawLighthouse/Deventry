@@ -4,6 +4,7 @@ using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
+using Deventry.Core.Sessions;
 
 namespace Deventry.App.Tests;
 
@@ -69,10 +70,11 @@ public sealed class CopilotTabTests
         Assert.Equal("Signed in as octocat", page.Setup.SignInText);
         Assert.False(page.Setup.CanSignIn);
         Assert.True(page.CanChooseModel);
-        Assert.Equal(["Copilot's default", "First model", "Auto"], page.ModelChoices.Select(m => m.Label));
+        Assert.Equal(["Copilot's default", "First model", "Auto (Fusion)"], page.ModelChoices.Select(m => m.Label));
         Assert.Equal(["Copilot's default", "Standard", "High"], page.AutoTierChoices.Select(t => t.Label));
         var paragraph = Environment.NewLine + Environment.NewLine;
-        Assert.Equal($"Default: Auto{paragraph}Copilot Fusion chooses a model for each turn using your routing preference.", page.ModelCaption);
+        Assert.Equal($"Default: Chosen by Copilot CLI{paragraph}Deventry shows which model once a Copilot tab has started.", page.ModelCaption);
+        Assert.True(page.CanChooseAutoTier);
         Assert.Equal($"Default: High{paragraph}Prioritize quality.", page.AutoTierCaption);
         var tip = page.ModelChoices[1].Tip;
         Assert.Contains("Reasoning: low, high", tip, StringComparison.Ordinal);
@@ -89,6 +91,7 @@ public sealed class CopilotTabTests
         Assert.Contains("AI credits per 1M tokens", page.ModelCaption, StringComparison.Ordinal);
         Assert.Equal("one", h.Services.Settings.Copilot.DefaultModel);
         Assert.False(page.CanChooseAutoTier);
+        Assert.Equal($"Only applies when the model is Auto (Fusion).{paragraph}Prioritize quality.", page.AutoTierCaption);
         Assert.Equal(["The model's default", "Low", "High"], page.EffortChoices.Select(c => c.Label));
         page.DefaultEffort = page.EffortChoices[2];
         page.DefaultModel = page.ModelChoices[2];
@@ -106,11 +109,17 @@ public sealed class CopilotTabTests
         Assert.Equal(checks, launcher.Started.Count);
 
         page.DefaultAutoTier = page.AutoTierChoices[0];
+
+        // Without the CLI's preference, the default is the model Copilot last started a new tab on.
+        h.Services.RememberModels(CopilotAgent.Instance, [new ModelInfo("one", null, "First model", null, false, []) { IsDefault = true }]);
+        Assert.StartsWith("Default: First model", page.ModelCaption, StringComparison.Ordinal);
+        Assert.False(page.CanChooseAutoTier);
+
         cliPreferences = true;
         page.Setup.CheckAgainCommand.Execute(null);
         var expected = $"Default: First model{paragraph}A general-purpose model.{paragraph}Context window: {100000:N0} tokens";
         await TabTestHarness.Eventually(() => page.ModelCaption == expected, "the CLI's new model preference and usage");
-        Assert.Equal($"Default: Standard{paragraph}Balance cost and quality.", page.AutoTierCaption);
+        Assert.Equal($"Only applies when the model is Auto (Fusion).{paragraph}Default: Standard{paragraph}Balance cost and quality.", page.AutoTierCaption);
         Assert.False(page.CanChooseAutoTier);
         Assert.True(page.CanChooseModel);
         Assert.DoesNotContain("AI credits", page.ModelChoices[1].Tip, StringComparison.Ordinal);
@@ -330,6 +339,50 @@ public sealed class CopilotTabTests
             {
                 ["sessionId"] = session, ["update"] = update,
             } });
+    }
+
+    [Fact]
+    public async Task A_copilot_tab_names_the_model_copilot_chose_and_goes_back_to_it()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
+        // Copilot CLI lists Auto twice, the second time with its usage, and starts on a model of its own choosing.
+        var started = h.Transport.RpcAnswers["session/new"];
+        h.Transport.RpcAnswers["session/new"] = parameters =>
+        {
+            var result = started(parameters)!;
+            result["models"] = new JsonObject
+            {
+                ["currentModelId"] = "claude-sonnet-5.5",
+                ["availableModels"] = new JsonArray(
+                    new JsonObject { ["modelId"] = "auto", ["name"] = "Auto" },
+                    new JsonObject { ["modelId"] = "claude-sonnet-5.5", ["name"] = "Claude Sonnet 5.5" },
+                    new JsonObject { ["modelId"] = "auto", ["name"] = "Auto", ["_meta"] = new JsonObject { ["copilotUsage"] = "1x" } }),
+            };
+            return result;
+        };
+
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab to start");
+
+        Assert.Equal(["auto", "claude-sonnet-5.5"], tab.Models.Select(m => m.Value));
+        Assert.Equal("Usage: 1x", tab.Models[0].UsageDetails);
+        Assert.Equal(["Auto (Fusion)", "Default - Claude Sonnet 5.5"], tab.ModelMenu.Select(m => m.Name));
+        Assert.Equal("Claude Sonnet 5.5 · Default", tab.ModelBadge);
+        Assert.Equal("claude-sonnet-5.5", h.Services.KnownDefaultModel(CopilotAgent.Instance));
+
+        var previous = tab.State.Overrides;
+        tab.State.Overrides = new Core.Settings.TabOverrides { Model = "auto" };
+        await tab.ApplyOverridesAsync(previous);
+        previous = tab.State.Overrides;
+        tab.State.Overrides = new Core.Settings.TabOverrides();
+        await tab.ApplyOverridesAsync(previous);
+
+        var models = h.Transport.Sent.Where(m => m["method"]?.GetValue<string>() == "session/set_config_option" && m["params"]?["configId"]?.GetValue<string>() == "model")
+            .Select(m => m["params"]?["value"]?.GetValue<string>());
+        Assert.Equal(["auto", "claude-sonnet-5.5"], models);
+        Assert.Equal("Claude Sonnet 5.5", tab.ModelName);
     }
 
     [Fact]

@@ -36,9 +36,9 @@
 [toggle on] Also while a remote client is on
 "Updates and status"
 [button] Reset to defaults
-"Show Claude's service status"
-"A dot in the header, and a banner while Claude has an incident.  "
-[toggle on] Show Claude's service status
+"Show service status"
+"A Status button in the header, and a banner while the selected tab's agent has an incident.  "
+[toggle on] Show service status
 "Check for Deventry updates automatically"
 "From Deventry's releases on GitHub, at launch and every few hours."
 [toggle on] Check for Deventry updates automatically

@@ -32,7 +32,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     public ShellViewModel(AppServices services, Action onAuthenticationRequired)
     {
         _services = services;
-        _agentFilter = SessionAgentFilter.For(services.State.SidebarAgent);
+        _agentFilter = SessionAgentFilter.For(AgentsService.IsEnabled(services.Settings, services.State.SidebarAgent) ? services.State.SidebarAgent : null);
+        _enabledAgentKinds = string.Join(",", EnabledAgents.Select(a => a.Kind));
         _onAuthenticationRequired = onAuthenticationRequired;
         _opener = new SessionOpener(services, this);
         Layout = new ShellLayout(services.State, services.SaveState);
@@ -65,6 +66,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         IsIndentSteps = services.Settings.Appearance.IndentClaudesSteps;
         _services.SettingsChanged += (_, _) =>
         {
+            RefreshEnabledAgents();
             OnClaudeProjectsSettingChanged();
             IsCompact = _services.Settings.Appearance.Density == Density.Compact;
             IsRoundedStyle = AppColors.HasRoundedShapes(_services.Settings.Appearance.Style);
@@ -90,6 +92,15 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         // Codex found: a group's menu offers a Codex tab (DESIGN.md §18, "Codex, a second agent").
         _services.CodexChanged += () => OnPropertyChanged(nameof(IsCodexAvailable));
         _services.CopilotChanged += () => OnPropertyChanged(nameof(IsCopilotAvailable));
+        // Copilot's catalog read: its tabs' effort and routing menus fill in
+        // (DESIGN.md §18, "GitHub Copilot CLI, through ACP").
+        _services.CopilotCatalogChanged += () =>
+        {
+            foreach (var tab in AllTabs.Where(t => t.IsCopilot))
+            {
+                tab.OnCopilotCatalogChanged();
+            }
+        };
         _services.Library.LeaseLost += (sessionId, machine) =>
         {
             foreach (var tab in AllTabs.Where(t => t.State.SessionId == sessionId))
@@ -285,6 +296,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     {
         if (SessionOf(newValue) is { } session)
         {
+            if (!AgentsService.IsEnabled(_services.Settings, session.Agent.Kind))
+            {
+                Selected = oldValue is not null && InAgentFilter(oldValue) ? oldValue : null;
+                Notify($"{session.Agent.Name} is disabled", "Enable it in Settings → Agents → All agents to show this session.");
+                return;
+            }
             _lastTabByAgent[session.Agent.Kind] = session.Id;
             if (!AgentFilter.Includes(session.Agent.Kind))
             {
@@ -442,16 +459,18 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private void OpenClone()
     {
+        var agent = Picker?.Agent ?? AgentFilter.Agent;
         Picker = null;
-        Clone = new CloneRepositoryViewModel(_services, this);
+        Clone = new CloneRepositoryViewModel(_services, this, agent: agent);
     }
 
     /// <summary><b>New project…</b>: the same dialog, starting on an empty project (DESIGN.md §4, "Opening a tab").</summary>
     [RelayCommand]
     private void OpenNewProject()
     {
+        var agent = Picker?.Agent ?? AgentFilter.Agent;
         Picker = null;
-        Clone = new CloneRepositoryViewModel(_services, this, empty: true);
+        Clone = new CloneRepositoryViewModel(_services, this, empty: true, agent: agent);
     }
 
     /// <summary>Closes the clone dialog; while a clone runs, it stays until git finishes.</summary>
@@ -473,29 +492,35 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// <param name="overrides">The tab's own model, effort and mode, set before it's made, which reads them.</param>
     /// <param name="agent">
     /// The agent the tab runs (DESIGN.md §18, "A tab's agent"), which the folder remembers for its next new tab; null for
-    /// the one the folder's last new tab used.
+    /// the sidebar's choice, asking under All agents. Background opens use the folder's last agent.
     /// </param>
     /// <param name="select">
     /// Select the new tab, as opening one does; false leaves the tab the user is in selected, as a timed message's does
     /// (DESIGN.md §18, "Timed messages"), unless none is.
     /// </param>
-    public Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true, Core.Agents.IAgentType? agent = null)
+    public async Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true, Core.Agents.IAgentType? agent = null)
     {
         if (!Directory.Exists(folder))
         {
-            return Task.CompletedTask;
+            return;
         }
         var normalized = FolderHistory.Normalize(folder);
-        FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
-        if (select)
+        if (select && agent is null)
         {
-            agent ??= AgentFilter.Agent;
-        }
-        if (agent is not null)
-        {
-            AgentsService.Remember(_services.State, normalized, agent);
+            agent = await ChooseNewAgentAsync();
+            if (agent is null)
+            {
+                return;
+            }
         }
         agent ??= AgentsService.ForFolder(_services.State, normalized);
+        if (!AgentsService.IsEnabled(_services.Settings, agent.Kind))
+        {
+            Notify($"{agent.Name} is disabled", "Enable it in Settings → Agents → All agents before opening a session.");
+            return;
+        }
+        FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
+        AgentsService.Remember(_services.State, normalized, agent);
         var state = new TabState
         {
             Folder = normalized,
@@ -513,12 +538,32 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             SelectedTab = tab;
         }
         SaveTabs();
-        return tab.EnsureStartedAsync();
+        await tab.EnsureStartedAsync();
     }
 
     [RelayCommand]
     private Task NewTabInGroupAsync(TabGroupViewModel? group) =>
         group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder);
+
+    internal async Task<Core.Agents.IAgentType?> ChooseNewAgentAsync()
+    {
+        if (AgentFilter.Agent is { } selected && AgentsService.IsEnabled(_services.Settings, selected.Kind))
+        {
+            return selected;
+        }
+        var agents = EnabledAgents;
+        if (agents.Count == 1)
+        {
+            return agents[0];
+        }
+        if (agents.Count == 0)
+        {
+            Notify("No agents enabled", "Enable an agent in Settings → Agents → All agents.");
+            return null;
+        }
+        return await _services.Platform.ChooseAsync(null, agents.Select(a => a.Name).ToArray()) is { } index && index >= 0 && index < agents.Count
+            ? agents[index] : null;
+    }
 
     /// <summary><b>New Claude Code tab</b> in a group's menu: its next tabs start Claude Code too (DESIGN.md §18, "A tab's agent").</summary>
     [RelayCommand]
@@ -547,9 +592,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }, agent: agent);
 
     /// <summary>Codex was found, so a group's menu can offer a Codex tab (DESIGN.md §18, "Codex, a second agent").</summary>
-    public bool IsCodexAvailable => _services.CodexSessions is not null;
+    public bool IsClaudeCodeAvailable => _services.Settings.Agents.ClaudeCode;
 
-    public bool IsCopilotAvailable => _services.CopilotSessions is not null;
+    public bool IsCodexAvailable => _services.Settings.Agents.Codex && _services.CodexSessions is not null;
+
+    public bool IsCopilotAvailable => _services.Settings.Agents.Copilot && _services.CopilotSessions is not null;
 
     public bool IsOtherAgentAvailable => IsCodexAvailable || IsCopilotAvailable;
 
@@ -635,7 +682,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             Name = GroupNames.Saved(state, folder),
         };
-        group.FilterTabs(AgentFilter);
+        group.FilterTabs(AgentFilter, _services.Settings);
         group.IsPinned = state.PinnedGroups.Any(p => FolderHistory.SamePath(p, folder));
         group.MakeFolderTools = MakeFolderTools;
         SetUpGroupAccount(group);
@@ -702,7 +749,15 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     public void CloseHistory() => History = null;
 
     /// <summary>Resumes a past session in a new tab, with its earlier conversation loaded (<see cref="SessionOpener"/>).</summary>
-    public Task OpenFromHistoryAsync(HistoryEntry entry) => _opener.OpenAsync(entry);
+    public Task OpenFromHistoryAsync(HistoryEntry entry)
+    {
+        if (!AgentsService.IsEnabled(_services.Settings, entry.Agent))
+        {
+            Notify($"{AgentsService.Find(entry.Agent).Name} is disabled", "Enable it in Settings → Agents → All agents to open this session.");
+            return Task.CompletedTask;
+        }
+        return _opener.OpenAsync(entry);
+    }
 
     /// <summary>
     /// <b>Duplicate tab</b> (DESIGN.md §5, "Rewind and branch"): a new tab in its group carrying its session on as a copy,
@@ -1122,7 +1177,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var blocks = Blocks(group);
         var from = blocks.FindIndex(b => b[0] == tab);
         var to = from + offset;
-        while (to >= 0 && to < blocks.Count && !AgentFilter.Includes(blocks[to][0].Agent.Kind))
+        while (to >= 0 && to < blocks.Count && !AgentFilter.Includes(blocks[to][0].Agent.Kind, _services.Settings))
         {
             to += offset;
         }

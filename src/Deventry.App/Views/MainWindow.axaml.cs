@@ -268,6 +268,10 @@ public partial class MainWindow : Window
     private void OnRemoteClientsEntryClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() => RemoteClientsIndicator.Flyout?.Hide());
 
+    /// <summary>Another agent's status was picked from the Status button's menu: its page opens and the menu closes.</summary>
+    private void OnServiceStatusEntryClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ServiceStatusMore.Flyout?.Hide());
+
     /// <summary>The timed messages' section of the cup's menu, as it was last made.</summary>
     private readonly List<object> _timedMenuItems = [];
 

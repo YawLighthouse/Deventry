@@ -121,6 +121,7 @@ public class MainWindowTests
         await h.OpenTabAsync();
         h.Trees.Trees[4242].Children.Add((5001, "node"));
         h.Time.Advance(Deventry.Platform.Processes.ProcessSampler.SummaryInterval);
+        h.Shell.AgentFilter = SessionAgentFilter.For(Core.Agents.AgentKinds.ClaudeCode);
         var main = new MainWindowViewModel(h.Services);
         main.UseShell(h.Shell);
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);

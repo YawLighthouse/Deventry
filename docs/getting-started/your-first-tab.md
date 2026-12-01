@@ -12,7 +12,7 @@ A tab is one agent session in a folder you pick. You can have as many as you lik
 ## Opening a tab
 
 1. Press `Ctrl/Cmd+T`, or choose **New tab** at the top of the sidebar. The **New tab** picker opens.
-2. Choose **Claude Code**, **Codex** or **GitHub Copilot** in the agent dropdown. Leave it on **All agents** to use the folder's last agent, or Claude Code for a new folder.
+2. Choose **Claude Code**, **Codex** or **GitHub Copilot** under **Agent Type**. If the sidebar is on **All agents**, you need to choose; otherwise its agent is preselected.
 3. Pick the project's folder:
    - Type in the search box to filter the list by folder name or path.
    - Choose a folder in the list. Favorites come first, then your recent folders, most recent first. Each shows its path, its git branch if it has one, when you last used it, and how many tabs are open in it.

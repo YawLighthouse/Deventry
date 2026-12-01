@@ -14,6 +14,8 @@ public sealed class AppSettings
 
     public GeneralSettings General { get; set; } = new();
 
+    public AgentSettings Agents { get; set; } = new();
+
     public ClaudeCodeSettings ClaudeCode { get; set; } = new();
 
     /// <summary>Codex, the second agent (DESIGN.md §18, "Codex, a second agent").</summary>
@@ -69,6 +71,15 @@ public sealed class AppSettings
 
     /// <summary>Settings → Claude Code → Accounts (DESIGN.md §4, "Accounts"): what's asked before a session moves to another account.</summary>
     public AccountSettings Accounts { get; set; } = new();
+}
+
+public sealed class AgentSettings
+{
+    public bool ClaudeCode { get; set; } = true;
+
+    public bool Codex { get; set; } = true;
+
+    public bool Copilot { get; set; } = true;
 }
 
 /// <summary>Settings → Claude Code → Accounts (DESIGN.md §4, "Continuing under another account").</summary>

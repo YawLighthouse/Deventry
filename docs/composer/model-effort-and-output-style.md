@@ -43,6 +43,8 @@ Under **Ultracode**, **Output style, for this folder** lists the styles the sess
 
 The choice is kept in the folder's own Claude Code settings, where `/output-style` keeps it, so a terminal session in the same folder uses it too. A tab started without the folder's own settings, through **Start without it** on the folder trust question, doesn't offer styles, because that's where the choice is kept ([Folder trust](../permissions/folder-trust.md)).
 
+A GitHub Copilot tab's menu has **Output style** with Deventry's own styles, since Copilot has none of its own: **Default**, **Concise**, **Explain as you go** and **Teach me**. Hover one for what it does. Deventry remembers the choice for the folder's new Copilot tabs, and starts the tab's Copilot again with it, continuing the conversation, once any turn in progress ends ([GitHub Copilot](../copilot/index.md#output-style)). A Codex tab offers no output styles.
+
 ## A fallback model
 
 Settings → Claude Code → **Fallback model** is none by default. Choose one and tabs start with it as the model to switch to when their own is overloaded, rather than waiting. It applies to tabs started after you change it.

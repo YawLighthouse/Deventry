@@ -7,6 +7,10 @@ namespace Deventry.Core.Copilot;
 
 public static class CopilotModelCatalog
 {
+    public const string AutoName = "Auto (Fusion)";
+
+    public static string DisplayName(string id, string? name) => id is "auto" or "fusion" ? AutoName : name ?? id;
+
     public const string AutoDescription = "Copilot Fusion chooses a model for each turn using your routing preference.";
 
     public static bool IsReasoningLevel(string? level) =>
@@ -33,8 +37,9 @@ public static class CopilotModelCatalog
                 {
                     description = $"Model category: {Formats.Capitalize(category)}";
                 }
-                return new ModelInfo(id, null, m.GetString("name") ?? id, description, effort.Length > 0, effort)
+                return new ModelInfo(id, null, DisplayName(id, m.GetString("name")), description, effort.Length > 0, effort)
                 {
+                    DefaultEffort = m.GetString("defaultReasoningEffort") is { } level && IsReasoningLevel(level) ? level : null,
                     UsageDetails = Usage(m, priceUnits.GetValueOrDefault(id)),
                 };
             }).DistinctBy(m => m.Value)];

@@ -52,7 +52,7 @@ public enum AgentFeatures
     /// <summary>Ultracode, Claude's own workflows of subagents (DESIGN.md §5, "Model and effort").</summary>
     Ultracode = 1 << 2,
 
-    /// <summary>Claude Code's output styles (DESIGN.md §5).</summary>
+    /// <summary>Output styles: Claude Code's own, or Deventry's for Copilot (DESIGN.md §5).</summary>
     OutputStyles = 1 << 3,
 
     /// <summary>The next prompt the agent predicts (DESIGN.md §5, "Prompt suggestions").</summary>

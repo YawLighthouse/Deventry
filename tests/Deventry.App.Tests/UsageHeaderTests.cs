@@ -17,6 +17,92 @@ namespace Deventry.App.Tests;
 public class UsageHeaderTests
 {
     [Fact]
+    public async Task All_agents_lists_each_enabled_plan_without_showing_the_Claude_chart()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
+        header.ShowAllAgents = true;
+        Assert.Equal(["Claude Code", "Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
+        Assert.False(header.ShowsQuotaChart);
+        Assert.False(header.ShowsClaudeHistory);
+        header.ShowAgent(CopilotAgent.Instance);
+        Assert.False(header.ShowsCopilotUsage);
+
+        InlineDispatcher.Run(() =>
+        {
+            h.Services.Settings.Agents.ClaudeCode = false;
+            h.Services.SaveSettings();
+        });
+        Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
+        header.ShowAllAgents = false;
+        Assert.True(header.ShowsCopilotUsage);
+        Assert.False(header.ShowsClaudeHistory);
+    }
+
+    [Fact]
+    public async Task Copilot_quotas_are_cached_and_account_changes_discard_them_without_model_requests()
+    {
+        var launcher = new FakeLauncher();
+        await using var h = new TabTestHarness(launcher: launcher);
+        h.Services.Settings.Copilot.CheckForUpdates = false;
+        h.Services.UseCopilotInstall(new Core.Installation.CopilotInstall("copilot", new Version(1, 0, 0)));
+        launcher.OnStart = (spec, process) =>
+        {
+            if (spec.ContentLengthFraming)
+            {
+                process.WriteOutput("""{"id":1,"result":{"quotaSnapshots":{"premium_interactions":{"remainingPercentage":80,"entitlementRequests":300,"usedRequests":60}}}}""");
+            }
+        };
+        await InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync());
+        Assert.Equal(20, Assert.Single(h.Services.CopilotUsage.Quotas).PercentUsed);
+        await InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync());
+        Assert.Single(launcher.Started, s => s.ContentLengthFraming);
+
+        InlineDispatcher.Run(() =>
+        {
+            h.Services.Settings.Copilot.AccountType = CopilotAccountTypes.Enterprise;
+            h.Services.Settings.Copilot.EnterpriseHost = "example.ghe.com";
+            h.Services.SaveSettings();
+        });
+        Assert.Empty(h.Services.CopilotUsage.Quotas);
+        await InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync());
+        Assert.Equal("https://example.ghe.com", launcher.Started.Last(s => s.ContentLengthFraming).Environment!["COPILOT_GH_HOST"]);
+        InlineDispatcher.Run(() =>
+        {
+            h.Services.Settings.Agents.Copilot = false;
+            h.Services.SaveSettings();
+        });
+        await InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync(force: true));
+        Assert.Empty(h.Services.CopilotUsage.Quotas);
+        Assert.Equal(2, launcher.Started.Count(s => s.ContentLengthFraming));
+    }
+
+    [Fact]
+    public async Task A_late_quota_response_cannot_restore_a_previous_accounts_readings()
+    {
+        var launcher = new FakeLauncher();
+        await using var h = new TabTestHarness(launcher: launcher);
+        h.Services.Settings.Copilot.CheckForUpdates = false;
+        h.Services.UseCopilotInstall(new Core.Installation.CopilotInstall("copilot", new Version(1, 0, 0)));
+        var reading = InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync());
+        await TabTestHarness.Eventually(() => launcher.Started.Any(s => s.ContentLengthFraming), "the quota request");
+        var process = launcher.ProcessFor(Assert.Single(launcher.Started, s => s.ContentLengthFraming));
+
+        InlineDispatcher.Run(() => h.Services.CopilotUsage.Invalidate());
+        process.WriteOutput("""{"id":1,"result":{"quotaSnapshots":{"premium_interactions":{"remainingPercentage":20}}}}""");
+        await reading;
+
+        Assert.Empty(h.Services.CopilotUsage.Quotas);
+        Assert.Null(h.Services.CopilotUsage.CheckedAt);
+        launcher.OnStart = (_, next) => next.WriteOutput("""{"id":1,"error":{"code":-32601}}""");
+        await InlineDispatcher.RunAsync(() => h.Services.CopilotUsage.RefreshAsync());
+        Assert.Empty(h.Services.CopilotUsage.Quotas);
+        Assert.StartsWith("Copilot account usage unavailable:", h.Services.CopilotUsage.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_rate_limit_event_fills_the_meters()
     {
         await using var h = new TabTestHarness();
@@ -35,7 +121,7 @@ public class UsageHeaderTests
     }
 
     [Fact]
-    public async Task Copilot_shows_only_its_cumulative_usage_counters()
+    public async Task Copilot_explains_missing_account_quotas_and_keeps_session_counters_separate()
     {
         await using var h = new TabTestHarness();
         await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
@@ -44,7 +130,9 @@ public class UsageHeaderTests
         await TabTestHarness.Eventually(() => header.HasData, "Claude's plan readings");
 
         header.ShowAgent(CopilotAgent.Instance);
-        Assert.False(header.HasData);
+        Assert.True(header.HasData);
+        Assert.False(header.HasCopilotQuotas);
+        Assert.Contains("Find and sign in", header.CopilotQuotaStatus, StringComparison.Ordinal);
 
         tracker.OnCopilotUsage(new CopilotUsageReported(123456, 7, new JsonObject()));
 
@@ -56,6 +144,8 @@ public class UsageHeaderTests
         Assert.Empty(header.Weekly);
         Assert.False(header.ShowDetails);
         Assert.Equal("", header.Session.PercentText);
+        tracker.OnCopilotUsage(new CopilotUsageReported(null, 1, new JsonObject()));
+        Assert.DoesNotContain("nano-AIU", header.CopilotUsageText, StringComparison.Ordinal);
     }
 
     /// <summary>The compact header's names (DESIGN.md §6, "Compact header"): a first letter, or as many as tell it apart.</summary>

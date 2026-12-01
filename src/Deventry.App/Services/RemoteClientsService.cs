@@ -730,8 +730,13 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
                 return RemoteResult.No("Deventry isn't ready yet.");
             }
             TabViewModel? opened = null;
+            var agent = AgentsService.ForFolder(_services.State, folder);
+            if (!AgentsService.IsEnabled(_services.Settings, agent.Kind))
+            {
+                return RemoteResult.No($"{agent.Name} is disabled. Enable it in Settings → Agents → All agents.");
+            }
             // As the folder picker opens one: it starts, and asks about trust at the desk if the folder needs it.
-            _ = shell.OpenFolderAsync(folder, tab => opened = tab);
+            _ = shell.OpenFolderAsync(folder, tab => opened = tab, agent: agent);
             return opened is null ? RemoteResult.No("That folder isn't there any more.") : new RemoteResult(true, null, opened.Id);
         }, cancellationToken).ConfigureAwait(false);
     }

@@ -994,7 +994,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
 
     public async Task<TabViewModel> OpenTabAsync()
     {
-        await Shell.OpenFolderAsync(WorkFolder);
+        await Shell.OpenFolderAsync(WorkFolder, agent: Shell.AgentFilter.Agent ?? AgentsService.ForFolder(Services.State, WorkFolder));
         var tab = Shell.SelectedTab!;
         // Idle comes first; the start's own events and context usage request follow, and would undo a status a test sets.
         await Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the tab to start");

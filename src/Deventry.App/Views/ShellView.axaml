@@ -541,8 +541,11 @@
                       ToolTip.Tip="{Binding Tips.CollapseSidebar}" AutomationProperties.Name="Collapse the sidebar">
                 <Path Data="{StaticResource IconSidebar}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" />
               </Button>
-              <ComboBox Grid.Row="1" Grid.ColumnSpan="4" Margin="4,4" HorizontalAlignment="Stretch" AutomationProperties.Name="Filter tabs by agent"
-                        ItemsSource="{x:Static vm:SessionAgentFilter.Choices}" SelectedItem="{Binding AgentFilter}" />
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Margin="4,4" Spacing="4">
+                <TextBlock Classes="small muted" Text="Agent Type" />
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Filter tabs by agent"
+                          ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding AgentFilter}" />
+              </StackPanel>
             </Grid>
             <StackPanel Spacing="2" IsVisible="{Binding Layout.IsSidebarCollapsed}">
               <Button Classes="flat side" Command="{Binding Layout.ToggleSidebarCommand}" ToolTip.Tip="{Binding Tips.ExpandSidebar}" AutomationProperties.Name="Expand the sidebar">
@@ -622,7 +625,7 @@
                             </MenuItem>
                             <!-- The folder remembers which agent each explicit new-tab command chose (DESIGN.md §18, "A tab's agent"). -->
                             <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsClaudeCodeAvailable}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
@@ -1352,7 +1355,7 @@
                         </MenuItem>
                         <!-- The folder remembers which agent each explicit new-tab command chose (DESIGN.md §18, "A tab's agent"). -->
                         <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsClaudeCodeAvailable}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
@@ -1885,7 +1888,7 @@
         <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
           <TextBlock Classes="title" Text="Start a session" HorizontalAlignment="Center" />
           <ComboBox HorizontalAlignment="Center" AutomationProperties.Name="Session agent"
-                    ItemsSource="{x:Static vm:SessionAgentFilter.Choices}" SelectedItem="{Binding AgentFilter}" />
+                    ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding AgentFilter}" />
           <TextBlock Classes="muted" Text="Choose a folder for your new tab." HorizontalAlignment="Center" />
           <Button Classes="accent" Content="New tab" HorizontalAlignment="Center" Command="{Binding NewTabCommand}" />
         </StackPanel>

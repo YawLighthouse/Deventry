@@ -45,6 +45,7 @@ public sealed class UsageTracker : IAsyncDisposable
     // Each folder's project key and name, read from its git files once.
     private readonly ConcurrentDictionary<string, (string Key, string Name)> _projects = new(StringComparer.Ordinal);
     private volatile bool _disposed;
+    private bool _pollRequested;
 
     public UsageTracker(AppServices services, UsageStore store)
     {
@@ -131,14 +132,8 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <summary>Copilot's own cumulative usage counters, reported through ACP rather than a fabricated limit reading.</summary>
     public void OnCopilotUsage(CopilotUsageReported usage)
     {
-        var previous = CopilotCurrent;
-        var current = usage with
-        {
-            TotalNanoAiu = usage.TotalNanoAiu ?? previous?.TotalNanoAiu,
-            TotalPremiumRequests = usage.TotalPremiumRequests ?? previous?.TotalPremiumRequests,
-        };
-        CopilotCurrent = current;
-        CopilotUpdated?.Invoke(current);
+        CopilotCurrent = usage;
+        CopilotUpdated?.Invoke(usage);
     }
 
     /// <summary>False when <c>get_usage</c> doesn't work and the <c>/usage</c> fallback is off: no model-specific meters.</summary>
@@ -171,10 +166,25 @@ public sealed class UsageTracker : IAsyncDisposable
     /// </summary>
     public event Action<IReadOnlyCollection<string>>? TurnsImported;
 
-    public void Start() => _poller.Start();
+    public void Start()
+    {
+        _pollRequested = true;
+        if (_services.Settings.Agents.ClaudeCode)
+        {
+            _poller.Start();
+        }
+    }
 
     public void OnSettingsChanged()
     {
+        if (!_services.Settings.Agents.ClaudeCode)
+        {
+            _poller.Pause();
+        }
+        else if (_pollRequested)
+        {
+            _poller.Start();
+        }
         _poller.UseUsageCommandFallback = _services.Settings.Usage.UseUsageCommandFallback;
         // Turned on: share straight away rather than at the next reading.
         var shares = _services.Settings.Usage.ShareThroughLibrary;

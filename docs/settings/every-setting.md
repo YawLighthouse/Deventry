@@ -32,7 +32,7 @@ None of this page syncs, and a tab can't change it for itself.
 | **When**: **Only while Claude has work to finish** or **Whenever Deventry is running** | Keeping the computer awake | Only while Claude has work to finish | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **Also while tabs are connected to the Claude app** | Keeping the computer awake | On | [The Claude app](../away/the-claude-app.md) |
 | **Also while a remote client is on** | Keeping the computer awake | On | [Remote clients](../away/remote-clients.md#keeping-the-computer-awake) |
-| **Show Claude's service status** | Updates and status | On | [Claude is having problems](../troubleshooting/claude-is-having-problems.md) |
+| **Show service status** | Updates and status | On | [An agent's service is having problems](../troubleshooting/claude-is-having-problems.md) |
 | **Check for Deventry updates automatically** | Updates and status | On | [Deventry's updates](../updates/deventrys-updates.md) |
 | **Include pre-releases** | Updates and status | Off | [Deventry's updates](../updates/deventrys-updates.md) |
 
@@ -165,10 +165,11 @@ None of this page syncs.
 
 ## All agents
 
-What Claude Code's and Codex's tabs share. None of this page syncs.
+Which agents are enabled, and what their tabs share. None of this page syncs.
 
 | Setting | Section | Default | Per tab | Explained in |
 |---|---|---|---|---|
+| **Claude Code**, **Codex**, **GitHub Copilot** | Enabled agents | All on | No | [Enabled agents](the-settings-window.md#enabled-agents) |
 | **Subagents** | Subagents | The agent decides | Yes (**Subagents**) | [Subagents](../conversation/subagents.md#discouraging-or-turning-off-subagents) |
 | **Offer to continue in the other agent** | At a usage limit | Off | No | [Codex's usage](../codex/codex-and-usage.md#continuing-in-the-other-agent) |
 

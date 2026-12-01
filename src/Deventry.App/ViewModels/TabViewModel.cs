@@ -57,11 +57,17 @@ public sealed partial class SuffixChip(QuickSuffix suffix, bool isKept) : Observ
 /// <param name="IsOn">The suffix is on the message, as a chip: the menu shows a check mark, and picking it takes it off.</param>
 public sealed record SuffixMenuItem(QuickSuffix Suffix, int? Number, string? Shortcut, bool IsOn);
 
-/// <summary>An effort level of the composer's menu: Claude Code's value, and how the menu writes it.</summary>
-public sealed record EffortChoice(string Value)
+/// <summary>
+/// An effort level of the composer's menu, or one of Copilot's Auto routing tiers: the agent's value, how the menu writes
+/// it, and what it does, shown as the item's tip.
+/// </summary>
+public sealed record EffortChoice(string Value, string? Description = null, string? Name = null)
 {
-    public string Label => Formats.Capitalize(Value);
+    public string Label => Name ?? Formats.Capitalize(Value);
 }
+
+/// <summary>A model of the composer's menu, and the name it has there.</summary>
+public sealed record ModelMenuItem(ModelInfo Model, string Name);
 
 /// <summary>One row of the tab info card (DESIGN.md §4).</summary>
 /// <param name="CanCopy">The tab info's card has <b>Copy</b> for it: an ID or name to paste elsewhere.</param>
@@ -152,6 +158,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.WithdrawnOutcome = RemoteControl.WithdrawnPromptOutcome;
         // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
         _conversation.AgentName = AgentShortName;
+        TodoList.AgentName = AgentShortName;
+        Media.NameAgent(AgentShortName);
         _conversation.OffersAcceptingEdits = !IsCodex;
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
         _conversation.IsInPlanMode = () => PermissionMode == "plan";
@@ -606,24 +614,51 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     public IReadOnlyList<ModelInfo> Models => Account is { Local: { } local } && _session?.Initialization?.Models is { } offered
         // Every alias leads to the account's model on a local server: it's offered once (DESIGN.md §18).
         ? [.. offered.Where(m => m.Value == local.Model).DefaultIfEmpty(offered.FirstOrDefault(m => m.ResolvedModel == local.Model && m.Value != "default")).OfType<ModelInfo>().Take(1)]
-        : _session?.Initialization?.Models.Where(m => m.Value != "default").ToArray()
-        ?? _services.KnownModels(Agent);
+        : _session?.Initialization?.Models.Where(m => m.Value != "default").ToArray() is { } models
+        // A Copilot session only says the effort levels of the model it's on: the others' are its catalog's.
+        ? IsCopilot ? _services.WithKnownEfforts(Agent, models) : models
+        : _services.KnownModels(Agent);
+
+    /// <summary>
+    /// The composer's model menu: <see cref="Models"/>, with the one Copilot starts a new session on named
+    /// <c>Default - …</c>, as Claude Code's own default entry is its first.
+    /// </summary>
+    public IReadOnlyList<ModelMenuItem> ModelMenu
+    {
+        get
+        {
+            var models = Models;
+            var defaultModel = IsCopilot
+                ? models.FirstOrDefault(m => m.IsDefault)?.Value ?? _services.KnownDefaultModel(Agent)
+                : null;
+            return [.. models.Select(m => new ModelMenuItem(m, m.Value == defaultModel ? $"Default - {m.DisplayName}" : m.DisplayName))];
+        }
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(EffortDefaultLabel), nameof(EffortDefaultTip), nameof(IsRouting), nameof(EffortName), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
     public partial string? ModelName { get; set; }
 
     /// <summary>The model id Claude Code reports (for example <c>claude-opus-5-5[1m]</c>).</summary>
     private string? _modelId;
 
-    /// <summary>The effort level in use. Null means the model's default; Claude Code doesn't report it.</summary>
+    /// <summary>
+    /// The effort level in use. Null means the model's default; Claude Code doesn't report it. Copilot reports the level
+    /// its session is at, its default included, and none on Auto.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EffortName), nameof(ModelBadge), nameof(InfoRows), nameof(RowDetail))]
     public partial string? Effort { get; set; }
 
-    public string EffortName => (Effort is null ? "Default effort" : Formats.Capitalize(Effort)) + (IsUltracode ? " · Ultracode" : "");
+    /// <summary>The composer's effort menu button: the level, or the tier Copilot's Auto routes by.</summary>
+    public string EffortName => IsRouting ? $"Routing: {RoutingName}"
+        : (Effort is null ? "Default effort" : Formats.Capitalize(Effort)) + (IsUltracode ? " · Ultracode" : "");
 
-    public string ModelBadge => IsOnLocalModel ? ShortModel(ModelName) : $"{ShortModel(ModelName)} · {(Effort is null ? "Default" : Formats.Capitalize(Effort))}";
+    public string ModelBadge => IsOnLocalModel ? ShortModel(ModelName)
+        : $"{BadgeModel} · {(IsRouting ? RoutingName : Effort is null ? "Default" : Formats.Capitalize(Effort))}";
+
+    // Copilot's models are named by maker and family ("Claude Sonnet 5.5", "GPT-6.2 Sol"): the first word alone says neither.
+    private string BadgeModel => IsCopilot ? ModelName ?? "Default" : ShortModel(ModelName);
 
     /// <summary>
     /// Until its agent starts, the row and the info card show the model and effort it will start with, named from what
@@ -637,7 +672,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             var defaultLabel = IsCodex ? "Codex's default" : "Copilot CLI's default";
             var info = model is null
-                ? IsCodex ? known.FirstOrDefault(m => m.IsDefault) : null
+                ? known.FirstOrDefault(m => m.IsDefault)
                 : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
             ModelName = info?.DisplayName ?? model ?? defaultLabel;
             Effort = State.Overrides.Effort ?? info?.DefaultEffort;
@@ -690,7 +725,28 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         return lastLine ?? $"Claude Code stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
     }
 
-    public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel ? [] : [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
+    public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel ? [] : [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level, EffortDescription(level)))];
+
+    /// <summary>The effort menu's first item, which goes back to the model's own level: named when the agent says it.</summary>
+    public string EffortDefaultLabel => CurrentModelInfo?.DefaultEffort is { } level ? $"Default - {Formats.Capitalize(level)}" : "Default";
+
+    public string EffortDefaultTip => CurrentModelInfo?.DefaultEffort is { } level && EffortDescription(level) is { } description
+        ? $"The model's own level. {description}"
+        : "The model's own level.";
+
+    // What a level does, in the menu's tip: Copilot says it for its levels, and these are the others'.
+    private static readonly IReadOnlyDictionary<string, string> EffortDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["minimal"] = "The least reasoning; the fastest replies.",
+        ["low"] = "Little reasoning before replying; fast.",
+        ["medium"] = "A balance of reasoning and speed.",
+        ["high"] = "More thorough reasoning; slower replies.",
+        ["xhigh"] = "Extensive reasoning, for the hardest problems.",
+        ["max"] = "The most reasoning; the slowest and most thorough.",
+    };
+
+    private string? EffortDescription(string level) =>
+        (_session as Core.Copilot.CopilotSession)?.EffortDescriptions.GetValueOrDefault(level) ?? EffortDescriptions.GetValueOrDefault(level);
 
     private ModelInfo? CurrentModelInfo => FindModel(_modelId) ?? _session?.Initialization?.Models.FirstOrDefault(m => m.Value == "default");
 
@@ -894,7 +950,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             return;
         }
         var message = $"Switching to {model.DisplayName} resets this tab's cached context. The new model has to re-read the whole conversation, so your next message will use more of your limits.";
-        if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+        // Copilot keeps the level the tab chose when the new model has it; a model without levels has nothing to say.
+        var chosenEffort = IsCopilot ? State.Overrides.Effort : Effort;
+        if (chosenEffort is { } effort && (!IsCopilot || model.SupportedEffortLevels.Count > 0) && !model.SupportedEffortLevels.Contains(effort))
         {
             message += $" {model.DisplayName} doesn't support {effort} effort, so effort goes back to the model's default.";
         }
@@ -922,7 +980,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             _modelId = model.ResolvedModel ?? model.Value;
             ModelName = model.DisplayName;
             ForgetPromptCache();
-            if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+            if (_session is Core.Copilot.CopilotSession copilot)
+            {
+                // Copilot keeps the level when the new model has it, and goes to the model's own otherwise.
+                Effort = copilot.Effort;
+                if (State.Overrides.Effort is { } chosen && chosen != copilot.Effort)
+                {
+                    State.Overrides.Effort = null;
+                }
+                OnCopilotCatalogChanged();
+            }
+            else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
             {
                 await _session.SetEffortAsync(null);
                 Effort = null;
@@ -964,7 +1032,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         try
         {
             await _session.SetEffortAsync(level);
-            Effort = level;
+            // Copilot says the level it went to: the model's own, for Default.
+            Effort = _session is Core.Copilot.CopilotSession copilot ? copilot.Effort : level;
             State.Overrides.Effort = level;
             OnPropertyChanged(nameof(HasOverrides));
             _services.SaveState();
@@ -1768,6 +1837,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// <summary>Starts the process if it isn't running: restored tabs start with their first message.</summary>
     public async Task EnsureStartedAsync()
     {
+        if (!AgentsService.IsEnabled(_services.Settings, Agent.Kind))
+        {
+            return;
+        }
         if (_unloading is { } unloading)
         {
             // A message as the tab unloads: its claude stops first, or stays (DESIGN.md §9, "Unloading idle tabs"). One
@@ -2026,6 +2099,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             _modelId = session.Model ?? State.Overrides.Model;
             ModelName = ModelDisplayName(_modelId ?? settings.NewTabs.DefaultModel) ?? CurrentModelInfo?.DisplayName;
             OnPropertyChanged(nameof(Models));
+            OnPropertyChanged(nameof(ModelMenu));
             OnPropertyChanged(nameof(EffortLevels));
             OnPropertyChanged(nameof(PermissionModeChoices));
             OnPropertyChanged(nameof(IsAutoModeAvailable));
@@ -2482,8 +2556,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         TrackPromptCache(sessionEvent);
         if (ApiTrouble.Reports(sessionEvent))
         {
-            // Claude's status may explain it: check now rather than at the next poll (DESIGN.md §18, "Service status").
-            _services.ServiceStatus.OnApiTrouble();
+            // The agent's status may explain it: check now rather than at the next poll (DESIGN.md §18, "Service status").
+            _services.StatusFor(Agent.Kind).OnApiTrouble();
         }
         switch (sessionEvent)
         {
@@ -2597,6 +2671,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 // ACP reports cumulative counters, not a remaining quota: show those counts without percentages or projections.
                 _services.Usage?.OnCopilotUsage(copilotUsage);
                 break;
+            case Core.Copilot.CopilotConfigChanged copilotConfig:
+                OnCopilotConfigChanged(copilotConfig);
+                break;
             case RateLimitUpdated rateLimit:
                 // The header's plan usage is the Default account's (DESIGN.md §4, "Accounts").
                 if (Account is null)
@@ -2671,6 +2748,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 {
                     var turn = _turnsStarted;
                     _services.Dispatcher.Post(() => _ = RestartForAccountAsync(afterTurn: turn));
+                }
+                else if (_restartCopilot)
+                {
+                    var turn = _turnsStarted;
+                    _services.Dispatcher.Post(() => _ = RestartCopilotAsync(afterTurn: turn));
                 }
                 break;
             case ConversationReset:
@@ -2822,7 +2904,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         try
         {
             // Codex's own default is a model on its list, and its effort the model's, which it goes back to by name.
-            var model = State.Overrides.Model ?? DefaultModelSetting ?? (IsCodex ? Models.FirstOrDefault(m => m.IsDefault)?.Value : null);
+            // Copilot's is the model it starts a new session on, which a resumed one only knows from an earlier tab.
+            var model = State.Overrides.Model ?? DefaultModelSetting
+                ?? (IsCodex || IsCopilot ? Models.FirstOrDefault(m => m.IsDefault)?.Value ?? _services.KnownDefaultModel(Agent) : null);
             if (State.Overrides.Model != previous.Model)
             {
                 await _session.SetModelAsync(model);
@@ -2978,7 +3062,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>"Opus (1M context)" for <c>claude-opus-5-5[1m]</c>, or the id itself if Claude Code didn't list it.</summary>
-    private string? ModelDisplayName(string? id) => id is null ? null
+    private string? ModelDisplayName(string? id) => IsCopilot && id is "auto" or "fusion" ? Core.Copilot.CopilotModelCatalog.AutoName
+        : id is null ? null
         : FindModel(id) is not { } model ? id
         : model.IsNewestAlias && model.Value != id ? ModelAliases.NameOf(id) ?? model.DisplayName
         : model.DisplayName;

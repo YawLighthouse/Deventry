@@ -36,7 +36,7 @@
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Text="History" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
           <ComboBox Grid.Column="1" AutomationProperties.Name="Filter history by agent"
-                    ItemsSource="{x:Static vm:SessionAgentFilter.Choices}" SelectedItem="{Binding Shell.AgentFilter}" />
+                    ItemsSource="{Binding Shell.AgentChoices}" SelectedItem="{Binding Shell.AgentFilter}" />
           <Button Grid.Column="2" Classes="flat" Content="Refresh" Command="{Binding RefreshCommand}" />
         </Grid>
         <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Search by title, folder or prompt; Enter searches replies too" />

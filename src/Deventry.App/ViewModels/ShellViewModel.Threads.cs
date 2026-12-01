@@ -92,7 +92,7 @@ public sealed partial class ShellViewModel
     /// <summary><b>New sub-thread</b>: a new tab in the thread's folder, assigned to it.</summary>
     [RelayCommand]
     private Task NewSubThreadAsync(TabViewModel? head) =>
-        head is { IsThread: true } && GroupOf(head) is { } group ? OpenFolderAsync(group.Folder, tab => AssignToThread(tab, head)) : Task.CompletedTask;
+        head is { IsThread: true } && GroupOf(head) is { } group ? OpenFolderAsync(group.Folder, tab => AssignToThread(tab, head), agent: head.Agent) : Task.CompletedTask;
 
     /// <summary><b>New sub-thread in a worktree</b>: a worktree tab of the thread's checkout, assigned to it.</summary>
     [RelayCommand(CanExecute = nameof(CanOpenWorktreeTab))]

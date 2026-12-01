@@ -49,10 +49,10 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
         ]);
         Section("updates", "Updates and status",
         [
-            Setting("general.showServiceStatus", "Show Claude's service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
-                "A dot in the header, and a banner while Claude has an incident.",
-                "Read from status.claude.com every 5 minutes: Claude Code, the Claude API and claude.ai. Off, it isn't checked at all.",
-                ["outage", "incident", "status page"]),
+            Setting("general.showServiceStatus", "Show service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
+                "A Status button in the header, and a banner while the selected tab's agent has an incident.",
+                "Read every 5 minutes for each agent that's on: Claude's from status.claude.com, Codex's from status.openai.com and Copilot's from githubstatus.com. Off, none is checked at all.",
+                ["outage", "incident", "status page", "claude", "codex", "copilot", "github"]),
             Setting("general.checkForAppUpdates", "Check for Deventry updates automatically", s => s.General.CheckForAppUpdates, (s, v) => s.General.CheckForAppUpdates = v,
                 "From Deventry's releases on GitHub, at launch and every few hours.", keywords: ["version", "upgrade"]),
             Setting("general.includePrereleases", "Include pre-releases", s => s.General.IncludePrereleases, (s, v) => s.General.IncludePrereleases = v,

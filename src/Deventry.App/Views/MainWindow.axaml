@@ -134,7 +134,7 @@
       <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <!-- Claude's service status (DESIGN.md §18, "Service status"): grey until it's known, then green, amber for
+    <!-- An agent's service status (DESIGN.md §18, "Service status"): grey until it's known, then green, amber for
          degraded or maintenance, and red for an outage. -->
     <Style Selector="Ellipse.statusdot">
       <Setter Property="Width" Value="9" />
@@ -245,6 +245,9 @@
             <TextBlock Grid.Column="1" Text="Deventry" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"
                        IsVisible="{Binding ShowsHeaderTitle}" />
 
+            <Button Grid.Column="1" Classes="header" HorizontalAlignment="Left" IsVisible="{Binding ShowsAllAgentUsage}"
+                    Content="See all usage stats for each agent type" Command="{Binding Usage.OpenPanelCommand, FallbackValue={x:Null}}" />
+
             <!-- The selected tab runs under an API key or a cloud provider: its estimated spend in place of the plan's meters (DESIGN.md §4,
                  "Accounts"). Under Ollama or llama.cpp, its model and where it runs, and no spend (DESIGN.md §18). Click for the Usage panel. -->
             <Button x:Name="AccountSpend" Grid.Column="1" Classes="header" HorizontalAlignment="Left" IsVisible="{Binding ShowsSpend}" Command="{Binding Usage.OpenPanelCommand, FallbackValue={x:Null}}"
@@ -279,8 +282,25 @@
                 <Panel>
                   <!-- The meters (DESIGN.md §6, "Header meters"). In a narrow window the panel leaves out the trendline, then the
                        countdown, then the weekly meters, and last narrows the session's bar, so the session's meter always shows. -->
-                  <TextBlock Classes="small muted" Text="{Binding Usage.CopilotUsageText}" VerticalAlignment="Center"
-                             IsVisible="{Binding Usage.IsCopilotShown}" />
+                  <StackPanel Spacing="4" IsVisible="{Binding Usage.IsCopilotShown}">
+                    <TextBlock Classes="small muted" Text="{Binding Usage.CopilotQuotaStatus}" IsVisible="{Binding !Usage.HasCopilotQuotas}" />
+                    <ItemsControl ItemsSource="{Binding Usage.CopilotQuotas}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CopilotQuotaMeter">
+                          <StackPanel Spacing="3" ToolTip.Tip="{Binding Detail}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding Value}" />
+                            </StackPanel>
+                            <ProgressBar Classes="meter" Value="{Binding Percent}" IsVisible="{Binding HasLimit}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
                   <controls:UsageMetersPanel Name="FullMeters" Spacing="14" LineSpacing="8" Lean="{Binding IsHeaderNarrow}">
                     <controls:UsageMetersPanel.IsVisible>
                       <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -358,6 +378,7 @@
               </Button>
               <!-- Draws the header taller with charts, and back (DESIGN.md §6, "Detailed header") -->
               <Button Name="UsageDetailsToggle" Grid.Column="1" Classes="flat" Padding="8" VerticalAlignment="Center"
+                      IsVisible="{Binding !Usage.IsCopilotShown, FallbackValue=True}"
                       Command="{Binding Usage.ToggleDetailsCommand, FallbackValue={x:Null}}"
                       ToolTip.Tip="{Binding Usage.DetailsToggleText, FallbackValue=''}" AutomationProperties.Name="{Binding Usage.DetailsToggleText, FallbackValue=''}">
                 <Panel Width="12" Height="12">
@@ -481,14 +502,50 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <!-- Claude's service status (DESIGN.md §18, "Service status"): each watched service in the tooltip, and a
-                   click opens status.claude.com -->
-              <Button Name="ServiceStatusDot" Classes="header" Padding="8" VerticalAlignment="Center" IsVisible="{Binding ServiceStatus.IsVisible}"
-                      Command="{Binding ServiceStatus.OpenStatusPageCommand}"
-                      ToolTip.Tip="{Binding ServiceStatus.Tooltip}" AutomationProperties.Name="{Binding ServiceStatus.AccessibleName}">
-                <Ellipse Classes="statusdot" Classes.operational="{Binding ServiceStatus.IsOperational}"
-                         Classes.degraded="{Binding ServiceStatus.IsDegraded}" Classes.outage="{Binding ServiceStatus.IsOutage}" />
-              </Button>
+              <!-- The agents' service status (DESIGN.md §18, "Service status"): the selected tab's agent's on the button, each
+                   watched service in its tooltip, and a click opens its status page; the chevron's menu has the other agents' -->
+              <StackPanel Name="ServiceStatusButtons" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ServiceStatus.IsVisible}">
+                <Button Name="ServiceStatusDot" Classes="header" Padding="8" VerticalAlignment="Center"
+                        Command="{Binding ServiceStatus.Current.OpenStatusPageCommand}"
+                        ToolTip.Tip="{Binding ServiceStatus.Current.Tooltip}" AutomationProperties.Name="{Binding ServiceStatus.Current.AccessibleName}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="menuicon" Width="13" Height="13" VerticalAlignment="Center"
+                          Data="{Binding ServiceStatus.Current.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                    <TextBlock Classes="muted" Text="Status" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
+                    <Ellipse Classes="statusdot" Classes.operational="{Binding ServiceStatus.Current.IsOperational}"
+                             Classes.degraded="{Binding ServiceStatus.Current.IsDegraded}" Classes.outage="{Binding ServiceStatus.Current.IsOutage}" />
+                  </StackPanel>
+                </Button>
+                <Button Name="ServiceStatusMore" Classes="header" Padding="4,8,6,8" VerticalAlignment="Center" IsVisible="{Binding ServiceStatus.HasOthers}"
+                        ToolTip.Tip="The other agents' service status" AutomationProperties.Name="Other agents' service status">
+                  <Path Classes="menuicon" Width="9" Height="9" Data="{StaticResource IconChevronDown}" />
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="sectioned">
+                      <StackPanel Width="280">
+                        <TextBlock Classes="menusection" Text="Other agents" />
+                        <ItemsControl ItemsSource="{Binding ServiceStatus.Others}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ServiceStatusViewModel">
+                              <Button Classes="flat menuentry" Click="OnServiceStatusEntryClicked" Command="{Binding OpenStatusPageCommand}"
+                                      ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid ColumnDefinitions="14,*,Auto" ColumnSpacing="13">
+                                  <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Subject}" />
+                                    <TextBlock Classes="muted" Text="{Binding ShortLevelText}" />
+                                  </StackPanel>
+                                  <Ellipse Grid.Column="2" Classes="statusdot" Classes.operational="{Binding IsOperational}"
+                                           Classes.degraded="{Binding IsDegraded}" Classes.outage="{Binding IsOutage}" />
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
               <!-- The account menu (DESIGN.md §11): the email and plan from claude auth status, and Sign out -->
               <Button Classes="header" IsVisible="{Binding ShowsClaudeAccount}"
                       ToolTip.Tip="Your Claude Code account" AutomationProperties.Name="Account">
@@ -530,6 +587,7 @@
                     <Binding Path="!IsHeaderNarrow" />
                     <Binding Path="!ShowsCodexAccount" />
                     <Binding Path="!ShowsCopilotAccount" />
+                    <Binding Path="ShowsClaudeAccount" />
                   </MultiBinding>
                 </Button.IsVisible>
                 <TextBlock Classes="muted" Text="{Binding Account.HeaderPlan}" VerticalAlignment="Center" />
@@ -716,16 +774,16 @@
             </Grid>
           </Border>
 
-          <!-- Claude has an incident, or maintenance (DESIGN.md §18, "Service status"), until dismissed or over -->
-          <Border Name="ServiceStatusBanner" Classes="statusbanner" Classes.info="{Binding ServiceStatus.IsInfoBanner}"
+          <!-- The selected tab's agent has an incident, or maintenance (DESIGN.md §18, "Service status"), until dismissed or over -->
+          <Border Name="ServiceStatusBanner" Classes="statusbanner" Classes.info="{Binding ServiceStatus.Current.IsInfoBanner}"
                   IsVisible="{Binding ServiceStatus.ShowBanner}">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
               <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
-                <Run FontWeight="SemiBold" Text="{Binding ServiceStatus.BannerTitle}" />
-                <Run Text="{Binding ServiceStatus.BannerText}" />
+                <Run FontWeight="SemiBold" Text="{Binding ServiceStatus.Current.BannerTitle}" />
+                <Run Text="{Binding ServiceStatus.Current.BannerText}" />
               </TextBlock>
-              <Button Grid.Column="1" Classes="flat" Content="Status page" Command="{Binding ServiceStatus.OpenBannerLinkCommand}" VerticalAlignment="Center" />
-              <Button Grid.Column="2" Classes="flat" Content="Dismiss" Command="{Binding ServiceStatus.DismissBannerCommand}" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="flat" Content="Status page" Command="{Binding ServiceStatus.Current.OpenBannerLinkCommand}" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Classes="flat" Content="Dismiss" Command="{Binding ServiceStatus.Current.DismissBannerCommand}" VerticalAlignment="Center" />
             </Grid>
           </Border>
 

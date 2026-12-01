@@ -27,17 +27,18 @@ internal static class HistorySessions
             // A copy: the list is built off the UI thread, which owns the state.
             new Dictionary<string, SessionMark>(services.State.SessionMarks));
         var sessionLibrary = library.Library;
-        var codexHome = services.CodexHome;
-        var copilotHome = services.Demo is null ? services.CopilotHome : null;
+        var enabled = AgentsService.Enabled(services.Settings).Select(a => a.Kind).ToHashSet(StringComparer.Ordinal);
+        var codexHome = enabled.Contains(AgentKinds.Codex) ? services.CodexHome : null;
+        var copilotHome = services.Demo is null && enabled.Contains(AgentKinds.Copilot) ? services.CopilotHome : null;
         return await Task.Run(async () =>
         {
             // Before the scan: the records name the sessions it finds, and say when another machine used one since.
-            var stored = ListLibrary(sessionLibrary);
+            var stored = ListLibrary(sessionLibrary).Where(e => enabled.Contains(e.Record.Agent ?? AgentKinds.ClaudeCode)).ToArray();
             var records = Records(stored);
             Action<SessionSummary>? each = found is null
                 ? null
                 : summary => found(LocalEntry(summary, LibraryRecord(summary, records), context));
-            var claude = index is null ? [] : await index.ScanAsync(each).ConfigureAwait(false);
+            var claude = index is null || !enabled.Contains(AgentKinds.ClaudeCode) ? [] : await index.ScanAsync(each).ConfigureAwait(false);
             // Codex's sessions too, from its own folder (DESIGN.md §18, "Codex, a second agent").
             var codex = codexHome is null ? [] : CodexHistory.Scan(codexHome);
             foreach (var summary in codex)

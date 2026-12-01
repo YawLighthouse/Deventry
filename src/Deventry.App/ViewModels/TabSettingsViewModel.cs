@@ -321,6 +321,8 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
     {
         Model = SelectedModel.Value,
         Effort = SelectedEffort.Value,
+        // Tab settings doesn't show the routing tier: the composer's Routing menu chooses it.
+        AutoTier = _tab.State.Overrides.AutoTier,
         PermissionMode = SelectedMode.Value,
         ShowProcessMonitor = OnOff(SelectedMonitor.Value),
         ContinueAfterLimitReset = OnOff(SelectedAutoContinue.Value),

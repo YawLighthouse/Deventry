@@ -17,10 +17,16 @@ public sealed record ModelInfo(
     /// <summary>Auto mode works with this model (DESIGN.md §7). Claude Code leaves the field out for one that it doesn't.</summary>
     public bool SupportsAutoMode { get; init; }
 
-    /// <summary>Codex's own default model (<c>isDefault</c>). Claude Code's is its <c>default</c> entry instead.</summary>
+    /// <summary>
+    /// Codex's own default model (<c>isDefault</c>), or the model a new Copilot session starts on. Claude Code's is its
+    /// <c>default</c> entry instead.
+    /// </summary>
     public bool IsDefault { get; init; }
 
-    /// <summary>The effort Codex starts this model at (<c>defaultReasoningEffort</c>); Claude Code doesn't say.</summary>
+    /// <summary>
+    /// The effort Codex starts this model at (<c>defaultReasoningEffort</c>), or Copilot's, from its model list or the
+    /// level a new session started at; Claude Code doesn't say.
+    /// </summary>
     public string? DefaultEffort { get; init; }
 
     /// <summary>Added by <see cref="ModelAliases.WithFamilyAliases"/>, not offered by Claude Code.</summary>

@@ -199,6 +199,8 @@ public sealed record UsagePeriodChoice(UsagePanelPeriod Period)
 /// <summary>A past session window or week, with the highest usage it reached.</summary>
 public sealed record PastWindowRow(string When, string Peak, double Percent);
 
+public sealed record AgentUsageRow(string Name, string IconKey, string Text);
+
 /// <summary>
 /// The Usage panel (DESIGN.md §6, "Burn trendline"): larger charts of the current session and the past week; over the
 /// period <b>Tokens over</b> chooses, where the tokens went, and the tokens per tab, project, account, model and tool
@@ -229,6 +231,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         _header.PropertyChanged += OnHeaderChanged;
         _tracker.Updated += OnPlanUpdated;
         _tracker.CodexUpdated += OnPlanUpdated;
+        _services.SettingsChanged += OnSettingsChanged;
         RefreshAgents();
     }
 
@@ -237,6 +240,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         _header.PropertyChanged -= OnHeaderChanged;
         _tracker.Updated -= OnPlanUpdated;
         _tracker.CodexUpdated -= OnPlanUpdated;
+        _services.SettingsChanged -= OnSettingsChanged;
     }
 
     // ---- Each agent's plan (DESIGN.md §18, "Codex, a second agent") -------------------------------------------------
@@ -245,22 +249,18 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string SessionTitle { get; private set; } = "This session (5-hour window)";
 
-    /// <summary>The other agent's plan, a line of its own while tabs of both are open and it has a reading.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOtherAgent))]
-    public partial string? OtherAgentText { get; private set; }
+    public partial IReadOnlyList<AgentUsageRow> AgentUsage { get; private set; } = [];
 
-    public bool HasOtherAgent => OtherAgentText is not null;
-
-    [ObservableProperty]
-    public partial string OtherAgentName { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial string OtherAgentIconKey { get; private set; } = "IconAgentCodex";
+    private void OnSettingsChanged(object? sender, EventArgs e) => RefreshAgents();
 
     private void OnHeaderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(UsageViewModel.ShownAgent) or nameof(UsageViewModel.HasSeveralAgents))
+        if (e.PropertyName is nameof(UsageViewModel.ShownAgent) or nameof(UsageViewModel.ShowAllAgents))
+        {
+            Refresh();
+        }
+        else if (e.PropertyName is nameof(UsageViewModel.HasSeveralAgents) or nameof(UsageViewModel.CopilotAccountUsage))
         {
             RefreshAgents();
         }
@@ -272,11 +272,12 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     {
         var both = _header.HasSeveralAgents;
         SessionTitle = both ? $"{_header.AgentName}: this session (5-hour window)" : "This session (5-hour window)";
-        var codexShown = _header.ShownAgent.Kind == Core.Agents.AgentKinds.Codex;
-        Core.Agents.IAgentType other = codexShown ? Core.Agents.ClaudeCodeAgent.Instance : Core.Agents.CodexAgent.Instance;
-        OtherAgentName = other.Name;
-        OtherAgentIconKey = codexShown ? "IconAgentClaudeCode" : "IconAgentCodex";
-        OtherAgentText = both && (codexShown ? _tracker.Current : _tracker.CodexCurrent) is { } plan ? PlanText(plan, _services.Time.GetUtcNow()) : null;
+        AgentUsage = [.. AgentsService.Enabled(_services.Settings)
+            .Where(a => _header.ShowAllAgents || a.Kind != _header.ShownAgent.Kind)
+            .Select(a => new AgentUsageRow(a.Name, $"IconAgent{(a.Kind == Core.Agents.AgentKinds.ClaudeCode ? "ClaudeCode" : a.Kind == Core.Agents.AgentKinds.Codex ? "Codex" : "Copilot")}",
+                a.Kind == Core.Agents.AgentKinds.Copilot ? _header.CopilotAccountUsage
+                : (a.Kind == Core.Agents.AgentKinds.Codex ? _tracker.CodexCurrent : _tracker.Current) is { } snapshot
+                    ? PlanText(snapshot, _services.Time.GetUtcNow()) : "No account usage reading yet."))];
     }
 
     /// <summary>*Session 42%, resets in 2 h 10 min · Weekly 12%*.</summary>
@@ -461,7 +462,14 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         : $"Usage history is kept for {_services.Settings.Usage.KeepHistory.Label().ToLowerInvariant()} (Settings → Usage).";
 
     /// <summary>Reloads the panel from the usage history, in the background (after each turn and each import).</summary>
-    public void Refresh() => _ = RefreshAsync();
+    public void Refresh()
+    {
+        RefreshAgents();
+        if (!_header.ShowAllAgents)
+        {
+            _ = RefreshAsync();
+        }
+    }
 
     /// <summary>
     /// Queries the usage history off the UI thread (a group-by over all of it, for the past windows), then shows the

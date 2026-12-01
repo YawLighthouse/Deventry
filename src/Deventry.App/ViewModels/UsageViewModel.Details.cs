@@ -72,7 +72,7 @@ public sealed partial class UsageViewModel
     public partial bool IsDetailed { get; set; }
 
     /// <summary>Accounts without plan limits get no charts, as they get no meters.</summary>
-    public bool ShowDetails => IsDetailed && HasData && !IsCopilotShown;
+    public bool ShowDetails => IsDetailed && HasData && !IsCopilotShown && !ShowAllAgents;
 
     /// <summary>The chevron's name and tooltip.</summary>
     public string DetailsToggleText => IsDetailed ? "Collapse the usage header" : "Expand the usage header";

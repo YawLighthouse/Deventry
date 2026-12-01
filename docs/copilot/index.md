@@ -20,7 +20,7 @@ Deventry can run GitHub Copilot CLI in a tab of its own, beside Claude Code and 
 3. Under **Account type**, keep **GitHub**, or choose **GitHub Enterprise** and enter your company's host in **Enterprise address**, such as `example.ghe.com`. Copilot signs in to one of them at a time.
 4. If you're already signed in, **Signed in as** your GitHub login appears in green. Otherwise choose **Sign in** and finish in the browser. Deventry checks the result without showing the browser link or the login transcript. **Sign out** signs Copilot out; a sign-in that comes from GitHub CLI or the `GH_TOKEN` variable is signed out there instead. Deventry checks your sign-in when Settings opens; **Check again** checks it now.
 5. Choose a **Model** for new tabs. Its description and any reasoning levels, context limits or token prices Copilot reports appear below the picker. You can also hover over another model to compare it without selecting it. Input, cached input and output have separate rates; a long-context rate is labeled separately. These are rates, not credits already spent.
-6. Leave **Model** on **Copilot's default** to use your CLI preference. The caption starts with **Default:** and the model's name. Without a model preference, the default is **Auto**: Copilot Fusion chooses a model for each turn. **Auto Routing (Fusion)** shows the routing preference, or the account's default tier, such as **Standard**. Choose another tier to override it for new tabs and read its description below the picker. Both pickers need sign-in, and routing only applies to Auto.
+6. Leave **Model** on **Copilot's default** to use your CLI preference. The caption starts with **Default:** and the model's name. Without a model preference, Copilot CLI chooses the model itself, and the caption says so until a Copilot tab has started and Deventry knows which one. In a tab's model menu, that model is named **Default -** and its name, such as **Default - Claude Sonnet 5.5**, and the tab's row shows the model's full name. **Auto (Fusion)** lets Copilot Fusion choose a model for each turn. **Auto Routing (Fusion)** shows the routing preference, or the account's default tier, such as **Standard**. Choose another tier to override it for new tabs and read its description below the picker. Both pickers need sign-in, and routing only applies to Auto: with another model chosen, its caption says so.
 
 Leave **Reasoning effort** on **The model's default**, or choose a level the model supports. If Copilot reports only `none`, the picker stays on the default and is disabled. **Name sessions after explicitly named tabs** sends Copilot's `/rename` command only for a new tab with a name or when you explicitly rename it; resuming a session alone doesn't rename it.
 
@@ -32,11 +32,35 @@ The automatic update check runs at launch and every four hours when enabled. It 
 
 ## Open a Copilot tab
 
-Choose **GitHub Copilot** in the sidebar or the **New tab** picker, then pick the folder. New tabs now use Copilot, even in a folder you used with another agent. **All agents** returns to showing every tab and using each folder's last agent. You can also right-click a folder group and choose **New GitHub Copilot tab here** once Deventry finds the CLI.
+Choose **GitHub Copilot** in the sidebar or the **New tab** picker, then pick the folder. New tabs now use Copilot, even in a folder you used with another agent. **All agents** shows every enabled agent's tabs and asks which agent a new tab should use. You can also right-click a folder group and choose **New GitHub Copilot tab here** once Deventry finds the CLI. Copilot, Claude Code and Codex are all enabled initially; their switches are in Settings → Agents → All agents.
 
 A Copilot tab has its own conversation and shows the tool calls, permission requests and plans that Copilot CLI reports through ACP. Its model and mode can be changed in the tab or in **Tab settings…**. Deventry adds the project's notes in a private instruction folder, not in the project.
 
-Copilot's CLI-reported usage counters appear in the Usage panel, without quota percentages or reset estimates. Deventry's thread-messaging tool and automatic Perforce checkout hook aren't connected to Copilot yet; its MCP servers remain those configured for Copilot CLI.
+The composer's effort menu lists the reasoning levels the tab's model supports, with **Default** keeping the model's own. With **Auto (Fusion)** as the model, the menu is **Routing** instead: Copilot Fusion's tiers, with **Default** keeping your routing preference or the account's default tier. Hover a level or a tier for its description. A new effort applies straight away. Copilot reads routing only when it starts, so a new tier starts the tab's Copilot again, continuing the same conversation, once any turn in progress ends.
+
+## Output style
+
+Copilot CLI has no output styles of its own, so Deventry offers its own at the foot of the effort menu, under **Output style**:
+
+- **Default**: Copilot's own way of replying.
+- **Concise**: short replies, the answer or the change first, without preamble or recaps.
+- **Explain as you go**: says why as it works: the approach it chose, what the code it read does, and the trade-offs.
+- **Teach me**: helps you learn the codebase: the ideas behind each change, and what to try next.
+
+Deventry adds the style's words to the tab's private instructions, never to the project, and the folder's next new Copilot tab starts with the same style. Copilot reads its instructions only when it starts, so a new style starts the tab's Copilot again, continuing the same conversation, once any turn in progress ends.
+
+## What works as in a Claude Code tab
+
+- **Tool calls**: Copilot's file views, searches, commands, file edits, web fetches and subagents show as their own tiles, as Claude Code's do; a call Deventry doesn't recognize shows under Copilot's title for it.
+- **Changed files**: the files Copilot creates and edits are in Changed files, the Project Files tab's gutter and Media. Copilot reports an edit as the text it replaced, so Deventry works out what the file held before from the file itself; when the replaced text appears more than once, the row says GitHub Copilot didn't report the earlier content.
+- **Subagents**: each subagent Copilot starts is under its call, with its replies and tool calls, and on the [agent map](../plans/the-agent-map.md). **Discourage them** or **Don't allow them** in [Subagents](../conversation/subagents.md) asks Copilot not to use them, but Copilot's task tool doesn't ask Deventry first, so one it starts anyway still runs.
+- **The tool windows** name Copilot where a Claude Code tab's name Claude, such as *Copilot is choosing its next step…* in Tokens and *Revert Copilot's changes* in a Files tab.
+
+The prompt cache's countdown isn't shown on a Copilot tab, since Copilot doesn't say how long it keeps a prompt cached.
+
+With GitHub Copilot selected in the sidebar, the header shows the account quotas the CLI reports, including percentages used and unlimited allowances. Click them for the Usage window and any reported reset dates. Checks don't send a prompt or use model tokens; results are cached for five minutes, and **Refresh Copilot usage** checks now. This uses an experimental CLI endpoint: if your version or account can't provide quotas, Deventry says so instead of displaying zero. The latest session's cumulative counters are shown separately, not as account totals. With **All agents** selected, the header's **See all usage stats for each agent type** button opens an overview of the enabled agents.
+
+Deventry's thread-messaging tool and automatic Perforce checkout hook aren't connected to Copilot yet; its MCP servers remain those configured for Copilot CLI.
 
 ## Continue an existing conversation
 

@@ -1,6 +1,6 @@
 ﻿[image] "Deventry"
 [toggle] Keep this computer awake
-[button] Claude's service status: Claude has an outage
+[button] Claude's service status: Claude has an outage: Status
 [button] Account: me@example.com
 [button] Plan usage: Max plan
 "Claude is having problems: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)"
@@ -10,6 +10,7 @@
 [button] Find a tab
 [button] History
 [button] Collapse the sidebar
+"Agent Type"
 [choice] "All agents"
 "Start a session"
 [choice] "All agents"

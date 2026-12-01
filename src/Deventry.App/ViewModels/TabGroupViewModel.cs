@@ -36,7 +36,7 @@ public sealed partial class TabGroupViewModel : ObservableObject
     public string FolderName => Formats.FolderName(Folder);
 
     /// <summary>A Claude Code worktree tab can be opened in this folder and agent view (DESIGN.md §4, "Worktree tabs").</summary>
-    public bool CanMakeWorktrees => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode) && (_canMakeWorktrees ??= Core.Git.GitInfo.TryGetBranch(Folder) is not null);
+    public bool CanMakeWorktrees => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode, _settings) && (_canMakeWorktrees ??= Core.Git.GitInfo.TryGetBranch(Folder) is not null);
 
     private bool? _canMakeWorktrees;
 
@@ -63,14 +63,14 @@ public sealed partial class TabGroupViewModel : ObservableObject
     /// <summary>The tag beside the label, for an account other than Default.</summary>
     public AccountTag? LabelAccountTag => AccountTag.For(Account, showDefault: false);
 
-    public bool HasLabelAccountTag => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode) && LabelAccountTag is not null;
+    public bool HasLabelAccountTag => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode, _settings) && LabelAccountTag is not null;
 
     /// <summary><b>Account ▸</b> in the group's menu, which the shell keeps current; empty while there's only Default.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccountMenu))]
     public partial IReadOnlyList<AccountMenuItem> AccountMenu { get; set; } = [];
 
-    public bool HasAccountMenu => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode) && AccountMenu.Count > 0;
+    public bool HasAccountMenu => _filter.Includes(Core.Agents.AgentKinds.ClaudeCode, _settings) && AccountMenu.Count > 0;
 
     /// <summary>The shell's handler for <see cref="ChooseAccountCommand"/>.</summary>
     internal Action<TabGroupViewModel, string?>? AccountChosen { get; set; }
@@ -82,14 +82,16 @@ public sealed partial class TabGroupViewModel : ObservableObject
     public ObservableCollection<TabViewModel> Tabs { get; } = [];
 
     private SessionAgentFilter _filter = SessionAgentFilter.Choices[0];
+    private AppSettings? _settings;
 
     public IReadOnlyList<TabViewModel> SidebarTabs { get; private set; }
 
     public bool IsInSidebar => _filter.Agent is null || SidebarTabs.Count > 0 || HasPastSessions || HasFiles || HasTickets;
 
-    internal void FilterTabs(SessionAgentFilter filter)
+    internal void FilterTabs(SessionAgentFilter filter, AppSettings? settings = null)
     {
         _filter = filter;
+        _settings = settings;
         UpdateSidebarTabs();
         OnPropertyChanged(nameof(CanMakeWorktrees));
         OnPropertyChanged(nameof(HasLabelAccountTag));
@@ -99,7 +101,7 @@ public sealed partial class TabGroupViewModel : ObservableObject
 
     private void UpdateSidebarTabs()
     {
-        SidebarTabs = _filter.Agent is null ? Tabs : [.. Tabs.Where(t => _filter.Includes(t.Agent.Kind))];
+        SidebarTabs = [.. Tabs.Where(t => _filter.Includes(t.Agent.Kind, _settings))];
         OnPropertyChanged(nameof(SidebarTabs));
         OnPropertyChanged(nameof(UrgentGlyph));
         OnPropertyChanged(nameof(Summary));

@@ -153,7 +153,7 @@ public sealed partial class TabViewModel
     private ClaudeLaunchOptions WithSubagentNote(ClaudeLaunchOptions options)
     {
         var use = SubagentUse;
-        if (SubagentMessages.StartNote(use, SubagentTool) is not { } note)
+        if (SubagentMessages.StartNote(use, SubagentTool, !IsCopilot) is not { } note)
         {
             return options;
         }
@@ -165,8 +165,11 @@ public sealed partial class TabViewModel
     /// The PreToolUse hook every tab registers on the <c>Agent</c> tool, so turning subagents off applies at once, in a
     /// tab already running too.
     /// </summary>
-    /// <summary>The tool that starts a subagent, as the tab's agent knows it.</summary>
-    private string SubagentTool => IsCodex ? SubagentMessages.CodexTool : SubagentMessages.ClaudeTool;
+    /// <summary>
+    /// The tool that starts a subagent, as the tab's agent knows it. Copilot's task tool runs without asking Deventry, so
+    /// with subagents turned off Copilot is only asked not to use it.
+    /// </summary>
+    private string SubagentTool => IsCodex ? SubagentMessages.CodexTool : IsCopilot ? SubagentMessages.CopilotTool : SubagentMessages.ClaudeTool;
 
     /// <summary>
     /// Codex started a subagent while they're turned off (DESIGN.md §18, "Subagents"): no hook can refuse its call, so its
@@ -210,13 +213,13 @@ public sealed partial class TabViewModel
     {
         var use = SubagentUse;
         var before = State.SubagentsTold;
-        if (before == use || _session is null && SubagentMessages.StartNote(use, SubagentTool) is not null)
+        if (before == use || _session is null && SubagentMessages.StartNote(use, SubagentTool, !IsCopilot) is not null)
         {
             return null;
         }
         State.SubagentsTold = use;
         _services.SaveState();
-        return (SubagentMessages.ChangeNote(use, SubagentTool), SubagentMessages.ChangeNoteLine(use, AgentShortName), before);
+        return (SubagentMessages.ChangeNote(use, SubagentTool, !IsCopilot), SubagentMessages.ChangeNoteLine(use, AgentShortName), before);
     }
 
     /// <summary>A message that carried a note on subagents was taken back: the next one carries it again.</summary>
@@ -269,8 +272,8 @@ public sealed partial class TabViewModel
 
     /// <summary>What the bar under a subagent's work says, in place of the composer.</summary>
     public string ViewedAgentNote => ViewedAgent is { } node && node.CanBeMessaged
-        ? "A subagent's work, read-only. Claude Code doesn't let you write to a subagent, but Claude can pass it a message."
-        : "A subagent's work, read-only. Claude Code doesn't let you write to a subagent.";
+        ? $"A subagent's work, read-only. {Agent.Name} doesn't let you write to a subagent, but {AgentShortName} can pass it a message."
+        : $"A subagent's work, read-only. {Agent.Name} doesn't let you write to a subagent.";
 
     partial void OnViewedAgentChanged(AgentNode? oldValue, AgentNode? newValue)
     {

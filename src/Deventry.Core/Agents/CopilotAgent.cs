@@ -15,5 +15,6 @@ public sealed class CopilotAgent : IAgentType
 
     public string ShortName => "Copilot";
 
-    public AgentFeatures Features => AgentFeatures.None;
+    // Deventry's own output styles, through the instructions it writes for the tab (CopilotOutputStyles).
+    public AgentFeatures Features => AgentFeatures.OutputStyles;
 }

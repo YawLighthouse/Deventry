@@ -240,7 +240,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         StopSearchingReplies();
         var words = Words();
         var candidates = _all
-            .Where(e => Shell.AgentFilter.Includes(e.Agent) && !MatchesWithoutReplies(e, words) && (e.LocalTranscript ?? e.LibraryTranscript) is not null)
+            .Where(e => Shell.AgentFilter.Includes(e.Agent, _services.Settings) && !MatchesWithoutReplies(e, words) && (e.LocalTranscript ?? e.LibraryTranscript) is not null)
             .ToArray();
         var search = _replySearch = new CancellationTokenSource();
         IsSearchingReplies = true;
@@ -454,7 +454,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [RelayCommand]
     private async Task OpenAsync(HistoryEntry? entry)
     {
-        if (entry is null || !Shell.AgentFilter.Includes(entry.Agent))
+        if (entry is null || !Shell.AgentFilter.Includes(entry.Agent, _services.Settings))
         {
             return;
         }
@@ -563,9 +563,10 @@ public sealed partial class HistoryViewModel : ViewModelBase
         var words = Words();
         var all = _all;
         var scope = Shell.AgentFilter;
+        var enabled = Shell.EnabledAgents.Select(a => a.Kind).ToHashSet(StringComparer.Ordinal);
         var replies = new Dictionary<HistoryEntry, string>(_replyMatches);
         var project = SelectedProject;
-        var filtered = await Task.Run(() => Match(scope.Agent is null ? all : [.. all.Where(e => scope.Includes(e.Agent))], words, replies, project?.Key));
+        var filtered = await Task.Run(() => Match([.. all.Where(e => enabled.Contains(AgentsService.Find(e.Agent).Kind) && scope.Includes(e.Agent))], words, replies, project?.Key));
         if (version != _filterVersion)
         {
             return;

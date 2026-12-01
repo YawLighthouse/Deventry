@@ -27,6 +27,11 @@ public sealed partial class ShellViewModel
     /// <param name="select">Select the new tab; false leaves the tab the user is in selected, unless none is.</param>
     public async Task OpenWorktreeTabAsync(string folder, Action<TabViewModel>? opened = null, string? named = null, TabOverrides? overrides = null, bool select = true)
     {
+        if (!_services.Settings.Agents.ClaudeCode)
+        {
+            Notify("Claude Code is disabled", "Enable Claude Code in Settings → Agents → All agents to start a worktree session.");
+            return;
+        }
         if (!Directory.Exists(folder))
         {
             return;

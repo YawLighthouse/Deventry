@@ -54,11 +54,11 @@ A tab that's restored when Deventry starts brings back rows only for its last tu
 
 ## Discouraging or turning off subagents
 
-Settings → Agents → All agents → **Subagents** says whether Claude hands parts of its work to subagents, and Codex too in a [Codex tab](../codex/codex-tabs.md):
+Settings → Agents → All agents → **Subagents** says whether Claude hands parts of its work to subagents, and Codex and Copilot too in a [Codex tab](../codex/codex-tabs.md) or a [Copilot tab](../copilot/index.md):
 
 - **The agent decides** (the default): Claude uses them when it judges they help.
 - **Discourage them**: Claude is asked to do the work itself, in the conversation, and to use a subagent only when you ask for one.
-- **Don't allow them**: Claude is told it can't, and Deventry turns down any subagent Claude starts anyway. Its card says *Not started: subagents are turned off for this tab*, and Claude carries on by itself.
+- **Don't allow them**: Claude is told it can't, and Deventry turns down any subagent Claude starts anyway. Its card says *Not started: subagents are turned off for this tab*, and Claude carries on by itself. Copilot's task tool doesn't ask Deventry first, so a Copilot tab is only told, and a subagent Copilot starts anyway still runs.
 
 It applies at once, in tabs already open too. Claude hears about the change with your next message, and the message's card says so under it, such as *Told Claude to avoid subagents*. One tab can have its own, from its [Tab settings…](../tabs/tab-settings.md).
 

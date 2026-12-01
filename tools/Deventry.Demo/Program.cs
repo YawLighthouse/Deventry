@@ -37,7 +37,7 @@ using Deventry.Usage.Demo;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-// The guide runs a copy named copilot on its own PATH. Only the Settings page's metadata calls are supported.
+// The guide runs a copy named copilot on its own PATH. Only account metadata calls are supported.
 if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "copilot")
 {
     if (args is ["--version"])
@@ -45,9 +45,14 @@ if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "copilot")
         Console.WriteLine("GitHub Copilot CLI 1.0.117");
         return 0;
     }
-    if (args is ["config", "model" or "fusionTier" or "autoTier"])
+    if (args is ["config", "model"])
     {
-        return 1; // No user preference: the guide shows the catalog defaults.
+        Console.WriteLine("auto"); // The guide shows Auto as the default model, with its description and discount.
+        return 0;
+    }
+    if (args is ["config", "fusionTier" or "autoTier"])
+    {
+        return 1; // No routing preference: the guide shows the account's default tier.
     }
     if (args is ["--headless", "--stdio", "--no-auto-update"])
     {
@@ -59,6 +64,14 @@ if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "copilot")
             object result = (string?)request["method"] switch
             {
                 "auth.getStatus" => new { isAuthenticated = true, login = "demo", host = "https://github.com" },
+                "account.getQuota" => new
+                {
+                    quotaSnapshots = new
+                    {
+                        premium_interactions = new { isUnlimitedEntitlement = false, entitlementRequests = 300, usedRequests = 54, remainingPercentage = 82 },
+                        chat = new { isUnlimitedEntitlement = true, entitlementRequests = -1 },
+                    },
+                },
                 "models.list" => new
                 {
                     models = new object[] { new { id = "auto", name = "Auto", billing = new { discountPercent = 10 } }, new { id = "demo", name = "Demo model" } },

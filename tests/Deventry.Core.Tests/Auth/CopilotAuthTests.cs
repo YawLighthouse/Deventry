@@ -8,6 +8,46 @@ namespace Deventry.Core.Tests.Auth;
 
 public sealed class CopilotAuthTests
 {
+    [Fact]
+    public async Task Account_quotas_keep_finite_unlimited_and_unknown_kinds_without_inventing_bad_readings()
+    {
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = _ => new ProcessResult(0, """
+                {"id":1,"result":{"quotaSnapshots":{
+                "premium_interactions":{"isUnlimitedEntitlement":false,"entitlementRequests":300,"usedRequests":75,"remainingPercentage":75,"resetDate":"2026-07-01T00:00:00Z"},
+                "chat":{"isUnlimitedEntitlement":true,"entitlementRequests":-1},
+                "new_kind":{"remainingPercentage":20},
+                "broken":{"remainingPercentage":101},
+                "missing":{}}}}
+                """.ReplaceLineEndings(""), ""),
+        };
+        var auth = new CopilotAuth("copilot", launcher, new FakeTimeProvider());
+        var quotas = await auth.GetQuotaAsync("project", "https://example.ghe.com", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["premium_interactions", "new_kind", "chat"], quotas.Select(q => q.Kind));
+        Assert.Equal((300d, 75d, 25d), (quotas[0].Entitlement, quotas[0].Used, quotas[0].PercentUsed));
+        Assert.Equal(DateTimeOffset.Parse("2026-07-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture), quotas[0].ResetsAt);
+        Assert.True(quotas[2].Unlimited);
+        Assert.Null(quotas[2].PercentUsed);
+        Assert.Null(quotas[2].Entitlement);
+        var start = Assert.Single(launcher.Started);
+        Assert.Equal(["--headless", "--stdio", "--no-auto-update"], start.Arguments);
+        Assert.Equal("https://example.ghe.com", start.Environment!["COPILOT_GH_HOST"]);
+        Assert.Contains("account.getQuota", Assert.Single(launcher.Processes[0].Input), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"id":1,"error":{"code":-32601}}""")]
+    [InlineData("""{"id":1,"result":{}}""")]
+    public async Task An_unsupported_quota_request_is_not_zero_usage(string reply)
+    {
+        var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(0, reply, "") };
+        var auth = new CopilotAuth("copilot", launcher, new FakeTimeProvider());
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => auth.GetQuotaAsync("project", cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]

@@ -8,6 +8,17 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
+public sealed record CopilotQuotaMeter(CopilotQuota Quota)
+{
+    public string Name => Quota.Name;
+    public bool HasLimit => Quota.PercentUsed is not null;
+    public double Percent => Quota.PercentUsed ?? 0;
+    public string Value => Quota.Unlimited ? "Unlimited" : $"{Quota.PercentUsed:0}%";
+    public string Detail => $"{Name}: {Value}"
+        + (Quota.Used is { } used && Quota.Entitlement is { } total && !Quota.Unlimited ? $" ({used:N0} of {total:N0})" : "")
+        + (Quota.ResetsAt is { } reset ? $" · resets {reset.ToLocalTime():g}" : "");
+}
+
 /// <summary>One limit meter in the header: session, weekly, or a model's weekly limit.</summary>
 public sealed partial class MeterViewModel(string label, string shortLabel) : ObservableObject
 {
@@ -85,6 +96,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _tracker.Updated += OnUpdated;
         _tracker.CodexUpdated += OnCodexUpdated;
         _tracker.CopilotUpdated += OnCopilotUpdated;
+        services.CopilotUsage.Changed += OnCopilotQuotaChanged;
         _tracker.TurnRecorded += OnTurnRecorded;
         _tracker.SamplesImported += OnSamplesImported;
         _tracker.TurnsImported += OnTurnsImported;
@@ -92,7 +104,14 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _services.StateChanged += OnStateChanged;
         _services.UsageHistoryCleared += OnUsageHistoryCleared;
         // The countdown and projection move on even when nothing new arrives.
-        _clock = services.Time.CreateTimer(_ => services.Dispatcher.Post(Refresh), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        _clock = services.Time.CreateTimer(_ => services.Dispatcher.Post(() =>
+        {
+            Refresh();
+            if (IsCopilotShown && !ShowAllAgents)
+            {
+                _ = services.CopilotUsage.RefreshAsync();
+            }
+        }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         LoadHistory();
         Refresh();
         IsDetailed = services.State.DetailedUsageHeader;
@@ -105,7 +124,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// tab's agent"). Claude Code until a Codex tab is selected.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AgentName), nameof(IsCopilotShown))]
+    [NotifyPropertyChangedFor(nameof(AgentName), nameof(IsCopilotShown), nameof(ShowsCopilotUsage), nameof(ShowsClaudeHistory), nameof(ShowsQuotaChart), nameof(ShowDetails))]
     public partial Core.Agents.IAgentType ShownAgent { get; private set; } = Core.Agents.ClaudeCodeAgent.Instance;
 
     /// <summary>Tabs of more than one agent are open: the Usage panel names whose plan its session is, and gives the other's a line.</summary>
@@ -118,6 +137,35 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
 
     public bool IsCopilotShown => ShownAgent.Kind == Core.Agents.AgentKinds.Copilot;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDetails), nameof(ShowsQuotaChart), nameof(ShowsCopilotUsage), nameof(ShowsClaudeHistory))]
+    public partial bool ShowAllAgents { get; set; }
+
+    public bool ShowsQuotaChart => !ShowAllAgents && !IsCopilotShown;
+
+    public bool ShowsCopilotUsage => !ShowAllAgents && IsCopilotShown;
+
+    public bool ShowsClaudeHistory => !ShowAllAgents && ShownAgent.Kind == Core.Agents.AgentKinds.ClaudeCode;
+
+    public IReadOnlyList<CopilotQuotaMeter> CopilotQuotas => [.. _services.CopilotUsage.Quotas.Select(q => new CopilotQuotaMeter(q))];
+
+    public bool HasCopilotQuotas => _services.CopilotUsage.Quotas.Count > 0;
+
+    public string CopilotQuotaStatus => _services.CopilotUsage.Status;
+
+    public string CopilotAccountUsage => HasCopilotQuotas
+        ? string.Join(Environment.NewLine, CopilotQuotas.Select(q => q.Detail))
+        : CopilotQuotaStatus;
+
+    private void OnCopilotQuotaChanged()
+    {
+        OnPropertyChanged(nameof(CopilotQuotas));
+        OnPropertyChanged(nameof(HasCopilotQuotas));
+        OnPropertyChanged(nameof(CopilotQuotaStatus));
+        OnPropertyChanged(nameof(CopilotAccountUsage));
+        Refresh();
+    }
+
     /// <summary>Copilot's cumulative counters, without percentages or projections it doesn't report.</summary>
     public string? CopilotUsageText => _tracker.CopilotCurrent is { } usage
         ? CopilotUsageTextFor(usage)
@@ -126,11 +174,16 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// <summary>Shows <paramref name="agent"/>'s plan: the selected tab changed to one of another agent.</summary>
     public void ShowAgent(Core.Agents.IAgentType agent)
     {
+        if (agent.Kind == Core.Agents.AgentKinds.Copilot && !ShowAllAgents)
+        {
+            _ = _services.CopilotUsage.RefreshAsync();
+        }
         if (agent.Kind == ShownAgent.Kind)
         {
             return;
         }
         ShownAgent = agent;
+        OnPropertyChanged(nameof(ShowsQuotaChart));
         (Alert, _otherAgentsAlert) = (_otherAgentsAlert, Alert);
         Weekly.Clear();
         Refresh();
@@ -147,7 +200,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         {
             counts.Add($"{premiumRequests.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)} premium requests");
         }
-        return counts.Count == 0 ? "Copilot hasn't reported usage counters yet." : $"Cumulative usage: {string.Join(" · ", counts)}";
+        return counts.Count == 0 ? "Copilot hasn't reported usage counters yet." : $"Last reported session usage: {string.Join(" · ", counts)}";
     }
 
     private void OnCopilotUpdated(CopilotUsageReported usage)
@@ -246,7 +299,14 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     public Func<Task>? ShowUsagePanel { get; set; }
 
     [RelayCommand]
-    private Task OpenPanelAsync() => ShowUsagePanel?.Invoke() ?? Task.CompletedTask;
+    private Task OpenPanelAsync()
+    {
+        _ = _services.CopilotUsage.RefreshAsync();
+        return ShowUsagePanel?.Invoke() ?? Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task RefreshCopilotUsageAsync() => _services.CopilotUsage.RefreshAsync(force: true);
 
     private void OnUpdated(UsageSnapshot snapshot)
     {
@@ -340,7 +400,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsCompact));
         if (IsCopilotShown)
         {
-            HasData = CopilotUsageText is not null;
+            HasData = true;
             ProjectionText = CopilotUsageText;
             Session.Percent = 0;
             Session.PercentText = "";
@@ -474,6 +534,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _tracker.Updated -= OnUpdated;
         _tracker.CodexUpdated -= OnCodexUpdated;
         _tracker.CopilotUpdated -= OnCopilotUpdated;
+        _services.CopilotUsage.Changed -= OnCopilotQuotaChanged;
         _tracker.TurnRecorded -= OnTurnRecorded;
         _tracker.SamplesImported -= OnSamplesImported;
         _tracker.TurnsImported -= OnTurnsImported;

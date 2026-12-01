@@ -156,6 +156,7 @@ public partial class TabViewModel
             _modelId = session.Model;
             ModelName = ModelDisplayName(_modelId) ?? CurrentModelInfo?.DisplayName;
             OnPropertyChanged(nameof(Models));
+            OnPropertyChanged(nameof(ModelMenu));
             OnPropertyChanged(nameof(EffortLevels));
             OnPropertyChanged(nameof(PermissionModeChoices));
             if (!session.SandboxReady)

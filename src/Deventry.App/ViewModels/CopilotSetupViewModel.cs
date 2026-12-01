@@ -51,6 +51,10 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
 
     public void Refresh()
     {
+        if (!_services.Settings.Agents.Copilot)
+        {
+            return;
+        }
         _shown = true;
         if (!IsSigningIn && !IsSigningOut)
         {
@@ -95,7 +99,7 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(Summary));
         NotifyCommands();
         OnCopilotUpdatesChanged();
-        if (_shown)
+        if (_shown && _services.Settings.Agents.Copilot)
         {
             _ = RefreshAccountAsync();
         }
@@ -180,6 +184,7 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
     private async Task RefreshAccountAsync()
     {
         _probe?.Cancel();
+        var previous = Account;
         Account = null;
         ModelNote = null;
         IsSignedIn = false;
@@ -205,11 +210,19 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
             var status = await Task.Run(() => auth.GetAccountAsync(_services.Paths.DataDirectory, _includeModels, host, probe.Token), probe.Token);
             if (!probe.IsCancellationRequested)
             {
+                if (previous is null || (previous.SignedIn, previous.Login, previous.Host) != (status.SignedIn, status.Login, status.Host))
+                {
+                    _services.CopilotUsage.Invalidate();
+                }
                 IsSignedIn = status.SignedIn;
                 SignInText = !IsSignedIn ? "Not signed in"
                     : status.Login is { Length: > 0 } login ? $"Signed in as {login}{OnHost(status.Host)}"
                     : $"Signed in{OnHost(status.Host)}";
                 Account = status;
+                if (_includeModels)
+                {
+                    _services.RememberCopilotCatalog(status);
+                }
                 ModelNote = status.ModelError ?? (IsSignedIn && _includeModels && status.Models.Count == 0 ? "Copilot didn't offer any models." : null);
             }
         }
@@ -253,6 +266,7 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
                 SignInText = result.Text;
                 if (result.Succeeded)
                 {
+                    _services.CopilotUsage.Invalidate();
                     await RefreshAccountAsync();
                 }
             }
@@ -288,6 +302,7 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
             IsSigningOut = false;
             if (result.Succeeded)
             {
+                _services.CopilotUsage.Invalidate();
                 await RefreshAccountAsync();
             }
         }

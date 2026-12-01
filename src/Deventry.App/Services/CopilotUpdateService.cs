@@ -56,7 +56,7 @@ public sealed class CopilotUpdateService : IAsyncDisposable
 
     public void OnSettingsChanged()
     {
-        if (!_disposed && _started && _install is not null && _services.Settings.Copilot.CheckForUpdates)
+        if (!_disposed && _started && _install is not null && _services.Settings.Agents.Copilot && _services.Settings.Copilot.CheckForUpdates)
         {
             _timer ??= _services.Time.CreateTimer(_ => _ = CheckNowAsync(), null, TimeSpan.Zero, CheckInterval);
         }
@@ -69,7 +69,7 @@ public sealed class CopilotUpdateService : IAsyncDisposable
 
     public Task CheckNowAsync()
     {
-        if (_disposed || _install is not { } install)
+        if (_disposed || !_services.Settings.Agents.Copilot || _install is not { } install)
         {
             return Task.CompletedTask;
         }

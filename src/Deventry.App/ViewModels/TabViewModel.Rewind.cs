@@ -170,8 +170,8 @@ public sealed partial class TabViewModel
         var counts = preview.Insertions > 0 || preview.Deletions > 0 ? $" (+{preview.Insertions} −{preview.Deletions})" : "";
         _shell.Confirm(
             "Restore files to before this message?",
-            $"{(IsCodex ? "Deventry" : "Claude Code")} puts {DescribeFiles(preview.FilesChanged)}{counts} back as {(preview.FilesChanged.Count == 1 ? "it was" : "they were")} before it. "
-            + "Later changes to them, Claude's or yours, are lost. The conversation stays as it is.",
+            $"{(IsCodex ? "Deventry" : Agent.Name)} puts {DescribeFiles(preview.FilesChanged)}{counts} back as {(preview.FilesChanged.Count == 1 ? "it was" : "they were")} before it. "
+            + $"Later changes to them, {AgentShortName}'s or yours, are lost. The conversation stays as it is.",
             "Restore files",
             async () =>
             {

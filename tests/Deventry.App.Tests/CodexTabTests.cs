@@ -107,15 +107,17 @@ public sealed class CodexTabTests
     }
 
     [Fact]
-    public async Task A_folder_remembers_the_agent_its_last_new_tab_used()
+    public async Task Background_opens_use_the_folders_agent_without_showing_a_picker()
     {
         await using var h = new TabTestHarness();
         await OpenCodexTabAsync(h);
 
-        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder));
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, select: false));
 
-        var second = h.Shell.SelectedTab!;
+        var second = h.Shell.AllTabs.Last();
         Assert.True(second.IsCodex);
+        Assert.Equal(2, h.Shell.AllTabs.Count());
+        Assert.Empty(h.Platform.Menus);
         Assert.Equal(AgentKinds.Codex, AgentsService.ForFolder(h.Services.State, h.WorkFolder).Kind);
     }
 
@@ -359,7 +361,8 @@ public sealed class CodexTabTests
         h.Services.UseUsageTracker(tracker);
         using var header = new UsageViewModel(h.Services, tracker);
         using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
-        Assert.Equal(("This session (5-hour window)", false), (panel.SessionTitle, panel.HasOtherAgent));
+        Assert.Equal("This session (5-hour window)", panel.SessionTitle);
+        Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
 
         InlineDispatcher.Run(() =>
         {
@@ -373,11 +376,12 @@ public sealed class CodexTabTests
         });
 
         Assert.Equal("Claude Code: this session (5-hour window)", panel.SessionTitle);
-        Assert.Equal(("Codex", "IconAgentCodex", "Session 42%, resets in 2h 00m · Weekly 12%"), (panel.OtherAgentName, panel.OtherAgentIconKey, panel.OtherAgentText));
+        var codex = Assert.Single(panel.AgentUsage, a => a.Name == "Codex");
+        Assert.Equal("Session 42%, resets in 2h 00m · Weekly 12%", codex.Text);
         InlineDispatcher.Run(() => header.ShowAgent(CodexAgent.Instance));
         Assert.Equal("Codex: this session (5-hour window)", panel.SessionTitle);
         // Claude Code has no reading yet.
-        Assert.False(panel.HasOtherAgent);
+        Assert.Equal("No account usage reading yet.", Assert.Single(panel.AgentUsage, a => a.Name == "Claude Code").Text);
     }
 
     [Fact]

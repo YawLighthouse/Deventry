@@ -220,8 +220,8 @@ public sealed class CopilotSessionTests
                 ["toolCall"] = new JsonObject
                 {
                     ["toolCallId"] = "call-1",
-                    ["title"] = "edit_file",
-                    ["rawInput"] = new JsonObject { ["filePath"] = @"C:\Demo\starfall\README.md" },
+                    ["title"] = "Edit file",
+                    ["rawInput"] = new JsonObject { ["fileName"] = @"C:\Demo\starfall\README.md", ["diff"] = "@@ -1 +1 @@\n-# Starfall\n+# Starfall, edited\n" },
                 },
                 ["options"] = new JsonArray(
                     new JsonObject { ["optionId"] = "approve", ["kind"] = "allow_once", ["name"] = "Allow once" },
@@ -239,12 +239,76 @@ public sealed class CopilotSessionTests
             }
         }
         Assert.NotNull(request);
-        Assert.Equal(ToolKind.Edit, request.Call.Kind);
+        Assert.Equal((ToolKind.Edit, @"C:\Demo\starfall\README.md"), (request.Call.Kind, request.Call.Path));
         request.Allow();
 
         var response = await _transport.WaitForSentAsync(s =>
             s["id"] is JsonValue value && value.TryGetValue<string>(out var id) && id == "permission-1");
         Assert.Equal("selected", response["result"]!["outcome"]!["outcome"]!.GetValue<string>());
         Assert.Equal("approve", response["result"]!["outcome"]!["optionId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_subagents_work_goes_in_its_group_and_not_in_the_reply()
+    {
+        await using var session = await StartedAsync();
+        await session.SendUserMessageAsync("look around", [], null, new MessageStamp("prompt-1", true), Token);
+        var prompt = await _transport.WaitForSentAsync(s => s.GetString("method") == "session/prompt");
+
+        Event(new JsonObject { ["type"] = "assistant.turn_start", ["data"] = new JsonObject() });
+        Update(new JsonObject { ["sessionUpdate"] = "usage_update", ["used"] = 1200, ["size"] = 258400 });
+        Update(new JsonObject
+        {
+            ["sessionUpdate"] = "tool_call", ["toolCallId"] = "task-1", ["title"] = "Exploring", ["kind"] = "other",
+            ["rawInput"] = new JsonObject { ["description"] = "Look around", ["prompt"] = "Find the tests", ["agent_type"] = "explore", ["name"] = "scout" },
+        });
+        Event(new JsonObject { ["type"] = "subagent.started", ["agentId"] = "agent-1", ["data"] = new JsonObject { ["toolCallId"] = "task-1", ["executionMode"] = "sync" } });
+        Update(Tagged(new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = new JsonObject { ["type"] = "text", ["text"] = "Reading it" } }));
+        // The subagent's context, which arrives as the session's.
+        Update(new JsonObject { ["sessionUpdate"] = "usage_update", ["used"] = 99999, ["size"] = 258400 });
+        Update(Tagged(new JsonObject
+        {
+            ["sessionUpdate"] = "tool_call", ["toolCallId"] = "view-1", ["title"] = "Viewing README.md", ["kind"] = "read",
+            ["rawInput"] = new JsonObject { ["path"] = @"C:\Demo\starfall\README.md" },
+        }));
+        Update(Tagged(new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = "view-1", ["status"] = "completed" }));
+        Event(new JsonObject { ["type"] = "subagent.completed", ["data"] = new JsonObject { ["toolCallId"] = "task-1" } });
+        Update(new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = "task-1", ["status"] = "completed" });
+        Update(new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = new JsonObject { ["type"] = "text", ["text"] = "All done" } });
+        _transport.EmitJson(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = prompt["id"]!.DeepClone(), ["result"] = new JsonObject { ["stopReason"] = "end_turn" } });
+
+        var seen = new List<SessionEvent>();
+        await foreach (var item in session.Events.ReadAllAsync(Token))
+        {
+            seen.Add(item);
+            if (item is TurnCompleted)
+            {
+                break;
+            }
+        }
+        var messages = seen.OfType<AssistantMessageReceived>().Select(m => m.Message).ToList();
+        var delta = Assert.Single(seen.OfType<TextDelta>(), d => d.ParentToolUseId is not null);
+        Assert.Equal(("Reading it", "task-1"), (delta.Text, delta.ParentToolUseId));
+        Assert.Equal("task-1", Assert.Single(messages, m => m.Content is [ToolUseBlock { Id: "view-1" }]).ParentToolUseId);
+        Assert.Equal("task-1", Assert.Single(messages, m => m.Content is [TextBlock { Text: "Reading it" }]).ParentToolUseId);
+        Assert.Null(Assert.Single(messages, m => m.Content is [TextBlock { Text: "All done" }]).ParentToolUseId);
+        Assert.Equal(1200, (await session.GetContextUsageAsync(Token)).TotalTokens);
+
+        static JsonObject Tagged(JsonObject update)
+        {
+            update["_meta"] = new JsonObject { ["github.com/copilot"] = new JsonObject { ["agentId"] = "agent-1" } };
+            return update;
+        }
+
+        void Update(JsonObject update) => _transport.EmitJson(new JsonObject
+        {
+            ["jsonrpc"] = "2.0", ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = SessionId, ["update"] = update },
+        });
+
+        void Event(JsonObject sessionEvent)
+        {
+            sessionEvent["sessionId"] = SessionId;
+            _transport.EmitJson(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "github.com/copilot/sessionEvent", ["params"] = sessionEvent });
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Git;
 using Deventry.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -81,8 +82,19 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         _services = services;
         _shell = shell;
+        Agent = shell.AgentFilter.Agent ?? (shell.EnabledAgents.Count == 1 ? shell.EnabledAgents[0] : null);
         Refresh();
     }
+
+    public IReadOnlyList<IAgentType> Agents => _shell.EnabledAgents;
+
+    [ObservableProperty]
+    public partial IAgentType? Agent { get; set; }
+
+    public string AgentHint => Agents.Count == 0 ? "Enable an agent in Settings → Agents → All agents." : "Choose an agent for the new session.";
+
+    private async Task<IAgentType?> ChosenAgentAsync() =>
+        Agent is { } chosen && Agents.Contains(chosen) ? chosen : await _shell.ChooseNewAgentAsync();
 
     [ObservableProperty]
     public partial string Search { get; set; } = "";
@@ -110,8 +122,12 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         if (entry is { Exists: true })
         {
+            if (await ChosenAgentAsync() is not { } agent)
+            {
+                return;
+            }
             _shell.ClosePicker();
-            await _shell.OpenFolderAsync(entry.Path);
+            await _shell.OpenFolderAsync(entry.Path, agent: agent);
         }
     }
 
@@ -121,10 +137,14 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     [RelayCommand]
     private async Task BrowseAsync()
     {
+        if (await ChosenAgentAsync() is not { } agent)
+        {
+            return;
+        }
         if (await _services.Platform.PickFolderAsync("Choose a working folder") is { } folder)
         {
             _shell.ClosePicker();
-            await _shell.OpenFolderAsync(folder);
+            await _shell.OpenFolderAsync(folder, agent: agent);
         }
     }
 
@@ -177,6 +197,12 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
 
     internal void Refresh()
     {
+        if (Agent is not null && !Agents.Contains(Agent))
+        {
+            Agent = null;
+        }
+        OnPropertyChanged(nameof(Agents));
+        OnPropertyChanged(nameof(AgentHint));
         var state = _services.State;
         var search = Search.Trim();
         bool Matches(string path) => search.Length == 0 || path.Contains(search, StringComparison.OrdinalIgnoreCase);
