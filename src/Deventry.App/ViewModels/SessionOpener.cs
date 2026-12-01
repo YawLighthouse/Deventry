@@ -224,7 +224,8 @@ internal sealed class SessionOpener
             // on this machine stays here (DESIGN.md §9, "Session library").
             SyncToLibrary = record is not null,
             // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record.
-            RemoteControl = remoteControl,
+            // The Claude app reaches only Claude Code's sessions (DESIGN.md §18, "Remote Control").
+            RemoteControl = remoteControl && AgentsService.Find(entry.Agent).Features.HasFlag(AgentFeatures.RemoteControl),
         };
         if (record is not null)
         {

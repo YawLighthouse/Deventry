@@ -158,6 +158,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.WithdrawnOutcome = RemoteControl.WithdrawnPromptOutcome;
         // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
         _conversation.AgentName = AgentShortName;
+        _conversation.AgentFullName = Agent.Name;
         TodoList.AgentName = AgentShortName;
         Media.NameAgent(AgentShortName);
         _conversation.OffersAcceptingEdits = !IsCodex;
@@ -718,11 +719,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, Account?.Id, Account?.Name, State.Tokens.Turns);
     }
 
-    /// <summary>The last line Claude Code wrote to standard error, or the exit code when it wrote nothing.</summary>
-    internal static string ExitErrorMessage(TransportExit exit)
+    /// <summary>The last line the agent wrote to standard error, or the exit code when it wrote nothing.</summary>
+    /// <param name="agent">The agent's name, as "Claude Code".</param>
+    internal static string ExitErrorMessage(TransportExit exit, string agent)
     {
         var lastLine = exit.StandardErrorTail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-        return lastLine ?? $"Claude Code stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+        return lastLine ?? $"{agent} stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
     }
 
     public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel ? [] : [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level, EffortDescription(level)))];
@@ -2786,20 +2788,20 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 FollowTaskFolder();
                 _checkIns.TurnEnded();
                 _waitingOnUser.Clear();
-                // Held messages can't go to a Claude Code that's gone: they come back to the composer.
+                // Held messages can't go to an agent that's gone: they come back to the composer.
                 TakeBack(TakeAllHeld());
-                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit);
+                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit, Agent.Name);
                 // What it was doing for a thread ended with it (DESIGN.md §18, "Threads").
                 _threadMessagesSent = 0;
-                OnThreadWorkEnded(SubThreadOutcome.Failed, ErrorMessage ?? "Claude Code exited.");
+                OnThreadWorkEnded(SubThreadOutcome.Failed, ErrorMessage ?? $"{Agent.Name} exited.");
                 Status = exited.Exit.ExitCode == 0 ? TabStatus.Exited : TabStatus.Error;
                 OnPropertyChanged(nameof(CanRestart));
                 _services.Notifications.ClearTab(Id, NotificationKind.NeedsInput);
                 if (exited.Exit.ExitCode != 0)
                 {
                     NotifyProcessError(exited.Exit.ExitCode is { } code
-                        ? $"Claude Code stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
-                        : "Claude Code stopped unexpectedly.");
+                        ? $"{Agent.Name} stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
+                        : $"{Agent.Name} stopped unexpectedly.");
                 }
                 break;
         }

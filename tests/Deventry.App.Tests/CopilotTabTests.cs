@@ -342,6 +342,34 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task A_copilot_session_opened_from_history_isnt_connected_to_the_claude_app()
+    {
+        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        const string id = "6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b";
+        var home = h.Services.CopilotHome = Path.Combine(h.Root, "copilot-home");
+        var folder = Directory.CreateDirectory(Path.Combine(home, "session-state", id)).FullName;
+        await File.WriteAllLinesAsync(Path.Combine(folder, "events.jsonl"),
+        [
+            new JsonObject { ["type"] = "session.start", ["data"] = new JsonObject { ["sessionId"] = id, ["context"] = new JsonObject { ["cwd"] = h.WorkFolder } } }.ToJsonString(),
+            """{"type":"user.message","data":{"content":"A question"}}""",
+        ], TestContext.Current.CancellationToken);
+        InlineDispatcher.Run(() => h.Shell.Restore(null));
+        h.OpenHistory();
+        var history = h.Shell.History!;
+        await TabTestHarness.Eventually(() => !history.IsLoading && history.AllCount == 1, "History to find Copilot's session");
+        var entry = Assert.Single(history.Groups.SelectMany(g => g.Entries));
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
+
+        await InlineDispatcher.RunAsync(() => history.OpenCommand.ExecuteAsync(entry));
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the session to open");
+
+        // The Claude app reaches only Claude Code's sessions (DESIGN.md §18, "Remote Control").
+        Assert.True(tab.IsCopilot);
+        Assert.False(tab.RemoteControl.IsOn);
+    }
+
+    [Fact]
     public async Task A_copilot_tab_names_the_model_copilot_chose_and_goes_back_to_it()
     {
         await using var h = new TabTestHarness();
@@ -416,5 +444,22 @@ public sealed class CopilotTabTests
         Assert.Contains("session/prompt", h.Transport.SentRpcMethods);
         await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().Any(), "the turn to end");
         Assert.Equal(TabStatus.Idle, tab.Status);
+    }
+
+    [Fact]
+    public async Task A_copilot_tab_that_stops_unexpectedly_says_copilot_stopped()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab to start");
+
+        h.Transport.Exit(3);
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Error, "the error");
+
+        Assert.Equal("GitHub Copilot stopped unexpectedly (exit code 3).", h.Notifier.Last("ProcessError:")!.Body);
+        Assert.Equal("GitHub Copilot stopped unexpectedly (exit code 3)", tab.ErrorMessage);
+        Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.Text == "GitHub Copilot exited (exit code 3).");
     }
 }

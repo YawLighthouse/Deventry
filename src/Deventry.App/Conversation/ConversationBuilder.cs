@@ -232,6 +232,9 @@ public sealed class ConversationBuilder
         set => _prompts.AgentName = value;
     }
 
+    /// <summary>What the note at the session's end calls the agent: "Claude Code", "GitHub Copilot".</summary>
+    public string AgentFullName { get; set; } = "Claude Code";
+
     /// <summary>A plan card offers <b>Approve, accept edits</b>, a mode only Claude Code has.</summary>
     public bool OffersAcceptingEdits
     {
@@ -662,7 +665,7 @@ public sealed class ConversationBuilder
 
             case SessionExited exited:
                 _blocks.Close();
-                // Claude Code took what was waiting with it.
+                // The agent took what was waiting with it.
                 foreach (var queued in Items.OfType<UserMessageItem>().Where(m => m.IsQueued))
                 {
                     queued.IsQueued = false;
@@ -674,7 +677,7 @@ public sealed class ConversationBuilder
                 _turnDocs.Clear();
                 var code = exited.Exit.ExitCode is { } exitCode ? $" (exit code {exitCode})" : "";
                 var detail = string.IsNullOrWhiteSpace(exited.Exit.StandardErrorTail) ? "" : $"\n{LastLines(exited.Exit.StandardErrorTail, 5)}";
-                AddNote($"Claude Code exited{code}.{detail}", exited.Exit.ExitCode == 0 ? NoteKind.Info : NoteKind.Error);
+                AddNote($"{AgentFullName} exited{code}.{detail}", exited.Exit.ExitCode == 0 ? NoteKind.Info : NoteKind.Error);
                 _agents?.OnSessionExited();
                 _tasks?.Clear();
                 break;
