@@ -74,7 +74,11 @@ public static class SessionFiles
         }
         try
         {
-            return [.. Directory.EnumerateFiles(Path.Combine(codexHome, "sessions"), $"rollout-*-{sessionId}.jsonl", SearchOption.AllDirectories)];
+            // Checked by name, as Windows' patterns also match short names.
+            return [.. Directory.EnumerateFiles(Path.Combine(codexHome, "sessions"), $"rollout-*-{sessionId}.jsonl", SearchOption.AllDirectories)
+                .Where(f => Path.GetFileName(f) is var name
+                    && name.StartsWith("rollout-", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith($"-{sessionId}.jsonl", StringComparison.OrdinalIgnoreCase))];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

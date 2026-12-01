@@ -130,7 +130,8 @@ public static partial class CopilotProjectConfiguration
             {
                 continue;
             }
-            var args = definition.GetArray("args")?.Select(value => value?.GetValue<string>()).OfType<string>();
+            // A number or object among the arguments is shown as written rather than ending the review.
+            var args = definition.GetArray("args")?.Select(value => value is JsonValue text && text.TryGetValue<string>(out var s) ? s : value?.ToJsonString()).OfType<string>();
             var target = command is not null ? string.Join(" ", new[] { command }.Concat(args ?? [])) : url!;
             items.Add(new CopilotProjectConfigurationItem("MCP server", $"{name}: {Redact(target)}", path));
         }

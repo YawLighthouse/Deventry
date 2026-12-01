@@ -7,7 +7,7 @@ summary: "The strip across the top of the window shows how much of your plan's l
 
 # The usage header
 
-Choose an agent in the sidebar's **Agent Type** filter to see its usage in the header. **All agents** instead shows **See all usage stats for each agent type**, which opens an overview rather than presenting Claude's limits as combined usage. Only enabled agents appear.
+Choose an agent in the sidebar's **Agent type** filter to see its usage in the header. **All agents** instead shows **See all usage stats for each agent type**, which opens an overview rather than presenting Claude's limits as combined usage. When only one agent can start, the header shows that agent's usage instead. Only enabled agents appear.
 
 The descriptions below cover Claude Code's plan. [Codex](../codex/codex-and-usage.md) reports its own limits; [GitHub Copilot](../copilot/index.md) shows its reported account quotas, unlimited allowances and reset dates, or a clear message when its CLI can't provide them.
 

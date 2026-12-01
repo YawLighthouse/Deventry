@@ -49,6 +49,18 @@ public sealed class CopilotProjectConfigurationTests
     }
 
     [Fact]
+    public void An_mcp_server_with_a_number_among_its_arguments_is_still_reviewed()
+    {
+        using var temp = new TempFolder("deventry-copilot-config");
+        var project = temp.CreateFolder("repo");
+        temp.Write("repo/.mcp.json", """{"mcpServers":{"local":{"command":"node","args":["server.js","--port",3000]}}}""");
+
+        var item = Assert.Single(CopilotProjectConfiguration.Review(project));
+
+        Assert.Equal(("MCP server", "local: node server.js --port 3000"), (item.Kind, item.Text));
+    }
+
+    [Fact]
     public void Names_the_users_and_the_projects_mcp_servers()
     {
         using var temp = new TempFolder("deventry-copilot-config");

@@ -24,6 +24,14 @@ public sealed partial class ShellViewModel
 
     public IReadOnlyList<IAgentType> EnabledAgents => AgentsService.Enabled(_services.Settings);
 
+    /// <summary>The enabled agents a new tab can start: Codex and GitHub Copilot once Deventry has found them.</summary>
+    public IReadOnlyList<IAgentType> AvailableAgents => [.. EnabledAgents.Where(a => a.Kind switch
+    {
+        AgentKinds.Codex => IsCodexAvailable,
+        AgentKinds.Copilot => IsCopilotAvailable,
+        _ => IsClaudeCodeAvailable,
+    })];
+
     public IReadOnlyList<SessionAgentFilter> AgentChoices =>
         [.. SessionAgentFilter.Choices.Where(c => c.Agent is null || AgentsService.IsEnabled(_services.Settings, c.Agent.Kind))];
 
@@ -73,10 +81,7 @@ public sealed partial class ShellViewModel
         _enabledAgentKinds = kinds;
         OnPropertyChanged(nameof(EnabledAgents));
         OnPropertyChanged(nameof(AgentChoices));
-        OnPropertyChanged(nameof(IsClaudeCodeAvailable));
-        OnPropertyChanged(nameof(IsCodexAvailable));
-        OnPropertyChanged(nameof(IsCopilotAvailable));
-        OnPropertyChanged(nameof(IsOtherAgentAvailable));
+        OnAvailableAgentsChanged();
         if (!AgentChoices.Contains(AgentFilter))
         {
             AgentFilter = SessionAgentFilter.For(null);
@@ -99,6 +104,17 @@ public sealed partial class ShellViewModel
     }
 
     private TabViewModel? SessionOf(IShellTab? tab) => tab is LogTabViewModel log ? TabOf(log) : tab as TabViewModel;
+
+    /// <summary>An agent was enabled or turned off, or Codex or GitHub Copilot was found or lost.</summary>
+    private void OnAvailableAgentsChanged()
+    {
+        OnPropertyChanged(nameof(IsClaudeCodeAvailable));
+        OnPropertyChanged(nameof(IsCodexAvailable));
+        OnPropertyChanged(nameof(IsCopilotAvailable));
+        OnPropertyChanged(nameof(IsOtherAgentAvailable));
+        OnPropertyChanged(nameof(AvailableAgents));
+        OnPropertyChanged(nameof(SelectedAgent));
+    }
 
     private bool InAgentFilter(IShellTab tab) => SessionOf(tab) is not { } session || AgentFilter.Includes(session.Agent.Kind, _services.Settings);
 }

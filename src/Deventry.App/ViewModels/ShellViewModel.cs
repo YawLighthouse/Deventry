@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
+using Deventry.Core.Copilot;
 using Deventry.Core.Development;
 using Deventry.Core.Git;
 using Deventry.Core.Protocol;
@@ -90,8 +91,16 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         // An account added, renamed or removed, or a folder's changed: the groups' and tabs' tags and menus follow.
         _services.Accounts.Changed += OnAccountsChanged;
         // Codex found: a group's menu offers a Codex tab (DESIGN.md §18, "Codex, a second agent").
-        _services.CodexChanged += () => OnPropertyChanged(nameof(IsCodexAvailable));
-        _services.CopilotChanged += () => OnPropertyChanged(nameof(IsCopilotAvailable));
+        _services.CodexChanged += () =>
+        {
+            OnAvailableAgentsChanged();
+            Picker?.Refresh();
+        };
+        _services.CopilotChanged += () =>
+        {
+            OnAvailableAgentsChanged();
+            Picker?.Refresh();
+        };
         // Copilot's catalog read: its tabs' effort and routing menus fill in
         // (DESIGN.md §18, "GitHub Copilot CLI, through ACP").
         _services.CopilotCatalogChanged += () =>
@@ -432,6 +441,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.Library.StartPruning();
         // The drafts of tabs that weren't restored won't be needed.
         _ = _services.Drafts.KeepOnlyAsync(state.Tabs.Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+        // Nor will their Copilot instructions. Before any new tab can write its own.
+        CopilotInstructions.KeepOnly(_services.Paths.DataDirectory, state.Tabs.Select(t => t.Id));
         // Worktrees no tab needs any more go, as Settings → General says (DESIGN.md §4, "Cleaning up worktrees").
         _services.Worktrees.Start();
         // Timed messages are sent from now on, while Deventry runs (DESIGN.md §18, "Timed messages").
@@ -551,14 +562,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             return selected;
         }
-        var agents = EnabledAgents;
+        var agents = AvailableAgents;
         if (agents.Count == 1)
         {
             return agents[0];
         }
         if (agents.Count == 0)
         {
-            Notify("No agents enabled", "Enable an agent in Settings → Agents → All agents.");
+            Notify("No agents available", "Enable or set up an agent in Settings → Agents.");
             return null;
         }
         return await _services.Platform.ChooseAsync(null, agents.Select(a => a.Name).ToArray()) is { } index && index >= 0 && index < agents.Count

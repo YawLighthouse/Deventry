@@ -52,6 +52,7 @@ public class NewTabPickerTests
     public async Task Disabled_agents_leave_choices_and_settings_but_keep_their_tabs_and_drafts()
     {
         await using var h = new TabTestHarness();
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
         var tab = await h.OpenTabAsync();
         tab.ComposerText = "Keep this draft";
         using var settings = new SettingsViewModel(h.Services, accountText: null);
@@ -85,7 +86,22 @@ public class NewTabPickerTests
         await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder));
         Assert.Empty(h.Shell.AllTabs);
         Assert.Empty(h.Platform.Menus);
-        Assert.Equal("No agents enabled", h.Shell.Confirmation?.Title);
+        Assert.Equal("No agents available", h.Shell.Confirmation?.Title);
+    }
+
+    [Fact]
+    public async Task Agents_that_are_enabled_but_not_found_are_left_out_so_the_only_one_found_starts_without_a_choice()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Settings.Agents = new AgentSettings { ClaudeCode = true, Codex = false, Copilot = true };
+
+        Assert.Equal([AgentKinds.ClaudeCode], h.Shell.AvailableAgents.Select(a => a.Kind));
+        Assert.Equal(AgentKinds.ClaudeCode, Open(h).Agent?.Kind);
+        h.Shell.ClosePicker();
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder));
+
+        Assert.Equal(AgentKinds.ClaudeCode, Assert.Single(h.Shell.AllTabs).Agent.Kind);
+        Assert.Empty(h.Platform.Menus);
     }
 
     [Fact]

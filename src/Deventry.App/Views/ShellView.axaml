@@ -542,7 +542,7 @@
                 <Path Data="{StaticResource IconSidebar}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" />
               </Button>
               <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Margin="4,4" Spacing="4">
-                <TextBlock Classes="small muted" Text="Agent Type" />
+                <TextBlock Classes="small muted" Text="Agent type" />
                 <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Filter tabs by agent"
                           ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding AgentFilter}" />
               </StackPanel>

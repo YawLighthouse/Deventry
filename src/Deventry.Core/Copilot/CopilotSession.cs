@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
@@ -26,6 +27,10 @@ public sealed class CopilotSession : IAgentSession
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _readLoop;
     private readonly ConcurrentDictionary<string, ElicitationRequest> _elicitationRequests = new(StringComparer.Ordinal);
+    // The permission requests waiting for the user: Stop answers them cancelled, as ACP requires, and an exit drops them.
+    private readonly ConcurrentDictionary<string, PermissionRequest> _pendingPermissions = new(StringComparer.Ordinal);
+    // The state is checked and changed in one step, by the caller, the prompt's end and the read loop's exit.
+    private readonly Lock _stateLock = new();
     private volatile SessionState _state = SessionState.Starting;
     private string? _workingDirectory;
     private string? _mode;
@@ -43,7 +48,7 @@ public sealed class CopilotSession : IAgentSession
     private readonly Dictionary<string, string> _defaultEfforts = new(StringComparer.Ordinal);
     private volatile IReadOnlyDictionary<string, string> _effortDescriptions = FrozenDictionary<string, string>.Empty;
     private ContextUsage _context = new(0, 0, 0, 0, false, []);
-    private string _reply = "";
+    private readonly StringBuilder _reply = new();
     private readonly CopilotSubagents _subagents = new();
     /// <summary>The calls without a result yet, as shown, for the permission requests that ask about them.</summary>
     private readonly ConcurrentDictionary<string, (string Name, ToolCall Call, JsonObject Input)> _toolCalls = new(StringComparer.Ordinal);
@@ -247,7 +252,7 @@ public sealed class CopilotSession : IAgentSession
         {
             throw new InvalidOperationException($"Can't send a prompt while the Copilot session is {_state}.");
         }
-        _reply = "";
+        _reply.Clear();
         var raw = new JsonObject
         {
             ["type"] = "user",
@@ -259,8 +264,25 @@ public sealed class CopilotSession : IAgentSession
         return ValueTask.CompletedTask;
     }
 
-    public Task InterruptAsync(CancellationToken cancellationToken = default) =>
-        _rpc.NotifyAsync("session/cancel", new JsonObject { ["sessionId"] = SessionId }, cancellationToken).AsTask();
+    public async Task InterruptAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _rpc.NotifyAsync("session/cancel", new JsonObject { ["sessionId"] = SessionId }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // ACP: once the turn is cancelled, every permission request still waiting is answered cancelled.
+            foreach (var requestId in _pendingPermissions.Keys.ToArray())
+            {
+                if (_pendingPermissions.TryRemove(requestId, out var request))
+                {
+                    request.Cancel();
+                    Publish(new PermissionCancelled(requestId));
+                }
+            }
+        }
+    }
 
     public Task<InterruptReceipt> InterruptAsync(bool cancelQueued, CancellationToken cancellationToken = default) =>
         InterruptWithReceiptAsync(cancellationToken);
@@ -370,8 +392,9 @@ public sealed class CopilotSession : IAgentSession
             var raw = result.DeepClone().AsObject();
             var stopReason = result.GetString("stopReason") ?? "end_turn";
             var usage = result.GetObject("usage");
-            var assistantRaw = new JsonObject { ["type"] = "assistant", ["message"] = new JsonObject { ["content"] = _reply } };
-            var content = _reply.Length == 0 ? [] : new ContentBlock[] { new TextBlock(_reply, new JsonObject { ["type"] = "text", ["text"] = _reply }) };
+            var reply = _reply.ToString();
+            var assistantRaw = new JsonObject { ["type"] = "assistant", ["message"] = new JsonObject { ["content"] = reply } };
+            var content = reply.Length == 0 ? [] : new ContentBlock[] { new TextBlock(reply, new JsonObject { ["type"] = "text", ["text"] = reply }) };
             Publish(new AssistantMessageReceived(new AssistantMessage(null, _model, content, null, null, assistantRaw)));
             var counts = usage is null ? ModelUsageTotals.Empty : new ModelUsageTotals(new Dictionary<string, UsageCounts>
             {
@@ -382,11 +405,11 @@ public sealed class CopilotSession : IAgentSession
                     usage["cachedReadTokens"].AsWholeNumber() ?? 0,
                     0),
             });
-            Publish(new TurnCompleted(new ResultMessage(stopReason, stopReason is "error" or "refusal", _reply, stopReason, SessionId, null, usage, null, raw), counts)
-            {
-                Calls = TurnCallLog.Empty,
-            });
-            TrySetState(SessionState.Working, SessionState.Idle);
+            // Stopped by the user: told as Claude Code tells it, so the tab says Stopped rather than finished.
+            var message = stopReason == "cancelled"
+                ? new ResultMessage("error_during_execution", true, null, "aborted_streaming", SessionId, null, usage, null, raw)
+                : new ResultMessage(stopReason, stopReason is "error" or "refusal", reply, stopReason, SessionId, null, usage, null, raw);
+            EndTurn(new TurnCompleted(message, counts) { Calls = TurnCallLog.Empty });
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -395,6 +418,27 @@ public sealed class CopilotSession : IAgentSession
         {
             Publish(new ProtocolError("", ex.Message));
             TrySetState(SessionState.Working, SessionState.Idle);
+        }
+    }
+
+    /// <summary>
+    /// The turn ends: the session is Idle before its end is told, so whatever the end sends next finds it ready, as
+    /// Claude Code's and Codex's sessions do.
+    /// </summary>
+    private void EndTurn(TurnCompleted completed)
+    {
+        lock (_stateLock)
+        {
+            var changed = _state == SessionState.Working;
+            if (changed)
+            {
+                _state = SessionState.Idle;
+            }
+            Publish(completed);
+            if (changed)
+            {
+                Publish(new StateChanged(SessionState.Idle));
+            }
         }
     }
 
@@ -434,7 +478,13 @@ public sealed class CopilotSession : IAgentSession
             request.Cancel();
         }
         _elicitationRequests.Clear();
-        lock (_events)
+        // Nothing can answer an exited process: the cards go with the session.
+        foreach (var request in _pendingPermissions.Values)
+        {
+            request.Cancel();
+        }
+        _pendingPermissions.Clear();
+        lock (_stateLock)
         {
             if (_state != SessionState.Exited)
             {
@@ -495,7 +545,7 @@ public sealed class CopilotSession : IAgentSession
                 {
                     if (!thinking)
                     {
-                        _reply += text;
+                        _reply.Append(text);
                     }
                 }
                 else if (parent is null)
@@ -637,27 +687,40 @@ public sealed class CopilotSession : IAgentSession
             : Classified(toolCall, _mcpServers);
         var requestId = RpcIdText(id);
         var request = new PermissionRequest(requestId, toolName, toolCall.GetString("toolCallId"), input, call, parameters.GetString("reason"));
+        _pendingPermissions[requestId] = request;
         Publish(new PermissionRequested(request));
         try
         {
             var decision = await request.Decision.WaitAsync(_lifetime.Token).ConfigureAwait(false);
+            _pendingPermissions.TryRemove(requestId, out _);
             var options = parameters.GetArray("options")?.OfType<JsonObject>().ToArray() ?? [];
             var selected = decision is AllowDecision
                 ? options.FirstOrDefault(o => o.GetString("kind") == "allow_once") ?? options.FirstOrDefault(o => o.GetString("kind")?.StartsWith("allow", StringComparison.Ordinal) == true)
                 : options.FirstOrDefault(o => o.GetString("kind") == "reject_once");
-            if (selected is null)
-            {
-                await _rpc.RespondAsync(id, new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "cancelled" } }, _lifetime.Token).ConfigureAwait(false);
-                return;
-            }
-            await _rpc.RespondAsync(id, new JsonObject
-            {
-                ["outcome"] = new JsonObject { ["outcome"] = "selected", ["optionId"] = selected.GetString("optionId") },
-            }, _lifetime.Token).ConfigureAwait(false);
+            await RespondSafelyAsync(id, selected is null
+                ? new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "cancelled" } }
+                : new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "selected", ["optionId"] = selected.GetString("optionId") } }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            await _rpc.RespondAsync(id, new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "cancelled" } }, CancellationToken.None).ConfigureAwait(false);
+            _pendingPermissions.TryRemove(requestId, out _);
+            // Stopped: the turn's requests are answered cancelled. Exited or disposed: there's no one left to answer.
+            if (!_lifetime.IsCancellationRequested && !_transport.Completion.IsCompleted)
+            {
+                await RespondSafelyAsync(id, new JsonObject { ["outcome"] = new JsonObject { ["outcome"] = "cancelled" } }).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task RespondSafelyAsync(JsonNode id, JsonObject result)
+    {
+        try
+        {
+            await _rpc.RespondAsync(id, result, _lifetime.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
+            _logger.LogDebug(ex, "Couldn't answer GitHub Copilot; the process has probably exited.");
         }
     }
 
@@ -952,13 +1015,16 @@ public sealed class CopilotSession : IAgentSession
 
     private bool TrySetState(SessionState expected, SessionState next)
     {
-        if (_state != expected)
+        lock (_stateLock)
         {
-            return false;
+            if (_state != expected)
+            {
+                return false;
+            }
+            _state = next;
+            Publish(new StateChanged(next));
+            return true;
         }
-        _state = next;
-        Publish(new StateChanged(next));
-        return true;
     }
 
     private void Publish(SessionEvent sessionEvent) => _events.Writer.TryWrite(sessionEvent);

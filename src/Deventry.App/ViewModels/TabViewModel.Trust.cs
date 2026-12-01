@@ -104,8 +104,10 @@ public partial class TabViewModel
     private async Task StartAndSendHeldAsync()
     {
         await EnsureStartedAsync();
-        if (_session is null)
+        if (_session is null && (IsAskingTrust || IsAskingOtherAccount || IsReviewingCopilotConfiguration || IsAskingCopilotAccount))
         {
+            // Another decision comes before the session can start: the messages wait for it. Any other failure to
+            // start goes on, so a message is kept for the sign-in as it always was.
             return;
         }
         var held = _heldForTrust.ToArray();

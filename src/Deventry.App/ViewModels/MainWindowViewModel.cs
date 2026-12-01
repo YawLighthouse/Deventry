@@ -48,7 +48,11 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't another agent's.</summary>
     public bool ShowsClaudeAccount => services.Settings.Agents.ClaudeCode && Account.Status is not null && !ShowsAllAgentUsage && !ShowsCodexAccount && !ShowsCopilotAccount;
 
-    public bool ShowsAllAgentUsage => _shell is { AgentFilter.Agent: null };
+    /// <summary>
+    /// The sidebar shows every agent's tabs: the header offers every agent's usage rather than one plan's. Unless one
+    /// agent alone can start, when it shows that agent's as it always has.
+    /// </summary>
+    public bool ShowsAllAgentUsage => _shell is { AgentFilter.Agent: null, AvailableAgents.Count: not 1 };
 
     /// <summary>Each agent's service status: the header's Status button and the banner (DESIGN.md §18, "Service status").</summary>
     public ServiceStatusesViewModel ServiceStatus { get; } = new(services);
@@ -257,6 +261,13 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             // Codex, the second agent, is offered beside it (DESIGN.md §18, "Installing and signing in").
             _ = services.LocateCodexAsync();
             _ = services.LocateCopilotAsync();
+            if (_shell is not null)
+            {
+                // Claude Code turned back on while the other agents' tabs are open: they stay, rather than the setup
+                // screen taking the window, and Settings is where it's set up.
+                _shell.Notify("Claude Code isn't set up", result.Detail ?? "Install it, or point Deventry at it, in Settings → Agents → Claude Code.");
+                return;
+            }
             CurrentPage = new SetupViewModel(result, services.Platform, CheckInstallAsync, update, () => CheckInstallAsync(path), install, new Demo.DemoStarter(services),
                 services.Settings.Agents.Codex ? new CodexSetupViewModel(services) : null,
                 services.Settings.Agents.Copilot ? new CopilotSetupViewModel(services) : null);
@@ -432,7 +443,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                     Spend?.Show(_shell.SelectedAccount);
                 }
                 // And the selected tab's agent: its plan and its account (DESIGN.md §18).
-                if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents))
+                if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents) or nameof(ShellViewModel.AvailableAgents))
                 {
                     ShowShellAgent(_shell);
                 }

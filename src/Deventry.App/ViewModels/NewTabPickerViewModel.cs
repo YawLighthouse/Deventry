@@ -82,16 +82,18 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         _services = services;
         _shell = shell;
-        Agent = shell.AgentFilter.Agent ?? (shell.EnabledAgents.Count == 1 ? shell.EnabledAgents[0] : null);
+        var agents = shell.AvailableAgents;
+        Agent = shell.AgentFilter.Agent ?? (agents.Count == 1 ? agents[0] : null);
         Refresh();
     }
 
-    public IReadOnlyList<IAgentType> Agents => _shell.EnabledAgents;
+    /// <summary>The agents a new tab can start: enabled, and found on this machine.</summary>
+    public IReadOnlyList<IAgentType> Agents => _shell.AvailableAgents;
 
     [ObservableProperty]
     public partial IAgentType? Agent { get; set; }
 
-    public string AgentHint => Agents.Count == 0 ? "Enable an agent in Settings → Agents → All agents." : "Choose an agent for the new session.";
+    public string AgentHint => Agents.Count == 0 ? "Enable or set up an agent in Settings → Agents." : "Choose an agent for the new session.";
 
     private async Task<IAgentType?> ChosenAgentAsync() =>
         Agent is { } chosen && Agents.Contains(chosen) ? chosen : await _shell.ChooseNewAgentAsync();

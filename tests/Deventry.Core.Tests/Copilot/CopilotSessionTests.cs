@@ -249,6 +249,58 @@ public sealed class CopilotSessionTests
     }
 
     [Fact]
+    public async Task Stopping_a_turn_cancels_its_waiting_permission_and_ends_the_turn_as_stopped_with_the_session_idle()
+    {
+        await using var session = await StartedAsync();
+        await session.SendUserMessageAsync("edit the readme", [], null, new MessageStamp("prompt-1", true), Token);
+        var prompt = await _transport.WaitForSentAsync(s => s.GetString("method") == "session/prompt");
+        _transport.EmitJson(new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = "permission-1",
+            ["method"] = "session/request_permission",
+            ["params"] = new JsonObject
+            {
+                ["sessionId"] = SessionId,
+                ["toolCall"] = new JsonObject { ["toolCallId"] = "call-1", ["title"] = "Edit file" },
+                ["options"] = new JsonArray(new JsonObject { ["optionId"] = "approve", ["kind"] = "allow_once", ["name"] = "Allow once" }),
+            },
+        });
+        await foreach (var item in session.Events.ReadAllAsync(Token))
+        {
+            if (item is PermissionRequested)
+            {
+                break;
+            }
+        }
+
+        await session.InterruptAsync(Token);
+
+        await _transport.WaitForSentAsync(s => s.GetString("method") == "session/cancel");
+        var response = await _transport.WaitForSentAsync(s =>
+            s["id"] is JsonValue value && value.TryGetValue<string>(out var id) && id == "permission-1");
+        Assert.Equal("cancelled", response["result"]!["outcome"]!["outcome"]!.GetValue<string>());
+        _transport.EmitJson(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = prompt["id"]!.DeepClone(), ["result"] = new JsonObject { ["stopReason"] = "cancelled" } });
+        var seen = new List<SessionEvent>();
+        TurnCompleted? completed = null;
+        await foreach (var item in session.Events.ReadAllAsync(Token))
+        {
+            seen.Add(item);
+            if (item is TurnCompleted turn)
+            {
+                completed = turn;
+                Assert.Equal(SessionState.Idle, session.State);
+                break;
+            }
+        }
+
+        Assert.Equal("permission-1", Assert.Single(seen.OfType<PermissionCancelled>()).RequestId);
+        Assert.NotNull(completed);
+        Assert.Equal(("error_during_execution", true, "aborted_streaming"),
+            (completed.Result.Subtype, completed.Result.IsError, completed.Result.TerminalReason));
+    }
+
+    [Fact]
     public async Task A_subagents_work_goes_in_its_group_and_not_in_the_reply()
     {
         await using var session = await StartedAsync();

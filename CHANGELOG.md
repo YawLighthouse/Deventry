@@ -55,7 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **All agents no longer silently starts Claude Code.** New tabs ask which enabled agent to use, and the new-tab picker's choice follows through to clones and new projects. The sidebar labels its filter **Agent Type**, and Copilot's Auto model is named **Auto (Fusion)** in settings and conversations.
+- **All agents no longer silently starts Claude Code.** New tabs ask which enabled agent to use, and the new-tab picker's choice follows through to clones and new projects. The sidebar labels its filter **Agent type**, and Copilot's Auto model is named **Auto (Fusion)** in settings and conversations.
 - **A Codex or Copilot tab that stops says so.** When its agent stopped unexpectedly, the notification, the tab's error and the conversation said Claude Code had. They now name the tab's agent: *GitHub Copilot stopped unexpectedly (exit code 3).*
 - **Codex and Copilot sessions opened from History aren't connected to the Claude app.** With **Connect new tabs to the Claude app** on, one opened from History was marked as connected and showed a Claude app row, though the Claude app reaches only Claude Code's sessions.
 - **A Copilot tab names the model Copilot chose.** Without a model preference, Copilot CLI picks a new session's model itself, such as Claude Sonnet 5.5, but Deventry called it Auto and the tab's row showed only "Claude". The row now shows the model's full name, the model menu lists Auto (Fusion) once and names Copilot's choice **Default - Claude Sonnet 5.5**, and Settings says so rather than claiming Auto.

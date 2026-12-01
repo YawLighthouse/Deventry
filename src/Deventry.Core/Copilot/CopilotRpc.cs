@@ -26,6 +26,7 @@ internal sealed class CopilotRpc(Func<string, CancellationToken, ValueTask> send
         using var timeoutSource = new CancellationTokenSource(timeout, timeProvider);
         try
         {
+            IOException? unsent = null;
             if (Volatile.Read(ref _failure) is { } failure)
             {
                 pending.Completion.TrySetException(failure);
@@ -37,7 +38,15 @@ internal sealed class CopilotRpc(Func<string, CancellationToken, ValueTask> send
                 {
                     request["params"] = parameters;
                 }
-                await sendLine(request.ToJsonString(), cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await sendLine(request.ToJsonString(), cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException ex)
+                {
+                    // Its input closed because it's exiting: its exit fails the request with why, which a broken pipe doesn't say.
+                    unsent = ex;
+                }
             }
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
@@ -47,6 +56,10 @@ internal sealed class CopilotRpc(Func<string, CancellationToken, ValueTask> send
             }
             catch (OperationCanceledException) when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
+                if (unsent is not null)
+                {
+                    throw new IOException($"Couldn't send '{method}' to GitHub Copilot: {unsent.Message}", unsent);
+                }
                 throw new TimeoutException($"GitHub Copilot didn't answer '{method}' within {timeout}.");
             }
         }
