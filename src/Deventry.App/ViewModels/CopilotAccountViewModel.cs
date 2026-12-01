@@ -36,7 +36,8 @@ public sealed partial class CopilotAccountViewModel : ViewModelBase, IDisposable
     /// <summary>The menu's first line.</summary>
     public string SignedInText => Account switch
     {
-        null => "Copilot says which account it's signed in to once a Copilot tab has started.",
+        null when _services.IsCheckingCopilotAccount => "Checking which account Copilot is signed in to…",
+        null => "Copilot hasn't said which account it's signed in to. Open GitHub Copilot settings to check.",
         { SignedIn: false } => "GitHub Copilot isn't signed in.",
         _ when Login is null => "GitHub Copilot is signed in.",
         _ => "Signed in to GitHub Copilot as",

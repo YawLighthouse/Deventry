@@ -671,6 +671,7 @@ public sealed class AppServices : IAsyncDisposable
             if (result is { IsUsable: true, Install: { } install })
             {
                 UseCopilotInstall(install);
+                CheckCopilotAccount(CopilotAuth!, lookup);
             }
             else
             {
@@ -703,18 +704,27 @@ public sealed class AppServices : IAsyncDisposable
     public CopilotUsageService CopilotUsage { get; }
 
     /// <summary>
-    /// The account Copilot is signed in to, as Copilot last said it (<c>auth.getStatus</c>): from Settings, the setup
-    /// screen, or a Copilot tab that started. The header's while a Copilot tab is selected (DESIGN.md §18, "The header
-    /// follows the selected tab's agent"). Null until one has said, and once Copilot isn't found.
+    /// The account Copilot is signed in to, as Copilot last said it (<c>auth.getStatus</c>): from the check once it's found,
+    /// Settings, the setup screen, or a Copilot tab that started. The header's while a Copilot tab is selected (DESIGN.md
+    /// §18, "The header follows the selected tab's agent"). Null until one has said, and once Copilot isn't found.
     /// </summary>
     public CopilotAccountStatus? CopilotAccount { get; private set; }
 
     /// <summary><see cref="CopilotAccount"/> changed (on the UI thread).</summary>
     public event Action? CopilotAccountChanged;
 
+    /// <summary>Deventry is asking Copilot which account it's signed in to, for the header, since it was found.</summary>
+    public bool IsCheckingCopilotAccount { get; private set; }
+
+    // How many times Copilot has said its account, on the UI thread: a check at launch drops its answer once anything else has.
+    private int _copilotAccountSaid;
+
     /// <summary>Copilot said its account, or isn't found (null): the header follows, on the UI thread.</summary>
-    internal void UseCopilotAccount(CopilotAccountStatus? account) => Dispatcher.Post(() =>
+    internal void UseCopilotAccount(CopilotAccountStatus? account) => Dispatcher.Post(() => SetCopilotAccount(account));
+
+    private void SetCopilotAccount(CopilotAccountStatus? account)
     {
+        ++_copilotAccountSaid;
         // Who it's signed in as, not the record: its models are a list, which a record compares by reference.
         if ((account?.SignedIn, account?.Login, account?.Host, account?.AuthType)
             != (CopilotAccount?.SignedIn, CopilotAccount?.Login, CopilotAccount?.Host, CopilotAccount?.AuthType))
@@ -722,7 +732,50 @@ public sealed class AppServices : IAsyncDisposable
             CopilotAccount = account;
             CopilotAccountChanged?.Invoke();
         }
-    });
+    }
+
+    /// <summary>
+    /// Once Copilot is found, asks it in the background which account it's signed in to (<c>auth.getStatus</c>, without
+    /// its models), so the header names it from launch rather than once Settings opens or a Copilot tab starts (DESIGN.md
+    /// §18, "GitHub Copilot CLI, through ACP"). Only while the header doesn't know yet; what Settings or a tab says
+    /// meanwhile wins, and so does a newer lookup. On the UI thread.
+    /// </summary>
+    private void CheckCopilotAccount(CopilotAuth auth, int lookup)
+    {
+        var host = CopilotAccountTypes.Host(Settings.Copilot);
+        if (CopilotAccount is not null || IsCheckingCopilotAccount
+            || Settings.Copilot.AccountType == CopilotAccountTypes.Enterprise && host is null)
+        {
+            return;
+        }
+        var said = _copilotAccountSaid;
+        IsCheckingCopilotAccount = true;
+        CopilotAccountChanged?.Invoke();
+        _ = Task.Run(async () =>
+        {
+            CopilotAccountStatus? status = null;
+            try
+            {
+                status = await auth.GetAccountAsync(Paths.DataDirectory, includeModels: false, host).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception or InvalidDataException or JsonException)
+            {
+                Loggers.CreateLogger("Copilot").LogInformation(ex, "Couldn't check which account Copilot is signed in to.");
+            }
+            finally
+            {
+                Dispatcher.Post(() =>
+                {
+                    IsCheckingCopilotAccount = false;
+                    if (status is not null && said == _copilotAccountSaid && lookup == Volatile.Read(ref _copilotLookup) && Settings.Agents.Copilot)
+                    {
+                        SetCopilotAccount(status);
+                    }
+                    CopilotAccountChanged?.Invoke();
+                });
+            }
+        });
+    }
 
     /// <summary>
     /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can

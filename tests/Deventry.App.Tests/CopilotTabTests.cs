@@ -579,4 +579,33 @@ public sealed class CopilotTabTests
         InlineDispatcher.Run(() => h.Services.UseCopilotAccount(new Deventry.Core.Auth.CopilotAccountStatus(false, [])));
         Assert.Equal(("GitHub Copilot", null, null, null), (account.HeaderName, account.HostText, account.SourceNote, account.BillingUrl));
     }
+
+    /// <summary>
+    /// Once Copilot is found at launch, the header asks it which account it's signed in to, so it names it before Settings
+    /// opens or a Copilot tab starts (DESIGN.md §18).
+    /// </summary>
+    [Fact]
+    public async Task The_header_asks_Copilot_for_its_account_once_Copilot_is_found()
+    {
+        var launcher = new FakeLauncher
+        {
+            OnStart = (spec, process) =>
+            {
+                if (spec.ContentLengthFraming)
+                {
+                    process.WriteOutput("""{"id":1,"result":{"isAuthenticated":true,"login":"octocat"}}""");
+                }
+                else
+                {
+                    process.Exit(1);
+                }
+            },
+        };
+        await using var h = new TabTestHarness(launcher: launcher);
+        using var account = new CopilotAccountViewModel(h.Services);
+        h.Services.FindCopilot = _ => Task.FromResult(new Core.Installation.CopilotLocateResult(new Core.Installation.CopilotInstall("fake-copilot", new Version(1, 0)), null, null));
+
+        await InlineDispatcher.RunAsync(() => h.Services.LocateCopilotAsync());
+        await TabTestHarness.Eventually(() => account.HeaderName == "octocat" && !h.Services.IsCheckingCopilotAccount, "the account Copilot said");
+    }
 }
