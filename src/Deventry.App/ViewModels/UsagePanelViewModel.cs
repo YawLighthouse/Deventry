@@ -199,7 +199,16 @@ public sealed record UsagePeriodChoice(UsagePanelPeriod Period)
 /// <summary>A past session window or week, with the highest usage it reached.</summary>
 public sealed record PastWindowRow(string When, string Peak, double Percent);
 
-public sealed record AgentUsageRow(string Name, string IconKey, string Text);
+/// <summary>
+/// Another agent's usage in the Usage panel (DESIGN.md §6, "Each agent's usage"): its limits in a line, what they don't
+/// say, and a way to ask for its reading again when it's asked for rather than reported.
+/// </summary>
+public sealed record AgentUsageSection(string Name, string IconKey, string Text, string? Note, IAsyncRelayCommand? Refresh)
+{
+    public bool HasNote => Note is not null;
+
+    public bool CanRefresh => Refresh is not null;
+}
 
 /// <summary>
 /// The Usage panel (DESIGN.md §6, "Burn trendline"): larger charts of the current session and the past week; over the
@@ -229,8 +238,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         // Choosing it reads the history.
         SelectedPeriod = Periods.FirstOrDefault(p => p.Period == services.State.UsagePanelPeriod) ?? Periods[0];
         _header.PropertyChanged += OnHeaderChanged;
-        _tracker.Updated += OnPlanUpdated;
-        _tracker.CodexUpdated += OnPlanUpdated;
+        _header.AgentUsageChanged += RefreshAgents;
         _services.SettingsChanged += OnSettingsChanged;
         RefreshAgents();
     }
@@ -238,8 +246,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     public void Dispose()
     {
         _header.PropertyChanged -= OnHeaderChanged;
-        _tracker.Updated -= OnPlanUpdated;
-        _tracker.CodexUpdated -= OnPlanUpdated;
+        _header.AgentUsageChanged -= RefreshAgents;
         _services.SettingsChanged -= OnSettingsChanged;
     }
 
@@ -250,7 +257,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     public partial string SessionTitle { get; private set; } = "This session (5-hour window)";
 
     [ObservableProperty]
-    public partial IReadOnlyList<AgentUsageRow> AgentUsage { get; private set; } = [];
+    public partial IReadOnlyList<AgentUsageSection> AgentUsage { get; private set; } = [];
 
     private void OnSettingsChanged(object? sender, EventArgs e) => RefreshAgents();
 
@@ -259,25 +266,39 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         if (e.PropertyName is nameof(UsageViewModel.ShownAgent))
         {
             Refresh();
+            RefreshAgents();
         }
-        else if (e.PropertyName is nameof(UsageViewModel.HasSeveralAgents) or nameof(UsageViewModel.CopilotAccountUsage))
+        else if (e.PropertyName is nameof(UsageViewModel.HasSeveralAgents))
         {
             RefreshAgents();
         }
     }
 
-    private void OnPlanUpdated(UsageSnapshot snapshot) => RefreshAgents();
-
+    /// <summary>The other enabled agents' sections, each from its own usage source.</summary>
     private void RefreshAgents()
     {
         var both = _header.HasSeveralAgents;
         SessionTitle = both ? $"{_header.AgentName}: this session (5-hour window)" : "This session (5-hour window)";
+        var now = _services.Time.GetUtcNow();
         AgentUsage = [.. AgentsService.Enabled(_services.Settings)
             .Where(a => a.Kind != _header.ShownAgent.Kind)
-            .Select(a => new AgentUsageRow(a.Name, $"IconAgent{(a.Kind == Core.Agents.AgentKinds.ClaudeCode ? "ClaudeCode" : a.Kind == Core.Agents.AgentKinds.Codex ? "Codex" : "Copilot")}",
-                a.Kind == Core.Agents.AgentKinds.Copilot ? _header.CopilotAccountUsage
-                : (a.Kind == Core.Agents.AgentKinds.Codex ? _tracker.CodexCurrent : _tracker.Current) is { } snapshot
-                    ? PlanText(snapshot, _services.Time.GetUtcNow()) : "No account usage reading yet."))];
+            .Select(a => Section(a, _header.SourceOf(a), now))];
+    }
+
+    private AgentUsageSection Section(Core.Agents.IAgentType agent, IAgentUsageSource source, DateTimeOffset now)
+    {
+        var current = source.Current;
+        var text = current switch
+        {
+            { Session: not null } or { WeeklyAll: not null } => PlanText(current, now),
+            { Quotas: { Count: > 0 } quotas } => string.Join(" · ", quotas.Select(q =>
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{q.Label} {q.Percent:0}%"))),
+            _ => source.Status ?? "No account usage reading yet.",
+        };
+        var refresh = source.Capabilities.HasFlag(AgentUsageCapabilities.RefreshOnDemand)
+            ? new AsyncRelayCommand(() => source.RefreshAsync(force: true))
+            : null;
+        return new AgentUsageSection(agent.Name, AgentsService.IconKeyOf(agent.Kind), text, source.Note, refresh);
     }
 
     /// <summary>*Session 42%, resets in 2 h 10 min · Weekly 12%*.</summary>

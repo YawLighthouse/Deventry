@@ -15,7 +15,7 @@ The Usage window is the header's detail: a larger chart of the session, where th
 
 Click the usage header, or its charts when [the detailed header](the-detailed-header.md) is on. A usage alert's notification opens it too. While a tab on an API-key account is selected, clicking the header's spend opens it.
 
-The window follows the same agent as the header. Under its session, each other enabled agent has a line of its own with its latest readings; one with no reading yet says so rather than showing zero. With GitHub Copilot shown, the window has its CLI-reported account quotas and a refresh button, without invented projections; its latest session counters are separate. Past quota charts belong to Claude Code only.
+The window follows the same agent as the header. Under its session, each other enabled agent has a section of its own with its icon and latest readings; one with no reading yet says why rather than showing zero. With GitHub Copilot shown, its quotas take the session chart's place: its meters in a line, what's unlimited, the latest session counters, kept separate, and **Refresh usage**, which asks Copilot again. Copilot's section under another agent has **Refresh usage** too. The week's chart and past sessions are Claude Code's only.
 
 ## This session (5-hour window)
 

@@ -94,22 +94,48 @@
                                WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
                                GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
         </StackPanel>
-        <StackPanel Spacing="6" IsVisible="{Binding Header.ShowsCopilotUsage}">
-          <TextBlock Classes="section" Text="GitHub Copilot usage" />
-          <TextBlock Classes="muted" Text="{Binding Header.CopilotAccountUsage}" TextWrapping="Wrap" />
-          <TextBlock Classes="muted" Text="{Binding Header.CopilotUsageText}" TextWrapping="Wrap" />
-          <Button Content="Refresh Copilot usage" Command="{Binding Header.RefreshCopilotUsageCommand}" HorizontalAlignment="Left" />
+        <!-- An agent without a session window: its limits, what they don't say, and asking for them again (DESIGN.md §6, "Each agent's usage") -->
+        <StackPanel Spacing="6" IsVisible="{Binding !Header.ShowsQuotaChart}">
+          <TextBlock Classes="section" Text="{Binding Header.AgentName}" />
+          <TextBlock Classes="muted" IsVisible="{Binding Header.HasMeters}" ToolTip.Tip="{Binding Header.Session.Tooltip}">
+            <Run Text="{Binding Header.Session.Label}" />
+            <Run Text="{Binding Header.Session.PercentText}" FontWeight="SemiBold" />
+            <Run Text="{Binding Header.Session.ResetText}" />
+          </TextBlock>
+          <ItemsControl ItemsSource="{Binding Header.Weekly}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="18" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:MeterViewModel">
+                <TextBlock Classes="muted" ToolTip.Tip="{Binding Tooltip}">
+                  <Run Text="{Binding Label}" />
+                  <Run Text="{Binding PercentText}" FontWeight="SemiBold" />
+                  <Run Text="{Binding ResetText}" />
+                </TextBlock>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" Text="{Binding Header.ProjectionText}" TextWrapping="Wrap"
+                     IsVisible="{Binding Header.ProjectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button Content="Refresh usage" Command="{Binding Header.RefreshUsageCommand}" HorizontalAlignment="Left"
+                  IsVisible="{Binding Header.CanRefreshUsage}" />
         </StackPanel>
 
+        <!-- The other agents' usage (DESIGN.md §6, "Each agent's usage") -->
         <ItemsControl ItemsSource="{Binding AgentUsage}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AgentUsageRow">
+            <DataTemplate x:DataType="vm:AgentUsageSection">
               <StackPanel Spacing="4" Margin="0,0,0,12">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Classes="usageagent" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
                   <TextBlock Classes="section" Text="{Binding Name}" />
                 </StackPanel>
                 <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted small" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+                <Button Classes="flat small" Content="Refresh usage" Command="{Binding Refresh}" HorizontalAlignment="Left" IsVisible="{Binding CanRefresh}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -289,8 +315,8 @@
                      Text="A result stays in the conversation, so every later call reads it again from the cache until the conversation is compacted or cleared. Read again is its size times those calls." />
         </StackPanel>
 
-        <!-- The week -->
-        <StackPanel Spacing="6" IsVisible="{Binding Header.ShowsClaudeHistory}">
+        <!-- The week: its meters for any agent with a session window, its chart from the usage history for the plan it keeps -->
+        <StackPanel Spacing="6" IsVisible="{Binding Header.ShowsQuotaChart}">
           <TextBlock Classes="section" Text="This week" />
           <ItemsControl ItemsSource="{Binding Header.Weekly}">
             <ItemsControl.ItemsPanel>
@@ -308,7 +334,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="ddd"
+          <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="ddd" IsVisible="{Binding Header.ShowsStoredHistory}"
                                Points="{Binding WeekPoints}" RangeStart="{Binding WeekStart}" RangeEnd="{Binding WeekEnd}"
                                WarnLevel="{Binding Header.WarnPercent}" CriticalLevel="{Binding Header.CriticalPercent}"
                                LineBrush="{DynamicResource MeterBrush}" WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
@@ -316,7 +342,7 @@
         </StackPanel>
 
         <!-- History -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding Header.ShowsClaudeHistory}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding Header.ShowsStoredHistory}">
           <StackPanel Spacing="6">
             <TextBlock Classes="section" Text="Past sessions" />
             <TextBlock Classes="muted small" Text="None recorded yet." IsVisible="{Binding !PastSessions.Count}" />

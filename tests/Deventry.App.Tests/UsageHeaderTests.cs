@@ -24,15 +24,24 @@ public class UsageHeaderTests
         using var header = new UsageViewModel(h.Services, tracker);
         using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
         Assert.True(header.ShowsQuotaChart);
-        Assert.True(header.ShowsClaudeHistory);
-        Assert.False(header.ShowsCopilotUsage);
+        Assert.True(header.ShowsStoredHistory);
+        Assert.False(header.CanRefreshUsage);
         Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
+        Assert.True(Assert.Single(panel.AgentUsage, a => a.Name == "GitHub Copilot").CanRefresh);
+        Assert.False(Assert.Single(panel.AgentUsage, a => a.Name == "Codex").CanRefresh);
 
         header.ShowAgent(CopilotAgent.Instance);
-        Assert.True(header.ShowsCopilotUsage);
+        Assert.True(header.CanRefreshUsage);
         Assert.False(header.ShowsQuotaChart);
-        Assert.False(header.ShowsClaudeHistory);
+        Assert.False(header.ShowsStoredHistory);
         Assert.Equal(["Claude Code", "Codex"], panel.AgentUsage.Select(a => a.Name));
+
+        header.ShowAgent(CodexAgent.Instance);
+        // Codex's plan has a session window, so its sparkline and charts are drawn; the usage history keeps only Claude's.
+        Assert.True(header.ShowsQuotaChart);
+        Assert.False(header.ShowsStoredHistory);
+        Assert.False(header.CanRefreshUsage);
+        header.ShowAgent(CopilotAgent.Instance);
 
         InlineDispatcher.Run(() =>
         {
@@ -168,21 +177,86 @@ public class UsageHeaderTests
 
         header.ShowAgent(CopilotAgent.Instance);
         Assert.True(header.HasData);
-        Assert.False(header.HasCopilotQuotas);
-        Assert.Contains("Find and sign in", header.CopilotQuotaStatus, StringComparison.Ordinal);
+        Assert.False(header.HasMeters);
+        Assert.False(header.CanShowDetails);
+        Assert.Contains("Find and sign in", header.UsageStatus, StringComparison.Ordinal);
+        Assert.Equal(header.UsageStatus, header.ProjectionText);
 
         tracker.OnCopilotUsage(new CopilotUsageReported(123456, 7, new JsonObject()));
 
         Assert.True(header.HasData);
-        Assert.True(header.IsCopilotShown);
-        Assert.Contains("123,456 nano-AIU", header.CopilotUsageText, StringComparison.Ordinal);
-        Assert.Contains("7 premium requests", header.CopilotUsageText, StringComparison.Ordinal);
-        Assert.Equal(header.CopilotUsageText, header.ProjectionText);
+        Assert.False(header.HasMeters);
+        Assert.Contains("123,456 nano-AIU", header.UsageNote, StringComparison.Ordinal);
+        Assert.Contains("7 premium requests", header.UsageNote, StringComparison.Ordinal);
+        Assert.Equal(header.UsageNote, header.ProjectionText);
         Assert.Empty(header.Weekly);
         Assert.False(header.ShowDetails);
         Assert.Equal("", header.Session.PercentText);
         tracker.OnCopilotUsage(new CopilotUsageReported(null, 1, new JsonObject()));
-        Assert.DoesNotContain("nano-AIU", header.CopilotUsageText, StringComparison.Ordinal);
+        Assert.DoesNotContain("nano-AIU", header.UsageNote, StringComparison.Ordinal);
+
+        // Back on Claude Code, its meters and charts are as they were.
+        header.ShowAgent(ClaudeCodeAgent.Instance);
+        Assert.True(header.HasMeters);
+        Assert.Equal("Session", header.Session.Label);
+        Assert.Equal("62%", header.Session.PercentText);
+        Assert.Equal("38%", Assert.Single(header.Weekly).PercentText);
+    }
+
+    [Fact]
+    public async Task Copilots_account_quotas_are_its_meters()
+    {
+        var launcher = new FakeLauncher();
+        await using var h = new TabTestHarness(launcher: launcher);
+        h.Services.Settings.Copilot.CheckForUpdates = false;
+        h.Services.UseCopilotInstall(new Core.Installation.CopilotInstall("copilot", new Version(1, 0, 0)));
+        launcher.OnStart = (spec, process) =>
+        {
+            if (spec.ContentLengthFraming)
+            {
+                process.WriteOutput("""{"id":1,"result":{"quotaSnapshots":{"premium_interactions":{"remainingPercentage":80,"entitlementRequests":300,"usedRequests":60},"chat":{"isUnlimitedEntitlement":true}}}}""");
+            }
+        };
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+
+        header.ShowAgent(CopilotAgent.Instance);
+        await TabTestHarness.Eventually(() => header.HasMeters, "Copilot's quotas");
+
+        // Its first quota takes the session meter's place, by its own name; what has no limit is said under it.
+        Assert.NotEqual("Session", header.Session.Label);
+        Assert.Equal("20%", header.Session.PercentText);
+        Assert.Null(header.UsageStatus);
+        Assert.Contains("60 of 300", header.UsageNote, StringComparison.Ordinal);
+        Assert.Contains("unlimited", header.UsageNote, StringComparison.Ordinal);
+        Assert.Empty(header.SessionPoints);
+        Assert.False(header.CanShowDetails);
+    }
+
+    [Fact]
+    public async Task An_agent_without_a_usage_reading_says_so()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+
+        var source = header.SourceOf(new UnknownAgent());
+
+        Assert.IsType<NullUsageSource>(source);
+        Assert.Equal(AgentUsageCapabilities.None, source.Capabilities);
+        Assert.Null(source.Current);
+        Assert.NotNull(source.Status);
+    }
+
+    private sealed class UnknownAgent : IAgentType
+    {
+        public string Kind => "someone-else";
+
+        public string Name => "Someone Else";
+
+        public string ShortName => "Else";
+
+        public AgentFeatures Features => AgentFeatures.None;
     }
 
     /// <summary>The compact header's names (DESIGN.md §6, "Compact header"): a first letter, or as many as tell it apart.</summary>

@@ -26,7 +26,7 @@ public partial class TabViewModel
     public string AgentShortName => Agent.ShortName;
 
     /// <summary>The agent's icon, by its key in App.axaml (DESIGN.md §18, "Its icon").</summary>
-    public string AgentIconKey => IsCodex ? "IconAgentCodex" : IsCopilot ? "IconAgentCopilot" : "IconAgentClaudeCode";
+    public string AgentIconKey => AgentsService.IconKeyOf(Agent.Kind);
 
     /// <summary>The icon on the agent's replies: Claude's own card icon, or the agent's.</summary>
     public string ReplyIconKey => IsCodex ? "IconAgentCodex" : IsCopilot ? "IconAgentCopilot" : "IconCardClaude";

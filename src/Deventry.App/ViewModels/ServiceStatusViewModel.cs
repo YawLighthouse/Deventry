@@ -33,12 +33,7 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
     public string Subject => Page.Subject;
 
     /// <summary>The agent's icon, as a tab's row shows it.</summary>
-    public string IconKey => AgentKind switch
-    {
-        Core.Agents.AgentKinds.Codex => "IconAgentCodex",
-        Core.Agents.AgentKinds.Copilot => "IconAgentCopilot",
-        _ => "IconAgentClaudeCode",
-    };
+    public string IconKey => AgentsService.IconKeyOf(AgentKind);
 
     /// <summary>Shows while the agent is on and Settings → General → Show service status is on.</summary>
     public bool IsVisible => _status.IsActive;

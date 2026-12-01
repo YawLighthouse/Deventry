@@ -1,5 +1,6 @@
 using System.Globalization;
 using Deventry.App.Controls;
+using Deventry.App.Services;
 using Deventry.Usage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,8 +72,8 @@ public sealed partial class UsageViewModel
     [NotifyPropertyChangedFor(nameof(ShowDetails), nameof(DetailsToggleText))]
     public partial bool IsDetailed { get; set; }
 
-    /// <summary>Accounts without plan limits get no charts, as they get no meters.</summary>
-    public bool ShowDetails => IsDetailed && HasData && !IsCopilotShown;
+    /// <summary>Accounts without a session or a week to chart get no charts, as accounts without plan limits get no meters.</summary>
+    public bool ShowDetails => IsDetailed && HasData && CanShowDetails;
 
     /// <summary>The chevron's name and tooltip.</summary>
     public string DetailsToggleText => IsDetailed ? "Collapse the usage header" : "Expand the usage header";
@@ -224,12 +225,15 @@ public sealed partial class UsageViewModel
         var (weekStart, weekEnd) = WeekRange(snapshot, now);
         WeekStart = weekStart;
         WeekEnd = weekEnd;
+        // The usage history keeps the week, and the tabs' turns, for the plan it reads: another agent's week is its
+        // latest reading alone.
+        var stored = ShownSource.Capabilities.HasFlag(AgentUsageCapabilities.StoredHistory);
         // The stored week, bucketed off the UI thread, and the latest reading.
-        IReadOnlyList<ChartPoint> ThisWeek(IReadOnlyList<ChartPoint> stored, double current) =>
-            Downsample(stored.Where(p => p.Time >= weekStart && p.Time <= now).Append(new ChartPoint(now, current)), WeekBucket);
+        IReadOnlyList<ChartPoint> ThisWeek(IReadOnlyList<ChartPoint> points, double current) =>
+            Downsample(points.Where(p => p.Time >= weekStart && p.Time <= now).Append(new ChartPoint(now, current)), WeekBucket);
         if (snapshot.WeeklyAll is { } weekly)
         {
-            WeekPoints = ThisWeek(_storedWeek.Weekly, weekly.Percent);
+            WeekPoints = ThisWeek(stored ? _storedWeek.Weekly : [], weekly.Percent);
             var reset = weekly.ResetsAt is { } r && r > now ? r : (DateTimeOffset?)null;
             WeekProjection = ProjectionLine(BurnRate.ProjectAverage(weekly.Percent, weekStart, reset, now), reset, now);
         }
@@ -240,13 +244,15 @@ public sealed partial class UsageViewModel
         }
 
         // The same model limits as the header's meters.
-        var models = usage.ShowModelMeters && _tracker.ModelLimitsAvailable ? snapshot.WeeklyModels.Take(ModelLineCount).ToArray() : [];
-        WeekModelSeries = [.. models.Select(model => new ChartSeries(model.Label, ThisWeek(_storedWeek.Models.GetValueOrDefault(model.Label) ?? [], model.Percent)))];
+        var models = ShownSource.Capabilities.HasFlag(AgentUsageCapabilities.ModelLimits) && usage.ShowModelMeters && _tracker.ModelLimitsAvailable
+            ? snapshot.WeeklyModels.Take(ModelLineCount).ToArray()
+            : [];
+        WeekModelSeries = [.. models.Select(model => new ChartSeries(model.Label, ThisWeek(stored ? _storedWeek.Models.GetValueOrDefault(model.Label) ?? [] : [], model.Percent)))];
         WeekLegend = models.Length == 0 || snapshot.WeeklyAll is not { } all
             ? []
             : [new ChartLegendItem("All models", Percent(all.Percent), 0), .. models.Select((m, i) => new ChartLegendItem(m.Label, Percent(m.Percent), i + 1))];
 
-        BusiestTabs = [.. TabBurnRow.From(_tabSums, TabName ?? (_ => null), _machineNames).Take(BusiestTabCount)];
+        BusiestTabs = stored ? [.. TabBurnRow.From(_tabSums, TabName ?? (_ => null), _machineNames).Take(BusiestTabCount)] : [];
     }
 
     private static string Percent(double value) => string.Create(CultureInfo.CurrentCulture, $"{value:0}%");

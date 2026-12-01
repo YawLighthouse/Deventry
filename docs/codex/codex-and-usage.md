@@ -15,7 +15,7 @@ Codex has usage limits of its own, a five-hour window and a weekly one, separate
 
 Select a Codex tab, and the meters show Codex's windows: its session and week, the countdown to the session's reset, the sparkline and the projection. Select a Claude Code tab, and they're Claude's again. The account button says **Codex** beside a person icon; click it for the account Codex is signed in to and its plan, such as *Pro plan*. Its menu has **Codex settings…**, where Codex signs in and out. Codex sends its limits with each turn, so the meters fill in after a Codex tab's first turn. See [The usage header](../usage/the-usage-header.md).
 
-The Usage window's session section names the agent while tabs of both are open, with the other agent's session and week on a line of their own under it. See [The Usage window](../usage/the-usage-window.md).
+The Usage window's session section names the agent while tabs of both are open, with the other agent's session and week in a section of their own under it. Deventry keeps Codex's readings while it runs, so its sparkline starts again after a restart, and the window's week chart and past sessions are Claude Code's only. See [The Usage window](../usage/the-usage-window.md).
 
 ## Alerts
 

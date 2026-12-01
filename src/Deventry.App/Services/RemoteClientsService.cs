@@ -679,6 +679,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         {
             LimitKind.Session => "Session",
             LimitKind.WeeklyAll => "Week",
+            LimitKind.Quota => l.Label,
             _ => $"Week, {l.Label}",
         }, l.Percent, l.ResetsAt)).ToList();
         var spend = new List<RemoteSpend>();

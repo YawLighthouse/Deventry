@@ -11,7 +11,7 @@ The strip across the top of the window shows how much of your plan's limits you'
 
 It shows the selected tab's agent's usage. With no tab selected, it's the agent chosen in the sidebar's **Agent type** filter, or under **All agents** the first enabled agent a new tab can start. The other agents' readings are in [the Usage window](the-usage-window.md).
 
-The descriptions below cover Claude Code's plan. [Codex](../codex/codex-and-usage.md) reports its own limits; [GitHub Copilot](../copilot/index.md) shows its reported account quotas, unlimited allowances and reset dates, or a clear message when its CLI can't provide them.
+The descriptions below cover Claude Code's plan. [Codex](../codex/codex-and-usage.md) reports its own limits. [GitHub Copilot](../copilot/index.md)'s account quotas are its meters, premium requests in the session's place, with what's unlimited and the requests used in the line under them. An agent without readings says why in that line instead, such as *Find and sign in to Copilot CLI in Settings to see account usage.*, never showing zero, and has no chevron for the detailed header.
 
 {% include shot.html name="standard" alt="Deventry's window with the usage header across the top: the session meter and its countdown, a small chart, the weekly meters and the line that says where the session is heading" %}
 

@@ -282,36 +282,16 @@
               <Button Name="UsageMeters" Classes="header" Classes.compact="{Binding Usage.IsCompact, FallbackValue=False}" VerticalAlignment="Center" ClipToBounds="True"
                       Command="{Binding Usage.OpenPanelCommand}" ToolTip.Tip="Click for usage details" AutomationProperties.Name="Usage details">
                 <Panel>
+                  <!-- An agent without limits to draw says what it knows instead, or why there's nothing (DESIGN.md §6, "Each agent's usage") -->
+                  <TextBlock Name="UsageStatusLine" Classes="small muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                             Text="{Binding Usage.ProjectionText, FallbackValue=''}" ToolTip.Tip="{Binding Usage.ProjectionText, FallbackValue=''}"
+                             IsVisible="{Binding !Usage.HasMeters, FallbackValue=False}" />
                   <!-- The meters (DESIGN.md §6, "Header meters"). In a narrow window the panel leaves out the trendline, then the
                        countdown, then the weekly meters, and last narrows the session's bar, so the session's meter always shows. -->
-                  <StackPanel Spacing="4" IsVisible="{Binding Usage.IsCopilotShown}">
-                    <TextBlock Classes="small muted" Text="{Binding Usage.CopilotQuotaStatus}" IsVisible="{Binding !Usage.HasCopilotQuotas}" />
-                    <ItemsControl ItemsSource="{Binding Usage.CopilotQuotas}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CopilotQuotaMeter">
-                          <StackPanel Spacing="3" ToolTip.Tip="{Binding Detail}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                              <TextBlock Text="{Binding Value}" />
-                            </StackPanel>
-                            <ProgressBar Classes="meter" Value="{Binding Percent}" IsVisible="{Binding HasLimit}" />
-                          </StackPanel>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                  <controls:UsageMetersPanel Name="FullMeters" Spacing="14" LineSpacing="8" Lean="{Binding IsHeaderNarrow}">
-                    <controls:UsageMetersPanel.IsVisible>
-                      <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="!Usage.IsCompact" FallbackValue="True" />
-                        <Binding Path="!Usage.IsCopilotShown" />
-                      </MultiBinding>
-                    </controls:UsageMetersPanel.IsVisible>
-                    <!-- Session, the most prominent: its name, its bar, 160 wide while there's room and 40 at the narrowest, and its percent -->
-                    <TextBlock Name="SessionName" controls:UsageMetersPanel.Part="Session" Text="Session" FontWeight="SemiBold" ToolTip.Tip="{Binding Usage.Session.Tooltip}" />
+                  <controls:UsageMetersPanel Name="FullMeters" Spacing="14" LineSpacing="8" Lean="{Binding IsHeaderNarrow}" IsVisible="{Binding Usage.ShowsFullMeters, FallbackValue=True}">
+                    <!-- Session, the most prominent: its name, its bar, 160 wide while there's room and 40 at the narrowest, and its
+                         percent. An agent without a session window has its first quota here. -->
+                    <TextBlock Name="SessionName" controls:UsageMetersPanel.Part="Session" Text="{Binding Usage.Session.Label, FallbackValue=Session}" FontWeight="SemiBold" ToolTip.Tip="{Binding Usage.Session.Tooltip}" />
                     <ProgressBar Name="SessionBar" controls:UsageMetersPanel.Part="SessionBar" Classes="meter" Value="{Binding Usage.Session.Percent}"
                                  Classes.warning="{Binding Usage.Session.IsWarning}" Classes.critical="{Binding Usage.Session.IsCritical}" ToolTip.Tip="{Binding Usage.Session.Tooltip}" />
                     <TextBlock Name="SessionPercent" controls:UsageMetersPanel.Part="SessionPercent" Text="{Binding Usage.Session.PercentText}" FontWeight="SemiBold"
@@ -324,8 +304,8 @@
                                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Usage.ProjectionText}" />
                       <TextBlock Grid.Column="1" Classes="small muted" Text="{Binding Usage.AsOfText}" IsVisible="{Binding Usage.AsOfText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Grid>
-                    <!-- The sparkline, as tall as the meter and the projection line together -->
-                    <controls:UsageChart Name="Sparkline" controls:UsageMetersPanel.Part="Trend" Width="120"
+                    <!-- The sparkline, as tall as the meter and the projection line together, where the plan has a session window -->
+                    <controls:UsageChart Name="Sparkline" controls:UsageMetersPanel.Part="Trend" Width="120" IsVisible="{Binding Usage.ShowsQuotaChart, FallbackValue=True}"
                                          Points="{Binding Usage.SessionPoints}" Projection="{Binding Usage.SessionProjection}"
                                          RangeStart="{Binding Usage.WindowStart}" RangeEnd="{Binding Usage.WindowEnd}"
                                          WarnLevel="{Binding Usage.WarnPercent}" CriticalLevel="{Binding Usage.CriticalPercent}"
@@ -360,13 +340,7 @@
                   </controls:UsageMetersPanel>
                   <!-- Settings → Usage → Compact usage header (DESIGN.md §6, "Compact header"): the meters on one line, the weekly ones
                        left out in a narrow window -->
-                  <controls:UsageMetersPanel Name="CompactMeters" Spacing="12" Lean="{Binding IsHeaderNarrow}">
-                    <controls:UsageMetersPanel.IsVisible>
-                      <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="Usage.IsCompact" FallbackValue="False" />
-                        <Binding Path="!Usage.IsCopilotShown" />
-                      </MultiBinding>
-                    </controls:UsageMetersPanel.IsVisible>
+                  <controls:UsageMetersPanel Name="CompactMeters" Spacing="12" Lean="{Binding IsHeaderNarrow}" IsVisible="{Binding Usage.ShowsCompactMeters, FallbackValue=False}">
                     <ContentControl Name="CompactSession" controls:UsageMetersPanel.Part="Session" Content="{Binding Usage.Session}" ContentTemplate="{StaticResource CompactMeter}" />
                     <ItemsControl Name="CompactWeekly" controls:UsageMetersPanel.Part="Weekly" ItemsSource="{Binding Usage.Weekly}" ItemTemplate="{StaticResource CompactMeter}">
                       <ItemsControl.ItemsPanel>
@@ -380,7 +354,7 @@
               </Button>
               <!-- Draws the header taller with charts, and back (DESIGN.md §6, "Detailed header") -->
               <Button Name="UsageDetailsToggle" Grid.Column="1" Classes="flat" Padding="8" VerticalAlignment="Center"
-                      IsVisible="{Binding !Usage.IsCopilotShown, FallbackValue=True}"
+                      IsVisible="{Binding Usage.CanShowDetails, FallbackValue=True}"
                       Command="{Binding Usage.ToggleDetailsCommand, FallbackValue={x:Null}}"
                       ToolTip.Tip="{Binding Usage.DetailsToggleText, FallbackValue=''}" AutomationProperties.Name="{Binding Usage.DetailsToggleText, FallbackValue=''}">
                 <Panel Width="12" Height="12">

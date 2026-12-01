@@ -445,6 +445,29 @@ public class MainWindowTests
     }
 
     /// <summary>
+    /// An agent without limits to draw, such as Copilot before Deventry has its quotas, says why in the header in place
+    /// of its meters, and has no charts for the chevron to open (DESIGN.md §6, "Each agent's usage").
+    /// </summary>
+    [AvaloniaFact]
+    public async Task An_agent_without_meters_says_why_in_the_header()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var usage = new UsageViewModel(h.Services, tracker);
+        usage.ShowAgent(Core.Agents.CopilotAgent.Instance);
+        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
+        var window = new MainWindow { DataContext = main, Width = 2400, Height = 800 };
+        window.Show();
+        UiText.Settle(window);
+
+        var status = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "UsageStatusLine");
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.Contains("Find and sign in", status.Text, StringComparison.Ordinal);
+        Assert.False(window.GetVisualDescendants().OfType<UsageMetersPanel>().Single(p => p.Name == "FullMeters").IsVisible);
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UsageDetailsToggle").IsVisible);
+    }
+
+    /// <summary>
     /// As the window narrows, the header leaves out the trendline, then the session's countdown, then the weekly meters,
     /// and last narrows the session's bar, rather than cutting the meters off: the session's meter always shows, whole,
     /// before the chevron (DESIGN.md §6, "Header meters"). The compact header leaves out its weekly meters.

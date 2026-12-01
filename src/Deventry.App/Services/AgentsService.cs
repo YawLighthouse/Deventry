@@ -25,6 +25,14 @@ public static class AgentsService
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 
+    /// <summary>The agent's icon, by its key in App.axaml (DESIGN.md §18, "Its icon"); Claude Code's for a kind this Deventry doesn't know.</summary>
+    public static string IconKeyOf(string? kind) => kind switch
+    {
+        AgentKinds.Codex => "IconAgentCodex",
+        AgentKinds.Copilot => "IconAgentCopilot",
+        _ => "IconAgentClaudeCode",
+    };
+
     /// <summary>The kind a tab's state keeps: null for Claude Code, so a state saved before agents reads the same.</summary>
     public static string? StateKind(IAgentType agent) => agent.Kind == AgentKinds.ClaudeCode ? null : agent.Kind;
 
