@@ -1,7 +1,7 @@
 ﻿[image] "Deventry"
 [toggle] Keep this computer awake
-[button] Claude's service status: Claude has an outage: Status
-[button] Account: me@example.com
+[button] Claude's service status: Claude has an outage
+[button] Account: Claude
 [button] Plan usage: Max plan
 "Claude is having problems: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)"
 [button] Status page

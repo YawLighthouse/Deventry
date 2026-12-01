@@ -40,7 +40,7 @@ The composer's effort menu lists the reasoning levels the tab's model supports, 
 
 ## Your account in the header
 
-While a Copilot tab is selected, the account beside the usage meters is Copilot's: your GitHub login, or **GitHub Copilot** until Settings or a Copilot tab has asked Copilot which account it's signed in to. In a narrow window it's an icon. Click it for:
+While a Copilot tab is selected, the account button beside the usage meters says **GitHub Copilot** beside a person icon. Click it for:
 
 - the login you're signed in as, and your company's host when it's GitHub Enterprise, such as *on example.ghe.com*;
 - where to sign out, when the sign-in comes from GitHub CLI or a token such as `GH_TOKEN` rather than Copilot's own;

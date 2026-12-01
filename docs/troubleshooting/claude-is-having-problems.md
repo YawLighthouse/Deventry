@@ -19,7 +19,7 @@ Only the agents you've switched on in Settings → Agents → **All agents** are
 
 ## The Status button
 
-The **Status** button sits at the right of the header, before your account's name. With one agent selected, it shows that agent's icon, the word **Status** and a dot. With **All agents** selected, the button is generic and opens a menu of every enabled agent's status, rather than showing Claude Code's as if it represented them all.
+The **Status** button sits at the right of the header, before your account button. With one agent selected, it shows that agent's icon and a colored dot. With **All agents** selected, the button says **Status** and opens a menu of every enabled agent's status, rather than showing Claude Code's as if it represented them all.
 
 | Color | Level, with the agent's name |
 |---|---|

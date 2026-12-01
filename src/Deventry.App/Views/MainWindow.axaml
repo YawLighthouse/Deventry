@@ -551,7 +551,6 @@
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <Path Classes="menuicon" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                           Data="{Binding ServiceStatus.Current.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
-                    <TextBlock Classes="muted" Text="Status" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
                     <Ellipse Classes="statusdot" Classes.operational="{Binding ServiceStatus.Current.IsOperational}"
                              Classes.degraded="{Binding ServiceStatus.Current.IsDegraded}" Classes.outage="{Binding ServiceStatus.Current.IsOutage}" />
                   </StackPanel>
@@ -588,15 +587,13 @@
                   </Button.Flyout>
                 </Button>
               </StackPanel>
-              <!-- The account menu (DESIGN.md §11): the email and plan from claude auth status, and Sign out -->
+              <!-- Claude's account menu (DESIGN.md §11): the account details from claude auth status, and Sign out -->
               <Button Classes="header" IsVisible="{Binding ShowsClaudeAccount}"
                       ToolTip.Tip="Your Claude Code account" AutomationProperties.Name="Account">
-                <Panel>
-                  <TextBlock Name="AccountName" Classes="muted" Text="{Binding Account.HeaderName}" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
-                  <!-- In a narrow window, its icon in place of the email -->
-                  <Path Name="AccountIcon" Data="{StaticResource IconCardYou}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.3" Stretch="Uniform"
-                        Width="13" Height="13" VerticalAlignment="Center" IsVisible="{Binding IsHeaderNarrow}" />
-                </Panel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Name="AccountName" Classes="muted accountagentname" Text="Claude" VerticalAlignment="Center" />
+                  <Path Classes="menuicon accountpersonicon" Data="{StaticResource IconCardYou}" Width="13" Height="13" />
+                </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel Spacing="10" Width="300" Margin="4" DataContext="{Binding Account}" x:DataType="vm:AccountViewModel">
@@ -638,11 +635,10 @@
                    host, where its sign-in comes from, its plan on GitHub, and its settings, where it signs in and out -->
               <Button Classes="header" IsVisible="{Binding ShowsCopilotAccount}" ToolTip.Tip="Your GitHub Copilot account"
                       AutomationProperties.Name="GitHub Copilot account">
-                <Panel>
-                  <TextBlock Classes="muted" Text="{Binding CopilotAccount.HeaderName}" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
-                  <Path Data="{StaticResource IconCardYou}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.3" Stretch="Uniform"
-                        Width="13" Height="13" VerticalAlignment="Center" IsVisible="{Binding IsHeaderNarrow}" />
-                </Panel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="muted accountagentname" Text="GitHub Copilot" VerticalAlignment="Center" />
+                  <Path Classes="menuicon accountpersonicon" Data="{StaticResource IconCardYou}" Width="13" Height="13" />
+                </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel Spacing="10" Width="300" Margin="4">
@@ -666,14 +662,13 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <!-- Codex's account, in place of Claude Code's while a Codex tab is selected (DESIGN.md §18): its email and plan, and
-                   its settings, where it signs in and out -->
+              <!-- Codex's account menu, in place of Claude Code's while a Codex tab is selected (DESIGN.md §18): its email and
+                   plan, and its settings, where it signs in and out -->
               <Button Classes="header" IsVisible="{Binding ShowsCodexAccount}" ToolTip.Tip="Your Codex account" AutomationProperties.Name="Codex account">
-                <Panel>
-                  <TextBlock Classes="muted" Text="{Binding CodexAccount.HeaderName}" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
-                  <Path Data="{StaticResource IconCardYou}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.3" Stretch="Uniform"
-                        Width="13" Height="13" VerticalAlignment="Center" IsVisible="{Binding IsHeaderNarrow}" />
-                </Panel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="muted accountagentname" Text="Codex" VerticalAlignment="Center" />
+                  <Path Classes="menuicon accountpersonicon" Data="{StaticResource IconCardYou}" Width="13" Height="13" />
+                </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight">
                     <StackPanel Spacing="10" Width="300" Margin="4">

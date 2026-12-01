@@ -472,9 +472,11 @@ public class MainWindowTests
         window.Show();
         UiText.Settle(window);
         var panel = window.GetVisualDescendants().OfType<UsageMetersPanel>().Single(p => p.Name == "FullMeters");
-        var (email, accountIcon) = (window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "AccountName"),
-            window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "AccountIcon"));
-        Assert.True(email.IsVisible && !accountIcon.IsVisible);
+        var account = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Account");
+        var (accountName, accountIcon) = (account.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "AccountName"),
+            account.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Classes.Contains("accountpersonicon")));
+        Assert.Equal("Claude", accountName.Text);
+        Assert.True(accountName.IsVisible && accountIcon.IsVisible);
         Control Part(string name) => panel.Children.Single(c => c.Name == name);
         var (session, countdown, trend, weekly) = (Part("SessionBar"), Part("SessionReset"), Part("Sparkline"), Part("WeeklyMeters"));
         var chevron = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UsageDetailsToggle");
@@ -492,11 +494,11 @@ public class MainWindowTests
             }
             Assert.False(UsageMetersPanel.GetIsLeftOut(session));
             Assert.True(Right(panel) <= chevron.TranslatePoint(default, window)!.Value.X + 0.5, $"At {at}, the meters run past the chevron");
-            // The header's end folds, the plan going and the email becoming its icon, before the weekly meters go; and
-            // while it's folded, the trendline and the countdown stay out.
+            // The header's end folds, the plan going before the weekly meters go; the agent name and person icon stay.
+            // While it's folded, the trendline and the countdown stay out.
             Assert.True(!UsageMetersPanel.GetIsLeftOut(weekly) || main.IsHeaderNarrow, $"At {at}, the weekly meters went before the header's end folded");
-            Assert.Equal(main.IsHeaderNarrow, !email.IsVisible);
-            Assert.Equal(main.IsHeaderNarrow, accountIcon.IsVisible);
+            Assert.True(accountName.IsVisible);
+            Assert.True(accountIcon.IsVisible);
             Assert.True(!main.IsHeaderNarrow || (UsageMetersPanel.GetIsLeftOut(trend) && UsageMetersPanel.GetIsLeftOut(countdown)));
         }
 
@@ -541,7 +543,7 @@ public class MainWindowTests
         Assert.Equal(seen[0], Shown());
         Assert.Equal(160, bar.Bounds.Width);
         Assert.False(main.IsHeaderNarrow);
-        Assert.True(email.IsVisible);
+        Assert.True(accountName.IsVisible);
 
         // Compact, the weekly meters go before the session's.
         h.Services.Settings.Usage.CompactHeader = true;

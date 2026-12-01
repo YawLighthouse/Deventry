@@ -32,7 +32,7 @@ The countdown, the trendline and the line under the session meter are left out. 
 When the window is too narrow for everything, the header makes room for the session's meter rather than cut it off, in this order:
 
 1. The trendline goes, then the session's countdown.
-2. At the header's right, your plan and the processes' totals go, and your email becomes an icon, which opens the same account menu. The menu still has your plan's usage, and the Processes window the totals.
+2. At the header's right, your plan and the processes' totals go. The account button keeps the selected agent's name and person icon, and still opens the same account menu. The menu still has your plan's usage, and the Processes window the totals.
 3. The weekly meters go.
 4. The session's bar gets shorter, and in the narrowest window the word *Session* goes too, its bar and percent staying.
 

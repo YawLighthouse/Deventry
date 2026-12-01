@@ -20,7 +20,7 @@ The header is always visible, and it's the window's title bar: drag its gaps to 
 - **The processes' total**, when the process monitor is on: the CPU and memory of every tab's processes. See [Processes](../tabs/processes.md).
 - **The cup**, which keeps the computer awake while it steams. See [Keeping the computer awake](../away/keeping-the-computer-awake.md).
 - **Status**, with the selected tab's agent's icon and a colored dot, which shows whether that agent's service is having trouble. Its menu shows the other agents'; with **All agents** selected, **Status** opens a menu of every enabled agent's status. See [An agent's service is having problems](../troubleshooting/claude-is-having-problems.md).
-- **Your account** and its plan. See [Your Claude sign-in](../accounts/your-claude-sign-in.md).
+- **Your account**, named for its agent with a person icon, and its plan. See [Your Claude sign-in](../accounts/your-claude-sign-in.md).
 - **Settings**, its icon, before the window's buttons: see [The Settings window](../settings/the-settings-window.md).
 - On a Mac the traffic lights are at the header's left, before the logo. To have your system's title bar over the header instead, turn on Settings → Appearance → **Use the system's title bar**; Linux always has it. See [Windows, macOS and Linux](../reference/windows-macos-and-linux.md).
 

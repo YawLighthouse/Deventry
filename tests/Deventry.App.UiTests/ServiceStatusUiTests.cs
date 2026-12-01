@@ -120,6 +120,36 @@ public class ServiceStatusUiTests
     }
 
     [AvaloniaFact]
+    public async Task The_selected_agent_status_has_no_text_label_and_each_account_button_shows_its_agent_and_person_icon()
+    {
+        var (h, window) = await ShowAsync(Incident);
+        await using var _ = h;
+        var status = Dot(window);
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.DoesNotContain(status.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Status");
+        Assert.Single(status.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+        Assert.Single(status.GetVisualDescendants().OfType<Ellipse>());
+
+        var accounts = new[]
+        {
+            (Deventry.Core.Agents.AgentKinds.ClaudeCode, "Claude", "Account"),
+            (Deventry.Core.Agents.AgentKinds.Codex, "Codex", "Codex account"),
+            (Deventry.Core.Agents.AgentKinds.Copilot, "GitHub Copilot", "GitHub Copilot account"),
+        };
+
+        foreach (var (kind, name, accessibleName) in accounts)
+        {
+            var account = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == accessibleName);
+            Assert.Equal(kind == Deventry.Core.Agents.AgentKinds.ClaudeCode, account.IsEffectivelyVisible);
+            var content = Assert.IsType<StackPanel>(account.Content);
+            Assert.Equal(name, Assert.Single(content.Children.OfType<TextBlock>()).Text);
+            Assert.Single(content.Children.OfType<Avalonia.Controls.Shapes.Path>(),
+                path => path.Classes.Contains("accountpersonicon"));
+        }
+    }
+
+    [AvaloniaFact]
     public async Task The_other_agents_chevron_is_drawn_at_the_center_of_its_button()
     {
         var (h, window) = await ShowAsync(Incident);
