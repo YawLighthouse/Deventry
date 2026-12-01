@@ -421,7 +421,7 @@ public enum WhileWorking
 public enum KeepAwakeWhen
 {
     /// <summary>
-    /// Only while Claude has work to finish: a turn running, tasks it keeps running in the background, or a task waiting
+    /// Only while an agent has work to finish: a turn running, tasks it keeps running in the background, or a task waiting
     /// for a usage limit to reset so it can carry on by itself.
     /// </summary>
     ClaudeHasWork,

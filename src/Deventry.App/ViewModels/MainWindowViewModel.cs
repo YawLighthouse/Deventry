@@ -32,12 +32,15 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>Codex's account, which the header shows in place of Claude Code's while a Codex tab is selected (DESIGN.md §18).</summary>
     public CodexAccountViewModel CodexAccount { get; } = new(services);
 
+    /// <summary>GitHub Copilot's account, which the header shows in place of Claude Code's while a Copilot tab is selected (DESIGN.md §18).</summary>
+    public CopilotAccountViewModel CopilotAccount { get; } = new(services);
+
     /// <summary>The selected tab is a Codex tab: the header names Codex's account rather than Claude Code's.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
     public partial bool ShowsCodexAccount { get; private set; }
 
-    /// <summary>The selected tab is a Copilot tab: the header doesn't imply Claude Code's account applies to it.</summary>
+    /// <summary>The selected tab is a Copilot tab: the header names Copilot's account rather than Claude Code's.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
     public partial bool ShowsCopilotAccount { get; private set; }
@@ -59,7 +62,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>The timed messages, for the cup's clock and menu (DESIGN.md §18, "Timed messages").</summary>
     public TimedMessagesService TimedMessages { get; } = services.TimedMessages;
 
-    /// <summary>The cup's <b>When Claude is done</b>, and its banner (DESIGN.md §9, "When Claude is done").</summary>
+    /// <summary>The cup's <b>When the agents are done</b>, and its banner (DESIGN.md §9, "When the agents are done").</summary>
     public WhenDoneService WhenDone { get; } = services.WhenDone;
 
     /// <summary>The signed-in email and plan, or null when signed out.</summary>
@@ -191,7 +194,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         _claudeEnabled = services.Settings.Agents.ClaudeCode;
         services.SettingsChanged += OnEnabledAgentsChanged;
         services.Notifications.Activated += OnNotificationActivated;
-        // Claude is done and the minute is up: Deventry closes as from its window, then shuts the computer down.
+        // The agents are done and the minute is up: Deventry closes as from its window, then shuts the computer down.
         services.WhenDone.CloseRequested += OnWhenDoneClose;
         // From launch, before Claude Code is found or signed in: an incident can be why those fail.
         foreach (var status in services.ServiceStatuses)
@@ -778,6 +781,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         services.WhenDone.CloseRequested -= OnWhenDoneClose;
         services.ClaudeEnvironmentTokenChanged -= Account.OnEnvironmentTokenChanged;
         ServiceStatus.Dispose();
+        CopilotAccount.Dispose();
         RemoteClients.Dispose();
         Usage?.Dispose();
         Spend?.Dispose();

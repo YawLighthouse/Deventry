@@ -911,7 +911,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
     /// <summary>Stands in for waking the computer for a timed message (DESIGN.md §18, "Timed messages").</summary>
     public FakeWakeTimer WakeTimer { get; } = new();
 
-    /// <summary>Stands in for shutting the computer down or putting it to sleep once Claude is done (DESIGN.md §9).</summary>
+    /// <summary>Stands in for shutting the computer down or putting it to sleep once the agents are done (DESIGN.md §9).</summary>
     public FakeComputerPower ComputerPower { get; } = new();
 
     /// <summary>Stands in for the OS's reduce-motion setting (DESIGN.md §3, "Accessibility").</summary>

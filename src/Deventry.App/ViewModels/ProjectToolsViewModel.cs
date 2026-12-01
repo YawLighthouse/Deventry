@@ -53,7 +53,7 @@ internal interface IProjectToolsHost : ITabAreaHost
     /// <summary>One of the project's launch actions started a program, such as the editor: its log goes under this tab.</summary>
     void ProjectLaunched();
 
-    /// <summary>A job started or stopped running: what's left before <b>When Claude is done</b> changes (DESIGN.md §9).</summary>
+    /// <summary>A job started or stopped running: what's left before <b>When the agents are done</b> changes (DESIGN.md §9).</summary>
     void JobRunningChanged();
 }
 

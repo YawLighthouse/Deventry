@@ -50,7 +50,7 @@ Click the message box, which says *Message Claude…*, and type. `Enter` sends t
 
 ## Closing and coming back
 
-`Ctrl/Cmd+W` closes the tab. Closing one where Claude is working asks first. Pinned tabs come back every time Deventry starts, resuming their sessions: see [Names, marks and pins](../tabs/names-marks-and-pins.md).
+`Ctrl/Cmd+W` closes the tab. Closing one where its agent is working asks first. Pinned tabs come back every time Deventry starts, resuming their sessions: see [Names, marks and pins](../tabs/names-marks-and-pins.md).
 
 ## Settings
 

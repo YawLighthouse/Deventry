@@ -205,7 +205,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             AllTabs.Sum(t => t.RunningTaskCount),
             AllTabs.Count(t => t.IsWaitingForLimitReset && t.WillContinueAfterLimit));
         _services.KeepAwake.SetWork(work);
-        // And what holds off shutting down or sleeping once Claude is done (DESIGN.md §9, "When Claude is done").
+        // And what holds off shutting down or sleeping once the agents are done (DESIGN.md §9, "When the agents are done").
         _services.WhenDone.SetWork(new WorkLeft(work, AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.ProjectTools.Runs.IsJobRunning)));
         // A timed message's tab holds sleep off through its first turn (DESIGN.md §18, "Timed messages").
         _services.TimedMessages.OnTabWork(AllTabs);
@@ -798,7 +798,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
         if (tab.IsWorking && _services.Settings.General.ConfirmCloseWorkingTab)
         {
-            reasons.Add("Claude is still working in it and will be stopped.");
+            reasons.Add($"{tab.AgentShortName} is still working in it and will be stopped.");
         }
         // Processes the tab started, such as dev servers, are stopped with it unless the user keeps them (DESIGN.md §4).
         // Its MCP servers aren't among them: they're Claude Code's, which stops them as it exits. Listing them scans every

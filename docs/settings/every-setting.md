@@ -27,9 +27,9 @@ None of this page syncs, and a tab can't change it for itself.
 | **Also restore unpinned tabs when Deventry starts** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Unload idle tabs to save memory** | Starting and closing | Off | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **After being idle for (minutes)** | Starting and closing | 60 | [Closing and restoring](../tabs/closing-and-restoring.md) |
-| **Confirm before closing a tab where Claude is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
+| **Confirm before closing a tab where an agent is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Keep this computer awake** | Keeping the computer awake | Off | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
-| **When**: **Only while Claude has work to finish** or **Whenever Deventry is running** | Keeping the computer awake | Only while Claude has work to finish | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
+| **When**: **Only while an agent has work to finish** or **Whenever Deventry is running** | Keeping the computer awake | Only while an agent has work to finish | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **Also while tabs are connected to the Claude app** | Keeping the computer awake | On | [The Claude app](../away/the-claude-app.md) |
 | **Also while a remote client is on** | Keeping the computer awake | On | [Remote clients](../away/remote-clients.md#keeping-the-computer-awake) |
 | **Show service status** | Updates and status | On | [An agent's service is having problems](../troubleshooting/claude-is-having-problems.md) |

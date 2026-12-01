@@ -116,7 +116,7 @@ public sealed class CopilotTabTests
         Assert.False(page.CanChooseAutoTier);
 
         cliPreferences = true;
-        page.Setup.CheckAgainCommand.Execute(null);
+        InlineDispatcher.Run(() => page.Setup.CheckAgainCommand.Execute(null));
         var expected = $"Default: First model{paragraph}A general-purpose model.{paragraph}Context window: {100000:N0} tokens";
         await TabTestHarness.Eventually(() => page.ModelCaption == expected, "the CLI's new model preference and usage");
         Assert.Equal($"Only applies when the model is Auto (Fusion).{paragraph}Default: Standard{paragraph}Balance cost and quality.", page.AutoTierCaption);
@@ -553,5 +553,30 @@ public sealed class CopilotTabTests
             ["method"] = "session/update",
             ["params"] = new JsonObject { ["sessionId"] = ScriptedTransport.CopilotSessionId, ["update"] = update },
         });
+    }
+
+    /// <summary>
+    /// The header names Copilot's account while a Copilot tab is selected (DESIGN.md §18): the login, the GitHub Enterprise
+    /// host and where a sign-in Copilot didn't make comes from, with its plan on that host, and nothing once it signs out.
+    /// </summary>
+    [Fact]
+    public async Task The_header_names_Copilots_account_with_its_host_and_where_its_sign_in_comes_from()
+    {
+        await using var h = new TabTestHarness();
+        using var account = new CopilotAccountViewModel(h.Services);
+        Assert.Equal(("GitHub Copilot", null), (account.HeaderName, account.BillingUrl));
+
+        InlineDispatcher.Run(() => h.Services.UseCopilotAccount(new Deventry.Core.Auth.CopilotAccountStatus(true, [])
+        {
+            Login = "octocat", Host = "https://example.ghe.com", AuthType = "env",
+        }));
+        Assert.Equal(("octocat", "on example.ghe.com", "https://example.ghe.com/settings/copilot"), (account.HeaderName, account.HostText, account.BillingUrl));
+        Assert.Contains("GH_TOKEN", account.SourceNote, StringComparison.Ordinal);
+
+        await InlineDispatcher.RunAsync(() => account.OpenBillingCommand.ExecuteAsync(null));
+        Assert.Equal(["https://example.ghe.com/settings/copilot"], h.Platform.OpenedUrls);
+
+        InlineDispatcher.Run(() => h.Services.UseCopilotAccount(new Deventry.Core.Auth.CopilotAccountStatus(false, [])));
+        Assert.Equal(("GitHub Copilot", null, null, null), (account.HeaderName, account.HostText, account.SourceNote, account.BillingUrl));
     }
 }

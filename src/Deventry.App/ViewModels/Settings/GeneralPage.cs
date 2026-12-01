@@ -23,14 +23,14 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
             Setting("sessions.restoreUnpinnedTabs", "Also restore unpinned tabs when Deventry starts", s => s.Sessions.RestoreUnpinnedTabs, (s, v) => s.Sessions.RestoreUnpinnedTabs = v,
                 "Pinned tabs always come back.", keywords: ["reopen", "session restore"]),
             Setting("sessions.unloadIdleTabs", "Unload idle tabs to save memory", s => s.Sessions.UnloadIdleTabs, (s, v) => s.Sessions.UnloadIdleTabs = v,
-                "A tab left idle stops its Claude Code. Its conversation stays, and your next message starts it again where it was.",
-                "A tab isn't unloaded while Claude works or waits for you, while tasks, subagents or programs Claude started run in it, or while it's connected to the Claude app.",
+                "A tab left idle stops its agent. Its conversation stays, and your next message starts it again where it was.",
+                "A tab isn't unloaded while its agent works or waits for you, while tasks, subagents or programs the agent started run in it, or while it's connected to the Claude app.",
                 ["memory", "ram", "sleep", "suspend", "idle", "unload"]),
             Setting("sessions.unloadIdleTabsAfterMinutes", "After being idle for (minutes)", s => s.Sessions.UnloadIdleTabsAfterMinutes, (s, v) => s.Sessions.UnloadIdleTabsAfterMinutes = v,
                 keywords: ["memory", "idle", "unload"]),
-            Setting("general.confirmCloseWorkingTab", "Confirm before closing a tab where Claude is working",
+            Setting("general.confirmCloseWorkingTab", "Confirm before closing a tab where an agent is working",
                 s => s.General.ConfirmCloseWorkingTab, (s, v) => s.General.ConfirmCloseWorkingTab = v,
-                "Closing one stops Claude mid-turn."),
+                "Closing one stops the agent mid-turn."),
         ]);
         Section("keepAwake", "Keeping the computer awake",
         [
@@ -39,7 +39,7 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
                 "Only sleep is held off: the screen can still turn off, and the screensaver can still start. Closing a laptop's lid may still put it to sleep. The cup in the header turns this on and off, and steams while the computer is kept awake.",
                 ["sleep", "caffeinate", "cup", "insomnia"]),
             Setting("general.keepAwakeWhen", "When", s => s.General.KeepAwakeWhen, (s, v) => s.General.KeepAwakeWhen = v,
-                more: "Claude has work to finish while a turn runs, while Claude Code keeps tasks running in the background, or while a task waits for a usage limit to reset so it can carry on. Once there's none, the computer can sleep again a couple of minutes later."),
+                more: "An agent has work to finish while a turn runs, while it keeps tasks running in the background, or while a task waits for a usage limit to reset so it can carry on. Once no agent has any, the computer can sleep again a couple of minutes later."),
             Setting("claudeCode.keepAwakeWhileConnected", "Also while tabs are connected to the Claude app",
                 s => s.ClaudeCode.KeepAwakeWhileConnected, (s, v) => s.ClaudeCode.KeepAwakeWhileConnected = v,
                 "So the Claude app can still reach them. The screen can still turn off.", keywords: ["remote control", "phone"]),
@@ -184,7 +184,7 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
         set => Set(value, v => Settings.General.KeepAwake = v);
     }
 
-    /// <summary>Only while Claude has work to finish: a turn, background tasks, or a task waiting for a limit to reset.</summary>
+    /// <summary>Only while an agent has work to finish: a turn, background tasks, or a task waiting for a limit to reset.</summary>
     public bool KeepAwakeWhileClaudeHasWork
     {
         get => Settings.General.KeepAwakeWhen == KeepAwakeWhen.ClaudeHasWork;

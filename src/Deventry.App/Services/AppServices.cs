@@ -105,7 +105,7 @@ public sealed class AppServices : IAsyncDisposable
     /// Wakes the computer for the next timed message (DESIGN.md §18, "Timed messages"). Null can't: tests.
     /// </param>
     /// <param name="computerPower">
-    /// Shuts the computer down or puts it to sleep once Claude is done (DESIGN.md §9, "When Claude is done"). Null can't:
+    /// Shuts the computer down or puts it to sleep once the agents are done (DESIGN.md §9, "When the agents are done"). Null can't:
     /// tests, and a demo.
     /// </param>
     /// <param name="demo">This Deventry is a demo (DESIGN.md §11, "Demo mode"); null for any other.</param>
@@ -436,7 +436,7 @@ public sealed class AppServices : IAsyncDisposable
     /// </summary>
     public KeepAwakeService KeepAwake { get; }
 
-    /// <summary>Shutting down or sleeping once Claude is done: the header cup's menu (DESIGN.md §9, "When Claude is done").</summary>
+    /// <summary>Shutting down or sleeping once the agents are done: the header cup's menu (DESIGN.md §9, "When the agents are done").</summary>
     public WhenDoneService WhenDone { get; }
 
     /// <summary>The timed messages, sent at their times while Deventry runs (DESIGN.md §18, "Timed messages").</summary>
@@ -678,6 +678,7 @@ public sealed class AppServices : IAsyncDisposable
                 CopilotAuth = null;
                 CopilotSessions = null;
                 CopilotUpdates.SetInstall(null);
+                UseCopilotAccount(null);
             }
             CopilotChanged?.Invoke();
         });
@@ -700,6 +701,28 @@ public sealed class AppServices : IAsyncDisposable
     public CopilotAuth? CopilotAuth { get; private set; }
 
     public CopilotUsageService CopilotUsage { get; }
+
+    /// <summary>
+    /// The account Copilot is signed in to, as Copilot last said it (<c>auth.getStatus</c>): from Settings, the setup
+    /// screen, or a Copilot tab that started. The header's while a Copilot tab is selected (DESIGN.md §18, "The header
+    /// follows the selected tab's agent"). Null until one has said, and once Copilot isn't found.
+    /// </summary>
+    public CopilotAccountStatus? CopilotAccount { get; private set; }
+
+    /// <summary><see cref="CopilotAccount"/> changed (on the UI thread).</summary>
+    public event Action? CopilotAccountChanged;
+
+    /// <summary>Copilot said its account, or isn't found (null): the header follows, on the UI thread.</summary>
+    internal void UseCopilotAccount(CopilotAccountStatus? account) => Dispatcher.Post(() =>
+    {
+        // Who it's signed in as, not the record: its models are a list, which a record compares by reference.
+        if ((account?.SignedIn, account?.Login, account?.Host, account?.AuthType)
+            != (CopilotAccount?.SignedIn, CopilotAccount?.Login, CopilotAccount?.Host, CopilotAccount?.AuthType))
+        {
+            CopilotAccount = account;
+            CopilotAccountChanged?.Invoke();
+        }
+    });
 
     /// <summary>
     /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can
@@ -1009,6 +1032,7 @@ public sealed class AppServices : IAsyncDisposable
             try
             {
                 var status = await auth.GetAccountAsync(workingDirectory, includeModels: true, host).ConfigureAwait(false);
+                UseCopilotAccount(status);
                 Dispatcher.Post(() =>
                 {
                     RememberCopilotCatalog(status);

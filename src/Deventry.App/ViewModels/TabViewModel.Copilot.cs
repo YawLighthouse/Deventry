@@ -532,6 +532,7 @@ public partial class TabViewModel
         try
         {
             var account = await Task.Run(() => auth.GetAccountAsync(Folder, includeModels: false, host, _closing.Token), _closing.Token);
+            _services.UseCopilotAccount(account);
             if (!account.SignedIn || account.Login is null && account.Host is null)
             {
                 return;

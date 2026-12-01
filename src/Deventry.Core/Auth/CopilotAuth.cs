@@ -23,6 +23,12 @@ public sealed record CopilotAccountStatus(bool SignedIn, IReadOnlyList<ModelInfo
     /// <summary>The GitHub host Copilot is signed in to, when it says.</summary>
     public string? Host { get; init; }
 
+    /// <summary>
+    /// Where the sign-in comes from, as <c>auth.getStatus</c>'s <c>authType</c> says: <c>user</c> for Copilot's own,
+    /// <c>env</c> for a token in an environment variable such as <c>GH_TOKEN</c>, <c>gh-cli</c> for GitHub CLI's.
+    /// </summary>
+    public string? AuthType { get; init; }
+
     public IReadOnlyList<CopilotAutoTier> AutoTiers { get; init; } = [];
 
     public string? DefaultTier { get; init; }
@@ -130,6 +136,7 @@ public sealed class CopilotAuth(
             {
                 Login = status.GetString("login"),
                 Host = status.GetString("host"),
+                AuthType = status.GetString("authType"),
             };
             if (!account.SignedIn || !includeModels)
             {

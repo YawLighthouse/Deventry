@@ -219,6 +219,7 @@ public sealed partial class CopilotSetupViewModel : ViewModelBase, IDisposable
                     : status.Login is { Length: > 0 } login ? $"Signed in as {login}{OnHost(status.Host)}"
                     : $"Signed in{OnHost(status.Host)}";
                 Account = status;
+                _services.UseCopilotAccount(status);
                 if (_includeModels)
                 {
                     _services.RememberCopilotCatalog(status);

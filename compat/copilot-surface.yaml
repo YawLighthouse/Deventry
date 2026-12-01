@@ -61,10 +61,10 @@ items:
   - id: "copilot --headless --stdio --no-auto-update: auth.getStatus, models.list, account.logoutCurrent"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/CopilotAuth.cs
+    usedIn: src/Deventry.Core/Auth/CopilotAuth.cs, src/Deventry.App/ViewModels/CopilotAccountViewModel.cs
     docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/client.ts
     test: CopilotAuthTests
-    fallback: "If isAuthenticated or models (id, name, policy.state) cannot be read, report the error and keep the picker disabled. login and host are optional, and auto.tiers (id, displayName, fusionTier, status.enabled, status.pickerVisible) empty the Auto routing picker when missing. account.logoutCurrent's 'not managed by Copilot' error means GitHub CLI or GH_TOKEN signed in. Never inspect credentials or create a session to probe the account."
+    fallback: "If isAuthenticated or models (id, name, policy.state) cannot be read, report the error and keep the picker disabled. login, host and authType (user, env, gh-cli) are optional: without authType the header's account menu doesn't say where the sign-in came from. auth.getStatus says no plan, so the menu names none. auto.tiers (id, displayName, fusionTier, status.enabled, status.pickerVisible) empty the Auto routing picker when missing. account.logoutCurrent's 'not managed by Copilot' error means GitHub CLI or GH_TOKEN signed in. Never inspect credentials or create a session to probe the account."
   - id: "copilot --headless --stdio --no-auto-update: session.delete"
     kind: control
     status: undocumented

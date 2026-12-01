@@ -601,7 +601,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
     }
 
     /// <summary>
-    /// The computer shuts down or sleeps at <paramref name="at"/>, Claude being done (DESIGN.md §9, "When Claude is done"):
+    /// The computer shuts down or sleeps at <paramref name="at"/>, the agents being done (DESIGN.md §9, "When the agents are done"):
     /// always said, as closing is, silently at the desk, so it can be cancelled from the phone.
     /// </summary>
     internal void OnWhenDoneCounting(WhenDone action, DateTimeOffset at)

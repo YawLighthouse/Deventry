@@ -38,6 +38,15 @@ A Copilot tab has its own conversation and shows the tool calls, permission requ
 
 The composer's effort menu lists the reasoning levels the tab's model supports, with **Default** keeping the model's own. With **Auto (Fusion)** as the model, the menu is **Routing** instead: Copilot Fusion's tiers, with **Default** keeping your routing preference or the account's default tier. Hover a level or a tier for its description. A new effort applies straight away. Copilot reads routing only when it starts, so a new tier starts the tab's Copilot again, continuing the same conversation, once any turn in progress ends.
 
+## Your account in the header
+
+While a Copilot tab is selected, the account beside the usage meters is Copilot's: your GitHub login, or **GitHub Copilot** until Settings or a Copilot tab has asked Copilot which account it's signed in to. In a narrow window it's an icon. Click it for:
+
+- the login you're signed in as, and your company's host when it's GitHub Enterprise, such as *on example.ghe.com*;
+- where to sign out, when the sign-in comes from GitHub CLI or a token such as `GH_TOKEN` rather than Copilot's own;
+- **Plan and settings**, which opens your Copilot plan and its settings on GitHub in your browser;
+- **GitHub Copilot settings…**, which opens Settings → Agents → **GitHub Copilot** at its sign-in.
+
 ## Output style
 
 Copilot CLI has no output styles of its own, so Deventry offers its own at the foot of the effort menu, under **Output style**:
