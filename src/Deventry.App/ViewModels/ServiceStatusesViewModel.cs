@@ -5,8 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// The header's Status button (DESIGN.md §18, "Service status"): the selected tab's agent's status on the button, which
-/// opens its status page, and the other agents' in its menu; and the banner, for the selected tab's agent alone.
+/// The header's Status button (DESIGN.md §18, "Service status"): the selected agent's status on the button, or all
+/// agents' statuses in its menu under All agents; and the banner, for the selected tab's agent alone.
 /// </summary>
 public sealed partial class ServiceStatusesViewModel : ObservableObject, IDisposable
 {
@@ -21,6 +21,7 @@ public sealed partial class ServiceStatusesViewModel : ObservableObject, IDispos
         }
         Current = Choose();
         Others = OthersOf(Current);
+        VisibleAgents = [.. Agents.Where(a => a.IsVisible)];
     }
 
     /// <summary>Each agent's status, in the order of <see cref="Core.Status.StatusPage.All"/>.</summary>
@@ -38,15 +39,27 @@ public sealed partial class ServiceStatusesViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(HasOthers))]
     public partial IReadOnlyList<ServiceStatusViewModel> Others { get; private set; }
 
-    public bool HasOthers => Others.Count > 0;
+    public bool HasOthers => !IsAllAgents && Others.Count > 0;
+
+    /// <summary>The sidebar is set to All agents, so the button has no single agent's status to represent.</summary>
+    public bool IsAllAgents { get; private set; }
+
+    /// <summary>The agents shown in the All agents button's menu.</summary>
+    public IReadOnlyList<ServiceStatusViewModel> VisibleAgents { get; private set; }
 
     /// <summary>The banner is the selected tab's agent's alone: another agent's trouble is in the menu.</summary>
     public bool ShowBanner => Current.IsVisible && Current.ShowBanner;
 
     /// <summary>The selected tab's agent changed (<see cref="AgentKinds"/>).</summary>
-    public void ShowAgent(string agentKind)
+    public void ShowAgent(string agentKind, bool allAgents = false)
     {
         _agentKind = agentKind;
+        if (IsAllAgents != allAgents)
+        {
+            IsAllAgents = allAgents;
+            OnPropertyChanged(nameof(IsAllAgents));
+            OnPropertyChanged(nameof(HasOthers));
+        }
         Refresh();
     }
 
@@ -69,6 +82,12 @@ public sealed partial class ServiceStatusesViewModel : ObservableObject, IDispos
         if (!others.SequenceEqual(Others))
         {
             Others = others;
+        }
+        var visible = Agents.Where(a => a.IsVisible).ToArray();
+        if (!visible.SequenceEqual(VisibleAgents))
+        {
+            VisibleAgents = visible;
+            OnPropertyChanged(nameof(VisibleAgents));
         }
         OnPropertyChanged(nameof(IsVisible));
         OnPropertyChanged(nameof(ShowBanner));

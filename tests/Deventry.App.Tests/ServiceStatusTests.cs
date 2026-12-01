@@ -417,6 +417,11 @@ public class ServiceStatusTests
         Assert.Equal("Claude", statuses.Current.Subject);
         Assert.False(statuses.ShowBanner);
         Assert.Equal(["Copilot"], statuses.Others.Select(o => o.Subject));
+
+        statuses.ShowAgent(AgentKinds.ClaudeCode, allAgents: true);
+        Assert.True(statuses.IsAllAgents);
+        Assert.False(statuses.HasOthers);
+        Assert.Equal(["Claude", "Copilot"], statuses.VisibleAgents.Select(a => a.Subject));
     }
 
     [Fact]

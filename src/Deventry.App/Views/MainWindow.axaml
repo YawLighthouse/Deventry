@@ -55,6 +55,11 @@
     <Style Selector=":is(Button).header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
+    <!-- Match the chevron's 2:1 geometry so the drawn arrow is centered, not just its layout box. -->
+    <Style Selector="Path.statuschevron">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="5" />
+    </Style>
     <!-- The meters' two lines fill the header's height; the compact header's one line has the other buttons' room -->
     <Style Selector="Button#UsageMeters">
       <Setter Property="Padding" Value="8,2" />
@@ -502,23 +507,59 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <!-- The agents' service status (DESIGN.md §18, "Service status"): the selected tab's agent's on the button, each
-                   watched service in its tooltip, and a click opens its status page; the chevron's menu has the other agents' -->
+              <!-- The agents' service status (DESIGN.md §18, "Service status"): the selected agent's on the button, or every
+                   enabled agent in the menu when the sidebar is on All agents. -->
               <StackPanel Name="ServiceStatusButtons" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ServiceStatus.IsVisible}">
+                <Button Name="ServiceStatusAll" Classes="header" Padding="8" VerticalAlignment="Center"
+                        IsVisible="{Binding ServiceStatus.IsAllAgents}"
+                        ToolTip.Tip="Service status for all agents" AutomationProperties.Name="Service status for all agents">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="muted" Text="Status" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
+                    <Path Classes="menuicon statuschevron" Data="{StaticResource IconChevronDown}" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="sectioned">
+                      <StackPanel Width="280">
+                        <TextBlock Classes="menusection" Text="Agent statuses" />
+                        <ItemsControl ItemsSource="{Binding ServiceStatus.VisibleAgents}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ServiceStatusViewModel">
+                              <Button Classes="flat menuentry" Click="OnServiceStatusEntryClicked" Command="{Binding OpenStatusPageCommand}"
+                                      ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid ColumnDefinitions="14,*,Auto" ColumnSpacing="13">
+                                  <Path Classes="menuicon" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Subject}" />
+                                    <TextBlock Classes="muted" Text="{Binding ShortLevelText}" />
+                                  </StackPanel>
+                                  <Ellipse Grid.Column="2" Classes="statusdot" Classes.operational="{Binding IsOperational}"
+                                           Classes.degraded="{Binding IsDegraded}" Classes.outage="{Binding IsOutage}" />
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
                 <Button Name="ServiceStatusDot" Classes="header" Padding="8" VerticalAlignment="Center"
+                        IsVisible="{Binding !ServiceStatus.IsAllAgents}"
                         Command="{Binding ServiceStatus.Current.OpenStatusPageCommand}"
                         ToolTip.Tip="{Binding ServiceStatus.Current.Tooltip}" AutomationProperties.Name="{Binding ServiceStatus.Current.AccessibleName}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Path Classes="menuicon" Width="13" Height="13" VerticalAlignment="Center"
+                    <Path Classes="menuicon" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                           Data="{Binding ServiceStatus.Current.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
                     <TextBlock Classes="muted" Text="Status" VerticalAlignment="Center" IsVisible="{Binding !IsHeaderNarrow}" />
                     <Ellipse Classes="statusdot" Classes.operational="{Binding ServiceStatus.Current.IsOperational}"
                              Classes.degraded="{Binding ServiceStatus.Current.IsDegraded}" Classes.outage="{Binding ServiceStatus.Current.IsOutage}" />
                   </StackPanel>
                 </Button>
-                <Button Name="ServiceStatusMore" Classes="header" Padding="4,8,6,8" VerticalAlignment="Center" IsVisible="{Binding ServiceStatus.HasOthers}"
+                <Button Name="ServiceStatusMore" Classes="header" Padding="5,10" VerticalAlignment="Center"
+                        IsVisible="{Binding ServiceStatus.HasOthers}"
                         ToolTip.Tip="The other agents' service status" AutomationProperties.Name="Other agents' service status">
-                  <Path Classes="menuicon" Width="9" Height="9" Data="{StaticResource IconChevronDown}" />
+                  <Path Classes="menuicon statuschevron" Data="{StaticResource IconChevronDown}" />
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="sectioned">
                       <StackPanel Width="280">
@@ -529,7 +570,8 @@
                               <Button Classes="flat menuentry" Click="OnServiceStatusEntryClicked" Command="{Binding OpenStatusPageCommand}"
                                       ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding AccessibleName}">
                                 <Grid ColumnDefinitions="14,*,Auto" ColumnSpacing="13">
-                                  <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                                  <Path Classes="menuicon" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
                                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                     <TextBlock Text="{Binding Subject}" />
                                     <TextBlock Classes="muted" Text="{Binding ShortLevelText}" />

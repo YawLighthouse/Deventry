@@ -26,6 +26,7 @@ public class SetupScreenTests
         Assert.IsType<ShellViewModel>(main.CurrentPage);
         Assert.True(main.ShowsAllAgentUsage);
         Assert.True(main.Usage!.ShowAllAgents);
+        Assert.True(main.ServiceStatus.IsAllAgents);
         Assert.DoesNotContain(launcher.Started, s => s.Arguments.Contains("--version") || s.Arguments.Contains("auth") || s.ContentLengthFraming);
     }
 

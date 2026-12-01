@@ -19,7 +19,7 @@ Only the agents you've switched on in Settings → Agents → **All agents** are
 
 ## The Status button
 
-The **Status** button sits at the right of the header, before your account's name. It shows the selected tab's agent: its icon, the word **Status** and a dot. With no tab selected, it follows the agent chosen in the sidebar, and Claude Code's under **All agents**.
+The **Status** button sits at the right of the header, before your account's name. With one agent selected, it shows that agent's icon, the word **Status** and a dot. With **All agents** selected, the button is generic and opens a menu of every enabled agent's status, rather than showing Claude Code's as if it represented them all.
 
 | Color | Level, with the agent's name |
 |---|---|
@@ -30,7 +30,7 @@ The **Status** button sits at the right of the header, before your account's nam
 
 Hover it for the level, each service Deventry watches and its status, the latest incident and where it's at, any maintenance under way, and when it last checked. Click it to open that agent's status page.
 
-While another agent is on, a chevron beside it opens a menu of the other agents, under *Other agents*: each with its icon, its level in a word and its dot, and the same details on hover. Choose one to open its status page.
+With one agent selected, a chevron beside the button opens the other agents' statuses under *Other agents*. With **All agents** selected, click **Status** to open *Agent statuses*. Each entry has its icon, level in a word and dot, with the same details on hover. Choose one to open its status page.
 
 ## The banner
 

@@ -476,7 +476,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         Usage?.ShowAllAgents = ShowsAllAgentUsage;
         Usage?.ShowAgent(shell.SelectedAgent);
         Usage?.HasSeveralAgents = shell.HasSeveralAgents;
-        ServiceStatus.ShowAgent(shell.SelectedAgent.Kind);
+        ServiceStatus.ShowAgent(shell.SelectedAgent.Kind, ShowsAllAgentUsage);
         ShowsCodexAccount = !ShowsAllAgentUsage && shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
         ShowsCopilotAccount = !ShowsAllAgentUsage && shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
         OnPropertyChanged(nameof(ShowsAllAgentUsage));
