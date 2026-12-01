@@ -250,9 +250,6 @@
             <TextBlock Grid.Column="1" Text="Deventry" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"
                        IsVisible="{Binding ShowsHeaderTitle}" />
 
-            <Button Grid.Column="1" Classes="header" HorizontalAlignment="Left" IsVisible="{Binding ShowsAllAgentUsage}"
-                    Content="See all usage stats for each agent type" Command="{Binding Usage.OpenPanelCommand, FallbackValue={x:Null}}" />
-
             <!-- The selected tab runs under an API key or a cloud provider: its estimated spend in place of the plan's meters (DESIGN.md §4,
                  "Accounts"). Under Ollama or llama.cpp, its model and where it runs, and no spend (DESIGN.md §18). Click for the Usage panel. -->
             <Button x:Name="AccountSpend" Grid.Column="1" Classes="header" HorizontalAlignment="Left" IsVisible="{Binding ShowsSpend}" Command="{Binding Usage.OpenPanelCommand, FallbackValue={x:Null}}"

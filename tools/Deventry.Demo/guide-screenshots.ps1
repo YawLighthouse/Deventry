@@ -251,7 +251,7 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
 
         Shot 'usage/usage-window' {
             param($path)
-            Invoke-ByText $window 'See all usage stats for each agent type'
+            Invoke-ByText $window 'Usage details'
             $usage = Get-OtherWindow $deventry $window 'the Usage window'
             Save-Window $usage $path
             Close-Other $usage

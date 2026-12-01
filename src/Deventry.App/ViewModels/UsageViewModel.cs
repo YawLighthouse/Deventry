@@ -107,7 +107,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _clock = services.Time.CreateTimer(_ => services.Dispatcher.Post(() =>
         {
             Refresh();
-            if (IsCopilotShown && !ShowAllAgents)
+            if (IsCopilotShown)
             {
                 _ = services.CopilotUsage.RefreshAsync();
             }
@@ -137,15 +137,13 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
 
     public bool IsCopilotShown => ShownAgent.Kind == Core.Agents.AgentKinds.Copilot;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowDetails), nameof(ShowsQuotaChart), nameof(ShowsCopilotUsage), nameof(ShowsClaudeHistory))]
-    public partial bool ShowAllAgents { get; set; }
+    /// <summary>The session's chart: the shown agent reports a session window it can be drawn against.</summary>
+    public bool ShowsQuotaChart => !IsCopilotShown;
 
-    public bool ShowsQuotaChart => !ShowAllAgents && !IsCopilotShown;
+    public bool ShowsCopilotUsage => IsCopilotShown;
 
-    public bool ShowsCopilotUsage => !ShowAllAgents && IsCopilotShown;
-
-    public bool ShowsClaudeHistory => !ShowAllAgents && ShownAgent.Kind == Core.Agents.AgentKinds.ClaudeCode;
+    /// <summary>The week's chart and the past windows, which the usage history keeps for Claude Code's plan.</summary>
+    public bool ShowsClaudeHistory => ShownAgent.Kind == Core.Agents.AgentKinds.ClaudeCode;
 
     public IReadOnlyList<CopilotQuotaMeter> CopilotQuotas => [.. _services.CopilotUsage.Quotas.Select(q => new CopilotQuotaMeter(q))];
 
@@ -174,7 +172,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// <summary>Shows <paramref name="agent"/>'s plan: the selected tab changed to one of another agent.</summary>
     public void ShowAgent(Core.Agents.IAgentType agent)
     {
-        if (agent.Kind == Core.Agents.AgentKinds.Copilot && !ShowAllAgents)
+        if (agent.Kind == Core.Agents.AgentKinds.Copilot)
         {
             _ = _services.CopilotUsage.RefreshAsync();
         }
@@ -183,7 +181,6 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
             return;
         }
         ShownAgent = agent;
-        OnPropertyChanged(nameof(ShowsQuotaChart));
         (Alert, _otherAgentsAlert) = (_otherAgentsAlert, Alert);
         Weekly.Clear();
         Refresh();

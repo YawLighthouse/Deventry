@@ -256,7 +256,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 
     private void OnHeaderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(UsageViewModel.ShownAgent) or nameof(UsageViewModel.ShowAllAgents))
+        if (e.PropertyName is nameof(UsageViewModel.ShownAgent))
         {
             Refresh();
         }
@@ -273,7 +273,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         var both = _header.HasSeveralAgents;
         SessionTitle = both ? $"{_header.AgentName}: this session (5-hour window)" : "This session (5-hour window)";
         AgentUsage = [.. AgentsService.Enabled(_services.Settings)
-            .Where(a => _header.ShowAllAgents || a.Kind != _header.ShownAgent.Kind)
+            .Where(a => a.Kind != _header.ShownAgent.Kind)
             .Select(a => new AgentUsageRow(a.Name, $"IconAgent{(a.Kind == Core.Agents.AgentKinds.ClaudeCode ? "ClaudeCode" : a.Kind == Core.Agents.AgentKinds.Codex ? "Codex" : "Copilot")}",
                 a.Kind == Core.Agents.AgentKinds.Copilot ? _header.CopilotAccountUsage
                 : (a.Kind == Core.Agents.AgentKinds.Codex ? _tracker.CodexCurrent : _tracker.Current) is { } snapshot
@@ -465,10 +465,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     public void Refresh()
     {
         RefreshAgents();
-        if (!_header.ShowAllAgents)
-        {
-            _ = RefreshAsync();
-        }
+        _ = RefreshAsync();
     }
 
     /// <summary>

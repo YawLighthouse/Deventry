@@ -46,11 +46,11 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     public partial bool ShowsCopilotAccount { get; private set; }
 
     /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't another agent's.</summary>
-    public bool ShowsClaudeAccount => services.Settings.Agents.ClaudeCode && Account.Status is not null && !ShowsAllAgentUsage && !ShowsCodexAccount && !ShowsCopilotAccount;
+    public bool ShowsClaudeAccount => services.Settings.Agents.ClaudeCode && Account.Status is not null && !ShowsCodexAccount && !ShowsCopilotAccount;
 
     /// <summary>
-    /// The sidebar shows every agent's tabs: the header offers every agent's usage rather than one plan's. Unless one
-    /// agent alone can start, when it shows that agent's as it always has.
+    /// The sidebar shows every agent's tabs: the Status button checks every agent's service. The usage header still
+    /// follows the selected tab's agent. Unless one agent alone can start, when the Status button is that agent's.
     /// </summary>
     public bool ShowsAllAgentUsage => _shell is { AgentFilter.Agent: null, AvailableAgents.Count: not 1 };
 
@@ -111,20 +111,20 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// True once plan usage has arrived, and the selected tab runs under the Default account, whose plan it is. API-key
     /// accounts have no plan limits: the header shows their spend instead (<see cref="Spend"/>), or stays plain.
     /// </summary>
-    public bool HasUsage => !ShowsAllAgentUsage && Usage is { HasData: true } && Spend is not { IsShown: true };
+    public bool HasUsage => Usage is { HasData: true } && Spend is not { IsShown: true };
 
     /// <summary>The header while the selected tab runs under an API key: its estimated spend (DESIGN.md §4, "Accounts").</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUsage), nameof(ShowsSpend), nameof(ShowsTitle), nameof(ShowsUsageDetails))]
     public partial AccountSpendViewModel? Spend { get; set; }
 
-    public bool ShowsSpend => !ShowsAllAgentUsage && Spend is { IsShown: true };
+    public bool ShowsSpend => Spend is { IsShown: true };
 
     /// <summary>The detailed header's charts, which are the Default plan's: not while an API key's spend shows.</summary>
-    public bool ShowsUsageDetails => !ShowsAllAgentUsage && Usage is { ShowDetails: true } && !ShowsSpend;
+    public bool ShowsUsageDetails => Usage is { ShowDetails: true } && !ShowsSpend;
 
     /// <summary>The header just says Deventry: no plan usage to show, and no API key's spend.</summary>
-    public bool ShowsTitle => !ShowsAllAgentUsage && !HasUsage && !ShowsSpend;
+    public bool ShowsTitle => !HasUsage && !ShowsSpend;
 
     /// <summary>This is a demo (DESIGN.md §11, "Demo mode").</summary>
     public bool IsDemo => Services.Demo is not null;
@@ -484,17 +484,13 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
 
     private void ShowShellAgent(ShellViewModel shell)
     {
-        Usage?.ShowAllAgents = ShowsAllAgentUsage;
         Usage?.ShowAgent(shell.SelectedAgent);
         Usage?.HasSeveralAgents = shell.HasSeveralAgents;
         ServiceStatus.ShowAgent(shell.SelectedAgent.Kind, ShowsAllAgentUsage);
-        ShowsCodexAccount = !ShowsAllAgentUsage && shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
-        ShowsCopilotAccount = !ShowsAllAgentUsage && shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
+        ShowsCodexAccount = shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
+        ShowsCopilotAccount = shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Copilot;
         OnPropertyChanged(nameof(ShowsAllAgentUsage));
-        OnPropertyChanged(nameof(HasUsage));
-        OnPropertyChanged(nameof(ShowsSpend));
-        OnPropertyChanged(nameof(ShowsTitle));
-        OnPropertyChanged(nameof(ShowsUsageDetails));
+        // Turning Claude Code off in Settings changes the agents that can start, and its account goes from the header.
         OnPropertyChanged(nameof(ShowsClaudeAccount));
     }
 

@@ -12,11 +12,11 @@ public sealed partial class ShellViewModel
     public ClaudeAccount? SelectedAccount => SelectedTab?.Account;
 
     /// <summary>
-    /// The header follows the selected session, or the agent picker when no session is selected, or the one agent a
-    /// new tab can start under All agents.
+    /// The header follows the selected session, or the agent picker when no session is selected, or under All agents
+    /// the first agent a new tab can start: Claude Code's while it can, rather than an agent that's switched off.
     /// </summary>
     public Core.Agents.IAgentType SelectedAgent =>
-        SelectedTab?.Agent ?? AgentFilter.Agent ?? (AvailableAgents is [var only] ? only : Core.Agents.ClaudeCodeAgent.Instance);
+        SelectedTab?.Agent ?? AgentFilter.Agent ?? AvailableAgents.FirstOrDefault() ?? Core.Agents.ClaudeCodeAgent.Instance;
 
     /// <summary>A tab moved to another account: the header follows if it's the selected one.</summary>
     internal void OnTabAccountChanged(TabViewModel tab)

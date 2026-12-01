@@ -17,28 +17,65 @@ namespace Deventry.App.Tests;
 public class UsageHeaderTests
 {
     [Fact]
-    public async Task All_agents_lists_each_enabled_plan_without_showing_the_Claude_chart()
+    public async Task Each_agent_keeps_its_charts_and_the_Usage_window_lists_the_other_agents()
     {
         await using var h = new TabTestHarness();
         await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
         using var header = new UsageViewModel(h.Services, tracker);
         using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
-        header.ShowAllAgents = true;
-        Assert.Equal(["Claude Code", "Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
+        Assert.True(header.ShowsQuotaChart);
+        Assert.True(header.ShowsClaudeHistory);
+        Assert.False(header.ShowsCopilotUsage);
+        Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
+
+        header.ShowAgent(CopilotAgent.Instance);
+        Assert.True(header.ShowsCopilotUsage);
         Assert.False(header.ShowsQuotaChart);
         Assert.False(header.ShowsClaudeHistory);
-        header.ShowAgent(CopilotAgent.Instance);
-        Assert.False(header.ShowsCopilotUsage);
+        Assert.Equal(["Claude Code", "Codex"], panel.AgentUsage.Select(a => a.Name));
 
         InlineDispatcher.Run(() =>
         {
             h.Services.Settings.Agents.ClaudeCode = false;
             h.Services.SaveSettings();
         });
-        Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
-        header.ShowAllAgents = false;
-        Assert.True(header.ShowsCopilotUsage);
-        Assert.False(header.ShowsClaudeHistory);
+        Assert.Equal(["Codex"], panel.AgentUsage.Select(a => a.Name));
+    }
+
+    [Fact]
+    public async Task Under_all_agents_the_header_shows_the_selected_tabs_plan()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Settings.Agents = new AgentSettings { ClaudeCode = false, Codex = true, Copilot = true };
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        h.Services.UseUsageTracker(tracker);
+        await using var main = new MainWindowViewModel(h.Services);
+        await main.StartAsync();
+        var shell = Assert.IsType<ShellViewModel>(main.CurrentPage);
+        // Copilot isn't installed here: once Deventry has looked, its tabs come from the test's factory.
+        await TabTestHarness.Eventually(() => h.Services.CopilotFound is not null, "Copilot to be looked for");
+        InlineDispatcher.Run(() => h.Services.UseCopilotSessionFactory(h.CopilotFactory));
+        Assert.Equal(2, shell.AvailableAgents.Count);
+        // No tab yet, and Claude Code is off: the header is the first agent that can start, not Claude's.
+        Assert.Equal(AgentKinds.Codex, main.Usage!.ShownAgent.Kind);
+        Assert.False(main.ShowsClaudeAccount);
+
+        await InlineDispatcher.RunAsync(() => shell.OpenFolderAsync(h.WorkFolder, agent: CodexAgent.Instance));
+        var tab = shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the Codex tab to start");
+        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(new JsonObject
+        {
+            ["primary"] = new JsonObject { ["usedPercent"] = 42, ["windowDurationMins"] = 300, ["resetsAt"] = h.Time.GetUtcNow().AddHours(2).ToUnixTimeSeconds() },
+        }));
+
+        // The sidebar shows both agents' tabs, and the header is still the selected tab's plan, with its charts.
+        Assert.True(main.ShowsAllAgentUsage);
+        Assert.Equal(AgentKinds.Codex, main.Usage!.ShownAgent.Kind);
+        Assert.True(main.HasUsage);
+        Assert.False(main.ShowsTitle);
+        Assert.True(main.ShowsCodexAccount);
+        InlineDispatcher.Run(() => main.Usage.IsDetailed = true);
+        Assert.True(main.ShowsUsageDetails);
     }
 
     [Fact]

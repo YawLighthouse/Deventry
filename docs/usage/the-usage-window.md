@@ -9,13 +9,13 @@ summary: "The Usage window is the header's detail: a larger chart of the session
 
 The Usage window is the header's detail: a larger chart of the session, where the tokens went and which tab, project, model and tool used the most, the week, and how past sessions and weeks went. It's a window of its own, so it can sit beside your work.
 
-{% include shot.html name="guide/usage/usage-window" alt="The Usage window with All agents selected: separate readings for each enabled agent" %}
+{% include shot.html name="guide/usage/usage-window" alt="The Usage window: the session chart with its projection, Tokens over This session window, where the tokens went as bars of tokens and cost with each kind's share, and the tabs, the costliest first, each with a bar of its cost" %}
 
 ## Opening it
 
 Click the usage header, or its charts when [the detailed header](the-detailed-header.md) is on. A usage alert's notification opens it too. While a tab on an API-key account is selected, clicking the header's spend opens it.
 
-With **All agents** selected, click **See all usage stats for each agent type** for a separate line per enabled agent. No reading yet is shown explicitly, not as zero. Choose a specific agent in the sidebar for its detailed view. Copilot's view shows CLI-reported account quotas and a refresh button, without invented projections; its latest session counters are separate. Past quota charts belong to Claude Code only.
+The window follows the same agent as the header. Under its session, each other enabled agent has a line of its own with its latest readings; one with no reading yet says so rather than showing zero. With GitHub Copilot shown, the window has its CLI-reported account quotas and a refresh button, without invented projections; its latest session counters are separate. Past quota charts belong to Claude Code only.
 
 ## This session (5-hour window)
 

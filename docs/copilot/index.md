@@ -68,7 +68,7 @@ Deventry adds the style's words to the tab's private instructions, never to the 
 
 The prompt cache's countdown isn't shown on a Copilot tab, since Copilot doesn't say how long it keeps a prompt cached.
 
-With GitHub Copilot selected in the sidebar, the header shows the account quotas the CLI reports, including percentages used and unlimited allowances. Click them for the Usage window and any reported reset dates. Checks don't send a prompt or use model tokens; results are cached for five minutes, and **Refresh Copilot usage** checks now. This uses an experimental CLI endpoint: if your version or account can't provide quotas, Deventry says so instead of displaying zero. The latest session's cumulative counters are shown separately, not as account totals. With **All agents** selected, the header's **See all usage stats for each agent type** button opens an overview of the enabled agents.
+With GitHub Copilot selected in the sidebar, the header shows the account quotas the CLI reports, including percentages used and unlimited allowances. Click them for the Usage window and any reported reset dates. Checks don't send a prompt or use model tokens; results are cached for five minutes, and **Refresh Copilot usage** checks now. This uses an experimental CLI endpoint: if your version or account can't provide quotas, Deventry says so instead of displaying zero. The latest session's cumulative counters are shown separately, not as account totals. With another agent's tab selected, Copilot's quotas have a line of their own in the Usage window.
 
 Deventry's thread-messaging tool and automatic Perforce checkout hook aren't connected to Copilot yet; its MCP servers remain those configured for Copilot CLI.
 
