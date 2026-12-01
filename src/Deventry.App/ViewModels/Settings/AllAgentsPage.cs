@@ -33,7 +33,7 @@ public sealed class AllAgentsPage : SettingsPage
         [
             Setting("claudeCode.subagents", "Subagents", s => s.ClaudeCode.Subagents, (s, v) => s.ClaudeCode.Subagents = v,
                 "Whether the agent hands parts of its work to subagents.",
-                "Discourage asks it to do the work itself, unless you ask for a subagent. Don't allow tells it it can't, and Deventry turns down any subagent Claude Code or Codex starts anyway, in tabs already open too. GitHub Copilot is only told.",
+                "Discourage asks it to do the work itself, unless you ask for a subagent. Don't allow tells it it can't, and Deventry turns down any subagent Claude Code or Codex starts anyway, in tabs already open too. GitHub Copilot starts again without its subagent tools.",
                 ["agents", "task tool", "spawn agent"], TabOverrideKeys.Subagents),
         ], description: "Each tab can change this for itself, from Tab settings… in its menu.");
         Section("otherAgent", "At a usage limit",

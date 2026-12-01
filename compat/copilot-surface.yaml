@@ -91,6 +91,13 @@ items:
     docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
     test: CopilotSessionTests
     fallback: "Pass only a level reported for the selected model; if the CLI rejects it, report the start failure and leave the model's own default available."
+  - id: "copilot --excluded-tools task run_dynamic_workflow"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Core/Copilot/CopilotSessionFactory.cs
+    docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+    test: CopilotTabTests
+    fallback: "Passed only while Subagents is Don't allow them, which Copilot's task tool has no permission request to refuse. Checked with Copilot CLI 1.0.117: the flag takes a list of names, a later flag still parses, and the excluded tools aren't offered to the model. The tool names, task and run_dynamic_workflow, are Copilot's own and undocumented; if they change, Copilot keeps its subagent tools and the note still tells it not to use them."
   - id: "session/new, session/load: commands[].name; session/prompt /rename"
     kind: control
     status: undocumented

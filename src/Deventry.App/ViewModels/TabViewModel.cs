@@ -1234,6 +1234,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         // Send with may have changed what the placeholder says.
         OnPropertyChanged(nameof(ComposerPlaceholder));
+        _ = OnCopilotSubagentsChangedAsync();
     }
 
     /// <summary>
@@ -2949,6 +2950,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             _conversation.AddNote($"Couldn't apply the tab settings: {ex.Message}", NoteKind.Error);
         }
+        await OnCopilotSubagentsChangedAsync();
     }
 
     /// <param name="killProcesses">Also end every process the session started (DESIGN.md §4, "Cleanup").</param>

@@ -37,11 +37,21 @@ public partial class TabViewModel
     /// <summary>Copilot reads its instructions only when it starts: the output style this session started with.</summary>
     private string? _launchedOutputStyle;
 
-    /// <summary>The tier or the output style changed while Copilot worked: it starts again with them once the turn ends.</summary>
+    /// <summary>Copilot reads its tools only when it starts: whether this session started without its subagent tools.</summary>
+    private bool _launchedNoSubagents;
+
+    /// <summary>
+    /// The tier, the output style or the subagent tools changed while Copilot worked: it starts again with them once the
+    /// turn ends.
+    /// </summary>
     private bool _restartCopilot;
 
     /// <summary>What Copilot reads only when it starts has changed since it did.</summary>
-    private bool CopilotStartChanged => AutoTier != _launchedAutoTier || State.OutputStyle != _launchedOutputStyle;
+    private bool CopilotStartChanged => AutoTier != _launchedAutoTier || State.OutputStyle != _launchedOutputStyle
+        || NoCopilotSubagents != _launchedNoSubagents;
+
+    /// <summary>Subagents are turned off: Copilot starts without its tools for them (DESIGN.md §18, "Subagents").</summary>
+    private bool NoCopilotSubagents => SubagentUse == SubagentUse.DontAllow;
 
     private string? CopilotModelValue => _modelId ?? State.Overrides.Model ?? DefaultModelSetting ?? _services.KnownDefaultModel(Agent);
 
@@ -100,7 +110,8 @@ public partial class TabViewModel
     }
 
     /// <summary>
-    /// Starts Copilot again, keeping the conversation, for a tier or output style it reads only when it starts.
+    /// Starts Copilot again, keeping the conversation, for a tier, output style or subagent tools it reads only when it
+    /// starts.
     /// </summary>
     /// <param name="afterTurn">The turn whose end asked for it: a turn started since then is running.</param>
     private async Task RestartCopilotAsync(int? afterTurn = null)
@@ -124,6 +135,10 @@ public partial class TabViewModel
         if (State.OutputStyle != _launchedOutputStyle)
         {
             reasons.Add(State.OutputStyle is { } style ? $"to reply in the {style} style" : "to reply in its own way");
+        }
+        if (NoCopilotSubagents != _launchedNoSubagents)
+        {
+            reasons.Add(_launchedNoSubagents ? "to give it its subagent tools back" : "to take its subagent tools away");
         }
         await StopSessionAsync();
         _conversation.AddNote($"Started Copilot again {string.Join(" and ", reasons)}.");
@@ -166,6 +181,25 @@ public partial class TabViewModel
             return;
         }
         await RestartCopilotAsync();
+    }
+
+    /// <summary>
+    /// Settings or the tab's own turned subagents off, or back on (DESIGN.md §18, "Subagents"). Copilot reads its tools
+    /// only when it starts, so a running Copilot starts again, keeping the conversation; one in the middle of a turn, once
+    /// the turn ends.
+    /// </summary>
+    private Task OnCopilotSubagentsChangedAsync()
+    {
+        if (!IsCopilot || _session is null || NoCopilotSubagents == _launchedNoSubagents)
+        {
+            return Task.CompletedTask;
+        }
+        if (IsWorking)
+        {
+            _restartCopilot = true;
+            return Task.CompletedTask;
+        }
+        return RestartCopilotAsync();
     }
 
     private void OnRoutingChanged()
@@ -309,11 +343,13 @@ public partial class TabViewModel
             CopilotAccountTypes.Apply(environmentOverrides, host);
             // Copilot reads Auto's tier only when it starts, and never keeps it: a resumed session gets it again.
             var autoTier = AutoTier;
+            var noSubagents = NoCopilotSubagents;
             var options = new CopilotLaunchOptions
             {
                 Start = start,
                 EnvironmentOverrides = environmentOverrides,
                 AutoTier = autoTier,
+                NoSubagents = noSubagents,
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
             };
             _closing.Token.ThrowIfCancellationRequested();
@@ -328,6 +364,7 @@ public partial class TabViewModel
             _session = session;
             _launchedAutoTier = autoTier;
             _launchedOutputStyle = outputStyle;
+            _launchedNoSubagents = noSubagents;
             _restartCopilot = false;
             _appliedState = SessionState.Starting;
             _sentSinceStart = false;

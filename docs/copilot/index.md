@@ -53,7 +53,7 @@ Deventry adds the style's words to the tab's private instructions, never to the 
 
 - **Tool calls**: Copilot's file views, searches, commands, file edits, web fetches and subagents show as their own tiles, as Claude Code's do; a call Deventry doesn't recognize shows under Copilot's title for it.
 - **Changed files**: the files Copilot creates and edits are in Changed files, the Project Files tab's gutter and Media. Copilot reports an edit as the text it replaced, so Deventry works out what the file held before from the file itself; when the replaced text appears more than once, the row says GitHub Copilot didn't report the earlier content.
-- **Subagents**: each subagent Copilot starts is under its call, with its replies and tool calls, and on the [agent map](../plans/the-agent-map.md). **Discourage them** or **Don't allow them** in [Subagents](../conversation/subagents.md) asks Copilot not to use them, but Copilot's task tool doesn't ask Deventry first, so one it starts anyway still runs.
+- **Subagents**: each subagent Copilot starts is under its call, with its replies and tool calls, and on the [agent map](../plans/the-agent-map.md). **Discourage them** in [Subagents](../conversation/subagents.md) asks Copilot not to use them. **Don't allow them** starts Copilot without its subagent and workflow tools, so it can't start one; Copilot reads its tools only when it starts, so changing it starts an open tab's Copilot again, keeping the conversation.
 - **The tool windows** name Copilot where a Claude Code tab's name Claude, such as *Copilot is choosing its next step…* in Tokens and *Revert Copilot's changes* in a Files tab.
 
 The prompt cache's countdown isn't shown on a Copilot tab, since Copilot doesn't say how long it keeps a prompt cached.

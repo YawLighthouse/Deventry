@@ -15,7 +15,20 @@ public sealed record CopilotLaunchOptions
     /// <summary>The Auto routing preference (<c>--auto-tier</c>), for a session whose model is Auto; null for Copilot's default.</summary>
     public string? AutoTier { get; init; }
 
+    /// <summary>A tab whose subagents are turned off: Copilot without its tools for them (DESIGN.md §18, "Subagents").</summary>
+    public bool NoSubagents { get; init; }
+
     public string? ProtocolLogPath { get; init; }
+}
+
+/// <summary>The arguments <c>copilot</c> runs with.</summary>
+public static class CopilotArguments
+{
+    /// <summary>
+    /// Copilot CLI's tools that start subagents, which <c>--excluded-tools</c> takes away: its task tool, and its
+    /// workflows, which start several at once.
+    /// </summary>
+    public static IReadOnlyList<string> SubagentTools { get; } = ["task", "run_dynamic_workflow"];
 }
 
 public interface ICopilotSessionFactory
@@ -48,6 +61,10 @@ public sealed class CopilotSessionFactory(
         if (options.Start.Effort is { Length: > 0 } effort)
         {
             args.AddRange(["--reasoning-effort", effort]);
+        }
+        if (options.NoSubagents)
+        {
+            args.AddRange(["--excluded-tools", .. CopilotArguments.SubagentTools]);
         }
         var spec = new ProcessStartSpec(copilotPath, args)
         {

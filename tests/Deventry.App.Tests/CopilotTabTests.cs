@@ -187,6 +187,30 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task A_copilot_tab_with_subagents_turned_off_starts_without_its_subagent_tools()
+    {
+        await using var h = new TabTestHarness(s => s.ClaudeCode.Subagents = Core.Settings.SubagentUse.DontAllow);
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
+
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab to start");
+        Assert.True(Assert.Single(h.CopilotFactory.Launches).NoSubagents);
+
+        // Copilot reads its tools only when it starts: turning subagents back on starts it again, keeping the conversation.
+        var previous = tab.State.Overrides;
+        tab.State.Overrides = new Core.Settings.TabOverrides { Subagents = Core.Settings.SubagentUse.ClaudeDecides };
+        await InlineDispatcher.RunAsync(() => tab.ApplyOverridesAsync(previous));
+        await TabTestHarness.Eventually(() => h.CopilotFactory.Launches.Count == 2 && tab.Status == TabStatus.Idle && tab.IsSettled,
+            "Copilot to start again");
+
+        var again = h.CopilotFactory.Launches[1];
+        Assert.False(again.NoSubagents);
+        Assert.Equal(ScriptedTransport.CopilotSessionId, again.Start.Resume);
+        Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.Text == "Started Copilot again to give it its subagent tools back.");
+    }
+
+    [Fact]
     public async Task A_copilot_tab_wont_start_on_github_com_when_the_enterprise_host_is_missing()
     {
         await using var h = new TabTestHarness();

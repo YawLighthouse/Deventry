@@ -20,14 +20,13 @@ public static class SubagentMessages
     /// decides, as Claude Code has it.
     /// </summary>
     /// <param name="tool">The tool that starts a subagent, as the agent knows it: Claude Code's Agent tool, Codex's spawn_agent.</param>
-    /// <param name="enforced">Deventry refuses or stops the agent's subagents when they're turned off; Copilot's task tool doesn't ask it.</param>
-    public static string? StartNote(SubagentUse use, string tool = ClaudeTool, bool enforced = true) => use switch
+    public static string? StartNote(SubagentUse use, string tool = ClaudeTool) => use switch
     {
         SubagentUse.Discourage =>
             "The user prefers that you don't delegate to subagents. Do the work yourself, in this conversation, with your own tools, "
             + $"rather than calling {tool}. Use a subagent only when the user asks for one.",
         SubagentUse.DontAllow =>
-            $"Subagents are turned off for this session: don't call {tool}{Refusing(enforced)}. "
+            $"Subagents are turned off for this session: don't call {tool}, because Deventry refuses every call. "
             + "Do the work yourself, in this conversation, with your own tools. If the user asks for a subagent, "
             + "tell them subagents are turned off in Deventry's settings.",
         _ => null,
@@ -42,14 +41,12 @@ public static class SubagentMessages
     /// <summary>Copilot CLI's tool that starts a subagent (DESIGN.md §18, "GitHub Copilot CLI, through ACP").</summary>
     public const string CopilotTool = "the task tool";
 
-    private static string Refusing(bool enforced) => enforced ? ", because Deventry refuses every call" : "";
-
     /// <summary>The note on the user's next message after the tab's setting changed while its Claude Code ran.</summary>
-    public static string ChangeNote(SubagentUse use, string tool = ClaudeTool, bool enforced = true) => use switch
+    public static string ChangeNote(SubagentUse use, string tool = ClaudeTool) => use switch
     {
         SubagentUse.Discourage => "[Deventry] From now on, the user prefers that you don't delegate to subagents. "
             + "Do the work yourself, in this conversation, with your own tools, and use a subagent only when the user asks for one.",
-        SubagentUse.DontAllow => $"[Deventry] Subagents are now turned off: don't call {tool}{Refusing(enforced)}. "
+        SubagentUse.DontAllow => $"[Deventry] Subagents are now turned off: don't call {tool}, because Deventry refuses every call. "
             + "Do the work yourself, in this conversation, with your own tools.",
         _ => $"[Deventry] Subagents are allowed again: use {tool} whenever handing work to a subagent helps.",
     };
