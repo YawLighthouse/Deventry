@@ -242,6 +242,12 @@ public sealed class ConversationBuilder
         set => _prompts.OffersAcceptingEdits = value;
     }
 
+    /// <summary>
+    /// The agent carries a session on as a copy from any point in it, so every message can be gone back to; otherwise
+    /// only the first, before which a new session starts (DESIGN.md §5, "Rewind and branch").
+    /// </summary>
+    public bool CopiesSessions { get; set; } = true;
+
     public Func<string?>? WithdrawnOutcome
     {
         get => _prompts.WithdrawnOutcome;
@@ -366,6 +372,7 @@ public sealed class ConversationBuilder
         _blocks.Close();
         _blocks.ForgetLastText();
         Stamp(item, sentAt);
+        item.CanGoBack = CopiesSessions || !Items.OfType<UserMessageItem>().Any();
         Items.Add(item);
         // A message that starts work: the subagents before it are from an earlier exchange (DESIGN.md §5, "Subagents").
         // A check-in or a continue carries the same work on.

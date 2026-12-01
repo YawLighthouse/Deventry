@@ -486,4 +486,72 @@ public sealed class CopilotTabTests
         Assert.Equal("GitHub Copilot stopped unexpectedly (exit code 3)", tab.ErrorMessage);
         Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.Text == "GitHub Copilot exited (exit code 3).");
     }
+
+    [Fact]
+    public async Task Restoring_files_before_a_copilot_message_puts_back_what_its_turns_changed()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.UseCopilotSessionFactory(h.CopilotFactory);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab to start");
+        var notes = Path.Combine(h.WorkFolder, "notes.md");
+        var added = Path.Combine(h.WorkFolder, "added.md");
+        await File.WriteAllTextAsync(notes, "one\n", TestContext.Current.CancellationToken);
+        var answer = h.Transport.RpcAnswers["session/prompt"];
+        var prompts = 0;
+        h.Transport.RpcAnswers["session/prompt"] = parameters =>
+        {
+            if (Interlocked.Increment(ref prompts) == 1)
+            {
+                // Copilot's edit tool names a find-and-replace, and its create the whole file: neither says what was there.
+                Call("edit-1", new JsonObject { ["path"] = notes, ["old_str"] = "one", ["new_str"] = "two" });
+                Call("create-1", new JsonObject { ["path"] = added, ["file_text"] = "new\n" });
+                File.WriteAllText(notes, "two\n");
+                File.WriteAllText(added, "new\n");
+                Done("edit-1");
+                Done("create-1");
+            }
+            return answer(parameters);
+        };
+
+        await InlineDispatcher.RunAsync(async () =>
+        {
+            tab.ComposerText = "Change the notes";
+            await tab.SendCommand.ExecuteAsync(null);
+        });
+        await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().SingleOrDefault() is { Files.Count: 2 } && tab.IsSettled, "the turn's files");
+        await InlineDispatcher.RunAsync(async () =>
+        {
+            tab.ComposerText = "Thanks";
+            await tab.SendCommand.ExecuteAsync(null);
+        });
+        await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().Count() == 2 && tab.IsSettled, "the second turn");
+
+        // Copilot can't carry its session on from a later message, so only the first can be gone back to.
+        Assert.False(tab.CopiesSessions);
+        Assert.Equal([true, false], tab.Items.OfType<UserMessageItem>().Select(m => m.CanGoBack));
+
+        await InlineDispatcher.RunAsync(() => tab.RestoreFilesBeforeCommand.ExecuteAsync(tab.Items.OfType<UserMessageItem>().First()));
+        await TabTestHarness.Eventually(() => h.Shell.Confirmation is not null, "the question");
+        Assert.StartsWith("Deventry puts notes.md and added.md back", h.Shell.Confirmation!.Message, StringComparison.Ordinal);
+        await InlineDispatcher.RunAsync(() => h.Shell.Confirmation!.ConfirmCommand.ExecuteAsync(null));
+
+        await TabTestHarness.Eventually(() => tab.Items.OfType<NoteItem>().Any(n => n.Text.StartsWith("Put notes.md and added.md back", StringComparison.Ordinal)), "the files back");
+        Assert.Equal("one\n", await File.ReadAllTextAsync(notes, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(added));
+
+        void Call(string id, JsonObject input) => Update(new JsonObject
+        {
+            ["sessionUpdate"] = "tool_call", ["toolCallId"] = id, ["kind"] = "edit", ["status"] = "in_progress", ["rawInput"] = input,
+        });
+
+        void Done(string id) => Update(new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = id, ["status"] = "completed" });
+
+        void Update(JsonObject update) => h.Transport.Emit(new JsonObject
+        {
+            ["method"] = "session/update",
+            ["params"] = new JsonObject { ["sessionId"] = ScriptedTransport.CopilotSessionId, ["update"] = update },
+        });
+    }
 }

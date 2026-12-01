@@ -761,11 +761,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>
     /// <b>Duplicate tab</b> (DESIGN.md §5, "Rewind and branch"): a new tab in its group carrying its session on as a copy,
-    /// or a new session in the same folder when it hasn't one yet.
+    /// or a new session in the same folder when it hasn't one yet. Not for an agent that can't copy a session.
     /// </summary>
     [RelayCommand]
     private Task DuplicateTabAsync(TabViewModel? tab) =>
-        tab is null ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
+        tab is not { CopiesSessions: true } ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
 
     /// <summary>Opens a tab copying another (<see cref="TabViewModel.CopyState"/>), with a message in its composer.</summary>
     internal Task OpenCopyAsync(TabState state, string? text, IReadOnlyList<MessageImage> images)

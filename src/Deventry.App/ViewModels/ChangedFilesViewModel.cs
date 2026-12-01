@@ -405,9 +405,9 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
 
     /// <summary>
     /// Puts the files the turns of <paramref name="footers"/> changed back as they were before the earliest of them, or
-    /// with <paramref name="dryRun"/> says which they are (DESIGN.md §18, "Rewind and branch"): how a Codex tab puts files
-    /// back, as Codex keeps no copies of them. A file a turn created is deleted. Only the turns this tab saw count, as
-    /// only they have footers with what the files held.
+    /// with <paramref name="dryRun"/> says which they are (DESIGN.md §18, "Rewind and branch"): how a Codex or GitHub
+    /// Copilot tab puts files back, as neither keeps copies of them. A file a turn created is deleted. Only the turns this
+    /// tab saw count, as only they have footers with what the files held.
     /// </summary>
     internal async Task<RewindResult> RewindFilesAsync(IEnumerable<TurnSummaryItem> footers, bool dryRun)
     {

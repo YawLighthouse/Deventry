@@ -196,7 +196,10 @@ public sealed partial class ShellViewModel
             {
                 Command(tab.CollapseMenuText, () => tab.ToggleRowsCollapsedCommand.Execute(null));
             }
-            AsyncCommand("Duplicate tab", () => DuplicateTabAsync(tab));
+            if (tab.CopiesSessions)
+            {
+                AsyncCommand("Duplicate tab", () => DuplicateTabAsync(tab));
+            }
             if (CanOpenWorktreeTab(tab))
             {
                 AsyncCommand("New tab in a worktree", () => OpenWorktreeTabAsync(tab.GroupFolder));

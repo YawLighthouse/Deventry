@@ -162,6 +162,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         TodoList.AgentName = AgentShortName;
         Media.NameAgent(AgentShortName);
         _conversation.OffersAcceptingEdits = !IsCodex;
+        // Only the first message can be gone back to when the agent can't copy a session (DESIGN.md §5, "Rewind and branch").
+        _conversation.CopiesSessions = CopiesSessions;
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
         _conversation.IsInPlanMode = () => PermissionMode == "plan";
         TodoList.PropertyChanged += OnTodoListChanged;

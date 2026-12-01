@@ -375,6 +375,10 @@ public partial class TabViewModel
                 State.ConfirmedCopilotAccount = null;
             }
             State.SessionId = copilotSessionId;
+            // ACP can't copy a session, so the tab carries its own on: nothing is left to fork on a later start.
+            State.ForkOnNextStart = false;
+            State.ResumeAt = null;
+            State.ResumeDropsTurn = null;
             State.SessionStartedAt ??= _services.Time.GetUtcNow();
             _services.RememberModels(Agent, session.Initialization?.Models);
             Tasks.Clear();

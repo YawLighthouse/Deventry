@@ -957,6 +957,7 @@
                                     </MenuItem>
                                     <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
                                     <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                                              IsVisible="{Binding CopiesSessions}"
                                               ToolTip.Tip="A new tab that carries this session on as a copy">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -1485,6 +1486,7 @@
                               </MenuItem>
                               <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
                               <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                                        IsVisible="{Binding CopiesSessions}"
                                         ToolTip.Tip="A new tab that carries this session on as a copy">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                               </MenuItem>

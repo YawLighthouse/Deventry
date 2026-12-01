@@ -69,4 +69,10 @@ public enum AgentFeatures
 
     /// <summary>A session title the agent writes after the first prompt (DESIGN.md §13, "Session naming").</summary>
     GeneratedTitles = 1 << 8,
+
+    /// <summary>
+    /// A session carried on as a copy, from any point in it: <b>Edit and resend</b> and <b>Branch from here</b> on any
+    /// message, and <b>Duplicate tab</b> (DESIGN.md §5, "Rewind and branch").
+    /// </summary>
+    SessionCopies = 1 << 9,
 }

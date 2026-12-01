@@ -41,6 +41,9 @@ public partial class TabViewModel
     /// <summary>Ultracode, in the effort menu: Claude Code's alone.</summary>
     public bool OffersUltracode => Offers(AgentFeatures.Ultracode);
 
+    /// <summary>The session can go on as a copy from any point in it: not GitHub Copilot's (DESIGN.md §5, "Rewind and branch").</summary>
+    public bool CopiesSessions => Offers(AgentFeatures.SessionCopies);
+
     /// <summary>What only some agents have, which this tab offers.</summary>
     public bool Offers(AgentFeatures feature) => Agent.Features.HasFlag(feature);
 
