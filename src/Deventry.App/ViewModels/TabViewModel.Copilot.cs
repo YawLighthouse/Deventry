@@ -332,6 +332,7 @@ public partial class TabViewModel
                 Model = State.Overrides.Model ?? (resume is null ? settings.DefaultModel : null),
                 Effort = State.Overrides.Effort ?? (resume is null && State.Overrides.Model is null ? settings.DefaultEffort : null),
                 Mode = requestedMode,
+                CopilotHome = environment.GetValueOrDefault("COPILOT_HOME") is { Length: > 0 } home ? home : _services.CopilotHome,
                 ClientVersion = _services.AppVersion.ToString(),
             };
             var environmentOverrides = new Dictionary<string, string?> { ["COPILOT_CUSTOM_INSTRUCTIONS_DIRS"] = copilotInstructionsDirectories };

@@ -210,6 +210,20 @@ items:
     docs: https://agentclientprotocol.com/protocol/tool-calls
     test: CopilotToolCallsTests
     fallback: "Seen with Copilot CLI 1.0.117 through a BYOK spike. If the keys change, ACP's kind, locations and diff content still classify most calls; a failed call without rawOutput.message shows no result text."
+  - id: "tool_call of an MCP server's tool: kind other, title <server>-<tool>; session/request_permission toolCall.title the tool's own title"
+    kind: field
+    status: undocumented
+    usedIn: src/Deventry.Core/Copilot/CopilotToolCalls.cs, src/Deventry.Core/Copilot/CopilotSession.cs, src/Deventry.Core/Copilot/CopilotReplay.cs
+    docs: https://agentclientprotocol.com/protocol/tool-calls
+    test: CopilotToolCallsTests
+    fallback: "Seen with Copilot CLI 1.0.117 through a BYOK spike with an MCP server of its own, live and on session/load; ACP carries no server name. Match the title against the known servers' names first, then split a lowercase hyphenated title at its first hyphen once Copilot's own tools' input shapes have been tried. If the title's shape changes, the call shows as Other under Copilot's title."
+  - id: "MCP servers' names: COPILOT_HOME/mcp-config.json, .mcp.json and .github/mcp.json (mcpServers keys); built-in github-mcp-server and computer-use"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Core/Copilot/CopilotProjectConfiguration.cs, src/Deventry.Core/Copilot/CopilotToolCalls.cs, src/Deventry.App/ViewModels/TabViewModel.Copilot.cs
+    docs: https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers, https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference
+    test: CopilotProjectConfigurationTests
+    fallback: "The files are documented; the built-in servers' names were read from Copilot CLI 1.0.117's package. Read once when the session starts, from the user environment's COPILOT_HOME or ~/.copilot; a plugin's servers aren't read. A server missing from them still gets an MCP tile when its name has no hyphen."
   - id: "session/request_permission: toolCall.{toolCallId,title}, rawInput {fileName,diff} or {command,commands}"
     kind: field
     status: undocumented

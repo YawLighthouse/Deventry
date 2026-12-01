@@ -9,7 +9,7 @@ namespace Deventry.Core.Copilot;
 /// <summary>ACP replays messages as chunks. Join each message before giving it to the transcript view.</summary>
 internal static class CopilotReplay
 {
-    public static IReadOnlyList<TranscriptItem> Read(ConcurrentQueue<JsonObject> updates, string? model)
+    public static IReadOnlyList<TranscriptItem> Read(ConcurrentQueue<JsonObject> updates, string? model, IReadOnlyCollection<string>? mcpServers = null)
     {
         var items = new List<TranscriptItem>();
         var text = new StringBuilder();
@@ -50,7 +50,7 @@ internal static class CopilotReplay
             else if (next == "tool_call")
             {
                 Flush();
-                var toolUse = CopilotSession.ToolUse(update, model, nextParent);
+                var toolUse = CopilotSession.ToolUse(update, model, nextParent, mcpServers);
                 if (toolUse.Content is [ToolUseBlock block])
                 {
                     subagents.Called(block.Id, block.Call);

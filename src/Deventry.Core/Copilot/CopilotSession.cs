@@ -47,6 +47,8 @@ public sealed class CopilotSession : IAgentSession
     private readonly CopilotSubagents _subagents = new();
     /// <summary>The calls without a result yet, as shown, for the permission requests that ask about them.</summary>
     private readonly ConcurrentDictionary<string, (string Name, ToolCall Call, JsonObject Input)> _toolCalls = new(StringComparer.Ordinal);
+    // The MCP servers' names, which an MCP tool's call is titled with: set before the session starts, read by the read loop.
+    private volatile IReadOnlyList<string> _mcpServers = [];
     private volatile string? _loadingSession;
     private readonly ConcurrentQueue<JsonObject> _replay = new();
     private IReadOnlyList<TranscriptItem> _history = [];
@@ -128,6 +130,7 @@ public sealed class CopilotSession : IAgentSession
         }, StartTimeout, cancellationToken).ConfigureAwait(false);
         Version = initialized.GetObject("agentInfo")?.GetString("version");
         await _rpc.NotifyAsync("initialized", null, cancellationToken).ConfigureAwait(false);
+        _mcpServers = CopilotProjectConfiguration.McpServerNames(options.WorkingDirectory, options.CopilotHome);
 
         var parameters = new JsonObject
         {
@@ -174,7 +177,7 @@ public sealed class CopilotSession : IAgentSession
         _model = currentModel ?? _model;
         if (options.Resume is not null)
         {
-            _history = CopilotReplay.Read(_replay, _model);
+            _history = CopilotReplay.Read(_replay, _model, _mcpServers);
         }
         else
         {
@@ -510,7 +513,7 @@ public sealed class CopilotSession : IAgentSession
                 {
                     Publish(new AssistantMessageReceived(before));
                 }
-                var toolUse = ToolUse(update, _model, parent);
+                var toolUse = ToolUse(update, _model, parent, _mcpServers);
                 if (toolUse.Content is [ToolUseBlock block])
                 {
                     _subagents.Called(block.Id, block.Call);
@@ -631,7 +634,7 @@ public sealed class CopilotSession : IAgentSession
         // The request's own input is the change as a diff ({fileName, diff}); the call it asks about came first, whole.
         var (toolName, call, input) = toolCall.GetString("toolCallId") is { } callId && _toolCalls.TryGetValue(callId, out var known)
             ? known
-            : Classified(toolCall);
+            : Classified(toolCall, _mcpServers);
         var requestId = RpcIdText(id);
         var request = new PermissionRequest(requestId, toolName, toolCall.GetString("toolCallId"), input, call, parameters.GetString("reason"));
         Publish(new PermissionRequested(request));
@@ -698,17 +701,17 @@ public sealed class CopilotSession : IAgentSession
     private static string RpcIdText(JsonNode id) =>
         id is JsonValue value && value.TryGetValue<string>(out var text) ? text : id.ToJsonString();
 
-    private static (string Name, ToolCall Call, JsonObject Input) Classified(JsonObject toolCall)
+    private static (string Name, ToolCall Call, JsonObject Input) Classified(JsonObject toolCall, IReadOnlyCollection<string>? mcpServers)
     {
-        var (name, call) = CopilotToolCalls.From(toolCall);
+        var (name, call) = CopilotToolCalls.From(toolCall, mcpServers);
         return (name, call, toolCall.GetObject("rawInput") ?? []);
     }
 
     /// <summary>An ACP <c>tool_call</c> as a tool use, in its subagent's group when <paramref name="parent"/> says.</summary>
-    internal static AssistantMessage ToolUse(JsonObject update, string? model, string? parent = null)
+    internal static AssistantMessage ToolUse(JsonObject update, string? model, string? parent = null, IReadOnlyCollection<string>? mcpServers = null)
     {
         var id = update.GetString("toolCallId") ?? Guid.NewGuid().ToString("N");
-        var (name, call, input) = Classified(update);
+        var (name, call, input) = Classified(update, mcpServers);
         var raw = new JsonObject { ["type"] = "tool_use", ["id"] = id, ["name"] = name, ["input"] = input.DeepClone() };
         var block = new ToolUseBlock(id, name, input, raw) { Call = call };
         return new AssistantMessage(id, model, [block], parent, null, new JsonObject { ["type"] = "assistant" });

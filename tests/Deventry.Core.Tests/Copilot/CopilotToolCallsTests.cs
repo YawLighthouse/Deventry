@@ -18,6 +18,7 @@ public sealed class CopilotToolCallsTests
     [InlineData("""{"title":"Finding files matching *.cs","kind":"read","rawInput":{"pattern":"*.cs","paths":["C:\\Demo"]}}""", ToolKind.Find, "Find files")]
     [InlineData("""{"title":"Fetching","kind":"fetch","rawInput":{"url":"https://example.com"}}""", ToolKind.WebFetch, "Fetch")]
     [InlineData("""{"title":"Exploring","kind":"other","rawInput":{"description":"Look around","prompt":"Find the tests","agent_type":"explore","name":"scout"}}""", ToolKind.Agent, "Subagent")]
+    [InlineData("""{"title":"spike-echo","kind":"other","rawInput":{"text":"hello"}}""", ToolKind.Mcp, "mcp__spike__echo")]
     [InlineData("""{"title":"Something new","kind":"other","rawInput":{}}""", ToolKind.Other, "Something new")]
     public void A_call_is_read_by_its_input(string json, ToolKind kind, string name)
     {
@@ -36,5 +37,16 @@ public sealed class CopilotToolCallsTests
         Assert.Equal((@"C:\Demo\notes.md", "@@ -1 +1 @@\n-hi\n+hello\n"), (edit.Path, edit.Hunks));
         Assert.Equal(5, view.FromLine);
         Assert.Null(CopilotToolCalls.HunksOf("no hunks here"));
+    }
+
+    /// <summary>An MCP tool's title is <c>&lt;server&gt;-&lt;tool&gt;</c>, and its input can look like one of Copilot's own tools'.</summary>
+    [Fact]
+    public void An_mcp_tools_call_is_split_at_its_servers_name()
+    {
+        var navigate = CopilotToolCalls.From(JsonNode.Parse("""{"title":"chrome-devtools-navigate_page","kind":"other","rawInput":{"url":"https://example.com"}}""")!.AsObject(), ["chrome-devtools"]).Call;
+        var github = CopilotToolCalls.From(JsonNode.Parse("""{"title":"github-mcp-server-get_file_contents","kind":"other","rawInput":{"path":"README.md"}}""")!.AsObject()).Call;
+
+        Assert.Equal((ToolKind.Mcp, "chrome-devtools", "navigate_page"), (navigate.Kind, navigate.McpServer, navigate.McpTool));
+        Assert.Equal(("mcp__github-mcp-server__get_file_contents", "github-mcp-server"), (github.Name, github.McpServer));
     }
 }

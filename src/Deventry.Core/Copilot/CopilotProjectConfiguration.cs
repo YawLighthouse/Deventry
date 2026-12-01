@@ -59,6 +59,28 @@ public static partial class CopilotProjectConfiguration
         return items;
     }
 
+    /// <summary>
+    /// The names of the MCP servers Copilot can start in <paramref name="workingDirectory"/>, besides its own: the
+    /// user's, in <c>mcp-config.json</c> in <paramref name="copilotHome"/>, and the project's, in <c>.mcp.json</c> and
+    /// <c>.github/mcp.json</c> from the repository's root down. A plugin's aren't among them.
+    /// </summary>
+    public static IReadOnlyList<string> McpServerNames(string workingDirectory, string? copilotHome)
+    {
+        IEnumerable<string> files = DirectoriesToRepositoryRoot(workingDirectory)
+            .SelectMany(directory => new[] { Path.Combine(directory, ".mcp.json"), Path.Combine(directory, ".github", "mcp.json") });
+        if (copilotHome is { Length: > 0 })
+        {
+            files = files.Prepend(Path.Combine(copilotHome, "mcp-config.json"));
+        }
+        var unread = new List<CopilotProjectConfigurationItem>();
+        return [.. files
+            .Where(File.Exists)
+            .Select(path => ReadJson(path, unread))
+            .OfType<JsonObject>()
+            .SelectMany(root => (root.GetObject("mcpServers") ?? root).Where(server => server.Value is JsonObject).Select(server => server.Key))
+            .Distinct(StringComparer.Ordinal)];
+    }
+
     private static IReadOnlyList<string> DirectoriesToRepositoryRoot(string workingDirectory)
     {
         if (!Directory.Exists(workingDirectory))

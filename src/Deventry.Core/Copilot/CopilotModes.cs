@@ -47,5 +47,8 @@ public sealed record CopilotStartOptions
 
     public JsonArray? McpServers { get; init; }
 
+    /// <summary>Copilot's home, whose <c>mcp-config.json</c> names the user's MCP servers; null to read only the project's.</summary>
+    public string? CopilotHome { get; init; }
+
     public string ClientVersion { get; init; } = "0.0.0";
 }

@@ -47,4 +47,18 @@ public sealed class CopilotProjectConfigurationTests
         Assert.Equal("Configuration", item.Kind);
         Assert.Contains("Couldn't read:", item.Text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Names_the_users_and_the_projects_mcp_servers()
+    {
+        using var temp = new TempFolder("deventry-copilot-config");
+        var home = temp.CreateFolder("home");
+        Directory.CreateDirectory(Path.Combine(temp.CreateFolder("repo"), ".git"));
+        var project = temp.CreateFolder("repo/src");
+        temp.Write("home/mcp-config.json", """{"mcpServers":{"chrome-devtools":{"command":"npx"}}}""");
+        temp.Write("repo/.mcp.json", """{"mcpServers":{"context7":{"url":"https://example.invalid/mcp"}}}""");
+        temp.Write("repo/src/.github/mcp.json", """{"local-tools":{"command":"node"},"version":2}""");
+
+        Assert.Equal(["chrome-devtools", "context7", "local-tools"], CopilotProjectConfiguration.McpServerNames(project, home));
+    }
 }
