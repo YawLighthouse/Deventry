@@ -24,10 +24,10 @@ public partial class TabViewModel
     public string AgentShortName => Agent.ShortName;
 
     /// <summary>The agent's icon, by its key in App.axaml (DESIGN.md §18, "Its icon").</summary>
-    public string AgentIconKey => IsCodex ? "IconAgentCodex" : "IconAgentClaudeCode";
+    public string AgentIconKey => Agent.IconKey;
 
     /// <summary>The icon on the agent's replies: Claude's own card icon, or the agent's.</summary>
-    public string ReplyIconKey => IsCodex ? "IconAgentCodex" : "IconCardClaude";
+    public string ReplyIconKey => Agent.ReplyIconKey;
 
     /// <summary>The row shows the agent's icon: while tabs of more than one agent are open, which the shell says.</summary>
     [ObservableProperty]

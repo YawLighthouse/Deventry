@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Codex;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -55,9 +56,9 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
         set => Set(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), v => Settings.Codex.DefaultModel = v);
     }
 
-    public IReadOnlyList<PermissionModeChoice> ModeChoices => PermissionModeInfo.CodexChoices;
+    public IReadOnlyList<AgentMode> ModeChoices => CodexAgent.Instance.Modes.Choices;
 
-    public PermissionModeChoice DefaultMode
+    public AgentMode DefaultMode
     {
         get => ModeChoices.First(c => c.Value == CodexModes.Normalize(Settings.Codex.DefaultMode));
         set

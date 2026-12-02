@@ -15,6 +15,17 @@ public static class AgentsService
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 
+    /// <summary>The agent a tab's work goes on in at its agent's limit: Claude Code from any other, the next one from Claude Code.</summary>
+    public static IAgentType OtherThan(IAgentType agent) =>
+        agent.Kind == AllTypes[0].Kind ? AllTypes[1] : AllTypes[0];
+
+    /// <summary>A tab of <paramref name="agent"/> can start: Deventry has found it.</summary>
+    public static bool CanStart(AppServices services, IAgentType agent) => agent.Kind switch
+    {
+        AgentKinds.Codex => services.CodexSessions is not null,
+        _ => services.Sessions is not null,
+    };
+
     /// <summary>The kind a tab's state keeps: null for Claude Code, so a state saved before agents reads the same.</summary>
     public static string? StateKind(IAgentType agent) => agent.Kind == AgentKinds.ClaudeCode ? null : agent.Kind;
 

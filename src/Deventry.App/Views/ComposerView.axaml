@@ -4,6 +4,7 @@
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:conv="using:Deventry.App.Conversation"
              xmlns:core="using:Deventry.Core.Sessions"
+             xmlns:agents="using:Deventry.Core.Agents"
              xmlns:settings="using:Deventry.Core.Settings"
              xmlns:md="clr-namespace:LiveMarkdown.Avalonia;assembly=LiveMarkdown.Avalonia"
              xmlns:controls="using:Deventry.App.Controls"
@@ -447,7 +448,7 @@
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <ItemsControl ItemsSource="{Binding PermissionModeChoices}" MinWidth="280">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:PermissionModeChoice">
+                        <DataTemplate DataType="agents:AgentMode">
                           <Button Classes="flat row" Click="OnFlyoutItemPicked"
                                   Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseModeCommand}" CommandParameter="{Binding}">
                             <StackPanel>

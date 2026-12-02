@@ -1,6 +1,6 @@
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
-using Deventry.Core.Sessions;
 using Deventry.Platform.Processes;
 
 namespace Deventry.App.ViewModels;

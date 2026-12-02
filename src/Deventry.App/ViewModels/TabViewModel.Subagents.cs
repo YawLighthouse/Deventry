@@ -166,7 +166,7 @@ public sealed partial class TabViewModel
     /// tab already running too.
     /// </summary>
     /// <summary>The tool that starts a subagent, as the tab's agent knows it.</summary>
-    private string SubagentTool => IsCodex ? SubagentMessages.CodexTool : SubagentMessages.ClaudeTool;
+    private string SubagentTool => Agent.SubagentTool;
 
     /// <summary>
     /// Codex started a subagent while they're turned off (DESIGN.md §18, "Subagents"): no hook can refuse its call, so its

@@ -1,6 +1,6 @@
 using Deventry.App.Conversation;
 using Deventry.Core;
-using Deventry.Core.Sessions;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;

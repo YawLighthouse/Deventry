@@ -313,7 +313,7 @@ public sealed partial class TabViewModel
     }
 
     /// <summary>The tool that sends to a sub-thread, as the tab's agent knows it.</summary>
-    private string ThreadTool => IsCodex ? Core.Codex.CodexTools.SendMessage : SendMessageCall.ToolName;
+    private string ThreadTool => Agent.ThreadTool;
 
     /// <summary>The sub-thread <paramref name="recipient"/> names, and its name; null when this isn't a thread or none does.</summary>
     private (TabViewModel SubThread, string Name)? FindSubThread(string recipient)

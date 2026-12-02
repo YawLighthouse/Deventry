@@ -23,7 +23,7 @@ public sealed class ClaudeSessionExitedException(TransportExit exit, StartupFail
 /// One long-running Claude Code process in stream-json mode (DESIGN.md §13). Reads its output, turns it into
 /// <see cref="Events"/>, answers its control requests, and sends messages and control requests to it.
 /// </summary>
-public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewindsFiles, IRemoteControllable, IHasSessionStyles, IHasMcpServers
+public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewindsFiles, IRemoteControllable, IHasUltracode, IHasOutputStyles, IHasMcpServers
 {
     public static readonly TimeSpan DefaultControlTimeout = TimeSpan.FromSeconds(30);
 

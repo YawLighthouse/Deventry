@@ -1,3 +1,7 @@
+using Deventry.Core.Claude;
+using Deventry.Core.Subagents;
+using Deventry.Core.Threads;
+
 namespace Deventry.Core.Agents;
 
 /// <summary>Claude Code, Deventry's first agent and the one it's made for: the default for a new tab.</summary>
@@ -18,5 +22,32 @@ public sealed class ClaudeCodeAgent : IAgentType
     public AgentFeatures Features =>
         AgentFeatures.RemoteControl | AgentFeatures.UsageCredits | AgentFeatures.Ultracode | AgentFeatures.OutputStyles
         | AgentFeatures.PromptSuggestions | AgentFeatures.PromptCacheTimer | AgentFeatures.ClaudeDocs | AgentFeatures.SessionMessaging
-        | AgentFeatures.GeneratedTitles;
+        | AgentFeatures.GeneratedTitles | AgentFeatures.Accounts | AgentFeatures.Transcripts;
+
+    public string IconKey => "IconAgentClaudeCode";
+
+    public string ReplyIconKey => "IconCardClaude";
+
+    /// <summary>Claude Code's permission modes, with the names Deventry shows for them (DESIGN.md §7).</summary>
+    public AgentModes Modes { get; } = new(
+        [
+            new(StartingPermissionMode.Manual, "Manual", "Ask before edits and commands"),
+            new(AcceptEditsMode, "Accept edits", "Edit files without asking; still ask before commands"),
+            new("plan", "Plan", "Look around and plan; don't change anything"),
+            new(StartingPermissionMode.Auto, "Auto", "Don't ask; a safety check reviews actions and blocks risky ones") { IsAuto = true },
+            new(BypassMode, "Bypass permissions", "Skip permission prompts; Claude Code's own deny and ask rules still apply") { IsBypass = true },
+        ],
+        AcceptEdits: AcceptEditsMode,
+        // Modes it can be in that the picker doesn't offer keep their name; no mode yet is Manual, its default.
+        OtherLabels: new Dictionary<string, string> { [""] = "Manual", ["manual"] = "Manual", ["dontAsk"] = "Don't ask" });
+
+    public string SubagentTool => SubagentMessages.ClaudeTool;
+
+    public string ThreadTool => SendMessageCall.ToolName;
+
+    /// <summary>Edits files without asking.</summary>
+    public const string AcceptEditsMode = "acceptEdits";
+
+    /// <summary>Skips permission prompts.</summary>
+    public const string BypassMode = "bypassPermissions";
 }

@@ -21,6 +21,24 @@ public interface IAgentType
 
     /// <summary>What only some agents have, which a tab of this agent shows (<see cref="AgentFeatures"/>).</summary>
     AgentFeatures Features { get; }
+
+    /// <summary>Its icon, by its key in the App's resources: the tab's row, menus and the header.</summary>
+    string IconKey { get; }
+
+    /// <summary>The icon on its replies in the conversation: its own, or Claude's card icon for Claude Code.</summary>
+    string ReplyIconKey { get; }
+
+    /// <summary>The modes its tabs work in, in its own words (DESIGN.md §7).</summary>
+    AgentModes Modes { get; }
+
+    /// <summary>The tool it starts a subagent with, as Deventry's notes to it name it: "the Agent tool", <c>spawn_agent</c>.</summary>
+    string SubagentTool { get; }
+
+    /// <summary>
+    /// The tool a thread sends its sub-threads messages with (DESIGN.md §18, "Threads"): Claude Code's own
+    /// <c>SendMessage</c>, or one Deventry gives it.
+    /// </summary>
+    string ThreadTool { get; }
 }
 
 /// <summary>The agents' <see cref="IAgentType.Kind"/>s, as words, so a kind a later Deventry adds reads as unknown rather than failing.</summary>
@@ -33,7 +51,7 @@ public static class AgentKinds
 
 /// <summary>
 /// What a tab shows only when its agent has it (DESIGN.md §18, "Codex, a second agent", "Hidden on a Codex tab"). The
-/// session's own interfaces (<see cref="Sessions.IRewindsFiles"/> and the rest) say what it can do; these say what the
+/// session's own interfaces (<see cref="IRewindsFiles"/> and the rest) say what it can do; these say what the
 /// tab offers before a session has started.
 /// </summary>
 [Flags]
@@ -67,4 +85,13 @@ public enum AgentFeatures
 
     /// <summary>A session title the agent writes after the first prompt (DESIGN.md §13, "Session naming").</summary>
     GeneratedTitles = 1 << 8,
+
+    /// <summary>Accounts besides Default that a tab runs under: API keys, cloud providers, local models (DESIGN.md §4, "Accounts").</summary>
+    Accounts = 1 << 9,
+
+    /// <summary>
+    /// Deventry reads the session's transcript: for its earlier conversation, and for the point a rewind resumes at (DESIGN.md
+    /// §9). Without it, the agent hands its conversation back itself.
+    /// </summary>
+    Transcripts = 1 << 10,
 }

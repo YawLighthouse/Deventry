@@ -74,7 +74,7 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         ModeChoices =
         [
             new Choice(null, $"Default ({defaultMode})"),
-            .. (tab.IsCodex ? PermissionModeInfo.CodexChoices : PermissionModeInfo.Choices).Select(m => new Choice(m.Value, m.Label)),
+            .. tab.Agent.Modes.Choices.Select(m => new Choice(m.Value, m.Label)),
         ];
         MonitorChoices = [new Choice(null, $"Default ({(defaults.Processes.ShowMonitor ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         AutoContinueChoices = [new Choice(null, $"Default ({(defaults.Usage.ContinueAfterLimitReset ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];

@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
+using Deventry.Core.Sessions;
 
-namespace Deventry.Core.Sessions;
+namespace Deventry.Core.Agents;
 
 /// <summary>
 /// One tab's running agent (DESIGN.md §18, "Codex, a second agent"): what every agent's session can do, and the events
@@ -124,11 +124,15 @@ public interface IRemoteControllable
     Task DisableRemoteControlAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>A session with Ultracode and output styles (DESIGN.md §5, "Model and effort").</summary>
-public interface IHasSessionStyles
+/// <summary>A session with Ultracode, Claude's own workflows of subagents (DESIGN.md §5, "Model and effort").</summary>
+public interface IHasUltracode
 {
     Task SetUltracodeAsync(bool on, CancellationToken cancellationToken = default);
+}
 
+/// <summary>A session with output styles of its own, which it keeps where its other settings are (DESIGN.md §5).</summary>
+public interface IHasOutputStyles
+{
     Task SetOutputStyleAsync(string style, CancellationToken cancellationToken = default);
 }
 

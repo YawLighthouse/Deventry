@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;

@@ -3,6 +3,7 @@ using System.Globalization;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Composer;
 using Deventry.Core.Development;
@@ -148,7 +149,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.WithdrawnOutcome = RemoteControl.WithdrawnPromptOutcome;
         // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
         _conversation.AgentName = AgentShortName;
-        _conversation.OffersAcceptingEdits = !IsCodex;
+        _conversation.OffersAcceptingEdits = Agent.Modes.AcceptEdits is not null;
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
         _conversation.IsInPlanMode = () => PermissionMode == "plan";
         TodoList.PropertyChanged += OnTodoListChanged;
@@ -702,15 +703,14 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ? ExpectedPermissionMode
         : PermissionMode;
 
-    public string PermissionModeName => PermissionModeInfo.Label(ShownPermissionMode);
+    public string PermissionModeName => Agent.Modes.Label(ShownPermissionMode);
 
     /// <summary>Bypass mode gives the tab a warning style (DESIGN.md §7), before it starts in it too.</summary>
-    public bool IsBypassMode => ShownPermissionMode == PermissionModeInfo.Bypass || IsCodex && ShownPermissionMode == Core.Codex.CodexModes.FullAccess;
+    public bool IsBypassMode => Agent.Modes.IsBypass(ShownPermissionMode);
 
     /// <summary>The modes to pick from: Auto only while the model supports it and no settings file turns it off.</summary>
-    public IReadOnlyList<PermissionModeChoice> PermissionModeChoices =>
-        IsCodex ? PermissionModeInfo.CodexChoices
-        : IsAutoModeAvailable ? PermissionModeInfo.Choices : PermissionModeInfo.Choices.Where(c => !c.IsAuto).ToArray();
+    public IReadOnlyList<AgentMode> PermissionModeChoices =>
+        IsAutoModeAvailable ? Agent.Modes.Choices : [.. Agent.Modes.Choices.Where(c => !c.IsAuto)];
 
     /// <summary>What Claude Code's settings files say about the mode this tab starts in, read as it starts (DESIGN.md §7).</summary>
     private StartingPermissionMode? _startingMode;
@@ -765,7 +765,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// settings, and Claude Code changes the mode itself too, for example after a plan is approved.
     /// </summary>
     [RelayCommand]
-    private async Task ChooseModeAsync(PermissionModeChoice? choice)
+    private async Task ChooseModeAsync(AgentMode? choice)
     {
         if (choice is null || choice.Value == ShownPermissionMode)
         {
@@ -2102,11 +2102,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     public const string SessionMissingText =
         "The earlier conversation couldn't be found here or in the session library (Claude Code may have cleaned it up). You can start a new session in this folder.";
 
-    public const string CodexSessionMissingText =
-        "Codex couldn't find the earlier conversation (it may have been cleaned up). You can start a new session in this folder.";
-
     /// <summary>What the composer says when the earlier conversation is gone, in the words of the tab's agent.</summary>
-    public string SessionMissingMessage => IsCodex ? CodexSessionMissingText : SessionMissingText;
+    public string SessionMissingMessage => Agent.Features.HasFlag(AgentFeatures.Transcripts) ? SessionMissingText : AgentSessionMissingText(Agent);
+
+    /// <summary>The same, for an agent that keeps its conversation itself and says when it's gone.</summary>
+    public static string AgentSessionMissingText(IAgentType agent) =>
+        $"{agent.Name} couldn't find the earlier conversation (it may have been cleaned up). You can start a new session in this folder.";
 
     /// <summary><b>Start a new session</b> in the same folder, keeping the tab's name, overrides and suffixes.</summary>
     [RelayCommand]

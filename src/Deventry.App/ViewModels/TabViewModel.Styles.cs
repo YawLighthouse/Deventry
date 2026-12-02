@@ -1,4 +1,5 @@
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,7 @@ public sealed partial class TabViewModel
     private async Task ToggleUltracodeAsync()
     {
         var on = !State.Ultracode;
-        if (_session is IHasSessionStyles session && !await ApplyUltracodeAsync(session, on))
+        if (_session is IHasUltracode session && !await ApplyUltracodeAsync(session, on))
         {
             return;
         }
@@ -35,7 +36,7 @@ public sealed partial class TabViewModel
         OnPropertyChanged(nameof(InfoRows));
     }
 
-    private async Task<bool> ApplyUltracodeAsync(IHasSessionStyles session, bool on)
+    private async Task<bool> ApplyUltracodeAsync(IHasUltracode session, bool on)
     {
         try
         {
@@ -72,7 +73,7 @@ public sealed partial class TabViewModel
     [RelayCommand]
     private async Task ChooseOutputStyleAsync(OutputStyleChoice? choice)
     {
-        if (choice is null || choice.IsCurrent || _session is not { } session || session is not IHasSessionStyles styles)
+        if (choice is null || choice.IsCurrent || _session is not { } session || session is not IHasOutputStyles styles)
         {
             return;
         }

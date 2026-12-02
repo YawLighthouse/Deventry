@@ -55,7 +55,7 @@ public class ComposerMenuUiTests
         var window = UiText.Show(new ShellView { DataContext = h.Shell });
 
         var (flyout, item) = await OpenAndFindAsync(window, "Permission mode for this session",
-            b => b.DataContext is ViewModels.PermissionModeChoice { Label: "Plan" });
+            b => b.DataContext is Core.Agents.AgentMode { Label: "Plan" });
         Pick(item);
         await UiText.SettleUntilAsync(window, () => tab.PermissionMode == "plan", "the mode to change");
 

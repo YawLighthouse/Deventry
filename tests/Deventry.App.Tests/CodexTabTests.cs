@@ -94,7 +94,7 @@ public sealed class CodexTabTests
         await tab.EnsureStartedAsync();
 
         Assert.True(tab.IsSessionMissing);
-        Assert.Equal(TabViewModel.CodexSessionMissingText, tab.SessionMissingMessage);
+        Assert.Equal(TabViewModel.AgentSessionMissingText(tab.Agent), tab.SessionMissingMessage);
         Assert.Equal("Its earlier conversation is gone", tab.RowDetail);
         h.Transport.RpcAnswers.TryRemove("thread/read", out _);
 

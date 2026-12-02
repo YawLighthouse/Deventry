@@ -1,5 +1,6 @@
 using System.Text;
 using Deventry.App.Conversation;
+using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.Input;
@@ -13,12 +14,12 @@ namespace Deventry.App.ViewModels;
 /// </summary>
 public sealed partial class TabViewModel
 {
-    /// <summary>The agent the work would go on in: the other one.</summary>
-    public IAgentType OtherAgent => IsCodex ? ClaudeCodeAgent.Instance : CodexAgent.Instance;
+    /// <summary>The agent the work would go on in: Claude Code from any other, and the next one from Claude Code.</summary>
+    public IAgentType OtherAgent => AgentsService.OtherThan(Agent);
 
     /// <summary>The bar offers it: the tab waits for its agent's limit, the setting is on, and the other agent can start.</summary>
     public bool OffersOtherAgent => LimitWait is { Cause: LimitWaitCause.Limit } && _services.Settings.Codex.OfferOtherAgentAtLimit
-        && (IsCodex ? _services.Sessions is not null : _services.CodexSessions is not null);
+        && AgentsService.CanStart(_services, OtherAgent);
 
     public string ContinueInOtherAgentText => $"Continue in {OtherAgent.Name}";
 

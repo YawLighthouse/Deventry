@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 
 namespace Deventry.IntegrationTests.Support;
