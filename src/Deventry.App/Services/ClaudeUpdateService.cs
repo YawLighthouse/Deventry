@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 using Microsoft.Extensions.Logging;
 
@@ -57,7 +58,7 @@ public sealed class ClaudeUpdateService : IAsyncDisposable
 
     public void OnSettingsChanged()
     {
-        if (_services.Settings.ClaudeCode.CheckForUpdates)
+        if (_services.Settings.Agents.ClaudeCode().CheckForUpdates)
         {
             _timer ??= _services.Time.CreateTimer(_ => _ = CheckNowAsync(offerUpdateAgain: true), null, TimeSpan.Zero, CheckInterval);
         }

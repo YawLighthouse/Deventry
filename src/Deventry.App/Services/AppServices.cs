@@ -5,7 +5,6 @@ using Deventry.Core.Accessibility;
 using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Claude;
-using Deventry.Core.Codex;
 using Deventry.Core.Composer;
 using Deventry.Core.Credentials;
 using Deventry.Core.Demo;
@@ -154,6 +153,11 @@ public sealed class AppServices : IAsyncDisposable
         _stateStore = new JsonFileStore<AppState>(paths.StateFile, Loggers.CreateLogger("State"));
         Settings = _settingsStore.Load();
         State = _stateStore.Load();
+        // Every agent's own settings from the start, so they're saved whole (DESIGN.md §13, "Agents as plugins").
+        foreach (var agent in AgentsService.AllTypes)
+        {
+            agent.SettingsIn(Settings.Agents);
+        }
         if (State.MachineId is not { Length: > 0 })
         {
             State.MachineId = Guid.NewGuid().ToString("N");
@@ -165,7 +169,7 @@ public sealed class AppServices : IAsyncDisposable
         ReduceMotion = Motion.Reduce(Settings.Appearance.Motion, false, false);
         // The first launch that knows about folder trust trusts the folders already used here (DESIGN.md §7).
         State.TrustFoldersAlreadyUsed();
-        UserEnvironment = new UserEnvironment(loginShell, () => Settings.ClaudeCode.UseLoginShellEnvironment, Loggers.CreateLogger("LoginShell"));
+        UserEnvironment = new UserEnvironment(loginShell, () => Settings.Agents.UseLoginShellEnvironment, Loggers.CreateLogger("LoginShell"));
         ClaudeEnvironmentFor = async (overrides, cancellationToken) =>
             ClaudeEnvironment.From(await UserEnvironment.GetAsync(cancellationToken).ConfigureAwait(false), overrides);
         KeepAwake = new KeepAwakeService(this, sleepBlocker ?? new NoSleepBlocker());
@@ -174,12 +178,22 @@ public sealed class AppServices : IAsyncDisposable
         RemoteControl = new RemoteControlService(this);
         var otherPrograms = projectToolPaths ?? ProjectToolPaths.ForCurrentUser();
         Locator = new ClaudeLocator(launcher, timeProvider, UserEnvironment, ClaudeVariables, new ClaudeDesktop(otherPrograms, ToolOSExtensions.Current));
-        CodexLocator = new CodexLocator(launcher, timeProvider, UserEnvironment);
-        // A demo's Codex is Deventry standing in, which says its version only with the stand-in's variable.
-        FindCodex = path => Demo is not null && path is not null
-            ? Task.FromResult(new CodexLocateResult(new CodexInstall(path, Version.Parse(StandInCodex.Version)), null, null))
-            : CodexLocator.LocateAsync(path);
-        CodexInstallerFactory = () => new CodexInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe, UserEnvironment);
+        // Every agent on this machine, made alike from Deventry's own services (DESIGN.md §13, "Agents as plugins").
+        Agents = new AgentRuntimes(AgentsService.AllTypes, new AgentContext
+        {
+            Launcher = launcher,
+            Time = timeProvider,
+            Loggers = Loggers,
+            Paths = paths,
+            Environment = UserEnvironment,
+            Diagnostics = Diagnostics,
+            Settings = () => Settings.Agents,
+            State = () => State.Agents,
+            SaveState = SaveState,
+            Post = dispatcher.Post,
+            IsDemo = Demo is not null,
+        });
+        Agents.ClaudeCode().Locate = path => Locator.LocateAsync(path);
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
@@ -530,9 +544,6 @@ public sealed class AppServices : IAsyncDisposable
 
     public ClaudeLocator Locator { get; }
 
-    /// <summary>Finds <c>codex</c> (DESIGN.md §18, "Codex, a second agent").</summary>
-    public CodexLocator CodexLocator { get; }
-
     /// <summary>Deventry's settings (DESIGN.md §14). Change them on the UI thread, then call <see cref="SaveSettings"/>.</summary>
     public AppSettings Settings { get; }
 
@@ -586,79 +597,14 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Another machine cleared usage history on every machine, and the tracker cleared this one's (on the UI thread).</summary>
     internal void NotifyUsageHistoryCleared(bool alsoResetTabTotals) => UsageHistoryCleared?.Invoke(this, alsoResetTabTotals);
 
-    public ClaudeInstall? Install { get; private set; }
+    /// <summary>The Claude Code Deventry uses, once found (<see cref="ClaudeCodeRuntime"/>).</summary>
+    public ClaudeInstall? Install => Agents.ClaudeCode().Install;
 
-    public IClaudeSessionFactory? Sessions { get; private set; }
+    /// <summary>Starts Claude Code tabs' sessions, once found.</summary>
+    public IClaudeSessionFactory? Sessions => Agents.ClaudeCode().Sessions;
 
-    /// <summary>The Codex Deventry found, once it has looked and found one it can use.</summary>
-    public CodexInstall? CodexInstall { get; private set; }
-
-    /// <summary>Starts Codex tabs' sessions, once Codex is found; null until then (DESIGN.md §18, "Codex, a second agent").</summary>
-    public ICodexSessionFactory? CodexSessions { get; private set; }
-
-    /// <summary>Codex was found, or looked for again (on the UI thread).</summary>
-    public event Action? CodexChanged;
-
-    /// <summary>What looking for Codex last found, for Settings → Agents → Codex.</summary>
-    public CodexLocateResult? CodexFound { get; private set; }
-
-    /// <summary>
-    /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can
-    /// start. Called at launch, and again from Settings and the setup screen.
-    /// </summary>
-    public async Task<CodexLocateResult> LocateCodexAsync()
-    {
-        var result = await FindCodex(Settings.Codex.CodexPath).ConfigureAwait(false);
-        Dispatcher.Post(() =>
-        {
-            CodexFound = result;
-            if (result is { IsUsable: true, Install: { } install })
-            {
-                UseCodexInstall(install);
-            }
-            CodexChanged?.Invoke();
-        });
-        return result;
-    }
-
-    /// <summary>How <see cref="LocateCodexAsync"/> looks, given the path Settings names: <see cref="CodexLocator"/>'s way, but a test's own.</summary>
-    internal Func<string?, Task<CodexLocateResult>> FindCodex { get; set; }
-
-    public void UseCodexInstall(CodexInstall install)
-    {
-        CodexInstall = install;
-        CodexSessions = new CodexSessionFactory(install.Path, _launcher, Time, Loggers, Diagnostics, UserEnvironment);
-        CodexAuth = new CodexAuth(install.Path, _launcher, Time, UserEnvironment, CodexVariables);
-    }
-
-    /// <summary>
-    /// Codex's own folder, which History reads its sessions from (DESIGN.md §18, "Codex, a second agent"): the app gives
-    /// it <see cref="CodexLocator.HomeFor"/>. Null reads none: tests.
-    /// </summary>
-    public string? CodexHome { get; set; }
-
-    /// <summary>Codex's own sign-in, once Codex is found (DESIGN.md §18, "Installing and signing in").</summary>
-    public CodexAuth? CodexAuth { get; private set; }
-
-    /// <summary>
-    /// The account Codex is signed in to, as the last Codex session that started said it (<c>account/read</c>): the header's
-    /// while a Codex tab is selected (DESIGN.md §18, "The header follows the selected tab's agent"). Null until one has, and
-    /// once Codex signs out.
-    /// </summary>
-    public AccountInfo? CodexAccount { get; private set; }
-
-    /// <summary><see cref="CodexAccount"/> changed (on the UI thread).</summary>
-    public event Action? CodexAccountChanged;
-
-    /// <summary>A Codex session said its account, or Codex signed out (null): the header follows, on the UI thread.</summary>
-    internal void UseCodexAccount(AccountInfo? account) => Dispatcher.Post(() =>
-    {
-        if (account != CodexAccount)
-        {
-            CodexAccount = account;
-            CodexAccountChanged?.Invoke();
-        }
-    });
+    /// <summary>Every agent on this machine, in the order the App lists them (DESIGN.md §13, "Agents as plugins").</summary>
+    public AgentRuntimes Agents { get; }
 
     /// <summary>The variable the Default account's token comes from (<c>CLAUDE_CODE_OAUTH_TOKEN</c>), or null.</summary>
     public string? ClaudeEnvironmentToken { get; private set; }
@@ -669,6 +615,7 @@ public sealed class AppServices : IAsyncDisposable
 
     internal void UseClaudeAccount(AccountInfo account) => Dispatcher.Post(() =>
     {
+        Agents.ClaudeCode().ReportAccount(account);
         var token = account.EnvironmentToken;
         var changed = token != ClaudeEnvironmentToken || !ClaudeSignInReported;
         ClaudeEnvironmentToken = token;
@@ -679,15 +626,7 @@ public sealed class AppServices : IAsyncDisposable
         }
     });
 
-    /// <summary>Codex's installer. Tests replace it: the real one would install Codex on the machine running them.</summary>
-    internal Func<ICodexInstaller> CodexInstallerFactory { get; set; }
-
-    public ICodexInstaller CreateCodexInstaller() => CodexInstallerFactory();
-
-    /// <summary>For tests: Codex tabs' sessions come from <paramref name="factory"/> instead of a real <c>codex</c>.</summary>
-    internal void UseCodexSessionFactory(ICodexSessionFactory factory) => CodexSessions = factory;
-
-    public ClaudeAuth? Auth { get; private set; }
+    public ClaudeAuth? Auth => Agents.ClaudeCode().Auth;
 
     /// <summary>Where Claude Code keeps transcripts, from <c>claude auth status</c> (DESIGN.md §11).</summary>
     public string? ProjectsDirectory { get; set; }
@@ -717,7 +656,7 @@ public sealed class AppServices : IAsyncDisposable
     /// (DESIGN.md §7, "Folder trust"): the user trusted it or a folder it's in, or turned the question off.
     /// </summary>
     public bool IsFolderTrusted(string folder) =>
-        !Settings.ClaudeCode.AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
+        !Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
 
     /// <summary>Remembers that the user trusts <paramref name="folder"/>.</summary>
     public void TrustFolder(string folder)
@@ -785,9 +724,7 @@ public sealed class AppServices : IAsyncDisposable
 
     public void UseInstall(ClaudeInstall install)
     {
-        Install = install;
-        Sessions = new ClaudeSessionFactory(install.Path, _launcher, Time, Loggers, Diagnostics, UserEnvironment);
-        Auth = new ClaudeAuth(install.Path, _launcher, Time, environment: ClaudeVariables, userEnvironment: UserEnvironment);
+        Agents.ClaudeCode().UseInstall(install, ClaudeVariables);
         ClaudeUpdates = new ClaudeUpdateService(this, CreateUpdater(install.Path), install.Version);
     }
 
@@ -801,31 +738,15 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>
     /// Keeps the models a session of <paramref name="agent"/> offered (Claude Code's <c>initialize</c> reply, Codex's
     /// <c>model/list</c>), for the model and effort lists in Settings and Tab settings, and the rows of tabs that haven't
-    /// started (DESIGN.md §14). Claude Code's own "default" entry isn't a model to pick.
+    /// started (DESIGN.md §14).
     /// </summary>
-    public void RememberModels(IAgentType agent, IReadOnlyList<ModelInfo>? models)
-    {
-        var offered = models?.Where(m => m.Value != "default").ToList() ?? [];
-        if (offered.Count > 0 && !offered.SequenceEqual(KnownModels(agent), ModelInfoComparer.Instance))
-        {
-            if (agent.Kind == AgentKinds.Codex)
-            {
-                State.KnownCodexModels = offered;
-            }
-            else
-            {
-                State.KnownModels = offered;
-            }
-            SaveState();
-        }
-    }
+    public void RememberModels(IAgentType agent, IReadOnlyList<ModelInfo>? models) => Agents.For(agent).Models.Remember(models);
 
     /// <summary>The models <paramref name="agent"/> last offered on this machine (<see cref="RememberModels"/>).</summary>
-    public IReadOnlyList<ModelInfo> KnownModels(IAgentType agent) =>
-        agent.Kind == AgentKinds.Codex ? State.KnownCodexModels : State.KnownModels;
+    public IReadOnlyList<ModelInfo> KnownModels(IAgentType agent) => Agents.For(agent).Models.Known;
 
     /// <summary>For tests: sessions come from <paramref name="factory"/> instead of a real <c>claude</c>.</summary>
-    internal void UseSessionFactory(IClaudeSessionFactory factory) => Sessions = factory;
+    internal void UseSessionFactory(IClaudeSessionFactory factory) => Agents.ClaudeCode().UseSessionFactory(factory);
 
     /// <summary>For tests: the tabs record their turns with <paramref name="tracker"/>, which only polls once started.</summary>
     internal void UseUsageTracker(UsageTracker tracker)
@@ -1028,17 +949,4 @@ public sealed class AppServices : IAsyncDisposable
             }
         });
     }
-}
-
-/// <summary>Compares models by what Settings and the tabs' rows show of them: the id, name, effort levels and defaults.</summary>
-internal sealed class ModelInfoComparer : IEqualityComparer<ModelInfo>
-{
-    public static readonly ModelInfoComparer Instance = new();
-
-    public bool Equals(ModelInfo? x, ModelInfo? y) =>
-        ReferenceEquals(x, y) || x is not null && y is not null && x.Value == y.Value && x.DisplayName == y.DisplayName
-            && x.SupportsEffort == y.SupportsEffort && x.SupportedEffortLevels.SequenceEqual(y.SupportedEffortLevels)
-            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort;
-
-    public int GetHashCode(ModelInfo obj) => HashCode.Combine(obj.Value, obj.DisplayName);
 }

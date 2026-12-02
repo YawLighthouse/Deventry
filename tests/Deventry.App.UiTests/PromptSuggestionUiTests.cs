@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.Views;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.UiTests;
 
@@ -21,7 +22,7 @@ public class PromptSuggestionUiTests
     [AvaloniaFact]
     public async Task The_suggestion_is_the_placeholder_and_Tab_or_Right_puts_it_in_the_box()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.PromptSuggestions = true, dispatcher: new AvaloniaUiDispatcher());
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().PromptSuggestions = true, dispatcher: new AvaloniaUiDispatcher());
         var tab = await h.OpenTabAsync();
         var window = UiText.Show(new ShellView { DataContext = h.Shell });
         var composer = window.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "Composer");

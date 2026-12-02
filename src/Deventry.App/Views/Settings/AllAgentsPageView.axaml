@@ -8,14 +8,14 @@
   <StackPanel Spacing="32">
     <!-- DESIGN.md §5, "Subagents": applies at once, in tabs already open too -->
     <c:SettingsSection Key="subagents">
-      <c:SettingRow Key="claudeCode.subagents">
+      <c:SettingRow Key="agents.subagents">
         <ComboBox ItemsSource="{Binding SubagentChoices}" SelectedItem="{Binding Subagents}" />
       </c:SettingRow>
     </c:SettingsSection>
 
     <!-- DESIGN.md §18, "Continuing in the other agent" -->
     <c:SettingsSection Key="otherAgent">
-      <c:SettingRow Key="codex.offerOtherAgentAtLimit">
+      <c:SettingRow Key="agents.offerOtherAgentAtLimit">
         <ToggleSwitch IsChecked="{Binding OfferOtherAgentAtLimit}" />
       </c:SettingRow>
     </c:SettingsSection>

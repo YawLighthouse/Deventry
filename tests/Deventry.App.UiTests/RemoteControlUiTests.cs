@@ -10,6 +10,7 @@ using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.ViewModels.Settings;
 using Deventry.App.Views;
+using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 
 namespace Deventry.App.UiTests;
@@ -95,7 +96,7 @@ public class RemoteControlUiTests
     [AvaloniaFact]
     public async Task Tab_settings_shows_the_switch_as_it_is_and_why_it_cant_change()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true, dispatcher: new AvaloniaUiDispatcher());
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true, dispatcher: new AvaloniaUiDispatcher());
         var tab = await h.OpenTabAsync();
         var view = new TabSettingsView { DataContext = new TabSettingsViewModel(h.Services, tab, () => { }) };
         var window = UiText.Show(view);

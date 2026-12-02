@@ -39,6 +39,12 @@ public interface IAgentType
     /// <c>SendMessage</c>, or one Deventry gives it.
     /// </summary>
     string ThreadTool { get; }
+
+    /// <summary>Its own settings among the agents' (<c>agents.&lt;kind&gt;</c>), as its own type.</summary>
+    AgentSettings SettingsIn(AgentsSettings settings);
+
+    /// <summary>The agent on this machine: one for each running Deventry, made as it starts.</summary>
+    IAgentRuntime CreateRuntime(AgentContext context);
 }
 
 /// <summary>The agents' <see cref="IAgentType.Kind"/>s, as words, so a kind a later Deventry adds reads as unknown rather than failing.</summary>

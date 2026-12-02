@@ -1,0 +1,20 @@
+using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
+
+namespace Deventry.App.Agents;
+
+/// <summary>
+/// The App's half of an agent plugin (DESIGN.md §13, "Agents as plugins"): what only its own views and view models know,
+/// beside its contracts in <c>Deventry.Core.Agents</c>. Each agent's is in its folder here (<c>Agents/&lt;Agent&gt;/</c>),
+/// and <c>AgentsService</c> lists them with the agents.
+/// </summary>
+public interface IAgentUi
+{
+    IAgentType Type { get; }
+
+    /// <summary>
+    /// The header's account while one of the agent's tabs is selected (DESIGN.md §18, "The header follows the selected
+    /// tab's agent"): its view model, which the header draws by its template; null shows none.
+    /// </summary>
+    ViewModelBase? HeaderAccount(MainWindowViewModel window);
+}

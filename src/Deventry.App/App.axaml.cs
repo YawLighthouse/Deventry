@@ -13,6 +13,7 @@ using Deventry.App.ViewModels;
 using Deventry.App.Views;
 using Deventry.Core;
 using Deventry.Core.Accessibility;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.Installation;
 using Deventry.Core.Logging;
@@ -105,7 +106,7 @@ public partial class App : Application
                     : null,
                 loggerFactory: loggers,
                 demo: Demo.DemoMode.FromEnvironment());
-            _services.CodexHome = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            _services.Agents.Codex().Home = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             if (_services.Demo is not null)
             {
                 // Told apart from the user's own Deventry in the taskbar and the OS's window lists (DESIGN.md §11, "Demo mode").

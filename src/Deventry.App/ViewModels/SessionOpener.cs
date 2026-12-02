@@ -101,7 +101,7 @@ internal sealed class SessionOpener
             var library = _services.Library;
             await Task.Run(() => library.Leases.TakeOver(entry.SessionId, library.Library.GetSessionFolder(entry.SessionId)));
         }
-        _host.OpenSession(NewState(entry, folder, transcriptPath: null, fork, _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp));
+        _host.OpenSession(NewState(entry, folder, transcriptPath: null, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp));
     }
 
     /// <summary>
@@ -150,7 +150,7 @@ internal sealed class SessionOpener
             else if (entry.Agent == AgentKinds.Codex)
             {
                 // Into Codex's own folder, where Codex finds it by its id (DESIGN.md §18, "The session library").
-                transcript = _services.CodexHome is { } codexHome
+                transcript = _services.Agents.Codex().Home is { } codexHome
                     ? await library.PickUpAsync(entry.SessionId, CodexHistory.PlaceFor(codexHome, entry.SessionId, _services.Time.GetUtcNow()))
                     : throw new InvalidOperationException("Deventry doesn't know where Codex keeps its sessions.");
             }
@@ -168,7 +168,7 @@ internal sealed class SessionOpener
         {
             await Task.Run(() => library.Leases.TakeOver(entry.SessionId, library.Library.GetSessionFolder(entry.SessionId)));
         }
-        _host.OpenSession(NewState(entry, folder, transcript, fork, _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp));
+        _host.OpenSession(NewState(entry, folder, transcript, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp));
     }
 
     /// <summary>

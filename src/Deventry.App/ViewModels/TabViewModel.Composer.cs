@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Deventry.Core.Agents;
 using Deventry.Core.Composer;
 using Deventry.Core.Development;
 using Deventry.Core.Protocol;
@@ -153,7 +154,7 @@ public sealed partial class TabViewModel
                 break;
             case PromptSuggested suggested:
                 // Only for an empty composer, with nothing sent since the turn ended.
-                PromptSuggestion = _services.Settings.ClaudeCode.PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
+                PromptSuggestion = _services.Settings.Agents.ClaudeCode().PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
                     && _session?.State == SessionState.Idle
                     ? suggested.Suggestion
                     : null;

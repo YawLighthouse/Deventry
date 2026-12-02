@@ -40,4 +40,8 @@ public sealed class CodexAgent : IAgentType
     public string SubagentTool => SubagentMessages.CodexTool;
 
     public string ThreadTool => CodexTools.SendMessage;
+
+    public AgentSettings SettingsIn(AgentsSettings settings) => settings.Codex();
+
+    public IAgentRuntime CreateRuntime(AgentContext context) => new CodexRuntime(context);
 }

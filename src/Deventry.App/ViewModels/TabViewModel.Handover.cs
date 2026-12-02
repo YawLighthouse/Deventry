@@ -18,7 +18,7 @@ public sealed partial class TabViewModel
     public IAgentType OtherAgent => AgentsService.OtherThan(Agent);
 
     /// <summary>The bar offers it: the tab waits for its agent's limit, the setting is on, and the other agent can start.</summary>
-    public bool OffersOtherAgent => LimitWait is { Cause: LimitWaitCause.Limit } && _services.Settings.Codex.OfferOtherAgentAtLimit
+    public bool OffersOtherAgent => LimitWait is { Cause: LimitWaitCause.Limit } && _services.Settings.Agents.OfferOtherAgentAtLimit
         && AgentsService.CanStart(_services, OtherAgent);
 
     public string ContinueInOtherAgentText => $"Continue in {OtherAgent.Name}";

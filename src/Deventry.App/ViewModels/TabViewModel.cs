@@ -136,7 +136,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             CollapseModifiedFiles = state.CollapseModifiedFiles ?? services.Settings.Appearance.CollapseModifiedFiles,
             FoldChains = state.Overrides.FoldChains ?? services.Settings.Appearance.FoldChains,
             ShowUnsupportedMessages = services.Settings.Advanced.LogProtocol,
-            ShowAllHookRuns = services.Settings.ClaudeCode.ShowAllHookRuns,
+            ShowAllHookRuns = services.Settings.Agents.ClaudeCode().ShowAllHookRuns,
             ThinkingDone = TellRemoteThinking,
             OpenUrl = services.Platform.OpenUrlAsync,
             OpenUrlAnyway = services.Platform.OpenUrlAnywayAsync,
@@ -638,10 +638,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>The model Settings starts a new tab of the tab's agent with; null for the agent's own default.</summary>
-    public string? DefaultModelSetting => IsCodex ? _services.Settings.Codex.DefaultModel : _services.Settings.NewTabs.DefaultModel;
+    public string? DefaultModelSetting => IsCodex ? _services.Settings.Agents.Codex().NewTabs.Model : _services.Settings.Agents.ClaudeCode().NewTabs.Model;
 
     /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's. Codex has no setting for it.</summary>
-    public string? DefaultEffortSetting => IsCodex ? null : _services.Settings.NewTabs.DefaultEffort;
+    public string? DefaultEffortSetting => IsCodex ? null : _services.Settings.Agents.ClaudeCode().NewTabs.Effort;
 
     /// <summary>
     /// The second line of the tab's row in the sidebar (DESIGN.md §4): the model and effort, or what needs attention
@@ -731,8 +731,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>Until its claude reports a mode, the tab shows the one it starts in.</summary>
     private void ShowStartingMode() =>
-        ExpectedPermissionMode = IsCodex ? Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Codex.DefaultMode)
-            : State.Overrides.PermissionMode ?? _services.Settings.NewTabs.DefaultPermissionMode ?? ClaudeCodeStartingMode;
+        ExpectedPermissionMode = IsCodex ? Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode)
+            : State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode ?? ClaudeCodeStartingMode;
 
     /// <summary>
     /// Reads what Claude Code's settings files say about the starting mode, off the UI thread, for the mode the tab shows
@@ -1117,7 +1117,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.CollapseToolCalls = State.CollapseToolCalls ?? _services.Settings.Appearance.CollapseToolCalls;
         _conversation.CollapseModifiedFiles = State.CollapseModifiedFiles ?? _services.Settings.Appearance.CollapseModifiedFiles;
         OnFoldChainsChanged();
-        _conversation.ShowAllHookRuns = _services.Settings.ClaudeCode.ShowAllHookRuns;
+        _conversation.ShowAllHookRuns = _services.Settings.Agents.ClaudeCode().ShowAllHookRuns;
         _conversation.ShowUnsupportedMessages = _services.Settings.Advanced.LogProtocol;
         Context.OnSettingsChanged();
         ProcessMonitor.UpdateSampler();
@@ -1139,7 +1139,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         OnPropertyChanged(nameof(RowDetail));
         // Naming sessions after their tabs turned on: a running one takes its name now (DESIGN.md §13).
         SyncClaudeName();
-        if (!_services.Settings.ClaudeCode.PromptSuggestions)
+        if (!_services.Settings.Agents.ClaudeCode().PromptSuggestions)
         {
             // Turned off: none shows, though a running session makes them until it restarts (DESIGN.md §5).
             PromptSuggestion = null;
@@ -1868,7 +1868,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             // With no mode chosen, a tab starts in auto mode as a terminal session would, where Claude Code's settings
             // allow; claude -p alone starts in Manual. A resumed session is switched once it has started instead, so it
             // can come back in plan mode (DESIGN.md §7, "Starting mode").
-            var chosenMode = State.Overrides.PermissionMode ?? settings.NewTabs.DefaultPermissionMode;
+            var chosenMode = State.Overrides.PermissionMode ?? settings.Agents.ClaudeCode().NewTabs.Mode;
             var folder = Folder;
             var settingsFolder = State.WithoutProjectSettings ? null : folder;
             var starting = _startingMode = await Task.Run(() => _services.ReadStartingPermissionMode(settingsFolder));
@@ -1881,12 +1881,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 environment["CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS"] = ((long)RestartSnapshot.MaxAge.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
             }
             _carryOnInterruptedTurn = false;
-            if (settings.ClaudeCode.KeepFileCheckpoints)
+            if (settings.Agents.ClaudeCode().KeepFileCheckpoints)
             {
                 // Copies of files before Claude changes them, so a prompt's changes can be put back (DESIGN.md §5).
                 environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
             }
-            if (settings.ClaudeCode.GiveClaudeTaskList)
+            if (settings.Agents.ClaudeCode().GiveClaudeTaskList)
             {
                 // The task-tracking tools on every model: Claude Code gives them only older ones (DESIGN.md §5, "Tasks").
                 environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1";
@@ -1931,15 +1931,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 SettingSources = State.WithoutProjectSettings ? "user" : null,
                 Settings = accountLaunch?.Settings,
                 // Claude's models mean nothing to a local server: no fallback to one.
-                FallbackModel = IsOnLocalModel ? null : settings.ClaudeCode.FallbackModel,
-                AgentProgressSummaries = settings.ClaudeCode.SubagentProgressSummaries,
+                FallbackModel = IsOnLocalModel ? null : settings.Agents.ClaudeCode().FallbackModel,
+                AgentProgressSummaries = settings.Agents.ClaudeCode().SubagentProgressSummaries,
                 // The next prompt Claude Code predicts, which the empty composer shows (DESIGN.md §5, "Prompt suggestions").
-                PromptSuggestions = settings.ClaudeCode.PromptSuggestions,
+                PromptSuggestions = settings.Agents.ClaudeCode().PromptSuggestions,
                 // A worktree tab's first start makes its worktree, or opens it again (DESIGN.md §4, "Worktree tabs").
                 Worktree = State.NewWorktree,
                 AddDirectories = [.. State.ExtraFolders.Where(Directory.Exists)],
-                Model = accountLaunch?.Model is { } localModel ? LocalModelToStart(localModel) : State.Overrides.Model ?? settings.NewTabs.DefaultModel,
-                Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.NewTabs.DefaultEffort,
+                Model = accountLaunch?.Model is { } localModel ? LocalModelToStart(localModel) : State.Overrides.Model ?? settings.Agents.ClaudeCode().NewTabs.Model,
+                Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.Agents.ClaudeCode().NewTabs.Effort,
                 DisallowedTools = accountLaunch?.DisallowedTools ?? [],
                 PermissionMode = chosenMode ?? (resume is null ? starting.LaunchMode : null),
                 AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
@@ -1999,10 +1999,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 _forkNote = null;
             }
             ProcessMonitor.AttachTree(session);
-            Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.NewTabs.DefaultEffort;
+            Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.Agents.ClaudeCode().NewTabs.Effort;
             PermissionMode = session.PermissionMode;
             _modelId = session.Model ?? State.Overrides.Model;
-            ModelName = ModelDisplayName(_modelId ?? settings.NewTabs.DefaultModel) ?? CurrentModelInfo?.DisplayName;
+            ModelName = ModelDisplayName(_modelId ?? settings.Agents.ClaudeCode().NewTabs.Model) ?? CurrentModelInfo?.DisplayName;
             OnPropertyChanged(nameof(Models));
             OnPropertyChanged(nameof(EffortLevels));
             OnPropertyChanged(nameof(PermissionModeChoices));
@@ -2809,10 +2809,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 if (IsCodex)
                 {
                     // Codex's modes, and its default from Settings → Agents → Codex (DESIGN.md §18, "Modes").
-                    var codexMode = Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Codex.DefaultMode);
+                    var codexMode = Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode);
                     PermissionMode = await _session.SetPermissionModeAsync(codexMode);
                 }
-                else if ((State.Overrides.PermissionMode ?? _services.Settings.NewTabs.DefaultPermissionMode) is { } mode)
+                else if ((State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode) is { } mode)
                 {
                     PermissionMode = await _session.SetPermissionModeAsync(mode);
                 }

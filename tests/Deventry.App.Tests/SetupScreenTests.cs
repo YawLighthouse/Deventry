@@ -1,5 +1,6 @@
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 
 namespace Deventry.App.Tests;
@@ -79,7 +80,7 @@ public class SetupScreenTests
     {
         await using var h = new TabTestHarness();
         var copy = DesktopCopy(h);
-        h.Services.Settings.ClaudeCode.ClaudePath = copy;
+        h.Services.Settings.Agents.ClaudeCode().Path = copy;
         var main = new MainWindowViewModel(h.Services);
 
         await main.StartAsync();

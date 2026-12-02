@@ -1,4 +1,5 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.Settings;
 
@@ -81,10 +82,10 @@ public static class DemoHome
         var settings = new AppSettings();
         settings.General.CheckForAppUpdates = false;
         settings.General.ShowServiceStatus = false;
-        settings.ClaudeCode.ClaudePath = options.ClaudePath;
-        settings.ClaudeCode.CheckForUpdates = false;
-        settings.ClaudeCode.UseLoginShellEnvironment = false;
-        settings.Codex.CodexPath = options.CodexPath;
+        settings.Agents.ClaudeCode().Path = options.ClaudePath;
+        settings.Agents.ClaudeCode().CheckForUpdates = false;
+        settings.Agents.UseLoginShellEnvironment = false;
+        settings.Agents.Codex().Path = options.CodexPath;
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;
         if (options.Still)
@@ -102,7 +103,7 @@ public static class DemoHome
         await new JsonFileStore<AppSettings>(paths.SettingsFile).SaveAsync(settings);
         options.WriteUsage?.Invoke(paths, config, tabs);
 
-        await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(new AppState
+        var state = new AppState
         {
             Tabs = [.. tabs],
             SelectedTabId = tabs[0].Id,
@@ -146,9 +147,10 @@ public static class DemoHome
             Window = options.Window,
             // Answered, so the sidebar doesn't offer Claude Code's projects over the demo (DESIGN.md §4, "Claude Code's projects").
             ClaudeProjectsOffered = true,
-            // What its Codex offers, so the Codex tab's row names its model before it starts.
-            KnownCodexModels = options.CodexPath is null ? [] : [DemoCodex.Offered],
-        });
+        };
+        // What its Codex offers, so the Codex tab's row names its model before it starts.
+        state.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels = options.CodexPath is null ? [] : [DemoCodex.Offered];
+        await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(state);
         return new DemoWritten(paths, config, tabs, codexHome);
     }
 }

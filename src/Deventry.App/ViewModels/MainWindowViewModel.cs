@@ -1,5 +1,6 @@
 using Deventry.App.Mascot;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Development;
 using Deventry.Core.Installation;
@@ -30,13 +31,20 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>Codex's account, which the header shows in place of Claude Code's while a Codex tab is selected (DESIGN.md §18).</summary>
     public CodexAccountViewModel CodexAccount { get; } = new(services);
 
-    /// <summary>The selected tab is a Codex tab: the header names Codex's account rather than Claude Code's.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
-    public partial bool ShowsCodexAccount { get; private set; }
+    /// <summary>
+    /// The header's account: the selected tab's agent's, drawn by its template (DESIGN.md §18, "The header follows the
+    /// selected tab's agent"); null shows none.
+    /// </summary>
+    public ViewModelBase? HeaderAccount => AgentsService.Ui(_headerAgent).HeaderAccount(this);
 
-    /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't a Codex tab.</summary>
-    public bool ShowsClaudeAccount => Account.Status is not null && !ShowsCodexAccount;
+    // The agent whose account the header shows.
+    private IAgentType _headerAgent = AgentsService.AllTypes[0];
+
+    private void ShowHeaderAccount(IAgentType agent)
+    {
+        _headerAgent = agent;
+        OnPropertyChanged(nameof(HeaderAccount));
+    }
 
     /// <summary>Claude's service status: the header's dot and the banner (DESIGN.md §18, "Service status").</summary>
     public ServiceStatusViewModel ServiceStatus { get; } = new(services);
@@ -198,10 +206,10 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             if (e.PropertyName == nameof(AccountViewModel.Status))
             {
                 OnPropertyChanged(nameof(AccountText));
-                OnPropertyChanged(nameof(ShowsClaudeAccount));
+                ShowHeaderAccount(_headerAgent);
             }
         };
-        return CheckInstallAsync(services.Settings.ClaudeCode.ClaudePath);
+        return CheckInstallAsync(services.Settings.Agents.ClaudeCode().Path);
     }
 
     private async Task CheckInstallAsync(string? path)
@@ -228,21 +236,21 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 ? new SetupInstall(services.CreateInstaller().CommandText, InstallClaudeAsync)
                 : null;
             // Codex, the second agent, is offered beside it (DESIGN.md §18, "Installing and signing in").
-            _ = services.LocateCodexAsync();
+            _ = services.Agents.Codex().LocateCodexAsync();
             CurrentPage = new SetupViewModel(result, services.Platform, CheckInstallAsync, update, () => CheckInstallAsync(path), install, new Demo.DemoStarter(services),
                 new CodexSetupViewModel(services));
             return;
         }
-        if (path != services.Settings.ClaudeCode.ClaudePath)
+        if (path != services.Settings.Agents.ClaudeCode().Path)
         {
             // The user pointed Deventry at claude from the setup screen: remember it. Or it was found by looking, from
             // the setup screen after the path in Settings didn't work: forget that path, so the next launch looks too.
-            services.Settings.ClaudeCode.ClaudePath = path;
+            services.Settings.Agents.ClaudeCode().Path = path;
             services.SaveSettings();
         }
         services.UseInstall(result.Install!);
         // Codex, the second agent, is looked for alongside, without holding up the window (DESIGN.md §18).
-        _ = services.LocateCodexAsync();
+        _ = services.Agents.Codex().LocateCodexAsync();
         if (_launchUpdate is { } launchUpdate)
         {
             services.ClaudeUpdates!.RecordLaunchUpdate(launchUpdate);
@@ -377,7 +385,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 {
                     Usage?.ShowAgent(_shell.SelectedAgent);
                     Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
-                    ShowsCodexAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
+                    ShowHeaderAccount(_shell.SelectedAgent);
                 }
             };
             OnPropertyChanged(nameof(Shell));

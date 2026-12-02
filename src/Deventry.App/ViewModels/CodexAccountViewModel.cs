@@ -1,4 +1,5 @@
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 
 namespace Deventry.App.ViewModels;
@@ -16,12 +17,12 @@ public sealed class CodexAccountViewModel : ViewModelBase, IDisposable
     public CodexAccountViewModel(AppServices services)
     {
         _services = services;
-        services.CodexAccountChanged += OnChanged;
+        services.Agents.Codex().Changed += OnChanged;
     }
 
-    public void Dispose() => _services.CodexAccountChanged -= OnChanged;
+    public void Dispose() => _services.Agents.Codex().Changed -= OnChanged;
 
-    private AccountInfo? Account => _services.CodexAccount;
+    private AccountInfo? Account => _services.Agents.Codex().Account;
 
     /// <summary>A Codex session has said which account Codex is signed in to.</summary>
     public bool IsKnown => Account is not null;

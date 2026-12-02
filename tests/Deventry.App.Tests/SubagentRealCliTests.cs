@@ -50,7 +50,7 @@ public sealed class SubagentRealCliTests
         await using var api = await MockAnthropicApi.StartAsync();
         await using var h = await StartAsync(api, s =>
         {
-            s.ClaudeCode.Subagents = SubagentUse.DontAllow;
+            s.Agents.Subagents = SubagentUse.DontAllow;
             s.Appearance.ShowSubagents = SubagentDisplay.InSidebar;
         });
         var tab = await h.OpenTabAsync();

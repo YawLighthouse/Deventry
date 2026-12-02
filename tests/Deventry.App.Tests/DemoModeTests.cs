@@ -2,6 +2,7 @@ using Deventry.App.Demo;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Settings;
 using Deventry.Platform;
@@ -37,7 +38,7 @@ public class DemoModeTests
         Assert.False(environment.ContainsKey(StandInClaude.Variable));
         // Its claude is the Deventry it started, and the stand-in has the demo's plan usage to answer with.
         var settings = new JsonFileStore<AppSettings>(AppPaths.Under(Path.Combine(folder, "home")).SettingsFile).Load();
-        Assert.Equal(spec.FileName, settings.ClaudeCode.ClaudePath);
+        Assert.Equal(spec.FileName, settings.Agents.ClaudeCode().Path);
         Assert.True(File.Exists(Path.Combine(folder, "claude-config", StandInClaude.UsageFile)));
         Assert.True(File.Exists(AppPaths.Under(Path.Combine(folder, "home")).UsageDatabase));
         Assert.Equal((false, false), (starter.IsStarting, starter.IsProblem));

@@ -45,6 +45,10 @@ public sealed class ClaudeCodeAgent : IAgentType
 
     public string ThreadTool => SendMessageCall.ToolName;
 
+    public AgentSettings SettingsIn(AgentsSettings settings) => settings.ClaudeCode();
+
+    public IAgentRuntime CreateRuntime(AgentContext context) => new ClaudeCodeRuntime(context);
+
     /// <summary>Edits files without asking.</summary>
     public const string AcceptEditsMode = "acceptEdits";
 

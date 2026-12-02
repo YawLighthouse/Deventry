@@ -1,5 +1,6 @@
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Codex;
 using Deventry.Core.Installation;
 
@@ -13,11 +14,11 @@ public sealed class CodexSettingsTests
     {
         await using var h = new TabTestHarness();
         var installed = false;
-        h.Services.FindCodex = _ => Task.FromResult(installed
+        h.Services.Agents.Codex().Find = _ => Task.FromResult(installed
             ? new CodexLocateResult(new CodexInstall(Path.Combine(h.Root, "bin", "codex"), new Version(0, 169, 0)), null, null)
             : new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
         h.CodexInstaller.OnInstall = () => installed = true;
-        await h.Services.LocateCodexAsync();
+        await h.Services.Agents.Codex().LocateCodexAsync();
         using var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Codex };
         var page = settings.Codex.Setup;
 
@@ -40,9 +41,9 @@ public sealed class CodexSettingsTests
     public async Task The_setup_screen_offers_codex_beside_claude_code()
     {
         await using var h = new TabTestHarness();
-        h.Services.Settings.ClaudeCode.ClaudePath = Path.Combine(h.Root, "missing", "claude");
+        h.Services.Settings.Agents.ClaudeCode().Path = Path.Combine(h.Root, "missing", "claude");
         var installed = false;
-        h.Services.FindCodex = _ => Task.FromResult(installed
+        h.Services.Agents.Codex().Find = _ => Task.FromResult(installed
             ? new CodexLocateResult(new CodexInstall(Path.Combine(h.Root, "bin", "codex"), new Version(0, 169, 0)), null, null)
             : new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
         h.CodexInstaller.OnInstall = () => installed = true;
@@ -65,7 +66,7 @@ public sealed class CodexSettingsTests
     {
         await using var h = new TabTestHarness();
         h.CodexInstaller.Fails = true;
-        await h.Services.LocateCodexAsync();
+        await h.Services.Agents.Codex().LocateCodexAsync();
         using var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Codex };
 
         await settings.Codex.Setup.InstallCommand.ExecuteAsync(null);
@@ -83,7 +84,7 @@ public sealed class CodexSettingsTests
         settings.Codex.DefaultMode = settings.Codex.ModeChoices.Single(c => c.Value == CodexModes.ReadOnly);
         settings.Codex.DefaultModel = " gpt-fake-1 ";
 
-        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1"), (h.Services.Settings.Codex.DefaultMode, h.Services.Settings.Codex.DefaultModel));
+        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1"), (h.Services.Settings.Agents.Codex().NewTabs.Mode, h.Services.Settings.Agents.Codex().NewTabs.Model));
         await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Core.Agents.CodexAgent.Instance));
         var tab = h.Shell.SelectedTab!;
         await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle, "the Codex tab to start");

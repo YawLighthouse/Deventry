@@ -33,7 +33,7 @@ public static class DemoCodex
 
     /// <summary>
     /// What the demo's Codex offers (<c>model/list</c>), which the demo's state remembers as a Codex that ran before would
-    /// have left it (<see cref="AppState.KnownCodexModels"/>), so the tab's row names its model before the tab starts.
+    /// have left it (<see cref="AgentState.KnownModels"/>), so the tab's row names its model before the tab starts.
     /// </summary>
     public static ModelInfo Offered { get; } = new(Model, Model, ModelName, "The demo's stand-in for Codex", true, ["low", "medium", "high"])
     {

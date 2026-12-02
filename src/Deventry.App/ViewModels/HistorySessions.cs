@@ -28,7 +28,7 @@ internal static class HistorySessions
             // A copy: the list is built off the UI thread, which owns the state.
             new Dictionary<string, SessionMark>(services.State.SessionMarks));
         var sessionLibrary = library.Library;
-        var codexHome = services.CodexHome;
+        var codexHome = services.Agents.Codex().Home;
         return await Task.Run(async () =>
         {
             // Before the scan: the records name the sessions it finds, and say when another machine used one since.

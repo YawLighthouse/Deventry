@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Deventry.Core.Agents;
 
 namespace Deventry.Core.Settings;
 
@@ -14,10 +15,11 @@ public sealed class AppSettings
 
     public GeneralSettings General { get; set; } = new();
 
-    public ClaudeCodeSettings ClaudeCode { get; set; } = new();
-
-    /// <summary>Codex, the second agent (DESIGN.md §18, "Codex, a second agent").</summary>
-    public CodexSettings Codex { get; set; } = new();
+    /// <summary>
+    /// Settings → Agents: what every agent's tabs share, then each agent's own under its kind (DESIGN.md §13, "Agents as
+    /// plugins").
+    /// </summary>
+    public AgentsSettings Agents { get; set; } = new();
 
     public NewTabSettings NewTabs { get; set; } = new();
 
@@ -420,94 +422,6 @@ public enum KeepAwakeWhen
     DeventryRuns,
 }
 
-/// <summary>Settings → Agents → Codex (DESIGN.md §18, "Codex, a second agent").</summary>
-public sealed class CodexSettings
-{
-    /// <summary>Null means find it automatically.</summary>
-    public string? CodexPath { get; set; }
-
-    /// <summary>The model a new Codex tab starts with; null for Codex's own default.</summary>
-    public string? DefaultModel { get; set; }
-
-    /// <summary>The mode a new Codex tab starts in (<c>CodexModes</c>); null for Auto.</summary>
-    public string? DefaultMode { get; set; }
-
-    /// <summary>
-    /// At a usage limit, offer to carry the work on in the other agent (DESIGN.md §18, "Continuing in the other agent").
-    /// Off by default. It's here because it's about the agents; it applies to both.
-    /// </summary>
-    public bool OfferOtherAgentAtLimit { get; set; }
-}
-
-public sealed class ClaudeCodeSettings
-{
-    /// <summary>Null means find it automatically.</summary>
-    public string? ClaudePath { get; set; }
-
-    /// <summary>Check for Claude Code updates at launch and every few hours (DESIGN.md §12).</summary>
-    public bool CheckForUpdates { get; set; } = true;
-
-    /// <summary>
-    /// On macOS and Linux, give Claude and the tools Deventry runs the login shell's environment when Deventry wasn't
-    /// started from a terminal (DESIGN.md §13, "Login shell environment").
-    /// </summary>
-    public bool UseLoginShellEnvironment { get; set; } = true;
-
-    /// <summary>
-    /// New tabs start with <see cref="TabState.RemoteControl"/> on, connected to the Claude app (DESIGN.md §18, "Remote
-    /// Control"). Off by default; it never changes open tabs.
-    /// </summary>
-    public bool ConnectNewTabsToClaudeApp { get; set; }
-
-    /// <summary>Keep the computer from sleeping while a tab is connected to the Claude app (DESIGN.md §18). The display can still sleep.</summary>
-    public bool KeepAwakeWhileConnected { get; set; } = true;
-
-    /// <summary>
-    /// A model alias or id Claude Code falls back to when the tab's model is overloaded (<c>--fallback-model</c>); null
-    /// for none. Applies to tabs started after the change.
-    /// </summary>
-    public string? FallbackModel { get; set; }
-
-    /// <summary>
-    /// Claude Code keeps a copy of each file before Claude changes it, so a prompt's changes can be put back (DESIGN.md
-    /// §5, "Rewind and branch"). On by default, as in Claude Code's terminal.
-    /// </summary>
-    public bool KeepFileCheckpoints { get; set; } = true;
-
-    /// <summary>
-    /// Claude gets Claude Code's task-tracking tools on every model, which it gives only older models by default, so the
-    /// pinned list, the status line and the tab's row can follow Claude's tasks (DESIGN.md §5, "Tasks"). On by default.
-    /// </summary>
-    public bool GiveClaudeTaskList { get; set; } = true;
-
-    /// <summary>A row in the conversation for every hook run, not only those that fail or print (DESIGN.md §5, "Hook runs").</summary>
-    public bool ShowAllHookRuns { get; set; }
-
-    /// <summary>
-    /// Claude Code writes a one-line summary of each subagent's progress, for the agent map (DESIGN.md §18, "Agent map").
-    /// Each is a model call that counts toward usage, so it's off by default.
-    /// </summary>
-    public bool SubagentProgressSummaries { get; set; }
-
-    /// <summary>
-    /// Whether Claude may hand work to subagents (DESIGN.md §5, "Subagents"): as it decides, discouraged, or not at all.
-    /// Each tab can override it.
-    /// </summary>
-    public SubagentUse Subagents { get; set; } = SubagentUse.ClaudeDecides;
-
-    /// <summary>
-    /// After each turn, Claude Code predicts the user's next prompt, which the empty composer shows (DESIGN.md §5, "Prompt
-    /// suggestions"). Each is a model call that counts toward usage, so it's off by default.
-    /// </summary>
-    public bool PromptSuggestions { get; set; }
-
-    /// <summary>
-    /// Before Claude Code first starts in a folder that isn't trusted, ask about what the folder's own configuration
-    /// would run (DESIGN.md §7, "Folder trust"). On by default.
-    /// </summary>
-    public bool AskBeforeUsingFolderSettings { get; set; } = true;
-}
-
 /// <summary>Settings → All agents → Subagents (DESIGN.md §5, "Subagents").</summary>
 public enum SubagentUse
 {
@@ -531,15 +445,9 @@ public enum SubagentDisplay
     InSidebar,
 }
 
+/// <summary>The new tab picker (DESIGN.md §4). How each agent's new tabs start is its own (<see cref="AgentNewTabSettings"/>).</summary>
 public sealed class NewTabSettings
 {
-    /// <summary>A model alias or id; null uses Claude Code's default.</summary>
-    public string? DefaultModel { get; set; }
-
-    public string? DefaultEffort { get; set; }
-
-    public string? DefaultPermissionMode { get; set; }
-
     public int RecentFolderLimit { get; set; } = 20;
 }
 

@@ -1,4 +1,5 @@
 using Deventry.Core;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.ViewModels.Settings;
 
@@ -31,30 +32,30 @@ public sealed partial class ClaudeCodePage
 
     public Choice DefaultModel
     {
-        get => ModelChoices.FirstOrDefault(c => c.Value == Settings.NewTabs.DefaultModel) ?? ModelChoices[0];
-        set => Set(value?.Value, v => Settings.NewTabs.DefaultModel = v);
+        get => ModelChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Model) ?? ModelChoices[0];
+        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Model = v);
     }
 
     public Choice DefaultEffort
     {
-        get => EffortChoices.FirstOrDefault(c => c.Value == Settings.NewTabs.DefaultEffort) ?? EffortChoices[0];
-        set => Set(value?.Value, v => Settings.NewTabs.DefaultEffort = v);
+        get => EffortChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Effort) ?? EffortChoices[0];
+        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Effort = v);
     }
 
     public Choice DefaultMode
     {
-        get => ModeChoices.FirstOrDefault(c => c.Value == Settings.NewTabs.DefaultPermissionMode) ?? ModeChoices[0];
-        set => Set(value?.Value, v => Settings.NewTabs.DefaultPermissionMode = v);
+        get => ModeChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Mode) ?? ModeChoices[0];
+        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Mode = v);
     }
 
     /// <summary>What Claude Code offered in its last <c>initialize</c> reply, plus the current default if it's not among them.</summary>
     private IReadOnlyList<Choice> BuildModelChoices()
     {
-        var known = Services.State.KnownModels;
+        var known = Services.Agents.ClaudeCode().Models.Known;
         IReadOnlyList<Choice> models = known.Count > 0 ? [.. known.Select(m => new Choice(m.Value, m.DisplayName))] : BuiltInModels;
         var choices = new List<Choice> { new(null, "Claude Code's default") };
         choices.AddRange(models);
-        if (Settings.NewTabs.DefaultModel is { } current && choices.All(c => c.Value != current))
+        if (Settings.Agents.ClaudeCode().NewTabs.Model is { } current && choices.All(c => c.Value != current))
         {
             choices.Add(new Choice(current, current));
         }
@@ -64,14 +65,14 @@ public sealed partial class ClaudeCodePage
     /// <summary>Every effort level a model offers, in Claude Code's order.</summary>
     private IReadOnlyList<Choice> BuildEffortChoices()
     {
-        var levels = Services.State.KnownModels.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
+        var levels = Services.Agents.ClaudeCode().Models.Known.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
         if (levels.Count == 0)
         {
             levels = [.. BuiltInEffortLevels];
         }
         var choices = new List<Choice> { new(null, "The model's default") };
         choices.AddRange(levels.Select(l => new Choice(l, Formats.Capitalize(l))));
-        if (Settings.NewTabs.DefaultEffort is { } current && choices.All(c => c.Value != current))
+        if (Settings.Agents.ClaudeCode().NewTabs.Effort is { } current && choices.All(c => c.Value != current))
         {
             choices.Add(new Choice(current, Formats.Capitalize(current)));
         }

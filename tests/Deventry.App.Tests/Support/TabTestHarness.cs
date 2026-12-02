@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -781,7 +782,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
         // The machine running the tests doesn't decide whether the Claude app is available (its ANTHROPIC_BASE_URL, say).
         Services.RemoteControl.EnvironmentVariable = _ => null;
         // Nor whether it has Codex (DESIGN.md §18, "Codex, a second agent"): not found, unless a test says it is.
-        Services.FindCodex = _ => Task.FromResult(new Core.Installation.CodexLocateResult(null, Core.Installation.CodexInstallProblem.NotFound, "Codex wasn't found."));
+        Services.Agents.Codex().Find = _ => Task.FromResult(new Core.Installation.CodexLocateResult(null, Core.Installation.CodexInstallProblem.NotFound, "Codex wasn't found."));
         // Ollama's and llama-server's programs aren't found, whatever this machine has, unless a test says where they are.
         Services.LocalServers.FileExists = _ => false;
         // Nor do its organization's managed Claude Code settings (DESIGN.md §7, "Starting mode").
@@ -798,7 +799,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
         configure?.Invoke(Services.Settings);
         // Never the real installer: it would install Claude Code on the machine running the tests.
         Services.InstallerFactory = () => Installer;
-        Services.CodexInstallerFactory = () => CodexInstaller;
+        Services.Agents.Codex().InstallerFactory = () => CodexInstaller;
         if (updater is not null)
         {
             Services.UpdaterFactory = _ => updater;
@@ -808,7 +809,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
         Factory = new ScriptedSessionFactory(Transport, Time);
         Services.UseSessionFactory(Factory);
         CodexFactory = new ScriptedCodexFactory(Transport, Time);
-        Services.UseCodexSessionFactory(CodexFactory);
+        Services.Agents.Codex().UseSessionFactory(CodexFactory);
         Shell = new ShellViewModel(Services, () => OnAuthenticationRequired());
     }
 

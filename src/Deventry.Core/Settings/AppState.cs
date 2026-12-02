@@ -1,4 +1,5 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Sessions;
@@ -233,16 +234,11 @@ public sealed class AppState
     public bool RestartOnNewBuild { get; set; }
 
     /// <summary>
-    /// The models the installed Claude Code last offered, with their effort levels, so Settings lists what Claude Code
-    /// has rather than a fixed list (DESIGN.md §14). Kept per machine, since Claude Code's version differs between them.
+    /// What Deventry keeps for each agent between runs, under its kind (DESIGN.md §13, "Agents as plugins"): the models it
+    /// last offered, with their effort levels, so Settings lists what it has rather than a fixed list (DESIGN.md §14), and
+    /// a tab that hasn't started names its model. Kept per machine, since the agents' versions differ between them.
     /// </summary>
-    public List<ModelInfo> KnownModels { get; set; } = [];
-
-    /// <summary>
-    /// The models the installed Codex last offered (<c>model/list</c>), as <see cref="KnownModels"/> are Claude Code's: a
-    /// Codex tab that hasn't started yet names its model with them (DESIGN.md §18, "Codex, a second agent").
-    /// </summary>
-    public List<ModelInfo> KnownCodexModels { get; set; } = [];
+    public AgentsState Agents { get; set; } = new();
 
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }

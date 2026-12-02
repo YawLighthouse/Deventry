@@ -1,3 +1,6 @@
+using Deventry.App.Agents;
+using Deventry.App.Agents.ClaudeCode;
+using Deventry.App.Agents.Codex;
 using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
@@ -12,6 +15,12 @@ public static class AgentsService
 {
     public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance];
 
+    /// <summary>Each agent's half in the App, in the same order (DESIGN.md §13, "Agents as plugins").</summary>
+    public static IReadOnlyList<IAgentUi> AllUis { get; } = [new ClaudeCodeUi(), new CodexUi()];
+
+    /// <summary>The App's half of <paramref name="agent"/>.</summary>
+    public static IAgentUi Ui(IAgentType agent) => AllUis.FirstOrDefault(ui => ui.Type.Kind == agent.Kind) ?? AllUis[0];
+
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 
@@ -20,11 +29,7 @@ public static class AgentsService
         agent.Kind == AllTypes[0].Kind ? AllTypes[1] : AllTypes[0];
 
     /// <summary>A tab of <paramref name="agent"/> can start: Deventry has found it.</summary>
-    public static bool CanStart(AppServices services, IAgentType agent) => agent.Kind switch
-    {
-        AgentKinds.Codex => services.CodexSessions is not null,
-        _ => services.Sessions is not null,
-    };
+    public static bool CanStart(AppServices services, IAgentType agent) => services.Agents.For(agent).IsReady;
 
     /// <summary>The kind a tab's state keeps: null for Claude Code, so a state saved before agents reads the same.</summary>
     public static string? StateKind(IAgentType agent) => agent.Kind == AgentKinds.ClaudeCode ? null : agent.Kind;

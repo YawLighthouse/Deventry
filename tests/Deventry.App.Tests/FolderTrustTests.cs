@@ -1,6 +1,7 @@
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Tests;
 
@@ -95,7 +96,7 @@ public sealed class FolderTrustTests
     [Fact]
     public async Task The_question_can_be_turned_off()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.AskBeforeUsingFolderSettings = false);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().AskBeforeUsingFolderSettings = false);
         WriteHook(h);
 
         var tab = await h.OpenTabAsync();

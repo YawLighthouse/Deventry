@@ -49,7 +49,7 @@ public partial class TabViewModel
     /// </summary>
     private async Task StartCodexAsync()
     {
-        if (_services.CodexSessions is not { } sessions)
+        if (_services.Agents.Codex().Sessions is not { } sessions)
         {
             ErrorMessage = "Codex isn't set up";
             Status = TabStatus.Error;
@@ -80,7 +80,7 @@ public partial class TabViewModel
         }
         try
         {
-            var mode = CodexModes.Normalize(State.Overrides.PermissionMode ?? settings.Codex.DefaultMode);
+            var mode = CodexModes.Normalize(State.Overrides.PermissionMode ?? settings.Agents.Codex().NewTabs.Mode);
             ExpectedPermissionMode = mode;
             // Deventry's hook, which checks files out of Perforce before Codex's patches (DESIGN.md §18, "Perforce").
             var hook = await PerforceHookCommandAsync();
@@ -95,7 +95,7 @@ public partial class TabViewModel
                     Fork = fork,
                     // Up to the point a rewind or branch goes back to (DESIGN.md §18, "Rewind and branch").
                     ForkAfter = fork ? State.ResumeAt : null,
-                    Model = State.Overrides.Model ?? settings.Codex.DefaultModel,
+                    Model = State.Overrides.Model ?? settings.Agents.Codex().NewTabs.Model,
                     Effort = State.Overrides.Effort,
                     Mode = mode,
                     DeveloperInstructions = notes,
@@ -112,8 +112,8 @@ public partial class TabViewModel
                     .. hook is null ? Array.Empty<string>() : [CodexHooks.Config(hook)],
                 ],
                 EnvironmentOverrides = hook is null
-                    ? _services.CodexVariables
-                    : new Dictionary<string, string?>(_services.CodexVariables) { [CodexHooks.PipeVariable] = HookPipe().Name },
+                    ? _services.Agents.Codex().Variables
+                    : new Dictionary<string, string?>(_services.Agents.Codex().Variables) { [CodexHooks.PipeVariable] = HookPipe().Name },
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
             };
             _closing.Token.ThrowIfCancellationRequested();
@@ -129,7 +129,7 @@ public partial class TabViewModel
             // Whose account Codex runs under, for the header while a Codex tab is selected (DESIGN.md §18).
             if (session.Initialization?.Account is { } account)
             {
-                _services.UseCodexAccount(account);
+                _services.Agents.Codex().ReportAccount(account);
             }
             _appliedState = SessionState.Starting;
             _sentSinceStart = false;
@@ -331,7 +331,7 @@ public partial class TabViewModel
     /// </summary>
     private async Task<(bool Start, LibraryComparison? PickedUp)> SyncFromLibraryAsync(string sessionId)
     {
-        var codexHome = _services.CodexHome;
+        var codexHome = _services.Agents.Codex().Home;
         var here = State.TranscriptPath is { } path && File.Exists(path) ? path
             : codexHome is null ? null
             : await Task.Run(() => CodexHistory.Find(codexHome, sessionId));

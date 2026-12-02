@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -19,9 +20,9 @@ public class SettingsDefaultsTests
         s.Sessions.DeleteOldLibrarySessions = false;
         s.Sessions.KeepLibrarySessionDays = 40;
         s.Sessions.LibraryFolder = Path.Combine(h.Root, "library");
-        s.ClaudeCode.CheckForUpdates = false;
-        s.ClaudeCode.ClaudePath = "/opt/claude";
-        s.NewTabs.DefaultModel = "opus";
+        s.Agents.ClaudeCode().CheckForUpdates = false;
+        s.Agents.ClaudeCode().Path = "/opt/claude";
+        s.Agents.ClaudeCode().NewTabs.Model = "opus";
         s.NewTabs.RecentFolderLimit = 5;
         s.Appearance.Theme = ThemeChoice.Dark;
         s.Appearance.Style = AppStyle.Claude;
@@ -53,9 +54,9 @@ public class SettingsDefaultsTests
         Assert.Equal(15m, settings.Sessions.KeepLibrarySessionDays);
         // Where the library lives is its own decision, not a reset.
         Assert.Equal(Path.Combine(h.Root, "library"), s.Sessions.LibraryFolder);
-        Assert.True(s.ClaudeCode.CheckForUpdates);
-        Assert.Null(s.ClaudeCode.ClaudePath);
-        Assert.Null(s.NewTabs.DefaultModel);
+        Assert.True(s.Agents.ClaudeCode().CheckForUpdates);
+        Assert.Null(s.Agents.ClaudeCode().Path);
+        Assert.Null(s.Agents.ClaudeCode().NewTabs.Model);
         Assert.Equal(20, s.NewTabs.RecentFolderLimit);
         Assert.Equal(ThemeChoice.System, s.Appearance.Theme);
         Assert.Equal(AppStyle.Standard, s.Appearance.Style);
@@ -87,11 +88,11 @@ public class SettingsDefaultsTests
         settings.ClaudeCode.GiveClaudeTaskList = false;
         settings.Conversation.ShowAllHookRuns = true;
 
-        var claudeCode = h.Services.Settings.ClaudeCode;
+        var claudeCode = h.Services.Settings.Agents.ClaudeCode();
         Assert.Equal(("sonnet", false, false, true), (claudeCode.FallbackModel, claudeCode.KeepFileCheckpoints, claudeCode.GiveClaudeTaskList, claudeCode.ShowAllHookRuns));
         settings.ClaudeCode.ResetAllSections();
         settings.Conversation.ResetAllSections();
-        claudeCode = h.Services.Settings.ClaudeCode;
+        claudeCode = h.Services.Settings.Agents.ClaudeCode();
         Assert.Equal((null, true, true, false), (claudeCode.FallbackModel, claudeCode.KeepFileCheckpoints, claudeCode.GiveClaudeTaskList, claudeCode.ShowAllHookRuns));
     }
 
@@ -189,7 +190,7 @@ public class SettingsDefaultsTests
 
         Assert.Equal([null, "opus", "haiku"], settings.ClaudeCode.ModelChoices.Select(c => c.Value));
         Assert.Equal([null, "low", "high"], settings.ClaudeCode.EffortChoices.Select(c => c.Value));
-        Assert.Equal(["opus", "haiku"], h.Services.State.KnownModels.Select(m => m.Value));
+        Assert.Equal(["opus", "haiku"], h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels.Select(m => m.Value));
         var tabSettings = new TabSettingsViewModel(h.Services, tab, () => { });
         Assert.Equal([null, "low", "high"], tabSettings.EffortChoices.Select(c => c.Value));
     }

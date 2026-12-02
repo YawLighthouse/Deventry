@@ -86,7 +86,8 @@ public class ServiceStatusUiTests
             """.ReplaceLineEndings("\n"), ToolTip.GetTip(dot));
         Assert.Contains("outage", dot.GetVisualDescendants().OfType<Ellipse>().Single().Classes);
         // Just before the account name, at the header's right.
-        var account = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Account");
+        var account = window.GetVisualDescendants().OfType<ContentControl>().Single(c => c.Name == "HeaderAccount");
+        Assert.Contains(account.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Account");
         var row = Assert.IsType<StackPanel>(dot.Parent);
         Assert.Equal(row.Children.IndexOf(account) - 1, row.Children.IndexOf(dot));
         Assert.True(banner.IsEffectivelyVisible);

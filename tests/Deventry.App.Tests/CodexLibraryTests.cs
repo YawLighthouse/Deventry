@@ -51,7 +51,7 @@ public sealed class CodexLibraryTests
     public async Task A_codex_session_from_another_machine_is_brought_into_codexs_folder_and_resumed_by_its_id()
     {
         await using var h = new TabTestHarness();
-        var codexHome = h.Services.CodexHome = Path.Combine(h.Root, "codex-home");
+        var codexHome = h.Services.Agents.Codex().Home = Path.Combine(h.Root, "codex-home");
         string[] lines = [Meta(h.WorkFolder), Prompt("Fix the jump")];
         await SaveToLibraryAsync(h, "DESKTOP-01", lines);
         h.OpenHistory();
@@ -79,7 +79,7 @@ public sealed class CodexLibraryTests
     public async Task A_codex_tab_that_syncs_copies_its_session_file_and_brings_another_machines_turns_here()
     {
         await using var h = new TabTestHarness();
-        var codexHome = h.Services.CodexHome = Path.Combine(h.Root, "codex-home");
+        var codexHome = h.Services.Agents.Codex().Home = Path.Combine(h.Root, "codex-home");
         var file = CodexHistory.PlaceFor(codexHome, Thread, h.Time.GetUtcNow());
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllLinesAsync(file, [Meta(h.WorkFolder), Prompt("Fix the jump")], TestContext.Current.CancellationToken);

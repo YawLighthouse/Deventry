@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Settings;
 
@@ -24,9 +25,9 @@ public sealed class DemoHomeTests : IDisposable
         var written = await DemoHome.WriteAsync(_root, projects, now, new DemoOptions { ClaudePath = "deventry-itself", Style = AppStyle.Claude }, DemoContent.EmptyFolder);
 
         var settings = new JsonFileStore<AppSettings>(written.Paths.SettingsFile).Load();
-        Assert.Equal(("deventry-itself", AppStyle.Claude), (settings.ClaudeCode.ClaudePath, settings.Appearance.Style));
+        Assert.Equal(("deventry-itself", AppStyle.Claude), (settings.Agents.ClaudeCode().Path, settings.Appearance.Style));
         // Nothing that would reach the network.
-        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.ClaudeCode.CheckForUpdates);
+        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.Agents.ClaudeCode().CheckForUpdates);
         var state = new JsonFileStore<AppState>(written.Paths.StateFile).Load();
         Assert.Equal(7, state.Tabs.Count);
         Assert.Equal("tab-grapple", state.SelectedTabId);
@@ -50,7 +51,7 @@ public sealed class DemoHomeTests : IDisposable
         var written = await DemoHome.WriteAsync(_root, Path.Combine(_root, "projects"), now, new DemoOptions { ClaudePath = "deventry-itself", CodexPath = "deventry-itself" }, DemoContent.EmptyFolder);
 
         var settings = new JsonFileStore<AppSettings>(written.Paths.SettingsFile).Load();
-        Assert.Equal("deventry-itself", settings.Codex.CodexPath);
+        Assert.Equal("deventry-itself", settings.Agents.Codex().Path);
         var state = new JsonFileStore<AppState>(written.Paths.StateFile).Load();
         Assert.Equal(8, state.Tabs.Count);
         var codex = state.Tabs.Single(t => t.Agent == Core.Agents.AgentKinds.Codex);

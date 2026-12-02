@@ -1,6 +1,7 @@
 using System.Text;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -175,7 +176,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
         Warnings = doctor?.Warnings ?? [];
         CheckStatusText = _updates.IsChecking ? "Checking…"
             : _updates.IsUpdating ? "Updating…"
-            : check is null ? (_services.Settings.ClaudeCode.CheckForUpdates ? "Not checked yet." : "Automatic checks are off.")
+            : check is null ? (_services.Settings.Agents.ClaudeCode().CheckForUpdates ? "Not checked yet." : "Automatic checks are off.")
             : check.Error is { } error ? $"The last check had a problem: {error}"
             : ReadyVersion is { } ready ? $"{ready} is ready. Checked {Ago(check.CheckedAt)}."
             : $"Up to date. Checked {Ago(check.CheckedAt)}.";

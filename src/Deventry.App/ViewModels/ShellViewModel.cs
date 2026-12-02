@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.Git;
 using Deventry.Core.Protocol;
@@ -87,7 +88,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         // An account added, renamed or removed, or a folder's changed: the groups' and tabs' tags and menus follow.
         _services.Accounts.Changed += OnAccountsChanged;
         // Codex found: a group's menu offers a Codex tab (DESIGN.md §18, "Codex, a second agent").
-        _services.CodexChanged += () => OnPropertyChanged(nameof(IsCodexAvailable));
+        _services.Agents.Codex().Changed += () => OnPropertyChanged(nameof(IsCodexAvailable));
         _services.Library.LeaseLost += (sessionId, machine) =>
         {
             foreach (var tab in AllTabs.Where(t => t.State.SessionId == sessionId))
@@ -486,7 +487,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             Agent = AgentsService.StateKind(agent),
             SyncToLibrary = _services.Settings.Sessions.SyncNewTabs,
             // The Claude app reaches only Claude Code's sessions (DESIGN.md §18, "Remote Control").
-            RemoteControl = agent.Features.HasFlag(Core.Agents.AgentFeatures.RemoteControl) && _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
+            RemoteControl = agent.Features.HasFlag(Core.Agents.AgentFeatures.RemoteControl) && _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
             Overrides = overrides ?? new(),
         };
         var tab = new TabViewModel(_services, this, state, isRestored: false);
@@ -527,7 +528,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }, agent: agent);
 
     /// <summary>Codex was found, so a group's menu can offer a Codex tab (DESIGN.md §18, "Codex, a second agent").</summary>
-    public bool IsCodexAvailable => _services.CodexSessions is not null;
+    public bool IsCodexAvailable => _services.Agents.Codex().Sessions is not null;
 
     /// <summary>
     /// A tab's folder moved (<b>Choose folder…</b> for a missing folder, DESIGN.md §9): the tab joins that folder's

@@ -1,4 +1,5 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 using CommunityToolkit.Mvvm.Input;
 
@@ -18,10 +19,10 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
         Updates = updates;
         Section("installed", "Claude Code",
         [
-            Info("claudeCode.version", "Installed version", keywords: ["installed with", "update now", "claude doctor", "what's new"]),
-            Setting("claudeCode.checkForUpdates", "Check for Claude Code updates automatically", s => s.ClaudeCode.CheckForUpdates, (s, v) => s.ClaudeCode.CheckForUpdates = v,
+            Info("agents.claude-code.version", "Installed version", keywords: ["installed with", "update now", "claude doctor", "what's new"]),
+            Setting("agents.claude-code.checkForUpdates", "Check for Claude Code updates automatically", s => s.Agents.ClaudeCode().CheckForUpdates, (s, v) => s.Agents.ClaudeCode().CheckForUpdates = v,
                 "At launch and every few hours. Open tabs keep the version they started with.", keywords: ["update claude code", "version"]),
-            Setting("claudeCode.claudePath", "Path to claude", s => s.ClaudeCode.ClaudePath, (s, v) => s.ClaudeCode.ClaudePath = v,
+            Setting("agents.claude-code.path", "Path to claude", s => s.Agents.ClaudeCode().Path, (s, v) => s.Agents.ClaudeCode().Path = v,
                 "Empty finds Claude Code by itself. A change takes effect the next time Deventry starts.", keywords: ["executable", "binary", "location"]),
         ]);
         Editors = [.. Accounts.All.Select(NewEditor)];
@@ -31,7 +32,7 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
         NewFolderChoices = AccountChoice.All(Accounts, Accounts.NewFolderAccount);
         Section("accounts", "Accounts",
         [
-            Info("claudeCode.account", "Default", "Your own sign-in to Claude Code.",
+            Info("agents.claude-code.account", "Default", "Your own sign-in to Claude Code.",
                 keywords: ["signed-in account", "default account", "sign in", "sign out", "login", "logout", "email", "plan"]),
             Info("state.accounts", "Your accounts", keywords: ["spend warning", "change key", "remove account", "tag color", "estimated spend", "region", "model pins"]),
             // The accounts themselves are the user's, like Perforce's per-folder overrides: only this goes back to Default.
@@ -51,11 +52,11 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
         ]);
         Section("newTabs", "New Claude Code tabs",
         [
-            Setting("newTabs.defaultModel", "Model", s => s.NewTabs.DefaultModel, (s, v) => s.NewTabs.DefaultModel = v,
+            Setting("agents.claude-code.newTabs.model", "Model", s => s.Agents.ClaudeCode().NewTabs.Model, (s, v) => s.Agents.ClaudeCode().NewTabs.Model = v,
                 keywords: ["default model", "opus", "sonnet", "haiku"], overrideKey: TabOverrideKeys.Model),
-            Setting("newTabs.defaultEffort", "Effort", s => s.NewTabs.DefaultEffort, (s, v) => s.NewTabs.DefaultEffort = v,
+            Setting("agents.claude-code.newTabs.effort", "Effort", s => s.Agents.ClaudeCode().NewTabs.Effort, (s, v) => s.Agents.ClaudeCode().NewTabs.Effort = v,
                 "How hard the model thinks before it answers.", keywords: ["default effort", "thinking"], overrideKey: TabOverrideKeys.Effort),
-            Setting("newTabs.defaultPermissionMode", "Permission mode", s => s.NewTabs.DefaultPermissionMode, (s, v) => s.NewTabs.DefaultPermissionMode = v,
+            Setting("agents.claude-code.newTabs.mode", "Permission mode", s => s.Agents.ClaudeCode().NewTabs.Mode, (s, v) => s.Agents.ClaudeCode().NewTabs.Mode = v,
                 "What Claude may do without asking first.",
                 "Claude Code's default is what your settings and your organization's make it, usually Auto. A project's own settings can still change it for its tabs.",
                 ["default permission mode", "auto", "plan", "accept edits", "bypass"], TabOverrideKeys.PermissionMode),
@@ -65,41 +66,41 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
             Setting("general.renameInClaudeCode", "Name each tab's session in Claude Code after the tab", s => s.General.RenameInClaudeCode, (s, v) => s.General.RenameInClaudeCode = v,
                 "So other sessions, and claude --resume <name> in a terminal, find it by name.",
                 "Otherwise Claude Code names it after its folder, such as deventry-3f.", ["session name", "resume"]),
-            Setting("claudeCode.askBeforeUsingFolderSettings", "Ask before using a new folder's own configuration", s => s.ClaudeCode.AskBeforeUsingFolderSettings,
-                (s, v) => s.ClaudeCode.AskBeforeUsingFolderSettings = v,
+            Setting("agents.claude-code.askBeforeUsingFolderSettings", "Ask before using a new folder's own configuration", s => s.Agents.ClaudeCode().AskBeforeUsingFolderSettings,
+                (s, v) => s.Agents.ClaudeCode().AskBeforeUsingFolderSettings = v,
                 "Before Claude Code first starts in a folder you haven't trusted, see what it would run.",
                 "Lists the hooks, commands and MCP servers the folder's configuration would run. Started by Deventry, Claude Code doesn't ask itself.",
                 ["folder trust", "hooks", "security"]),
             .. ShowLoginShellSetting
-                ? [Setting("claudeCode.useLoginShellEnvironment", "Use my login shell's environment", s => s.ClaudeCode.UseLoginShellEnvironment, (s, v) => s.ClaudeCode.UseLoginShellEnvironment = v,
+                ? [Setting("agents.useLoginShellEnvironment", "Use my login shell's environment", s => s.Agents.UseLoginShellEnvironment, (s, v) => s.Agents.UseLoginShellEnvironment = v,
                     "Claude and the tools Deventry runs get the PATH your shell profile sets up, as in a terminal.",
                     "And the other variables it sets. Not needed when Deventry is started from a terminal.", ["path", "zshrc", "bashrc", "environment variables"])]
                 : Array.Empty<SettingItem>(),
-            Setting("claudeCode.keepFileCheckpoints", "Keep copies of files Claude changes, so prompts can be rewound", s => s.ClaudeCode.KeepFileCheckpoints,
-                (s, v) => s.ClaudeCode.KeepFileCheckpoints = v,
+            Setting("agents.claude-code.keepFileCheckpoints", "Keep copies of files Claude changes, so prompts can be rewound", s => s.Agents.ClaudeCode().KeepFileCheckpoints,
+                (s, v) => s.Agents.ClaudeCode().KeepFileCheckpoints = v,
                 "Restore files to before this… and Edit and resend… can put files back as they were before a prompt.",
                 "Claude Code keeps the copies with the session, as its terminal does.", ["checkpoints", "rewind", "undo"]),
-            Setting("claudeCode.giveClaudeTaskList", "Give Claude a task list", s => s.ClaudeCode.GiveClaudeTaskList, (s, v) => s.ClaudeCode.GiveClaudeTaskList = v,
+            Setting("agents.claude-code.giveClaudeTaskList", "Give Claude a task list", s => s.Agents.ClaudeCode().GiveClaudeTaskList, (s, v) => s.Agents.ClaudeCode().GiveClaudeTaskList = v,
                 "Claude writes down its steps and ticks them off, so you can see how far it's got.",
                 "On the to-do list over the conversation, the status line and the tab's row. Claude Code leaves the list out for newer models, to save room in the context.",
                 ["todo", "tasks", "plan"]),
-            Setting("claudeCode.subagentProgressSummaries", "Summarize subagents' progress", s => s.ClaudeCode.SubagentProgressSummaries,
-                (s, v) => s.ClaudeCode.SubagentProgressSummaries = v,
+            Setting("agents.claude-code.subagentProgressSummaries", "Summarize subagents' progress", s => s.Agents.ClaudeCode().SubagentProgressSummaries,
+                (s, v) => s.Agents.ClaudeCode().SubagentProgressSummaries = v,
                 "A line about what each subagent has got to, for the Agents page.",
                 "Each summary is a small extra model call, which counts toward your usage.", ["agents", "agent map"]),
-            Setting("claudeCode.fallbackModel", "Fallback model", s => s.ClaudeCode.FallbackModel, (s, v) => s.ClaudeCode.FallbackModel = v,
+            Setting("agents.claude-code.fallbackModel", "Fallback model", s => s.Agents.ClaudeCode().FallbackModel, (s, v) => s.Agents.ClaudeCode().FallbackModel = v,
                 "When a tab's model is overloaded, Claude Code switches to this one rather than wait.", keywords: ["overloaded", "529"]),
             Setting("advanced.extraArguments", "Extra arguments for every claude process", s => s.Advanced.ExtraArguments, (s, v) => s.Advanced.ExtraArguments = v,
                 "Split on spaces and added after Deventry's own.", keywords: ["command line", "flags", "cli"]),
         ], description: "These apply to tabs started after a change.");
         Section("claudeApp", "Claude app",
         [
-            Setting("claudeCode.connectNewTabsToClaudeApp", "Connect new tabs to the Claude app", s => s.ClaudeCode.ConnectNewTabsToClaudeApp,
-                (s, v) => s.ClaudeCode.ConnectNewTabsToClaudeApp = v,
+            Setting("agents.claude-code.connectNewTabsToClaudeApp", "Connect new tabs to the Claude app", s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
+                (s, v) => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = v,
                 "Continue a tab from your phone or claude.ai/code while it runs here.",
                 "Each tab has Connect to the Claude app in its menu; this sets it for tabs opened from now on. While a tab is connected, its transcript is stored on Anthropic's servers. Needs a claude.ai subscription sign-in. Settings → General can keep the computer awake while tabs are connected.",
                 ["remote control", "phone", "mobile"]),
-            Info("claudeCode.pushNotifications", "Push notifications on your phone",
+            Info("agents.claude-code.pushNotifications", "Push notifications on your phone",
                 "Turn them on in Claude Code's /config: none arrive while Deventry is in front.",
                 "Push when actions required sends one when a tab needs an answer; Push when Claude decides adds the ones Claude chooses to send.",
                 ["mobile", "remote control"]),
@@ -142,8 +143,8 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
 
     public bool CheckForUpdates
     {
-        get => Settings.ClaudeCode.CheckForUpdates;
-        set => Set(value, v => Settings.ClaudeCode.CheckForUpdates = v);
+        get => Settings.Agents.ClaudeCode().CheckForUpdates;
+        set => Set(value, v => Settings.Agents.ClaudeCode().CheckForUpdates = v);
     }
 
     public string InstalledText => Services.Install is { } install
@@ -156,8 +157,8 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
     /// <summary>Null (empty) finds Claude Code automatically. Takes effect the next time Deventry starts.</summary>
     public string ClaudePath
     {
-        get => Settings.ClaudeCode.ClaudePath ?? "";
-        set => Set(value, v => Settings.ClaudeCode.ClaudePath = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
+        get => Settings.Agents.ClaudeCode().Path ?? "";
+        set => Set(value, v => Settings.Agents.ClaudeCode().Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
     }
 
     [RelayCommand]
@@ -184,37 +185,37 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
 
     public Choice FallbackModel
     {
-        get => FallbackModelChoices.FirstOrDefault(c => c.Value == Settings.ClaudeCode.FallbackModel)
-            ?? (Settings.ClaudeCode.FallbackModel is { } custom ? new Choice(custom, custom) : FallbackModelChoices[0]);
-        set => Set(value?.Value, v => Settings.ClaudeCode.FallbackModel = v);
+        get => FallbackModelChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().FallbackModel)
+            ?? (Settings.Agents.ClaudeCode().FallbackModel is { } custom ? new Choice(custom, custom) : FallbackModelChoices[0]);
+        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().FallbackModel = v);
     }
 
     /// <summary><b>Keep copies of files Claude changes, so prompts can be rewound</b>.</summary>
     public bool KeepFileCheckpoints
     {
-        get => Settings.ClaudeCode.KeepFileCheckpoints;
-        set => Set(value, v => Settings.ClaudeCode.KeepFileCheckpoints = v);
+        get => Settings.Agents.ClaudeCode().KeepFileCheckpoints;
+        set => Set(value, v => Settings.Agents.ClaudeCode().KeepFileCheckpoints = v);
     }
 
     /// <summary><b>Give Claude a task list</b> (DESIGN.md §5, "Tasks").</summary>
     public bool GiveClaudeTaskList
     {
-        get => Settings.ClaudeCode.GiveClaudeTaskList;
-        set => Set(value, v => Settings.ClaudeCode.GiveClaudeTaskList = v);
+        get => Settings.Agents.ClaudeCode().GiveClaudeTaskList;
+        set => Set(value, v => Settings.Agents.ClaudeCode().GiveClaudeTaskList = v);
     }
 
     /// <summary><b>Summarize subagents' progress</b> (DESIGN.md §18, "Agent map").</summary>
     public bool SubagentProgressSummaries
     {
-        get => Settings.ClaudeCode.SubagentProgressSummaries;
-        set => Set(value, v => Settings.ClaudeCode.SubagentProgressSummaries = v);
+        get => Settings.Agents.ClaudeCode().SubagentProgressSummaries;
+        set => Set(value, v => Settings.Agents.ClaudeCode().SubagentProgressSummaries = v);
     }
 
     /// <summary><b>Ask before using a new folder's own configuration</b> (DESIGN.md §7, "Folder trust").</summary>
     public bool AskBeforeUsingFolderSettings
     {
-        get => Settings.ClaudeCode.AskBeforeUsingFolderSettings;
-        set => Set(value, v => Settings.ClaudeCode.AskBeforeUsingFolderSettings = v);
+        get => Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings;
+        set => Set(value, v => Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings = v);
     }
 
     public string ExtraArguments
@@ -229,8 +230,8 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
     /// </summary>
     public bool UseLoginShellEnvironment
     {
-        get => Settings.ClaudeCode.UseLoginShellEnvironment;
-        set => Set(value, v => Settings.ClaudeCode.UseLoginShellEnvironment = v);
+        get => Settings.Agents.UseLoginShellEnvironment;
+        set => Set(value, v => Settings.Agents.UseLoginShellEnvironment = v);
     }
 
     /// <summary>Only macOS and Linux have the setting: on Windows, apps get the user's full environment.</summary>
@@ -247,8 +248,8 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
     /// </summary>
     public bool ConnectNewTabsToClaudeApp
     {
-        get => Settings.ClaudeCode.ConnectNewTabsToClaudeApp;
-        set => Set(value, v => Settings.ClaudeCode.ConnectNewTabsToClaudeApp = v);
+        get => Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp;
+        set => Set(value, v => Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = v);
     }
 
     /// <summary>The account can use Remote Control. When it can't, the setting and the tabs' switches are disabled.</summary>

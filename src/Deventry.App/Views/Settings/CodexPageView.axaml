@@ -7,7 +7,7 @@
   <!-- Codex, in Agents (DESIGN.md §18, "Codex, a second agent") -->
   <StackPanel Spacing="32">
     <c:SettingsSection Key="installed">
-      <c:SettingRow Key="codex.found" Description="{Binding Setup.FoundText}">
+      <c:SettingRow Key="agents.codex.found" Description="{Binding Setup.FoundText}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Look again" Command="{Binding Setup.LookAgainCommand}" IsEnabled="{Binding !Setup.IsBusy}" />
           <Button Content="Install Codex" Command="{Binding Setup.InstallCommand}" IsVisible="{Binding Setup.CanInstall}"
@@ -21,13 +21,13 @@
           </StackPanel>
         </c:SettingRow.Details>
       </c:SettingRow>
-      <c:SettingRow Key="codex.codexPath" IsStacked="True">
+      <c:SettingRow Key="agents.codex.path" IsStacked="True">
         <TextBox Classes="mono" Text="{Binding CodexPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to codex" />
       </c:SettingRow>
     </c:SettingsSection>
 
     <c:SettingsSection Key="account">
-      <c:SettingRow Key="codex.account">
+      <c:SettingRow Key="agents.codex.account">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Sign in" Command="{Binding Setup.SignInCommand}" IsVisible="{Binding Setup.CanSignIn}" />
           <Button Content="Sign out" Command="{Binding Setup.SignOutCommand}" IsVisible="{Binding Setup.CanSignOut}" />
@@ -39,10 +39,10 @@
     </c:SettingsSection>
 
     <c:SettingsSection Key="newTabs">
-      <c:SettingRow Key="codex.defaultModel">
+      <c:SettingRow Key="agents.codex.newTabs.model">
         <TextBox Text="{Binding DefaultModel, UpdateSourceTrigger=LostFocus}" PlaceholderText="Codex's default" MinWidth="200" AutomationProperties.Name="Model" />
       </c:SettingRow>
-      <c:SettingRow Key="codex.defaultMode">
+      <c:SettingRow Key="agents.codex.newTabs.mode">
         <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" AutomationProperties.Name="Mode">
           <ComboBox.ItemTemplate>
             <DataTemplate>

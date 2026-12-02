@@ -32,7 +32,7 @@ public class LoginShellSettingsTests
     public async Task Turning_it_on_reads_the_shell_then_and_off_says_so()
     {
         var shell = new FakeLoginShell();
-        await using var h = new TabTestHarness(s => s.ClaudeCode.UseLoginShellEnvironment = false, loginShell: shell);
+        await using var h = new TabTestHarness(s => s.Agents.UseLoginShellEnvironment = false, loginShell: shell);
         h.Services.UserEnvironment.Start();
         var settings = new SettingsViewModel(h.Services, null);
 
@@ -43,7 +43,7 @@ public class LoginShellSettingsTests
         settings.ClaudeCode.UseLoginShellEnvironment = true;
         var environment = await h.Services.UserEnvironment.GetAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(h.Services.Settings.ClaudeCode.UseLoginShellEnvironment);
+        Assert.True(h.Services.Settings.Agents.UseLoginShellEnvironment);
         Assert.Equal(1, shell.Reads);
         Assert.Equal("/opt/homebrew/bin:/usr/bin", environment!["PATH"]);
     }
@@ -52,12 +52,12 @@ public class LoginShellSettingsTests
     public async Task Reset_to_defaults_turns_it_back_on()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no login shell to read, so Settings doesn't show it.");
-        await using var h = new TabTestHarness(s => s.ClaudeCode.UseLoginShellEnvironment = false);
+        await using var h = new TabTestHarness(s => s.Agents.UseLoginShellEnvironment = false);
         var settings = new SettingsViewModel(h.Services, null);
 
         settings.ClaudeCode.ResetAllSections();
 
-        Assert.True(h.Services.Settings.ClaudeCode.UseLoginShellEnvironment);
+        Assert.True(h.Services.Settings.Agents.UseLoginShellEnvironment);
         Assert.True(settings.ClaudeCode.UseLoginShellEnvironment);
     }
 
@@ -75,7 +75,7 @@ public class LoginShellSettingsTests
         }
         else
         {
-            Assert.Equal("claudeCode.useLoginShellEnvironment", found[0].Key);
+            Assert.Equal("agents.useLoginShellEnvironment", found[0].Key);
         }
     }
 

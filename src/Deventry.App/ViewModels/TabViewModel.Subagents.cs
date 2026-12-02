@@ -144,7 +144,7 @@ public sealed partial class TabViewModel
     // ---- Whether Claude may use them -------------------------------------------------------------------------------
 
     /// <summary>The tab's own setting, else Settings → Claude Code's.</summary>
-    public SubagentUse SubagentUse => State.Overrides.Subagents ?? _services.Settings.ClaudeCode.Subagents;
+    public SubagentUse SubagentUse => State.Overrides.Subagents ?? _services.Settings.Agents.Subagents;
 
     /// <summary>
     /// The note Claude Code starts with (<c>--append-system-prompt</c>), after any others, when subagents are discouraged

@@ -5,6 +5,7 @@ using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Usage;
 
 namespace Deventry.App.Tests;
@@ -28,7 +29,7 @@ public class LocalAccountTabTests
     public async Task A_tab_starts_on_the_accounts_model_without_effort_a_fallback_or_WebSearch()
     {
         using var ollama = FakeLocalServers.Ollama();
-        await using var h = new TabTestHarness(settings => { settings.NewTabs.DefaultEffort = "high"; settings.ClaudeCode.FallbackModel = "sonnet"; }, http: ollama);
+        await using var h = new TabTestHarness(settings => { settings.Agents.ClaudeCode().NewTabs.Effort = "high"; settings.Agents.ClaudeCode().FallbackModel = "sonnet"; }, http: ollama);
         var home = await AddOllamaAsync(h);
 
         var tab = await h.OpenTabAsync();

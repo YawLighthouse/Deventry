@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
@@ -24,7 +25,7 @@ public class UnstartedTabPickerTests
     /// <summary>A restored tab whose conversation's last reply came at <paramref name="repliedAt"/>, written to the 1-hour cache.</summary>
     private static async Task<TabViewModel> RestoreAsync(TabTestHarness h, string repliedAt, string? model = null)
     {
-        h.Services.State.KnownModels = [.. Remembered];
+        h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [.. Remembered];
         var reply = Wire.Message(new JsonObject { ["type"] = "text", ["text"] = "A missing `using`." });
         reply["usage"] = new JsonObject
         {

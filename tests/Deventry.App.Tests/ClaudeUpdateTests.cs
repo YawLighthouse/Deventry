@@ -1,6 +1,7 @@
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 
 namespace Deventry.App.Tests;
@@ -234,7 +235,7 @@ public class ClaudeUpdateTests
         await TabTestHarness.Eventually(() => updater.Checks == 2, "the next check");
         await service.LastCheck!;
 
-        h.Services.Settings.ClaudeCode.CheckForUpdates = false;
+        h.Services.Settings.Agents.ClaudeCode().CheckForUpdates = false;
         h.Services.SaveSettings();
         h.Time.Advance(ClaudeUpdateService.CheckInterval * 2);
         // A tick starts its check at once, so a check it started is the last one.

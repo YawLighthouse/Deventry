@@ -125,24 +125,24 @@ public sealed class CodexTabTests
         await using var h = new TabTestHarness();
         await OpenCodexTabAsync(h);
 
-        var model = Assert.Single(h.Services.State.KnownCodexModels);
+        var model = Assert.Single(h.Services.State.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels);
         Assert.Equal(("gpt-fake-1", "GPT Fake 1", true, "low"), (model.Value, model.DisplayName, model.IsDefault, model.DefaultEffort));
-        Assert.Empty(h.Services.State.KnownModels);
+        Assert.Empty(h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
     }
 
     [Fact]
     public async Task A_restored_codex_tab_names_its_model_and_effort_from_what_codex_last_offered_before_it_starts()
     {
         await using var h = new TabTestHarness();
-        h.Services.State.KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])];
-        h.Services.State.KnownCodexModels =
+        h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])];
+        h.Services.State.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels =
         [
             new ModelInfo("gpt-fake-1", "gpt-fake-1", "GPT-Fake-1", null, true, ["low", "high"]) { IsDefault = true, DefaultEffort = "high" },
             new ModelInfo("gpt-fake-2", "gpt-fake-2", "GPT-Fake-2", null, true, ["low", "medium"]) { DefaultEffort = "medium" },
         ];
         // Claude Code's defaults for new tabs, which a Codex tab doesn't take.
-        h.Services.Settings.NewTabs.DefaultModel = "opus";
-        h.Services.Settings.NewTabs.DefaultEffort = "low";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Model = "opus";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Effort = "low";
         Directory.CreateDirectory(h.WorkFolder);
         // The selected tab is shown, which starts it: the Codex tabs aren't.
         h.Services.State.Tabs =
@@ -167,7 +167,7 @@ public sealed class CodexTabTests
     public async Task Going_back_to_the_default_model_in_Tab_settings_switches_codex_to_its_own_default()
     {
         await using var h = new TabTestHarness();
-        h.Services.Settings.NewTabs.DefaultModel = "opus";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Model = "opus";
         var tab = await OpenCodexTabAsync(h);
         var previous = tab.State.Overrides;
         tab.State.Overrides = new TabOverrides { Model = "gpt-other" };
@@ -188,8 +188,8 @@ public sealed class CodexTabTests
     {
         await using var h = new TabTestHarness();
         // Claude Code's default for new tabs, which a Codex tab doesn't take.
-        h.Services.Settings.NewTabs.DefaultPermissionMode = "acceptEdits";
-        h.Services.Settings.Codex.DefaultMode = CodexModes.ReadOnly;
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Mode = "acceptEdits";
+        h.Services.Settings.Agents.Codex().NewTabs.Mode = CodexModes.ReadOnly;
         var tab = await OpenCodexTabAsync(h);
 
         var settings = new TabSettingsViewModel(h.Services, tab, () => { });
@@ -311,9 +311,9 @@ public sealed class CodexTabTests
         await TabTestHarness.Eventually(() => account.IsKnown, "Codex's account");
 
         Assert.Equal(("fake@example.com", "Pro plan", "Signed in to Codex as"), (account.HeaderName, account.PlanText, account.SignedInText));
-        InlineDispatcher.Run(() => h.Services.UseCodexAccount(new Deventry.Core.Sessions.AccountInfo(null, null, null, "apiKey", "openai")));
+        InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(new Deventry.Core.Sessions.AccountInfo(null, null, null, "apiKey", "openai")));
         Assert.Equal(("API key", null), (account.HeaderName, account.PlanText));
-        InlineDispatcher.Run(() => h.Services.UseCodexAccount(null));
+        InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(null));
         Assert.Equal(("Codex", false), (account.HeaderName, account.IsKnown));
     }
 
@@ -401,7 +401,7 @@ public sealed class CodexTabTests
     [Fact]
     public async Task Codexs_plan_is_a_plan_card_and_its_steps_are_the_to_do_list()
     {
-        await using var h = new TabTestHarness(s => s.Codex.DefaultMode = CodexModes.Plan);
+        await using var h = new TabTestHarness(s => s.Agents.Codex().NewTabs.Mode = CodexModes.Plan);
         var tab = await OpenCodexTabAsync(h);
         tab.ComposerText = "Plan the grappling hook";
         await tab.SendCommand.ExecuteAsync(null);
@@ -473,7 +473,7 @@ public sealed class CodexTabTests
     public async Task With_subagents_turned_off_codex_starts_without_them_and_one_it_starts_anyway_is_stopped()
     {
         const string Child = "codex-child-1";
-        await using var h = new TabTestHarness(s => s.ClaudeCode.Subagents = Core.Settings.SubagentUse.DontAllow);
+        await using var h = new TabTestHarness(s => s.Agents.Subagents = Core.Settings.SubagentUse.DontAllow);
         var tab = await OpenCodexTabAsync(h);
 
         var launch = Assert.Single(h.CodexFactory.Launches);
@@ -499,7 +499,7 @@ public sealed class CodexTabTests
     [Fact]
     public async Task At_its_limit_a_codex_tab_waits_for_the_reset_and_offers_to_hand_the_work_to_claude_code()
     {
-        await using var h = new TabTestHarness(s => s.Codex.OfferOtherAgentAtLimit = true);
+        await using var h = new TabTestHarness(s => s.Agents.OfferOtherAgentAtLimit = true);
         var tab = await OpenCodexTabAsync(h);
         tab.State.UserName = "Grappling hook";
         tab.ComposerText = "Add the grappling hook";
@@ -550,7 +550,7 @@ public sealed class CodexTabTests
         await using var h = new TabTestHarness();
         var tab = await OpenCodexTabAsync(h);
 
-        Assert.False(h.Services.Settings.Codex.OfferOtherAgentAtLimit);
+        Assert.False(h.Services.Settings.Agents.OfferOtherAgentAtLimit);
         Assert.False(tab.OffersOtherAgent);
     }
 

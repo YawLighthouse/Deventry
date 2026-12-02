@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.Settings;
@@ -52,7 +53,7 @@ public sealed partial class ShellViewModel
             WorktreeOf = main,
             NewWorktree = name,
             SyncToLibrary = _services.Settings.Sessions.SyncNewTabs,
-            RemoteControl = _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
+            RemoteControl = _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
             Overrides = overrides ?? new(),
         };
         var tab = new TabViewModel(_services, this, state, isRestored: false);

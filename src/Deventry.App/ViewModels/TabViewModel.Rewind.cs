@@ -362,7 +362,7 @@ public sealed partial class TabViewModel
             ResumeDropsTurn = sessionId is null ? null : dropsTurn,
             AutoName = State.AutoName,
             SyncToLibrary = State.SyncToLibrary,
-            RemoteControl = OffersRemoteControl && _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
+            RemoteControl = OffersRemoteControl && _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
             KeepFromRemoteClients = State.KeepFromRemoteClients,
             Overrides = Copy(State.Overrides) ?? new TabOverrides(),
             // On the same account, so carrying the conversation on doesn't read it again (DESIGN.md §4, "Accounts").

@@ -1,6 +1,7 @@
 using Deventry.App.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.ViewModels;
 
@@ -15,11 +16,11 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
     public CodexSetupViewModel(AppServices services)
     {
         _services = services;
-        services.CodexChanged += OnCodexChanged;
+        services.Agents.Codex().Changed += OnCodexChanged;
         _ = RefreshSignInAsync();
     }
 
-    public void Dispose() => _services.CodexChanged -= OnCodexChanged;
+    public void Dispose() => _services.Agents.Codex().Changed -= OnCodexChanged;
 
     private void OnCodexChanged()
     {
@@ -32,12 +33,12 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
 
     // ---- Found ---------------------------------------------------------------------------------------------------------
 
-    public bool IsFound => _services.CodexInstall is not null;
+    public bool IsFound => _services.Agents.Codex().Install is not null;
 
     /// <summary>"Codex 0.169.0, at C:\…\codex.exe", or why it can't be used.</summary>
-    public string FoundText => _services.CodexInstall is { } install
+    public string FoundText => _services.Agents.Codex().Install is { } install
         ? $"Codex {install.Version}, at {install.Path}"
-        : _services.CodexFound?.Detail ?? "Looking for Codex…";
+        : _services.Agents.Codex().Found?.Detail ?? "Looking for Codex…";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInstall))]
@@ -50,7 +51,7 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            await _services.LocateCodexAsync();
+            await _services.Agents.Codex().LocateCodexAsync();
         }
         finally
         {
@@ -61,7 +62,7 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
     public bool CanInstall => !IsFound && !IsBusy;
 
     /// <summary>The command <b>Install Codex</b> runs, shown before it does.</summary>
-    public string InstallCommandText => _services.CreateCodexInstaller().CommandText;
+    public string InstallCommandText => _services.Agents.Codex().CreateInstaller().CommandText;
 
     [ObservableProperty]
     public partial string? InstallOutput { get; private set; }
@@ -74,12 +75,12 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
         InstallOutput = null;
         try
         {
-            var installer = _services.CreateCodexInstaller();
+            var installer = _services.Agents.Codex().CreateInstaller();
             var result = await Task.Run(() => installer.InstallAsync(line => _services.Dispatcher.Post(() => InstallOutput = line)));
             InstallOutput = result.Message;
             if (result.Succeeded)
             {
-                await _services.LocateCodexAsync();
+                await _services.Agents.Codex().LocateCodexAsync();
             }
         }
         finally
@@ -106,14 +107,14 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
     public bool CanSignOut => IsFound && IsSignedIn && !IsSigningIn;
 
     /// <summary>Where Codex stands, for the setup and sign-in screens: what's left to do before Codex tabs can start.</summary>
-    public string Summary => !IsFound && _services.CodexFound is null ? "Looking for Codex…"
+    public string Summary => !IsFound && _services.Agents.Codex().Found is null ? "Looking for Codex…"
         : !IsFound ? "Codex isn't installed."
         : IsSignedIn ? "Codex is ready: a folder group's menu opens Codex tabs."
         : "Codex is installed. Sign in to use it.";
 
     private async Task RefreshSignInAsync()
     {
-        if (_services.CodexAuth is not { } auth)
+        if (_services.Agents.Codex().Auth is not { } auth)
         {
             IsSignedIn = false;
             SignInText = "Codex isn't found yet.";
@@ -135,7 +136,7 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SignInAsync()
     {
-        if (_services.CodexAuth is not { } auth)
+        if (_services.Agents.Codex().Auth is not { } auth)
         {
             return;
         }
@@ -160,7 +161,7 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SignOutAsync()
     {
-        if (_services.CodexAuth is not { } auth)
+        if (_services.Agents.Codex().Auth is not { } auth)
         {
             return;
         }
@@ -174,7 +175,7 @@ public sealed partial class CodexSetupViewModel : ViewModelBase, IDisposable
             if (!IsSignedIn)
             {
                 // The header no longer names the account Codex was signed in to.
-                _services.UseCodexAccount(null);
+                _services.Agents.Codex().ReportAccount(null);
             }
         }
     }

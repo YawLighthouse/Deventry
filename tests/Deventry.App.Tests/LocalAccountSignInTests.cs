@@ -1,6 +1,7 @@
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Tests;
 
@@ -28,7 +29,7 @@ public class LocalAccountSignInTests
         var claude = Path.Combine(h.Root, "bin", OperatingSystem.IsWindows() ? "claude.exe" : "claude");
         Directory.CreateDirectory(Path.GetDirectoryName(claude)!);
         File.WriteAllText(claude, "");
-        h.Services.Settings.ClaudeCode.ClaudePath = claude;
+        h.Services.Settings.Agents.ClaudeCode().Path = claude;
         return h;
     }
 

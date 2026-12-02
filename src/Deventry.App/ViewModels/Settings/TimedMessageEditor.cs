@@ -1,6 +1,7 @@
 using System.Globalization;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 using Deventry.Core.TimedMessages;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -53,7 +54,7 @@ public sealed partial class TimedMessageEditor : ObservableObject
         InWorktree = message.InWorktree;
         FolderChoices = Folders(services, message.Folder);
 
-        var models = services.State.KnownModels;
+        var models = services.Agents.ClaudeCode().Models.Known;
         ModelChoices = [new Choice(null, "Project default"), .. models.Select(m => new Choice(m.Value, m.DisplayName))];
         if (message.Model is { } model && ModelChoices.All(c => c.Value != model))
         {

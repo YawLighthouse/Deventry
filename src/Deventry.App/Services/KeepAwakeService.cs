@@ -1,4 +1,5 @@
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Power;
 using Deventry.Core.RemoteControl;
 using Deventry.Core.Settings;
@@ -157,7 +158,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
         {
             yield return "Claude's work just finished: it can sleep again in a couple of minutes.";
         }
-        if (_connectedTabs > 0 && _services.Settings.ClaudeCode.KeepAwakeWhileConnected)
+        if (_connectedTabs > 0 && _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected)
         {
             yield return _connectedTabs == 1 ? "1 tab is connected to the Claude app." : $"{_connectedTabs} tabs are connected to the Claude app.";
         }
@@ -303,7 +304,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
 
     private bool Wanted => !_lettingSleep.IsPending && (
         (IsOn && (WhileDeventryRuns || _work.Any || _grace.IsPending))
-        || (_connectedTabs > 0 && _services.Settings.ClaudeCode.KeepAwakeWhileConnected)
+        || (_connectedTabs > 0 && _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected)
         || WhileRemoteClient
         || ForTimedMessages
         || _whenDone != WhenDone.Nothing);
@@ -329,7 +330,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
             1 => "1 tab is connected to the Claude app.",
             var n => $"{n} tabs are connected to the Claude app.",
         };
-        var connected = _services.Settings.ClaudeCode.KeepAwakeWhileConnected ? "" : " Keeping the computer awake for them is turned off in Settings → General.";
+        var connected = _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected ? "" : " Keeping the computer awake for them is turned off in Settings → General.";
         var remote = !_remoteClientOn ? "" : _services.Settings.RemoteClients.KeepAwake
             ? " A remote client is on."
             : " A remote client is on; keeping the computer awake for it is turned off in Settings → General.";

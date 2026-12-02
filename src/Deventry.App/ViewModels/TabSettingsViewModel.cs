@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Deventry.App.Services;
 using Deventry.App.ViewModels.Settings;
+using Deventry.Core.Agents;
 using Deventry.Core.Codex;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
@@ -68,8 +69,8 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         EffortChoices = [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
         // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7). A Codex tab
         // has Codex's modes, and Settings → Agents → Codex's default (DESIGN.md §18, "Modes").
-        var defaultMode = tab.IsCodex ? CodexModes.Label(defaults.Codex.DefaultMode ?? CodexModes.Auto)
-            : (defaults.NewTabs.DefaultPermissionMode ?? tab.ClaudeCodeStartingMode) is { } claudeMode ? PermissionModeInfo.Label(claudeMode)
+        var defaultMode = tab.IsCodex ? CodexModes.Label(defaults.Agents.Codex().NewTabs.Mode ?? CodexModes.Auto)
+            : (defaults.Agents.ClaudeCode().NewTabs.Mode ?? tab.ClaudeCodeStartingMode) is { } claudeMode ? PermissionModeInfo.Label(claudeMode)
             : "Claude Code's default";
         ModeChoices =
         [
@@ -81,7 +82,7 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         UsageCreditsChoices = [new Choice(null, $"Default ({(defaults.Usage.UseUsageCredits ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         SubagentChoices =
         [
-            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.ClaudeCode.Subagents))})"),
+            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.Agents.Subagents))})"),
             .. Enum.GetValues<SubagentUse>().Select(use => new Choice(use.ToString(), SubagentUseChoice.Label(use))),
         ];
         StepsChoices = [new Choice(null, $"Default ({(defaults.Appearance.FoldChains ? "folded" : "all")})"), new Choice(On, "Folded"), new Choice(Off, "All")];

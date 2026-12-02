@@ -3,6 +3,7 @@ using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.Views;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 
 namespace Deventry.App.UiTests;
@@ -34,7 +35,7 @@ public class SetupScreenUiTests
     public async Task Codex_is_offered_beside_it()
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
-        await h.Services.LocateCodexAsync();
+        await h.Services.Agents.Codex().LocateCodexAsync();
         using var codex = new CodexSetupViewModel(h.Services);
         var setup = new SetupViewModel(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "Claude Code wasn't found."), new NoPlatform(), _ => Task.CompletedTask,
             codex: codex);

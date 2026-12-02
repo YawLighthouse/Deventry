@@ -1,5 +1,6 @@
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
+using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.Sessions;
@@ -21,7 +22,7 @@ public sealed class PlanRealCliTests
         var located = await new ClaudeLocator(new ProcessLauncher(), TimeProvider.System).LocateAsync(null, TestContext.Current.CancellationToken);
         RealCli.SkipUnlessInstalled(located.IsUsable);
         await using var api = await MockAnthropicApi.StartAsync();
-        await using var h = new TabTestHarness(settings => settings.NewTabs.DefaultPermissionMode = "plan");
+        await using var h = new TabTestHarness(settings => settings.Agents.ClaudeCode().NewTabs.Mode = "plan");
         var config = Directory.CreateDirectory(Path.Combine(h.Root, "claude-config")).FullName;
         h.Services.UseSessionFactory(new MockedFactory(new ClaudeSessionFactory(located.Install!.Path, new ProcessLauncher(), TimeProvider.System), new Dictionary<string, string?>
         {
