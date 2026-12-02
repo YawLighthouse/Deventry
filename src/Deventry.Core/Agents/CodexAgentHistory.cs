@@ -1,0 +1,26 @@
+using Deventry.Core.History;
+
+namespace Deventry.Core.Agents;
+
+/// <summary>
+/// Codex's past sessions (DESIGN.md §18, "Codex, a second agent", "History"): the session files in its folder
+/// (<paramref name="home"/>, null for none), and the library's copies, which are session files too.
+/// </summary>
+public sealed class CodexAgentHistory(Func<string?> home) : IAgentHistory
+{
+    public Task<IReadOnlyList<SessionSummary>> ScanAsync(Action<SessionSummary>? found = null, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<SessionSummary> sessions = home() is { } folder ? CodexHistory.Scan(folder, cancellationToken) : [];
+        foreach (var session in sessions)
+        {
+            found?.Invoke(session);
+        }
+        return Task.FromResult(sessions);
+    }
+
+    public Task<IReadOnlyDictionary<string, SessionSummary?>> SummarizeAsync(IReadOnlyList<string> files, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, SessionSummary?>>(
+            files.Distinct(StringComparer.Ordinal).ToDictionary(f => f, f => CodexHistory.Read(f), StringComparer.Ordinal));
+
+    public ReplyFormat Replies => CodexHistory.Replies;
+}

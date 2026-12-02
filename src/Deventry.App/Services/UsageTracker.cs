@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.Library;
@@ -86,39 +87,41 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <summary>The latest plan usage. Only read on the UI thread.</summary>
     public UsageSnapshot? Current { get; private set; }
 
+    // The readings of the agents that say their limits themselves, by kind (DESIGN.md §6, "Each agent's usage").
+    private readonly Dictionary<string, (UsageSnapshot Snapshot, List<UsagePoint> History)> _reported = new(StringComparer.Ordinal);
+
     /// <summary>
-    /// Codex's plan usage, as its tabs report it (DESIGN.md §18, "The usage header"); null until one has. Only read on the
-    /// UI thread. Codex sends it with each turn, so nothing polls for it.
+    /// The latest reading of <paramref name="agent"/>'s limits: its plan's for the agent Deventry asks (<see cref="Current"/>),
+    /// else as its tabs reported it; null until there's one. Only read on the UI thread.
     /// </summary>
-    public UsageSnapshot? CodexCurrent { get; private set; }
+    public UsageSnapshot? ReadingOf(IAgentType agent) =>
+        agent.Features.HasFlag(AgentFeatures.PolledUsage) ? Current : _reported.TryGetValue(agent.Kind, out var reported) ? reported.Snapshot : null;
 
-    /// <summary>Codex's session readings since its window began, for the header's sparkline and projection. Kept in memory.</summary>
-    public IReadOnlyList<UsagePoint> CodexHistory => _codexHistory;
+    /// <summary>A reporting agent's session readings since its window began, for the header's sparkline and projection. Kept in memory.</summary>
+    public IReadOnlyList<UsagePoint> HistoryOf(IAgentType agent) => _reported.TryGetValue(agent.Kind, out var reported) ? reported.History : [];
 
-    private readonly List<UsagePoint> _codexHistory = [];
+    /// <summary>Another agent than the one Deventry asks has reported limits.</summary>
+    public bool HasReportedReadings => _reported.Count > 0;
 
-    /// <summary>Raised on the UI thread when Codex's plan usage changes.</summary>
-    public event Action<UsageSnapshot>? CodexUpdated;
+    /// <summary>Raised on the UI thread when an agent that says its limits itself has said them.</summary>
+    public event Action<IAgentType, UsageSnapshot>? AgentUpdated;
 
-    /// <summary>A Codex tab reported its account's rate limits (<c>account/rateLimits/updated</c>). On the UI thread.</summary>
-    public void OnCodexRateLimits(System.Text.Json.Nodes.JsonObject rateLimits)
+    /// <summary>An agent's tab reported its account's limits, as its half in the App read them. On the UI thread.</summary>
+    public void OnAgentLimits(IAgentType agent, UsageSnapshot snapshot)
     {
         var now = _services.Time.GetUtcNow();
-        if (CodexUsage.From(rateLimits, now) is not { } snapshot)
-        {
-            return;
-        }
+        var history = _reported.TryGetValue(agent.Kind, out var before) ? before.History : [];
         if (snapshot.Session is { } session)
         {
             // A new window starts the history again.
-            if (CodexCurrent?.Session is { ResetsAt: { } before } && session.ResetsAt is { } after && after - before > TimeSpan.FromMinutes(1))
+            if (before.Snapshot?.Session is { ResetsAt: { } previous } && session.ResetsAt is { } after && after - previous > TimeSpan.FromMinutes(1))
             {
-                _codexHistory.Clear();
+                history.Clear();
             }
-            _codexHistory.Add(new UsagePoint(now, session.Percent));
+            history.Add(new UsagePoint(now, session.Percent));
         }
-        CodexCurrent = snapshot;
-        CodexUpdated?.Invoke(snapshot);
+        _reported[agent.Kind] = (snapshot, history);
+        AgentUpdated?.Invoke(agent, snapshot);
     }
 
     /// <summary>False when <c>get_usage</c> doesn't work and the <c>/usage</c> fallback is off: no model-specific meters.</summary>
@@ -426,11 +429,16 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <param name="accountName">That account's name, which other machines match their own accounts by.</param>
     /// <param name="turnId">The turn's id, which its card keeps; a new one when not given.</param>
     /// <param name="index">The turn's number in its tab, as its card says it.</param>
+    /// <param name="agent">The agent that ran it (<see cref="Core.Agents.AgentKinds"/>); null for Claude Code.</param>
     public void OnTurnCompleted(string tabId, string tabName, TurnCompleted turn, string? project = null, string? account = null, string? accountName = null,
-        string? turnId = null, int? index = null)
+        string? turnId = null, int? index = null, string? agent = null)
     {
-        Record(tabId, tabName, turn.Usage, turn.Calls, turn.Result.SessionId, project, account, accountName, turnId, index);
-        _poller.NotifyTurnCompleted();
+        Record(tabId, tabName, turn.Usage, turn.Calls, turn.Result.SessionId, project, account, accountName, turnId, index, UsageAgents.Stored(agent));
+        // Another agent's turn says nothing new of Claude's plan (DESIGN.md §6, "Each agent's usage").
+        if (UsageAgents.Stored(agent) is null)
+        {
+            _poller.NotifyTurnCompleted();
+        }
     }
 
     /// <summary>
@@ -440,13 +448,17 @@ public sealed class UsageTracker : IAsyncDisposable
     /// </summary>
     /// <param name="usage">What the calls add up to by model (<see cref="TurnCallLog.Priced"/>).</param>
     public void OnTurnCutShort(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project = null,
-        string? account = null, string? accountName = null, int? index = null) =>
-        Record(tabId, tabName, usage, calls, sessionId, project, account, accountName, null, index);
+        string? account = null, string? accountName = null, int? index = null, string? agent = null) =>
+        Record(tabId, tabName, usage, calls, sessionId, project, account, accountName, null, index, UsageAgents.Stored(agent));
 
     private void Record(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project, string? account,
-        string? accountName, string? turnId, int? index)
+        string? accountName, string? turnId, int? index, string? agent)
     {
         var records = TurnRecord.From(usage, sessionId, tabId, _services.Time.GetUtcNow(), project, account);
+        if (agent is not null)
+        {
+            records = [.. records.Select(r => r with { Agent = agent })];
+        }
         // Its calls, tools' results and compactions, which point to it by its id (DESIGN.md §18, "What's recorded").
         turnId ??= Guid.NewGuid().ToString("N");
         var callRecords = CallRecord.From(calls, turnId, tabId, sessionId);

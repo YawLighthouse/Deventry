@@ -12,4 +12,10 @@ public sealed class ClaudeCodeUi : IAgentUi
     public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.Account.Status is null ? null : window.Account;
 
     public Task StartAsync(TabViewModel tab) => tab.StartClaudeCodeAsync();
+
+    /// <summary>Claude Code's plan is asked for, not reported (<see cref="AgentFeatures.PolledUsage"/>).</summary>
+    public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;
+
+    /// <summary>Claude Code says a limit it reached with its own <c>rate_limit_event</c>.</summary>
+    public System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;
 }

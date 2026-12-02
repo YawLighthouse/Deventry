@@ -76,6 +76,24 @@ public sealed class CodexLibraryTests
     }
 
     [Fact]
+    public async Task A_codex_session_opened_from_History_isnt_connected_to_the_Claude_app()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Agents.Codex().Home = Path.Combine(h.Root, "codex-home");
+        h.Services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true;
+        await SaveToLibraryAsync(h, "DESKTOP-01", Meta(h.WorkFolder), Prompt("Fix the jump"));
+        h.OpenHistory();
+        var history = h.Shell.History!;
+        await TabTestHarness.Eventually(() => !history.IsLoading, "History to load");
+
+        await history.OpenCommand.ExecuteAsync(history.Groups.SelectMany(g => g.Entries).Single());
+
+        var tab = h.Shell.SelectedTab!;
+        Assert.True(tab.IsCodex);
+        Assert.False(tab.State.RemoteControl);
+    }
+
+    [Fact]
     public async Task A_codex_tab_that_syncs_copies_its_session_file_and_brings_another_machines_turns_here()
     {
         await using var h = new TabTestHarness();

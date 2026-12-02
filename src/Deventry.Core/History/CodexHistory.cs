@@ -13,6 +13,31 @@ namespace Deventry.Core.History;
 /// </summary>
 public static class CodexHistory
 {
+    /// <summary>
+    /// How a Codex session file keeps its replies, for History's reply search: <c>response_item</c> lines whose payload is
+    /// the assistant's message, its <c>output_text</c> blocks. A subagent's are in its own thread's file.
+    /// </summary>
+    public static ReplyFormat Replies { get; } = new(
+        line => line.Contains("\"response_item\"", StringComparison.Ordinal) && line.Contains("\"output_text\"", StringComparison.Ordinal),
+        ReplyTexts);
+
+    private static IEnumerable<string> ReplyTexts(System.Text.Json.Nodes.JsonObject entry)
+    {
+        if (entry.GetString("type") != "response_item" || entry.GetObject("payload") is not { } payload
+            || payload.GetString("type") != "message" || payload.GetString("role") != "assistant"
+            || payload.GetArray("content") is not { } content)
+        {
+            yield break;
+        }
+        foreach (var block in content.OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            if (block.GetString("type") == "output_text" && block.GetString("text") is { Length: > 0 } text)
+            {
+                yield return text;
+            }
+        }
+    }
+
     /// <summary>Every session under <paramref name="codexHome"/>, newest first; none when it has none.</summary>
     public static IReadOnlyList<SessionSummary> Scan(string codexHome, CancellationToken cancellationToken = default)
     {

@@ -100,4 +100,10 @@ public enum AgentFeatures
     /// §9). Without it, the agent hands its conversation back itself.
     /// </summary>
     Transcripts = 1 << 10,
+
+    /// <summary>
+    /// Deventry asks for its plan's usage (Claude Code's <c>get_usage</c>, polled; DESIGN.md §6). Without it, the agent says
+    /// its limits itself as its sessions run (<see cref="Sessions.AgentLimitsReported"/>), or has none to say.
+    /// </summary>
+    PolledUsage = 1 << 11,
 }

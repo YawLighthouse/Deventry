@@ -22,7 +22,7 @@ public sealed class ClaudeCodeAgent : IAgentType
     public AgentFeatures Features =>
         AgentFeatures.RemoteControl | AgentFeatures.UsageCredits | AgentFeatures.Ultracode | AgentFeatures.OutputStyles
         | AgentFeatures.PromptSuggestions | AgentFeatures.PromptCacheTimer | AgentFeatures.ClaudeDocs | AgentFeatures.SessionMessaging
-        | AgentFeatures.GeneratedTitles | AgentFeatures.Accounts | AgentFeatures.Transcripts;
+        | AgentFeatures.GeneratedTitles | AgentFeatures.Accounts | AgentFeatures.Transcripts | AgentFeatures.PolledUsage;
 
     public string IconKey => "IconAgentClaudeCode";
 

@@ -176,7 +176,8 @@ public class SidebarTests
 
         Assert.Equal("Error: Invalid model name: claude-nonsense", tab.RowDetail);
         Assert.Contains(tab.InfoRows, r => r.Label == "Status" && r.Value == "Error: Invalid model name: claude-nonsense");
-        Assert.Equal("Claude Code stopped unexpectedly (exit code 3)", TabViewModel.ExitErrorMessage(new TransportExit(3, "  \n")));
+        Assert.Equal("Claude Code stopped unexpectedly (exit code 3)", TabViewModel.ExitErrorMessage(new TransportExit(3, "  \n"), "Claude Code"));
+        Assert.Equal("Codex stopped unexpectedly (exit code 3)", TabViewModel.ExitErrorMessage(new TransportExit(3, ""), "Codex"));
     }
 
     [Fact]

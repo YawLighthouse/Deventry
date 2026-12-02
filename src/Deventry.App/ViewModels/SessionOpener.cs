@@ -223,8 +223,9 @@ internal sealed class SessionOpener
             // A session someone synced keeps syncing wherever it's opened, a copy of one too; one that only ever lived
             // on this machine stays here (DESIGN.md §9, "Session library").
             SyncToLibrary = record is not null,
-            // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record.
-            RemoteControl = remoteControl,
+            // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record, and
+            // the Claude app reaches only an agent that has it (DESIGN.md §18, "Remote Control").
+            RemoteControl = remoteControl && AgentsService.Find(entry.Agent).Features.HasFlag(AgentFeatures.RemoteControl),
         };
         if (record is not null)
         {

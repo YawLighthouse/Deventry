@@ -244,6 +244,23 @@ public sealed class UsageStoreTests : IDisposable
     }
 
     [Fact]
+    public void Another_agents_turns_are_kept_with_it_and_dont_count_toward_Claudes_plan()
+    {
+        var store = Open();
+        store.AddTurns(
+        [
+            new TurnRecord(Start, "claude", "s1", "fable", 100, 10, 0, 0, 0.1),
+            new TurnRecord(Start, "codex", "s2", "gpt-5.5", 5_000, 500, 0, 0, 0) { Agent = "codex", Turn = "t2" },
+        ]);
+
+        var turns = store.GetTurns(Start.AddMinutes(-1), Start.AddMinutes(1));
+        Assert.Equal([("claude", null, true), ("codex", "codex", false)], turns.Select(t => (t.TabId, t.Agent, t.UsesPlan)));
+        Assert.Equal(["claude"], store.GetTokensByTab(Start.AddHours(-1), planOnly: true).Select(s => s.TabId));
+        Assert.Equal(["codex", "claude"], store.GetTokensByTab(Start.AddHours(-1)).Select(s => s.TabId));
+        Assert.Equal("codex", Assert.Single(store.GetSessionUsage("s2", "this", "This").Turns).Agent);
+    }
+
+    [Fact]
     public void Tokens_by_project_add_up_every_tab_in_the_folder()
     {
         var store = Open();

@@ -1,4 +1,5 @@
 using Deventry.Core.Auth;
+using Deventry.Core.History;
 using Deventry.Core.Installation;
 using Deventry.Core.Sessions;
 
@@ -24,6 +25,14 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     public IAgentModelCatalog Models { get; } = new AgentModelCatalog(AgentKinds.ClaudeCode, context);
 
     public IAgentSignIn SignIn => this;
+
+    /// <summary>Its transcripts, through History's index once the App has one (<see cref="UseHistory"/>).</summary>
+    public IAgentHistory History => _history;
+
+    private ClaudeCodeHistory _history = new(() => null);
+
+    /// <summary>History reads Claude Code's transcripts through <paramref name="index"/>, which the App keeps.</summary>
+    public void UseHistory(Func<HistoryIndex?> index) => _history = new ClaudeCodeHistory(index);
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 

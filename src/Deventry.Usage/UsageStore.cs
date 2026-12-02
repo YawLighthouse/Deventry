@@ -323,9 +323,9 @@ public sealed class UsageStore : IDisposable
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO turns (timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account,
-                               uid, project_key, project_name, account_name, plan, turn, idle_ms, turn_index)
+                               uid, project_key, project_name, account_name, plan, turn, idle_ms, turn_index, agent)
             VALUES ($timestamp, $tabId, $sessionId, $model, $input, $output, $cacheWrite, $cacheRead, $costUsd, $project, $account,
-                    $uid, $projectKey, $projectName, $accountName, $plan, $turn, $idleMs, $turnIndex)
+                    $uid, $projectKey, $projectName, $accountName, $plan, $turn, $idleMs, $turnIndex, $agent)
             """;
         foreach (var turn in turns)
         {
@@ -349,6 +349,7 @@ public sealed class UsageStore : IDisposable
             Add(command, "$turn", turn.Turn);
             Add(command, "$idleMs", turn.IdleBefore is { } idle ? (long)idle.TotalMilliseconds : null);
             Add(command, "$turnIndex", turn.Index);
+            Add(command, "$agent", turn.Agent);
             command.ExecuteNonQuery();
         }
     }
@@ -567,7 +568,7 @@ public sealed class UsageStore : IDisposable
         using var command = _connection.CreateCommand();
         command.CommandText = """
             SELECT uid, timestamp, COALESCE(machine, $thisMachine), tab_id, model, input, output, cache_write, cache_read, cost_usd,
-                   project_key, project_name, plan, account, account_name, turn, turn_index
+                   project_key, project_name, plan, account, account_name, turn, turn_index, agent
             FROM turns WHERE session_id = $sessionId AND uid IS NOT NULL
             ORDER BY timestamp, id
             """;
@@ -597,6 +598,7 @@ public sealed class UsageStore : IDisposable
                 {
                     Turn = NullableString(reader, 15),
                     Index = reader.IsDBNull(16) ? null : reader.GetInt32(16),
+                    Agent = NullableString(reader, 17),
                 });
             }
         }
@@ -684,9 +686,9 @@ public sealed class UsageStore : IDisposable
         insert.Transaction = transaction;
         insert.CommandText = """
             INSERT OR IGNORE INTO turns (timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, account,
-                                         uid, machine, project_key, project_name, account_name, plan, turn, turn_index)
+                                         uid, machine, project_key, project_name, account_name, plan, turn, turn_index, agent)
             VALUES ($timestamp, $tabId, $sessionId, $model, $input, $output, $cacheWrite, $cacheRead, $costUsd, $account,
-                    $uid, $machine, $projectKey, $projectName, $accountName, $plan, $turn, $turnIndex)
+                    $uid, $machine, $projectKey, $projectName, $accountName, $plan, $turn, $turnIndex, $agent)
             """;
         var added = new List<SharedTurn>();
         foreach (var turn in turns)
@@ -716,6 +718,7 @@ public sealed class UsageStore : IDisposable
             Add(insert, "$plan", turn.Plan);
             Add(insert, "$turn", turn.Turn);
             Add(insert, "$turnIndex", turn.Index);
+            Add(insert, "$agent", turn.Agent);
             if (insert.ExecuteNonQuery() > 0)
             {
                 added.Add(turn);
@@ -810,13 +813,13 @@ public sealed class UsageStore : IDisposable
         command.CommandText = tabId is null
             ? """
               SELECT timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account, turn, idle_ms, turn_index,
-                  machine, project_name, account_name, project_key, plan FROM turns
+                  machine, project_name, account_name, project_key, plan, agent FROM turns
               WHERE timestamp >= $from AND timestamp <= $to
               ORDER BY timestamp, id
               """
             : """
               SELECT timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account, turn, idle_ms, turn_index,
-                  machine, project_name, account_name, project_key, plan FROM turns
+                  machine, project_name, account_name, project_key, plan, agent FROM turns
               WHERE tab_id = $tabId AND timestamp >= $from AND timestamp <= $to
               ORDER BY timestamp, id
               """;
@@ -851,6 +854,7 @@ public sealed class UsageStore : IDisposable
                 AccountName = NullableString(reader, 16),
                 ProjectKey = NullableString(reader, 17),
                 Plan = NullableString(reader, 18),
+                Agent = NullableString(reader, 19),
             });
         }
         return turns;
@@ -982,7 +986,7 @@ public sealed class UsageStore : IDisposable
         command.CommandText = $"""
             SELECT turns.tab_id, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read), SUM(cost_usd), COUNT(DISTINCT timestamp), tabs.name, turns.machine
             FROM turns LEFT JOIN tabs ON tabs.tab_id = turns.tab_id
-            WHERE timestamp >= $from{(planOnly ? " AND account IS NULL" : "")}
+            WHERE timestamp >= $from{(planOnly ? " AND account IS NULL AND agent IS NULL" : "")}
             GROUP BY turns.tab_id, turns.machine
             ORDER BY SUM(input + output + cache_write + cache_read) DESC, turns.tab_id
             """;

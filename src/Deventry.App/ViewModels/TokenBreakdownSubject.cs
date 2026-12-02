@@ -53,7 +53,7 @@ public sealed class OpenTabBreakdown(TabViewModel tab) : ITokenBreakdownSubject
 
     public string? SessionId => tab.State.SessionId;
 
-    public bool UsesPlan => tab.Account is null;
+    public bool UsesPlan => tab.UsesPlan;
 
     public IEnumerable<ConversationItem> Conversation => tab.Items;
 

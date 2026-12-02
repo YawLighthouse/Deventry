@@ -36,6 +36,9 @@ public sealed partial class TabViewModel
     /// <summary>The menu is there once there's an account besides Default, on a Claude Code tab.</summary>
     public bool HasAccountMenu => Offers(AgentFeatures.Accounts) && _services.Accounts.HasAccounts;
 
+    /// <summary>Its turns use Claude's plan: Claude Code's, on the Default account. Another agent's have a plan of their own.</summary>
+    public bool UsesPlan => Account is null && Offers(AgentFeatures.PolledUsage);
+
     /// <summary>
     /// Why the Claude app isn't for this tab's account whatever the Default account can do: an API key or a cloud
     /// provider can't.

@@ -62,6 +62,12 @@ public sealed record PromptReplayed(UserMessage Message) : SessionEvent;
 
 public sealed record RateLimitUpdated(RateLimitEventMessage Message) : SessionEvent;
 
+/// <summary>
+/// The agent said its account's limits itself, in its own words (Codex's <c>account/rateLimits/updated</c>), which its
+/// half in the App reads (DESIGN.md §13, "Agents as plugins"; §6, "Each agent's usage").
+/// </summary>
+public sealed record AgentLimitsReported(System.Text.Json.Nodes.JsonObject Raw) : SessionEvent;
+
 /// <summary>A tool call is still running, for example a subagent (a heartbeat, or waiting out an API error).</summary>
 public sealed record ToolProgress(ToolProgressMessage Message) : SessionEvent;
 

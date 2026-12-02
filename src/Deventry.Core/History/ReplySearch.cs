@@ -6,8 +6,14 @@ using Deventry.Core.Protocol;
 namespace Deventry.Core.History;
 
 /// <summary>
-/// History's <b>Search Claude's replies too</b> (DESIGN.md §9, "History"): looks through the text of Claude's replies in
-/// one transcript, on demand. Replies aren't kept in History's cache, which only holds prompts, so this reads the file;
+/// How an agent writes its replies in its transcript, for <see cref="ReplySearch"/>: which lines may be one, cheaply,
+/// before they're parsed, and the reply's text in one that is. Subagents' replies aren't the agent's.
+/// </summary>
+public sealed record ReplyFormat(Func<string, bool> MightBeReply, Func<JsonObject, IEnumerable<string>> Texts);
+
+/// <summary>
+/// History's <b>Search replies too</b> (DESIGN.md §9, "History"): looks through the text of the agent's replies in one
+/// transcript, on demand. Replies aren't kept in History's cache, which only holds prompts, so this reads the file;
 /// it skips lines cheaply before parsing them, as the index does.
 /// </summary>
 public static class ReplySearch
@@ -19,13 +25,22 @@ public static class ReplySearch
     private const string TextBlock = "\"type\":\"text\"";
     private const string SidechainFlag = "\"isSidechain\":true";
 
+    /// <summary>Claude Code's transcripts: <c>assistant</c> lines' text blocks, not a subagent's (<c>isSidechain</c>).</summary>
+    public static ReplyFormat ClaudeCode { get; } = new(
+        line => line.Contains(AssistantType, StringComparison.Ordinal) && line.Contains(TextBlock, StringComparison.Ordinal)
+            && !line.Contains(SidechainFlag, StringComparison.Ordinal),
+        ClaudeReplyTexts);
+
     /// <summary>
     /// Whether every word of <paramref name="words"/> that isn't in <paramref name="knownText"/> (the title, prompts and
-    /// folder search already looked through) is in one of Claude's replies, ignoring case. Returns a snippet of the
+    /// folder search already looked through) is in one of the agent's replies, ignoring case. Returns a snippet of the
     /// first reply that has one of them, or null when some word is in neither. Subagents' replies don't count.
     /// </summary>
-    public static string? Find(string transcriptPath, IReadOnlyList<string> words, string knownText, CancellationToken cancellationToken = default)
+    /// <param name="format">How the agent writes its transcript; Claude Code's when null.</param>
+    public static string? Find(string transcriptPath, IReadOnlyList<string> words, string knownText, CancellationToken cancellationToken = default,
+        ReplyFormat? format = null)
     {
+        format ??= ClaudeCode;
         var missing = words.Where(w => !knownText.Contains(w, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (missing.Count == 0)
         {
@@ -39,15 +54,13 @@ public static class ReplySearch
             while (reader.ReadLine() is { } line)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!line.Contains(AssistantType, StringComparison.Ordinal)
-                    || !line.Contains(TextBlock, StringComparison.Ordinal)
-                    || line.Contains(SidechainFlag, StringComparison.Ordinal)
+                if (!format.MightBeReply(line)
                     // Every missing word is in the line somewhere, or it can't be in its text.
                     || !missing.Any(w => line.Contains(w, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }
-                foreach (var text in ReplyTexts(line))
+                foreach (var text in ReplyTexts(line, format))
                 {
                     for (var i = missing.Count - 1; i >= 0; i--)
                     {
@@ -73,7 +86,7 @@ public static class ReplySearch
         return null;
     }
 
-    private static IEnumerable<string> ReplyTexts(string line)
+    private static IEnumerable<string> ReplyTexts(string line, ReplyFormat format)
     {
         JsonObject? entry;
         try
@@ -82,9 +95,14 @@ public static class ReplySearch
         }
         catch (JsonException)
         {
-            yield break;
+            return [];
         }
-        if (entry?.GetString("type") != "assistant" || entry.GetBool("isSidechain") == true
+        return entry is null ? [] : format.Texts(entry);
+    }
+
+    private static IEnumerable<string> ClaudeReplyTexts(JsonObject entry)
+    {
+        if (entry.GetString("type") != "assistant" || entry.GetBool("isSidechain") == true
             || entry.GetObject("message")?.GetArray("content") is not { } content)
         {
             yield break;

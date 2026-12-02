@@ -198,6 +198,7 @@ public sealed class AppServices : IAsyncDisposable
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
         Library = new LibraryService(this);
+        Agents.ClaudeCode().UseHistory(() => Library.History);
         ScratchPads = new ScratchPadService(this);
         Drafts = new DraftService(this);
         Worktrees = new WorktreeCleanupService(this);

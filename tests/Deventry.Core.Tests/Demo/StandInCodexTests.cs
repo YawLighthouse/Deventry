@@ -91,7 +91,7 @@ public sealed class StandInCodexTests : IDisposable
         var codexHome = _root.Combine("codex-home");
         var tab = DemoCodex.Write(codexHome, folder, DateTimeOffset.Now);
         await using var session = new CodexSession(new InProcess(codexHome, folder), TimeProvider.System);
-        var limits = Task.Run(() => session.ReadUntilAsync<RateLimitsReported>(), Token);
+        var limits = Task.Run(() => session.ReadUntilAsync<AgentLimitsReported>(), Token);
 
         await session.StartAsync(new CodexStartOptions { WorkingDirectory = folder, Resume = tab.SessionId }, Token);
         var turns = await session.ReadTurnsAsync(Token);
@@ -101,7 +101,7 @@ public sealed class StandInCodexTests : IDisposable
         Assert.Equal(2, turns.Count(t => t.Event is PromptReplayed));
         var calls = turns.Select(t => t.Event).OfType<AssistantMessageReceived>().SelectMany(a => a.Message.Content.OfType<ToolUseBlock>()).Select(u => u.Call.Kind).ToList();
         Assert.Equal([ToolKind.Read, ToolKind.Search, ToolKind.Write], calls);
-        Assert.Equal(41.0, (await limits).Match.RateLimits["primary"]!["usedPercent"]!.GetValue<double>());
+        Assert.Equal(41.0, (await limits).Match.Raw["primary"]!["usedPercent"]!.GetValue<double>());
 
         await session.SendUserMessageAsync("Show me the demo", Token);
         var (done, _) = await session.ReadUntilAsync<TurnCompleted>();

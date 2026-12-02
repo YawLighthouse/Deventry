@@ -74,4 +74,28 @@ public class ReplySearchTests
 
         Assert.Equal($"…{new string('a', 59)} MATCH {new string('b', 59)}…", snippet);
     }
+
+    [Fact]
+    public void A_Codex_session_files_replies_are_its_assistant_messages_output_text()
+    {
+        using var temp = new TempFolder();
+        static string Item(string role, string type, string text) => new System.Text.Json.Nodes.JsonObject
+        {
+            ["type"] = "response_item",
+            ["payload"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["type"] = "message",
+                ["role"] = role,
+                ["content"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["type"] = type, ["text"] = text }),
+            },
+        }.ToJsonString();
+        var path = Write(temp,
+            Item("user", "input_text", "Where does the cache live?"),
+            Item("assistant", "output_text", "It's kept in the Redis cluster the deploy script names."));
+
+        Assert.NotNull(ReplySearch.Find(path, ["redis"], "", TestContext.Current.CancellationToken, CodexHistory.Replies));
+        // Claude Code's format finds nothing in it, and Codex's nothing in a prompt.
+        Assert.Null(ReplySearch.Find(path, ["redis"], "", TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Find(path, ["cache"], "", TestContext.Current.CancellationToken, CodexHistory.Replies));
+    }
 }

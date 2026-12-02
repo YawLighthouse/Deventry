@@ -668,14 +668,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             return;
         }
         State.Tokens.Add(turn.Usage);
-        _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, Account?.Id, Account?.Name, State.Tokens.Turns);
+        _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, Account?.Id, Account?.Name, State.Tokens.Turns, Agent.Kind);
     }
 
-    /// <summary>The last line Claude Code wrote to standard error, or the exit code when it wrote nothing.</summary>
-    internal static string ExitErrorMessage(TransportExit exit)
+    /// <summary>The last line the tab's agent wrote to standard error, or the exit code when it wrote nothing.</summary>
+    /// <param name="agent">The agent's name, as "Claude Code".</param>
+    internal static string ExitErrorMessage(TransportExit exit, string agent)
     {
         var lastLine = exit.StandardErrorTail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-        return lastLine ?? $"Claude Code stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+        return lastLine ?? $"{agent} stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
     }
 
     public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel ? [] : [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
@@ -2569,11 +2570,16 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             case SystemNotice { Message.Subtype: "bridge_state" or "worker_shutting_down" } remote:
                 RemoteControl.OnNotice(remote.Message);
                 break;
-            case Core.Codex.RateLimitsReported codexLimits:
-                // Codex's account's limits, for the header while a Codex tab is selected (DESIGN.md §18, "The usage header").
-                _services.Usage?.OnCodexRateLimits(codexLimits.RateLimits);
+            case AgentLimitsReported limits:
+                // The agent's account's limits, for the header while one of its tabs is selected (DESIGN.md §18, "The usage
+                // header"), as its half in the App reads them.
+                var ui = AgentsService.Ui(Agent);
+                if (ui.ReadLimits(limits.Raw, _services.Time.GetUtcNow()) is { } reading)
+                {
+                    _services.Usage?.OnAgentLimits(Agent, reading);
+                }
                 // One it has reached stops the turn: the tab waits for its reset, as at Claude's (DESIGN.md §6).
-                if (Usage.CodexUsage.Rejection(codexLimits.RateLimits, _services.Time.GetUtcNow()) is { } rejected)
+                if (ui.LimitReached(limits.Raw, _services.Time.GetUtcNow()) is { } rejected)
                 {
                     _autoContinue.RateLimit(rejected);
                 }
@@ -2606,7 +2612,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                     card.TurnNumber = State.Tokens.Turns;
                     card.TurnId = turnId;
                 }
-                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, Account?.Id, Account?.Name, turnId, State.Tokens.Turns);
+                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, Account?.Id, Account?.Name, turnId, State.Tokens.Turns, Agent.Kind);
                 // Only a tab that syncs writes to the library (DESIGN.md §9, "Session library").
                 CopyToLibrary();
                 _services.SaveState();
@@ -2687,7 +2693,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 _waitingOnUser.Clear();
                 // Held messages can't go to a Claude Code that's gone: they come back to the composer.
                 TakeBack(TakeAllHeld());
-                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit);
+                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit, Agent.Name);
                 // What it was doing for a thread ended with it (DESIGN.md §18, "Threads").
                 _threadMessagesSent = 0;
                 OnThreadWorkEnded(SubThreadOutcome.Failed, ErrorMessage ?? "Claude Code exited.");
@@ -2697,8 +2703,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 if (exited.Exit.ExitCode != 0)
                 {
                     NotifyProcessError(exited.Exit.ExitCode is { } code
-                        ? $"Claude Code stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
-                        : "Claude Code stopped unexpectedly.");
+                        ? $"{Agent.Name} stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
+                        : $"{Agent.Name} stopped unexpectedly.");
                 }
                 break;
         }

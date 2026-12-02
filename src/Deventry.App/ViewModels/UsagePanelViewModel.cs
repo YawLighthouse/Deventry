@@ -228,7 +228,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         SelectedPeriod = Periods.FirstOrDefault(p => p.Period == services.State.UsagePanelPeriod) ?? Periods[0];
         _header.PropertyChanged += OnHeaderChanged;
         _tracker.Updated += OnPlanUpdated;
-        _tracker.CodexUpdated += OnPlanUpdated;
+        _tracker.AgentUpdated += OnAgentUpdated;
         RefreshAgents();
     }
 
@@ -236,7 +236,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     {
         _header.PropertyChanged -= OnHeaderChanged;
         _tracker.Updated -= OnPlanUpdated;
-        _tracker.CodexUpdated -= OnPlanUpdated;
+        _tracker.AgentUpdated -= OnAgentUpdated;
     }
 
     // ---- Each agent's plan (DESIGN.md §18, "Codex, a second agent") -------------------------------------------------
@@ -268,15 +268,17 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 
     private void OnPlanUpdated(UsageSnapshot snapshot) => RefreshAgents();
 
+    private void OnAgentUpdated(Core.Agents.IAgentType agent, UsageSnapshot snapshot) => RefreshAgents();
+
     private void RefreshAgents()
     {
         var both = _header.HasSeveralAgents;
         SessionTitle = both ? $"{_header.AgentName}: this session (5-hour window)" : "This session (5-hour window)";
-        var codexShown = _header.ShownAgent.Kind == Core.Agents.AgentKinds.Codex;
-        Core.Agents.IAgentType other = codexShown ? Core.Agents.ClaudeCodeAgent.Instance : Core.Agents.CodexAgent.Instance;
+        // The line for another agent: the hand-over's, which has a reading.
+        var other = AgentsService.OtherThan(_header.ShownAgent);
         OtherAgentName = other.Name;
-        OtherAgentIconKey = codexShown ? "IconAgentClaudeCode" : "IconAgentCodex";
-        OtherAgentText = both && (codexShown ? _tracker.Current : _tracker.CodexCurrent) is { } plan ? PlanText(plan, _services.Time.GetUtcNow()) : null;
+        OtherAgentIconKey = other.IconKey;
+        OtherAgentText = both && _tracker.ReadingOf(other) is { } plan ? PlanText(plan, _services.Time.GetUtcNow()) : null;
     }
 
     /// <summary>*Session 42%, resets in 2 h 10 min · Weekly 12%*.</summary>
@@ -591,6 +593,6 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
                 1 => "1 expired cache",
                 var n => string.Create(CultureInfo.CurrentCulture, $"{n} expired caches"),
             },
-            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.Account is null));
+            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.UsesPlan));
     }
 }

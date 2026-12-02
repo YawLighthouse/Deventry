@@ -27,7 +27,6 @@ public sealed class CodexThreadMissingException(string threadId, CodexRequestExc
 }
 
 /// <summary>The rate limits Codex reported for the signed-in account (<c>account/rateLimits/updated</c>), for the usage header.</summary>
-public sealed record RateLimitsReported(JsonObject RateLimits) : SessionEvent;
 
 /// <summary>
 /// One <c>codex app-server</c> process, holding one thread (DESIGN.md §18, "Codex, a second agent"). Reads its JSON-RPC
@@ -671,7 +670,7 @@ public sealed class CodexSession : IAgentSession, IGatesToolCalls, IHostsClientT
             case "account/rateLimits/updated":
                 if (parameters.GetObject("rateLimits") is { } limits)
                 {
-                    Publish(new RateLimitsReported(limits));
+                    Publish(new AgentLimitsReported(limits));
                 }
                 break;
             case "serverRequest/resolved":

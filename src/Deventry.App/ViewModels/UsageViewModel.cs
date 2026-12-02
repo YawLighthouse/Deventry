@@ -66,7 +66,8 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     private readonly AppServices _services;
     private readonly UsageTracker _tracker;
     private readonly UsageAlerts _alerts;
-    private readonly UsageAlerts _codexAlerts;
+    // The alerts of each agent that says its limits itself, by kind.
+    private readonly Dictionary<string, UsageAlerts> _agentAlerts = new(StringComparer.Ordinal);
     // The line under the header is the shown agent's alert; the other agent's waits here until it's shown again.
     private UsageAlert? _otherAgentsAlert;
     private readonly ITimer _clock;
@@ -80,9 +81,8 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         _services = services;
         _tracker = tracker;
         _alerts = new UsageAlerts(services.Time);
-        _codexAlerts = new UsageAlerts(services.Time);
         _tracker.Updated += OnUpdated;
-        _tracker.CodexUpdated += OnCodexUpdated;
+        _tracker.AgentUpdated += OnAgentUpdated;
         _tracker.TurnRecorded += OnTurnRecorded;
         _tracker.SamplesImported += OnSamplesImported;
         _tracker.TurnsImported += OnTurnsImported;
@@ -112,7 +112,11 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
 
     public string AgentName => ShownAgent.Name;
 
-    private bool IsCodexShown => ShownAgent.Kind == Core.Agents.AgentKinds.Codex;
+    /// <summary>The shown agent says its limits itself, rather than Deventry asking for its plan.</summary>
+    private bool IsReportedShown => !ShownAgent.Features.HasFlag(Core.Agents.AgentFeatures.PolledUsage);
+
+    /// <summary>The agent whose plan Deventry asks for: Claude Code.</summary>
+    private static Core.Agents.IAgentType PolledAgent => AgentsService.AllTypes.FirstOrDefault(a => a.Features.HasFlag(Core.Agents.AgentFeatures.PolledUsage)) ?? AgentsService.AllTypes[0];
 
     /// <summary>Shows <paramref name="agent"/>'s plan: the selected tab changed to one of another agent.</summary>
     public void ShowAgent(Core.Agents.IAgentType agent)
@@ -128,7 +132,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>The session readings the sparkline and projection go by: the shown agent's.</summary>
-    private IReadOnlyList<UsagePoint> History => IsCodexShown ? _tracker.CodexHistory : _history;
+    private IReadOnlyList<UsagePoint> History => IsReportedShown ? _tracker.HistoryOf(ShownAgent) : _history;
 
     /// <summary>The weekly limit across all models, then each model-specific weekly limit.</summary>
     public ObservableCollection<MeterViewModel> Weekly { get; } = [];
@@ -234,24 +238,28 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
             if (alert.Kind != UsageAlertKind.UsingCredits && !(_creditsPaying && alert.GivesWayToCredits))
             {
                 // As it is now: a warning of the limit raised as the session is used up gets no line, only its notification.
-                ShowAlert(Core.Agents.ClaudeCodeAgent.Instance, UsageAlerts.Refresh(alert, snapshot, Projection(snapshot, _history), _services.Time.GetUtcNow()));
+                ShowAlert(PolledAgent, UsageAlerts.Refresh(alert, snapshot, Projection(snapshot, _history), _services.Time.GetUtcNow()));
             }
-            // Named while Codex is in use too (DESIGN.md §18, "A limit alert names its agent").
-            var title = _tracker.CodexCurrent is null ? alert.Title : $"{Core.Agents.ClaudeCodeAgent.Instance.ShortName}: {alert.Title}";
+            // Named while another agent is in use too (DESIGN.md §18, "A limit alert names its agent").
+            var title = _tracker.HasReportedReadings ? $"{PolledAgent.ShortName}: {alert.Title}" : alert.Title;
             _services.Notifications.Notify(NotificationKind.UsageAlert, title, alert.Message, key: alert.Kind.ToString());
         }
     }
 
-    /// <summary>A Codex tab reported Codex's plan usage: its own alerts, which name it (DESIGN.md §18, "The usage header").</summary>
-    private void OnCodexUpdated(UsageSnapshot snapshot)
+    /// <summary>An agent's tab reported its plan's usage: its own alerts, which name it (DESIGN.md §18, "The usage header").</summary>
+    private void OnAgentUpdated(Core.Agents.IAgentType agent, UsageSnapshot snapshot)
     {
         Refresh();
         var usage = _services.Settings.Usage;
-        var codex = Core.Agents.CodexAgent.Instance;
-        foreach (var alert in _codexAlerts.Observe(snapshot, Projection(snapshot, _tracker.CodexHistory), usage.WarnPercent, usage.CriticalPercent))
+        if (!_agentAlerts.TryGetValue(agent.Kind, out var alerts))
         {
-            ShowAlert(codex, UsageAlerts.Refresh(alert, snapshot, Projection(snapshot, _tracker.CodexHistory), _services.Time.GetUtcNow()));
-            _services.Notifications.Notify(NotificationKind.UsageAlert, $"{codex.ShortName}: {alert.Title}", alert.Message, key: $"{codex.Kind}:{alert.Kind}");
+            _agentAlerts[agent.Kind] = alerts = new UsageAlerts(_services.Time);
+        }
+        var history = _tracker.HistoryOf(agent);
+        foreach (var alert in alerts.Observe(snapshot, Projection(snapshot, history), usage.WarnPercent, usage.CriticalPercent))
+        {
+            ShowAlert(agent, UsageAlerts.Refresh(alert, snapshot, Projection(snapshot, history), _services.Time.GetUtcNow()));
+            _services.Notifications.Notify(NotificationKind.UsageAlert, $"{agent.ShortName}: {alert.Title}", alert.Message, key: $"{agent.Kind}:{alert.Kind}");
         }
     }
 
@@ -306,11 +314,11 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(WarnPercent));
         OnPropertyChanged(nameof(CriticalPercent));
         OnPropertyChanged(nameof(IsCompact));
-        var snapshot = IsCodexShown ? _tracker.CodexCurrent : _tracker.Current;
+        var snapshot = _tracker.ReadingOf(ShownAgent);
         HasData = snapshot?.Session is not null || snapshot?.WeeklyAll is not null;
         var now = _services.Time.GetUtcNow();
         // Usage credits are Claude's plan's (DESIGN.md §6).
-        RefreshCredits(IsCodexShown ? null : snapshot, now);
+        RefreshCredits(ShownAgent.Features.HasFlag(Core.Agents.AgentFeatures.UsageCredits) ? snapshot : null, now);
         if (snapshot is null)
         {
             return;
@@ -341,7 +349,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         {
             weekly.Add(all);
         }
-        if (!IsCodexShown && usage.ShowModelMeters && _tracker.ModelLimitsAvailable)
+        if (!IsReportedShown && usage.ShowModelMeters && _tracker.ModelLimitsAvailable)
         {
             weekly.AddRange(snapshot.WeeklyModels);
         }

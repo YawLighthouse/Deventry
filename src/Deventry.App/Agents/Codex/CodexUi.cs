@@ -12,4 +12,9 @@ public sealed class CodexUi : IAgentUi
     public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.CodexAccount;
 
     public Task StartAsync(TabViewModel tab) => tab.StartCodexAsync();
+
+    /// <summary>Codex's windows, from <c>account/rateLimits/updated</c> (DESIGN.md §18, "The usage header").</summary>
+    public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => Usage.CodexUsage.From(raw, now);
+
+    public System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => Usage.CodexUsage.Rejection(raw, now);
 }

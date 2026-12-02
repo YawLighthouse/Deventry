@@ -282,7 +282,7 @@ public sealed class CodexTabTests
                 },
             },
         });
-        await TabTestHarness.Eventually(() => tracker.CodexCurrent is not null, "Codex's limits");
+        await TabTestHarness.Eventually(() => tracker.ReadingOf(CodexAgent.Instance) is not null, "Codex's limits");
         InlineDispatcher.Run(() => header.ShowAgent(h.Shell.SelectedAgent));
 
         Assert.True(h.Shell.HasSeveralAgents);
@@ -336,9 +336,9 @@ public sealed class CodexTabTests
         var resets = h.Time.GetUtcNow().AddHours(3).ToUnixTimeSeconds();
         JsonObject Limits(int percent) => new() { ["primary"] = new JsonObject { ["usedPercent"] = percent, ["windowDurationMins"] = 300, ["resetsAt"] = resets } };
 
-        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(Limits(50)));
+        InlineDispatcher.Run(() => tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, Limits(50))));
         h.Time.Advance(TimeSpan.FromMinutes(5));
-        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(Limits(85)));
+        InlineDispatcher.Run(() => tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, Limits(85))));
 
         await TabTestHarness.Eventually(() => h.Notifier.Shown.Any(n => n.Title == "Codex: Session usage passed 75%"), "Codex's notification");
         // Claude Code's plan is shown, so its line waits for Codex's.
@@ -363,11 +363,11 @@ public sealed class CodexTabTests
 
         InlineDispatcher.Run(() =>
         {
-            tracker.OnCodexRateLimits(new JsonObject
+            tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, new JsonObject
             {
                 ["primary"] = new JsonObject { ["usedPercent"] = 42, ["windowDurationMins"] = 300, ["resetsAt"] = h.Time.GetUtcNow().AddHours(2).ToUnixTimeSeconds() },
                 ["secondary"] = new JsonObject { ["usedPercent"] = 12, ["windowDurationMins"] = 10080 },
-            });
+            }));
             // Tabs of both agents are open, as the shell says.
             header.HasSeveralAgents = true;
         });
@@ -738,4 +738,7 @@ public sealed class CodexTabTests
         Assert.Equal("one\n", await File.ReadAllTextAsync(notes, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(added));
     }
+
+    /// <summary>Codex's limits as its half in the App reads them.</summary>
+    private static Usage.UsageSnapshot ReadCodex(TabTestHarness h, JsonObject raw) => Usage.CodexUsage.From(raw, h.Time.GetUtcNow())!;
 }

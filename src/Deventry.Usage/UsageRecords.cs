@@ -70,6 +70,12 @@ public sealed record TurnRecord(
     /// </summary>
     public string? Machine { get; init; }
 
+    /// <summary>The agent that ran the turn, by its kind; null for Claude Code, as every turn recorded before agents were.</summary>
+    public string? Agent { get; init; }
+
+    /// <summary>The turn counts toward Claude's plan: Claude Code's, on the Default account. Another agent's has a plan of its own.</summary>
+    public bool UsesPlan => Account is null && Agent is null;
+
     /// <summary>For the Default account's turns, the plan account signed in (<see cref="UsageSharing.AccountKey"/>).</summary>
     public string? Plan { get; init; }
 
@@ -255,3 +261,13 @@ public enum UsageWindow
 
 /// <summary>A past window and the highest usage it reached.</summary>
 public sealed record WindowPeak(DateTimeOffset ResetsAt, double PeakPercent);
+
+/// <summary>How the usage history names the agent that ran a turn (DESIGN.md §6, "Usage history").</summary>
+public static class UsageAgents
+{
+    /// <summary>
+    /// What the history keeps for <paramref name="kind"/>: null for Claude Code, so its turns are kept as every turn before
+    /// agents were is, and the kind for any other.
+    /// </summary>
+    public static string? Stored(string? kind) => kind is null or Deventry.Core.Agents.AgentKinds.ClaudeCode ? null : kind;
+}

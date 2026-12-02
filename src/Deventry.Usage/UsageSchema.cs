@@ -9,7 +9,7 @@ namespace Deventry.Usage;
 /// </summary>
 internal static class UsageSchema
 {
-    public const int Version = 8;
+    public const int Version = 9;
 
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
@@ -199,6 +199,13 @@ internal static class UsageSchema
         if (!HasColumn(connection, transaction, "turns", "turn_index"))
         {
             create.CommandText = "ALTER TABLE turns ADD COLUMN turn_index INTEGER";
+            create.ExecuteNonQuery();
+        }
+        // Version 9: the agent that ran the turn, by its kind (DESIGN.md §13, "Agents as plugins"). Null for Claude Code, as
+        // every turn recorded before was.
+        if (!HasColumn(connection, transaction, "turns", "agent"))
+        {
+            create.CommandText = "ALTER TABLE turns ADD COLUMN agent TEXT";
             create.ExecuteNonQuery();
         }
         create.CommandText = """

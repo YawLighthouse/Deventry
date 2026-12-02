@@ -225,14 +225,16 @@ public sealed partial class HistoryViewModel : ViewModelBase
         ReplySearchText = $"Searching Claude's replies in {Sessions(candidates.Length)}…";
         try
         {
+            // Each session's replies as its agent writes them (DESIGN.md §13, "Agents as plugins").
+            var formats = candidates.Select(e => _services.Agents.For(AgentsService.Find(e.Agent)).History?.Replies).ToArray();
             var found = await Task.Run(() =>
             {
                 var count = 0;
-                foreach (var entry in candidates)
+                foreach (var (entry, format) in candidates.Zip(formats))
                 {
                     search.Token.ThrowIfCancellationRequested();
                     var known = string.Join('\n', entry.Title, entry.FirstPrompt, entry.Prompts, entry.Folder);
-                    if (ReplySearch.Find((entry.LocalTranscript ?? entry.LibraryTranscript)!, words, known, search.Token) is { } snippet)
+                    if (format is not null && ReplySearch.Find((entry.LocalTranscript ?? entry.LibraryTranscript)!, words, known, search.Token, format) is { } snippet)
                     {
                         count++;
                         _services.Dispatcher.Post(() =>

@@ -23,4 +23,13 @@ public interface IAgentUi
     /// only it reads, through its runtime's <see cref="Core.Agents.IAgentRuntime.Sessions"/>, then what it does once started.
     /// </summary>
     Task StartAsync(TabViewModel tab);
+
+    /// <summary>The limits the agent reported itself (<see cref="Core.Sessions.AgentLimitsReported"/>), as the header shows them; null when it can't read them.</summary>
+    Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now);
+
+    /// <summary>
+    /// A limit the report says the agent has reached, as a rate limit event's info, which stops the turn and waits for its
+    /// reset (DESIGN.md §6); null when none is.
+    /// </summary>
+    System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now);
 }

@@ -67,6 +67,9 @@ public interface IAgentRuntime
 
     /// <summary>Optional: the account it's signed in to, for the header and Settings.</summary>
     IAgentSignIn? SignIn { get; }
+
+    /// <summary>Optional: its past sessions on this machine, for History.</summary>
+    IAgentHistory? History { get; }
 }
 
 /// <summary>An agent's program, once found and usable: where it is and its version.</summary>
