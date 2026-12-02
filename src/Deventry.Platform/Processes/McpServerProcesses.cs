@@ -44,8 +44,35 @@ public static class McpServerProcesses
     /// another that is.
     /// </summary>
     private static bool Runs(ProcessSnapshot process, McpServerLaunch server) =>
-        string.Equals(ProgramName(process.Name), ProgramName(server.Command), StringComparison.OrdinalIgnoreCase)
-        && (process.CommandLine is not { } commandLine || server.Arguments.All(a => commandLine.Contains(a, StringComparison.Ordinal)));
+        (string.Equals(ProgramName(process.Name), ProgramName(server.Command), StringComparison.OrdinalIgnoreCase)
+            && (process.CommandLine is not { } commandLine || server.Arguments.All(a => commandLine.Contains(a, StringComparison.Ordinal))))
+        || RunsThroughCmd(process, server);
+
+    /// <summary>
+    /// On Windows Claude Code starts a server whose command isn't an <c>.exe</c> (an npm shim such as <c>rea</c>) through
+    /// <c>cmd.exe /d /s /c "rea ^"--mcp^""</c>: the program after <c>/c</c> is the server's.
+    /// </summary>
+    private static bool RunsThroughCmd(ProcessSnapshot process, McpServerLaunch server)
+    {
+        if (!string.Equals(ProgramName(process.Name), "cmd", StringComparison.OrdinalIgnoreCase) || process.CommandLine is not { } commandLine)
+        {
+            return false;
+        }
+        var at = commandLine.IndexOf("/c ", StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+        {
+            return false;
+        }
+        var command = commandLine[(at + 3)..].Replace("^", "", StringComparison.Ordinal).Replace("\"", "", StringComparison.Ordinal).Trim();
+        var program = command.Split(' ', 2)[0];
+        return string.Equals(ProgramName(program), ProgramName(server.Command), StringComparison.OrdinalIgnoreCase)
+            && server.Arguments.All(a => command.Contains(a, StringComparison.Ordinal));
+    }
+
+    /// <summary>The console host Windows gives a console program such as <c>claude</c>: it ends with it, and isn't work.</summary>
+    public static bool IsConsoleHost(ProcessSnapshot process, IReadOnlyList<ProcessSnapshot> tree) =>
+        string.Equals(ProgramName(process.Name), "conhost", StringComparison.OrdinalIgnoreCase)
+        && tree.Any(p => p.IsRoot && p.Pid == process.ParentPid);
 
     /// <summary>A program's file name without Windows' extension for it, from a path in either system's separators.</summary>
     private static string ProgramName(string command)

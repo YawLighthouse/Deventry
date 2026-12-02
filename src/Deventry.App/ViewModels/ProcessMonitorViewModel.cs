@@ -491,7 +491,7 @@ public sealed partial class ProcessMonitorViewModel : ViewModelBase
             // With their command lines when there are servers to know, by their arguments.
             var tree = _tree?.Sample(includeCommandLines: mcpServers.Count > 0) ?? [];
             var servers = McpServerProcesses.Find(tree, mcpServers);
-            return [.. tree.Where(s => !s.IsRoot && !servers.Contains(s.Pid)), .. _host.ProjectJobProcesses(includeCommandLines: false)];
+            return [.. tree.Where(s => !s.IsRoot && !servers.Contains(s.Pid) && !McpServerProcesses.IsConsoleHost(s, tree)), .. _host.ProjectJobProcesses(includeCommandLines: false)];
         }
         catch (Exception)
         {

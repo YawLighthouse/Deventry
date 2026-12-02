@@ -205,11 +205,19 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
             _writeLock.Dispose();
         }
 
-        private static async Task PumpAsync(StreamReader reader, ChannelWriter<string> writer)
+        /// <summary>
+        /// Reads on a thread of its own. Windows gives a child process's output as a synchronous pipe, so an async read
+        /// blocks a thread pool thread for as long as the process runs: two for each claude, and with a few dozen tabs
+        /// the pool had none left for anything else, the remote access server included.
+        /// </summary>
+        private static Task PumpAsync(StreamReader reader, ChannelWriter<string> writer) =>
+            Task.Factory.StartNew(() => Pump(reader, writer), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        private static void Pump(StreamReader reader, ChannelWriter<string> writer)
         {
             try
             {
-                while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
+                while (reader.ReadLine() is { } line)
                 {
                     writer.TryWrite(line);
                 }

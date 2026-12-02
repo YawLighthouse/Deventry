@@ -56,6 +56,21 @@ public sealed class McpServerProcessesTests
         Assert.Empty(McpServerProcesses.Find(tree, []));
     }
 
+    [Fact]
+    public void A_server_Claude_Code_started_through_cmd_is_the_server_and_the_console_host_is_no_ones_work()
+    {
+        var tree = Tree(
+            Process(1, "cmd.exe", @"C:\WINDOWS\system32\cmd.exe /d /s /c ""rea ^""--mcp^"""""),
+            Process(2, "node.exe", "node rea.js --mcp", parent: 1),
+            Process(3, "cmd.exe", @"C:\WINDOWS\system32\cmd.exe /d /s /c ""npm run dev"""),
+            Process(4, "conhost.exe", @"\??\C:\WINDOWS\system32\conhost.exe 0x4"),
+            Process(5, "conhost.exe", "conhost.exe 0x4", parent: 3));
+
+        Assert.Equal([1, 2], McpServerProcesses.Find(tree, [new McpServerLaunch("rea", ["--mcp"])]).Order());
+        Assert.True(McpServerProcesses.IsConsoleHost(tree[4], tree));
+        Assert.False(McpServerProcesses.IsConsoleHost(tree[5], tree));
+    }
+
     private static ProcessSnapshot[] Tree(params ProcessSnapshot[] children) =>
         [new ProcessSnapshot { Pid = Claude, ParentPid = 1, Name = "claude.exe", IsRoot = true }, .. children];
 

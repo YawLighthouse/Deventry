@@ -38,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Idle tabs unload again on Windows.** A tab whose Claude Code had an MCP server started through `cmd` (an npm command such as `rea`), or just its console window, never counted as idle, so **Unload idle tabs** left its `claude` running for days.
+- **Deventry keeps answering with many tabs running.** Each tab's `claude` held two of Deventry's shared threads for as long as it ran; with a few dozen, none were left, and the remote clients stopped answering. Its output is now read on threads of its own.
 - **About Deventry opens in front.** Opened from the macOS app menu while Settings was in front, it could open out of sight behind Settings, leaving the main window waiting on it with only `Esc` to close it, and on a small screen at high scaling it was taller than the screen. It now opens in front of whichever Deventry window is in front, and fits the screen.
 - **The Agents window follows Tab activity.** With Settings → Appearance → Tab activity on **Colored rows**, the default, the Agents window's tree still had a status dot on every agent. Its rows now have the sidebar's washes instead: a highlight runs across a running agent's row, and a done one's is green and a failed one's red. **Status dots** brings the dots back. See [The agent map](https://deventry.app/plans/the-agent-map/#the-tree).
 - **Fable's weekly limit shows when you sign in with a token.** Signed in with `CLAUDE_CODE_OAUTH_TOKEN`, Claude Code doesn't report the model-specific limits, so the header and the Usage window had no Fable meter, even with Fable's week used up. Deventry now reads it from what Claude Code says after each Fable request, so the meter appears once a tab has used Fable.
