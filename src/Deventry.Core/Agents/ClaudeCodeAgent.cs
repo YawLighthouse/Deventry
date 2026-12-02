@@ -45,6 +45,8 @@ public sealed class ClaudeCodeAgent : IAgentType
 
     public string ThreadTool => SendMessageCall.ToolName;
 
+    public IReadOnlyList<string> SessionVariables => ClaudeEnvironment.ClaudeCodeVariables;
+
     public AgentSettings SettingsIn(AgentsSettings settings) => settings.ClaudeCode();
 
     public IAgentRuntime CreateRuntime(AgentContext context) => new ClaudeCodeRuntime(context);

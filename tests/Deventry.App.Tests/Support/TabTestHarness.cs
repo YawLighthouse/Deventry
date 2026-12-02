@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
 using Deventry.Core;
-using Deventry.Core.Agents;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -376,11 +376,11 @@ internal sealed class ScriptedTransport : IClaudeTransport
 }
 
 /// <summary>Starts Codex tabs' sessions on the scripted transport, which answers their JSON-RPC (DESIGN.md §18, "Codex, a second agent").</summary>
-internal sealed class ScriptedCodexFactory(ScriptedTransport transport, TimeProvider time) : Core.Codex.ICodexSessionFactory
+internal sealed class ScriptedCodexFactory(ScriptedTransport transport, TimeProvider time) : ICodexSessionFactory
 {
-    private readonly List<Core.Codex.CodexLaunchOptions> _launches = [];
+    private readonly List<CodexLaunchOptions> _launches = [];
 
-    public IReadOnlyList<Core.Codex.CodexLaunchOptions> Launches
+    public IReadOnlyList<CodexLaunchOptions> Launches
     {
         get
         {
@@ -391,14 +391,14 @@ internal sealed class ScriptedCodexFactory(ScriptedTransport transport, TimeProv
         }
     }
 
-    public async Task<Core.Codex.CodexSession> StartAsync(Core.Codex.CodexLaunchOptions options, CancellationToken cancellationToken = default)
+    public async Task<CodexSession> StartAsync(CodexLaunchOptions options, CancellationToken cancellationToken = default)
     {
         var connection = transport.ForSession();
         lock (_launches)
         {
             _launches.Add(options);
         }
-        var session = new Core.Codex.CodexSession(connection, time);
+        var session = new CodexSession(connection, time);
         try
         {
             await session.StartAsync(options.Start, cancellationToken);
@@ -782,7 +782,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
         // The machine running the tests doesn't decide whether the Claude app is available (its ANTHROPIC_BASE_URL, say).
         Services.RemoteControl.EnvironmentVariable = _ => null;
         // Nor whether it has Codex (DESIGN.md §18, "Codex, a second agent"): not found, unless a test says it is.
-        Services.Agents.Codex().Find = _ => Task.FromResult(new Core.Installation.CodexLocateResult(null, Core.Installation.CodexInstallProblem.NotFound, "Codex wasn't found."));
+        Services.Agents.Codex().Find = _ => Task.FromResult(new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
         // Ollama's and llama-server's programs aren't found, whatever this machine has, unless a test says where they are.
         Services.LocalServers.FileExists = _ => false;
         // Nor do its organization's managed Claude Code settings (DESIGN.md §7, "Starting mode").

@@ -4,7 +4,7 @@ using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
-namespace Deventry.Core.Demo;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// The demo's Codex tab (DESIGN.md §18, "Codex, a second agent"; §11, "Demo mode"): its conversation as Codex keeps it,
@@ -98,7 +98,7 @@ public static class DemoCodex
         {
             Id = TabId,
             Folder = folder,
-            Agent = AgentKinds.Codex,
+            Agent = CodexAgent.KindName,
             SessionId = Thread,
             UserName = Name,
             Overrides = new TabOverrides { Model = Model },

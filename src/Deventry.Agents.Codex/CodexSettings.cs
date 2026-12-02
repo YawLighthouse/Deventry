@@ -1,4 +1,6 @@
-namespace Deventry.Core.Agents;
+using Deventry.Core.Agents;
+
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Settings → Agents → Codex (<c>agents.codex</c>; DESIGN.md §18, "Codex, a second agent"): where <c>codex</c> is and how
@@ -12,5 +14,5 @@ public sealed class CodexSettings : AgentSettings
 public static class CodexSettingsExtensions
 {
     /// <summary>Codex's own settings (<c>agents.codex</c>).</summary>
-    public static CodexSettings Codex(this AgentsSettings settings) => settings.Get<CodexSettings>(AgentKinds.Codex);
+    public static CodexSettings Codex(this AgentsSettings settings) => settings.Get<CodexSettings>(CodexAgent.KindName);
 }

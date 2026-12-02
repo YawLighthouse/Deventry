@@ -1,6 +1,7 @@
+using Deventry.Core.Agents;
 using Deventry.Core.History;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Codex's past sessions (DESIGN.md §18, "Codex, a second agent", "History"): the session files in its folder

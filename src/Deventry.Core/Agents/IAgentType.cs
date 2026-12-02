@@ -40,6 +40,12 @@ public interface IAgentType
     /// </summary>
     string ThreadTool { get; }
 
+    /// <summary>
+    /// The variables its CLI sets for the processes it starts, which make another agent Deventry starts behave as its
+    /// child: removed from every agent's environment (DESIGN.md §13, "Clean environment"). Not its user configuration.
+    /// </summary>
+    IReadOnlyList<string> SessionVariables { get; }
+
     /// <summary>Its own settings among the agents' (<c>agents.&lt;kind&gt;</c>), as its own type.</summary>
     AgentSettings SettingsIn(AgentsSettings settings);
 
@@ -50,9 +56,8 @@ public interface IAgentType
 /// <summary>The agents' <see cref="IAgentType.Kind"/>s, as words, so a kind a later Deventry adds reads as unknown rather than failing.</summary>
 public static class AgentKinds
 {
+    /// <summary>Claude Code's: the agent a tab runs when its state names none, as every tab saved before agents does.</summary>
     public const string ClaudeCode = "claude-code";
-
-    public const string Codex = "codex";
 }
 
 /// <summary>

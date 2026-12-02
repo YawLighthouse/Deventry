@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Agents;
-using Deventry.Core.History;
+using Deventry.Agents.Codex;
 using Deventry.Core.Tests.Support;
 
 namespace Deventry.Core.Tests.History;
@@ -57,7 +56,7 @@ public sealed class CodexHistoryTests : IDisposable
         Assert.Equal((Thread, file, "/work/starfall", "Jump fix"), (summary.SessionId, summary.TranscriptPath, summary.Folder, summary.Title));
         Assert.Equal(("Fix the jump in level two", 2, "0.169.0"), (summary.FirstPrompt, summary.MessageCount, summary.ClaudeCodeVersion));
         Assert.Equal(DateTimeOffset.Parse("2026-11-17T09:32:00Z", System.Globalization.CultureInfo.InvariantCulture), summary.LastActivity);
-        Assert.Equal(AgentKinds.Codex, summary.Agent);
+        Assert.Equal(CodexAgent.KindName, summary.Agent);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
-using Deventry.App.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Deventry.Core.Agents;
+using Deventry.Agents.Codex;
+using Deventry.App.Services;
 
 namespace Deventry.App.ViewModels;
 

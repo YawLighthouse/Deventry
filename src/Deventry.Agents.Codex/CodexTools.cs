@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
+using Deventry.Core.Threads;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>A call Codex made to one of Deventry's own tools (<c>item/tool/call</c>), which the tab answers.</summary>
 /// <param name="Tool">The tool's name, such as <see cref="CodexTools.SendMessage"/>.</param>
@@ -18,7 +19,7 @@ public sealed record CodexToolAnswer(string Text, bool Success);
 public static class CodexTools
 {
     /// <summary>A thread's message to one of its sub-threads.</summary>
-    public const string SendMessage = Threads.ThreadMessages.ToolName;
+    public const string SendMessage = ThreadMessages.ToolName;
 
     /// <summary>Every tool, as <c>thread/start</c>'s <c>dynamicTools</c> takes them.</summary>
     public static JsonArray All() => [SendMessageSpec()];
@@ -27,7 +28,7 @@ public static class CodexTools
     {
         ["type"] = "function",
         ["name"] = SendMessage,
-        ["description"] = Threads.ThreadMessages.ToolDescription,
-        ["inputSchema"] = Threads.ThreadMessages.ToolParameters(),
+        ["description"] = ThreadMessages.ToolDescription,
+        ["inputSchema"] = ThreadMessages.ToolParameters(),
     };
 }

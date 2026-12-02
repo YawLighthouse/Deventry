@@ -1,11 +1,8 @@
-using Deventry.Core.Auth;
-using Deventry.Core.Codex;
-using Deventry.Core.Demo;
-using Deventry.Core.Installation;
+using Deventry.Core.Agents;
 using Deventry.Core.ProjectTools;
 using Deventry.Core.Sessions;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Codex on this machine (DESIGN.md §18, "Codex, a second agent"): found as Settings → Agents → Codex names it or where
@@ -19,7 +16,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
     {
         _context = context;
         Locator = new CodexLocator(context.Launcher, context.Time, context.Environment);
-        Models = new AgentModelCatalog(AgentKinds.Codex, context);
+        Models = new AgentModelCatalog(CodexAgent.KindName, context);
         History = new CodexAgentHistory(() => Home);
         // A demo's Codex is Deventry standing in for it, at the path the demo gave (DESIGN.md §11, "Demo mode").
         Find = path => context.IsDemo && path is not null

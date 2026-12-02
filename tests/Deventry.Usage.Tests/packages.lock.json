@@ -203,6 +203,14 @@
           "xunit.v3.runner.common": "[3.2.2]"
         }
       },
+      "deventry.agents.codex": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
       "deventry.core": {
         "type": "Project",
         "dependencies": {

@@ -1,7 +1,8 @@
 using System.Text.Json.Nodes;
 using Deventry.Core.Protocol;
+using Deventry.Usage;
 
-namespace Deventry.Usage;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Codex's plan limits as Deventry shows them (DESIGN.md §18, "Codex, a second agent", "The usage header"): the

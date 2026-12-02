@@ -1,9 +1,9 @@
 using Avalonia.Headless.XUnit;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.Views;
-using Deventry.Core.Agents;
 using Deventry.Core.Installation;
 
 namespace Deventry.App.UiTests;

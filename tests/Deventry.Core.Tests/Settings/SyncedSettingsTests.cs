@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Deventry.Agents.Codex;
 using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
@@ -15,7 +16,7 @@ public class SyncedSettingsTests
         settings.Agents.ClaudeCode();
         settings.Agents.Codex();
         var json = JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
-        var copied = SettingsSync.Flatten(json, SyncedSettings.PathsToSync([AgentKinds.ClaudeCode, AgentKinds.Codex]), SyncedSettings.Leaves).Keys
+        var copied = SettingsSync.Flatten(json, SyncedSettings.PathsToSync([AgentKinds.ClaudeCode, CodexAgent.KindName]), SyncedSettings.Leaves).Keys
             .Where(path => !SyncedSettings.PerMachine.Contains(path, StringComparer.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
         var every = SettingsSync.Flatten(json, json.Select(p => p.Key), SyncedSettings.Leaves).Keys;

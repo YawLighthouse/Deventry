@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Deventry.Core\Deventry.Core.csproj" />
+    <ProjectReference Include="..\Deventry.Agents.Codex\Deventry.Agents.Codex.csproj" />
     <ProjectReference Include="..\Deventry.Platform\Deventry.Platform.csproj" />
     <ProjectReference Include="..\Deventry.Usage\Deventry.Usage.csproj" />
   </ItemGroup>

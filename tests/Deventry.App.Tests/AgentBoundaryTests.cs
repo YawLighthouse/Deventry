@@ -11,7 +11,7 @@ namespace Deventry.App.Tests;
 public partial class AgentBoundaryTests
 {
     /// <summary>How many checks of an agent's kind are still allowed outside its folder. Lower it as they go; never raise it.</summary>
-    private const int Allowed = 41;
+    private const int Allowed = 33;
 
     [Fact]
     public void Code_outside_an_agents_folder_doesnt_ask_which_agent_it_is()
@@ -34,9 +34,9 @@ public partial class AgentBoundaryTests
 
     [Theory]
     [InlineData("if (IsCodex)", true)]
-    [InlineData("tab.Agent.Kind == AgentKinds.Codex", true)]
-    [InlineData("_session is Core.Codex.CodexSession codex", true)]
-    [InlineData("using Deventry.Core.Codex;", true)]
+    [InlineData("tab.Agent.Kind == CodexAgent.KindName", true)]
+    [InlineData("_session is CodexSession codex", true)]
+    [InlineData("using Deventry.Agents.Codex;", true)]
     [InlineData("using Deventry.Agents.Copilot;", true)]
     [InlineData("var agent = ClaudeCodeAgent.Instance;", true)]
     [InlineData("if (tab.Agent.Features.HasFlag(AgentFeatures.Accounts))", false)]

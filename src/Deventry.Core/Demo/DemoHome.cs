@@ -1,6 +1,7 @@
 using Deventry.Core.Accounts;
 using Deventry.Core.Agents;
 using Deventry.Core.Development;
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
 namespace Deventry.Core.Demo;
@@ -15,10 +16,10 @@ public sealed record DemoOptions
     public required string ClaudePath { get; init; }
 
     /// <summary>
-    /// The demo's Codex, for its Codex tab (DESIGN.md §18, "Codex, a second agent"): <c>fake-codex</c> for the
-    /// screenshots, Deventry itself in the app's demo; null for a demo without one.
+    /// The other agents in the demo, each with its own folder and tabs (<see cref="IAgentDemo"/>): Codex's, with
+    /// <c>fake-codex</c> for the screenshots and Deventry itself in the app's demo. None for a demo of Claude Code alone.
     /// </summary>
-    public string? CodexPath { get; init; }
+    public IReadOnlyList<AgentDemoChoice> Agents { get; init; } = [];
 
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
@@ -41,8 +42,8 @@ public sealed record DemoOptions
     public WindowPlacement? Window { get; init; }
 }
 
-/// <summary>What a demo was written as: Deventry's folders, Claude Code's, Codex's (as <c>CODEX_HOME</c>), and the tabs.</summary>
-public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyList<TabState> Tabs, string CodexHome);
+/// <summary>What a demo was written as: Deventry's folders, Claude Code's, each other agent's by its kind, and the tabs.</summary>
+public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyList<TabState> Tabs, IReadOnlyDictionary<string, string> Homes);
 
 /// <summary>
 /// A demo's folder, but for its usage history, which <c>Deventry.Usage</c>'s <c>DemoUsage</c> writes through
@@ -69,14 +70,20 @@ public static class DemoHome
 
         var tabs = DemoContent.Write(projects, transcripts, now, make);
         var sessionMarks = DemoHistory.Write(projects, transcripts, now);
-        // Codex's own folder, the demo's: its tab's conversation and session file, never the user's ~/.codex.
-        var codexHome = Path.Combine(folder, "codex-home");
-        Directory.CreateDirectory(codexHome);
-        if (options.CodexPath is not null)
+        // Each other agent's own folder, the demo's (its tabs' conversations, never the user's own), and its tabs.
+        var homes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var offered = new Dictionary<string, IReadOnlyList<ModelInfo>>(StringComparer.Ordinal);
+        foreach (var (demo, _) in options.Agents)
         {
-            // With tidepool's tabs, after its thread.
-            var tidepool = tabs.Single(t => t.Id == "tab-inventory").Folder;
-            tabs.Insert(tabs.FindIndex(t => t.Id == "tab-pool"), DemoCodex.Write(codexHome, tidepool, now));
+            var home = homes[demo.Type.Kind] = Path.Combine(folder, $"{demo.Type.Kind}-home");
+            Directory.CreateDirectory(home);
+            var part = demo.Write(home, tabs, now);
+            foreach (var (tab, before) in part.Tabs)
+            {
+                var at = before is null ? -1 : tabs.FindIndex(t => t.Id == before);
+                tabs.Insert(at < 0 ? tabs.Count : at, tab);
+            }
+            offered[demo.Type.Kind] = part.Offered;
         }
 
         var settings = new AppSettings();
@@ -85,7 +92,10 @@ public static class DemoHome
         settings.Agents.ClaudeCode().Path = options.ClaudePath;
         settings.Agents.ClaudeCode().CheckForUpdates = false;
         settings.Agents.UseLoginShellEnvironment = false;
-        settings.Agents.Codex().Path = options.CodexPath;
+        foreach (var (demo, path) in options.Agents)
+        {
+            demo.Type.SettingsIn(settings.Agents).Path = path;
+        }
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;
         if (options.Still)
@@ -148,9 +158,12 @@ public static class DemoHome
             // Answered, so the sidebar doesn't offer Claude Code's projects over the demo (DESIGN.md §4, "Claude Code's projects").
             ClaudeProjectsOffered = true,
         };
-        // What its Codex offers, so the Codex tab's row names its model before it starts.
-        state.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels = options.CodexPath is null ? [] : [DemoCodex.Offered];
+        // What each other agent offers, so its tabs' rows name their models before they start.
+        foreach (var (kind, models) in offered)
+        {
+            state.Agents.Get<AgentState>(kind).KnownModels = [.. models];
+        }
         await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(state);
-        return new DemoWritten(paths, config, tabs, codexHome);
+        return new DemoWritten(paths, config, tabs, homes);
     }
 }

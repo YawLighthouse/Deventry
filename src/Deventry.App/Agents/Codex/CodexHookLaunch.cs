@@ -1,4 +1,4 @@
-using Deventry.Core.Codex;
+using Deventry.Agents.Codex;
 
 namespace Deventry.App.Services;
 

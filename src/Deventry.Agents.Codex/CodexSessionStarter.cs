@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Codex;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Settings;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Deventry's hook helper, as a command line Codex can run (<see cref="CodexHooks.Command"/>): a Codex launch's extension

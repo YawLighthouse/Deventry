@@ -1,8 +1,9 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using Deventry.Core.Demo;
 using Deventry.Core.Protocol;
 
-namespace Deventry.Core.Demo;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Deventry standing in for its demo's <c>codex</c> (DESIGN.md §11, "Demo mode"; §18, "Codex, a second agent"), as

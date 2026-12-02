@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Deventry.Agents.Codex;
 using Deventry.App.Demo;
+using Deventry.App.Editor;
 using Deventry.Core;
 using Deventry.Core.Accessibility;
 using Deventry.Core.Agents;
@@ -8,7 +10,6 @@ using Deventry.Core.Claude;
 using Deventry.Core.Composer;
 using Deventry.Core.Credentials;
 using Deventry.Core.Demo;
-using Deventry.App.Editor;
 using Deventry.Core.Diffs;
 using Deventry.Core.Files;
 using Deventry.Core.Git;

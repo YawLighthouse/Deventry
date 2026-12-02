@@ -1,9 +1,9 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Deventry.Core.Agents;
+using System.Text.Json;
+using Deventry.Core.History;
 using Deventry.Core.Protocol;
 
-namespace Deventry.Core.History;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Codex's past sessions for History (DESIGN.md §18, "Codex, a second agent"), read from the session files Codex keeps in
@@ -126,7 +126,7 @@ public static class CodexHistory
         return new SessionSummary(id, file, folder, names?.GetValueOrDefault(id), firstPrompt, messages, lastActivity, null, version,
             searchText.Length > HistoryIndex.SearchTextLength ? searchText[..HistoryIndex.SearchTextLength] : searchText)
         {
-            Agent = AgentKinds.Codex,
+            Agent = CodexAgent.KindName,
         };
     }
 

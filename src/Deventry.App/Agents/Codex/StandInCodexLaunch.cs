@@ -1,5 +1,5 @@
 using System.Text;
-using Deventry.Core.Demo;
+using Deventry.Agents.Codex;
 
 namespace Deventry.App.Demo;
 

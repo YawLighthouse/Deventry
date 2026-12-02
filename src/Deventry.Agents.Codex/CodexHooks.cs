@@ -1,10 +1,11 @@
 using System.IO.Pipes;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using System.Text;
+using Deventry.Core.Accounts;
 using Deventry.Core.Protocol;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>What a Codex patch does to a file.</summary>
 public enum CodexPatchChange
@@ -53,7 +54,7 @@ public static class CodexHooks
 
     /// <summary>Deventry at <paramref name="executable"/> in hook mode.</summary>
     /// <exception cref="ArgumentException">The path can't go in a command as it is.</exception>
-    public static string Command(string executable) => Accounts.ApiKeyHelper.IsSafePath(executable)
+    public static string Command(string executable) => ApiKeyHelper.IsSafePath(executable)
         ? $"\"{executable}\" {Option}"
         : throw new ArgumentException($"Deventry's path can't go in a command as it is: {executable}", nameof(executable));
 

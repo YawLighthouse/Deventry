@@ -1,9 +1,9 @@
 using System.Text.Json;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Git;
-using Deventry.Core.History;
 using Deventry.Core.Library;
 using Deventry.Core.Settings;
 
@@ -147,7 +147,7 @@ internal sealed class SessionOpener
                 transcript = Path.Combine(separate, $"{entry.SessionId}.jsonl");
                 await Task.Run(() => File.Copy(copy, transcript, overwrite: true));
             }
-            else if (entry.Agent == AgentKinds.Codex)
+            else if (entry.Agent == CodexAgent.KindName)
             {
                 // Into Codex's own folder, where Codex finds it by its id (DESIGN.md §18, "The session library").
                 transcript = _services.Agents.Codex().Home is { } codexHome

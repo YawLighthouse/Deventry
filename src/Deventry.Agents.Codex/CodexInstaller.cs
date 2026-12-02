@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
 using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
+using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.ProjectTools;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.Codex;
 
 public sealed record CodexInstallResult(bool Succeeded, string Message);
 

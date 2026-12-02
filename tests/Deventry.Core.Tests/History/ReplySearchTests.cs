@@ -1,3 +1,4 @@
+using Deventry.Agents.Codex;
 using Deventry.Core.History;
 using Deventry.Core.Tests.Support;
 

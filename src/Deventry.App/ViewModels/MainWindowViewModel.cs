@@ -1,11 +1,12 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.Codex;
 using Deventry.App.Mascot;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Development;
 using Deventry.Core.Installation;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 

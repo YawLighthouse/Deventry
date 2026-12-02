@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Deventry.Core.Protocol;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>A request that Codex answered with an error.</summary>
 public sealed class CodexRequestException(string method, int code, string error)
@@ -22,7 +22,7 @@ public sealed class CodexRequestException(string method, int code, string error)
 
 /// <summary>
 /// The JSON-RPC side of <c>codex app-server</c> (DESIGN.md §18, "Codex, a second agent"): sends requests and matches
-/// Codex's responses to them by <c>id</c>, as <see cref="Protocol.ControlChannel"/> does for Claude Code. Ids are 1, 2,
+/// Codex's responses to them by <c>id</c>, as Claude Code's <c>ControlChannel</c> does for Claude Code. Ids are 1, 2,
 /// … in send order, which keeps recorded protocol fixtures replayable. Codex leaves <c>"jsonrpc":"2.0"</c> off the
 /// wire, and so does this.
 /// </summary>

@@ -1,7 +1,6 @@
 using System.Text;
 using System.Threading.Channels;
-using Deventry.Core.Codex;
-using Deventry.Core.Demo;
+using Deventry.Agents.Codex;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Core.Tests.Support;

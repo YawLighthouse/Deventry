@@ -1,8 +1,7 @@
+using Deventry.Agents.Codex;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
-using Deventry.Core.Installation;
 
 namespace Deventry.App.Tests;
 
@@ -85,7 +84,7 @@ public sealed class CodexSettingsTests
         settings.Codex.DefaultModel = " gpt-fake-1 ";
 
         Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1"), (h.Services.Settings.Agents.Codex().NewTabs.Mode, h.Services.Settings.Agents.Codex().NewTabs.Model));
-        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Core.Agents.CodexAgent.Instance));
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
         var tab = h.Shell.SelectedTab!;
         await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle, "the Codex tab to start");
         var start = Assert.Single(h.CodexFactory.Launches).Start;

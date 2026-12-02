@@ -1,4 +1,5 @@
 using Avalonia;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core;
 using Deventry.Core.Processes;
@@ -24,7 +25,7 @@ internal sealed class Program
             return ApiKeyHelperLaunch.Run(accountId);
         }
         // Codex running a tab's hook before a patch (DESIGN.md §18, "Perforce"): the same.
-        if (Core.Codex.CodexHooks.IsHookLaunch(args))
+        if (CodexHooks.IsHookLaunch(args))
         {
             return CodexHookLaunch.Run();
         }

@@ -1,4 +1,4 @@
-using Deventry.Core.Installation;
+using Deventry.Agents.Codex;
 
 namespace Deventry.App.Tests.Support;
 

@@ -1,7 +1,7 @@
 using Deventry.Core.Claude;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Auth;
+namespace Deventry.Agents.Codex;
 
 /// <summary>Whether Codex is signed in, from <c>codex login status</c>, and how it says so.</summary>
 public sealed record CodexSignIn(bool SignedIn, string Text);

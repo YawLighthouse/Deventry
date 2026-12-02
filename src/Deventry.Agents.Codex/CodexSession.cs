@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Threading.Channels;
 using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
@@ -8,7 +8,7 @@ using Deventry.Core.Sessions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>Codex's Windows sandbox isn't ready with the configuration it started with (<c>windowsSandbox/readiness</c>).</summary>
 public sealed class CodexSandboxNotReadyException(string status) : Exception($"Codex's Windows sandbox is {status}.")

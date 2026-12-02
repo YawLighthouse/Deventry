@@ -1,7 +1,6 @@
-using Deventry.Core.Codex;
-using Deventry.Core.Subagents;
+using Deventry.Core.Agents;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Codex, OpenAI's coding agent, Deventry's second (DESIGN.md §18, "Codex, a second agent"), driven through
@@ -15,7 +14,10 @@ public sealed class CodexAgent : IAgentType
     {
     }
 
-    public string Kind => AgentKinds.Codex;
+    /// <summary>Codex's kind: what a tab's state, a folder and the usage history keep for it.</summary>
+    public const string KindName = "codex";
+
+    public string Kind => KindName;
 
     public string Name => "Codex";
 
@@ -37,9 +39,23 @@ public sealed class CodexAgent : IAgentType
         ],
         Normalize: CodexModes.Normalize);
 
-    public string SubagentTool => SubagentMessages.CodexTool;
+    /// <summary>Codex's tool that starts a subagent (DESIGN.md §18, "Subagents").</summary>
+    public string SubagentTool => "spawn_agent";
 
     public string ThreadTool => CodexTools.SendMessage;
+
+    /// <summary>Codex's, from the 2026-11-17 spike against Codex 0.169.0. Tracked in compat/codex-surface.yaml.</summary>
+    public IReadOnlyList<string> SessionVariables { get; } =
+    [
+        "CODEX_THREAD_ID",
+        "CODEX_SESSION_ID",
+        "CODEX_TOOL_CALL_ID",
+        "CODEX_CI",
+        "CODEX_SANDBOX",
+        "CODEX_SANDBOX_NETWORK_DISABLED",
+        "CODEX_VERSION",
+        "CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS",
+    ];
 
     public AgentSettings SettingsIn(AgentsSettings settings) => settings.Codex();
 

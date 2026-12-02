@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Deventry.Core\Deventry.Core.csproj" />
+    <ProjectReference Include="..\..\src\Deventry.Agents.Codex\Deventry.Agents.Codex.csproj" />
     <ProjectReference Include="..\..\src\Deventry.Usage\Deventry.Usage.csproj" />
     <!-- Built next to the tool: the demo's Claude Code, so trying it needs no account and spends no tokens. -->
     <ProjectReference Include="..\Deventry.FakeClaude\Deventry.FakeClaude.csproj" />

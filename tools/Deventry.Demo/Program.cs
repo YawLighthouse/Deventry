@@ -28,6 +28,8 @@
 // Saved/Logs/<Name>.log and waits, for the guide's picture of an editor's log (StandInEditor.cs).
 //
 // tools/Deventry.Demo/screenshots.ps1 takes the README's screenshots with it, on Windows.
+using Deventry.Agents.Codex;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Development;
 using Deventry.Core.Settings;
@@ -113,7 +115,7 @@ var usage = Path.Combine(folder, "usage.json");
 var written = await DemoHome.WriteAsync(folder, projects, now, new DemoOptions
 {
     ClaudePath = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-claude.exe" : "fake-claude"),
-    CodexPath = Path.Combine(codex, OperatingSystem.IsWindows() ? "fake-codex.exe" : "fake-codex"),
+    Agents = [new AgentDemoChoice(CodexDemo.Instance, Path.Combine(codex, OperatingSystem.IsWindows() ? "fake-codex.exe" : "fake-codex"))],
     Theme = theme,
     Style = style,
     Still = still,
@@ -132,7 +134,7 @@ Console.WriteLine($"""
       CLAUDE_CONFIG_DIR={config}
       FAKE_CLAUDE_USAGE={usage}
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-      CODEX_HOME={written.CodexHome}
+      CODEX_HOME={written.Homes[CodexAgent.KindName]}
       FAKE_CODEX_USAGE=demo
     """);
 return 0;

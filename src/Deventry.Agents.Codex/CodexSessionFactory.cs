@@ -4,7 +4,7 @@ using Deventry.Core.Protocol;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>How a Codex tab's <c>codex app-server</c> starts (DESIGN.md §18, "Codex, a second agent").</summary>
 public sealed record CodexLaunchOptions

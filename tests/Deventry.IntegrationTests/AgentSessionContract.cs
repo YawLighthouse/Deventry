@@ -1,5 +1,5 @@
+using Deventry.Agents.Codex;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;

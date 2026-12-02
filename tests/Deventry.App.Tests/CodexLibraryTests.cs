@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.Codex;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
-using Deventry.Core.History;
 using Deventry.Core.Library;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
@@ -43,7 +43,7 @@ public sealed class CodexLibraryTests
             LastUsed = h.Time.GetUtcNow().AddHours(-1),
             Folder = h.WorkFolder,
             Tokens = new TokenTotals(),
-            Agent = AgentKinds.Codex,
+            Agent = CodexAgent.KindName,
         }, source, subagentsDirectory: null);
     }
 
@@ -58,7 +58,7 @@ public sealed class CodexLibraryTests
         var history = h.Shell.History!;
         await TabTestHarness.Eventually(() => !history.IsLoading, "History to load");
         var entry = history.Groups.SelectMany(g => g.Entries).Single();
-        Assert.Equal((AgentKinds.Codex, "DESKTOP-01", "Fix the jump"), (entry.Agent, entry.Machine, entry.FirstPrompt));
+        Assert.Equal((CodexAgent.KindName, "DESKTOP-01", "Fix the jump"), (entry.Agent, entry.Machine, entry.FirstPrompt));
 
         await history.OpenCommand.ExecuteAsync(entry);
 
@@ -104,7 +104,7 @@ public sealed class CodexLibraryTests
         // The library's copy has a turn more, from the other machine.
         string[] later = [Meta(h.WorkFolder), Prompt("Fix the jump"), Prompt("And the double jump")];
         await SaveToLibraryAsync(h, "DESKTOP-01", later);
-        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = Thread, Agent = AgentKinds.Codex, SyncToLibrary = true }];
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = Thread, Agent = CodexAgent.KindName, SyncToLibrary = true }];
         h.Shell.Restore(null);
         var tab = h.Shell.AllTabs.Single();
         h.Transport.RpcAnswers["thread/turns/list"] = _ => new JsonObject
@@ -133,7 +133,7 @@ public sealed class CodexLibraryTests
         await TabTestHarness.Eventually(() => h.Services.Library.Library.GetRecord(Thread) is { Machine: var machine } && machine == h.Services.Library.MachineName,
             "the copy", poll: () => h.Time.Advance(TimeSpan.FromSeconds(5)));
         var record = h.Services.Library.Library.GetRecord(Thread)!;
-        Assert.Equal(AgentKinds.Codex, record.Agent);
+        Assert.Equal(CodexAgent.KindName, record.Agent);
         Assert.Equal(await File.ReadAllLinesAsync(file, TestContext.Current.CancellationToken),
             await File.ReadAllLinesAsync(h.Services.Library.Library.GetTranscriptPath(Thread)!, TestContext.Current.CancellationToken));
     }
@@ -143,7 +143,7 @@ public sealed class CodexLibraryTests
     {
         await using var h = new TabTestHarness();
         h.Transport.RpcAnswers["thread/fork"] = _ => new JsonObject { ["thread"] = new JsonObject { ["id"] = "codex-fork-1" }, ["model"] = "gpt-fake-1" };
-        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = Thread, Agent = AgentKinds.Codex, ForkOnNextStart = true }];
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = Thread, Agent = CodexAgent.KindName, ForkOnNextStart = true }];
         h.Shell.Restore(null);
         var tab = h.Shell.AllTabs.Single();
 

@@ -35,8 +35,6 @@ public static class SubagentMessages
     /// <summary>Claude Code's tool that starts a subagent, as the notes name it.</summary>
     public const string ClaudeTool = "the Agent tool";
 
-    /// <summary>Codex's tool that starts a subagent (DESIGN.md §18, "Subagents").</summary>
-    public const string CodexTool = "spawn_agent";
 
     /// <summary>The note on the user's next message after the tab's setting changed while its Claude Code ran.</summary>
     public static string ChangeNote(SubagentUse use, string tool = ClaudeTool) => use switch

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// A Codex tab's modes, in Codex's own words (DESIGN.md §18, "Codex, a second agent", "Modes"): what Codex may do on its

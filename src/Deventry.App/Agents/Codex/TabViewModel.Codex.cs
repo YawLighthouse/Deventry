@@ -1,11 +1,10 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
-using Deventry.Core.History;
 using Deventry.Core.Library;
 using Deventry.Core.Sessions;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Deventry.App.ViewModels;
 
@@ -18,7 +17,7 @@ public partial class TabViewModel
     /// <summary>The agent the tab runs. A tab keeps its agent.</summary>
     public IAgentType Agent => AgentsService.Find(State.Agent);
 
-    public bool IsCodex => Agent.Kind == AgentKinds.Codex;
+    public bool IsCodex => Agent.Kind == CodexAgent.KindName;
 
     /// <summary>What the tab's words call its agent: "Claude", "Codex".</summary>
     public string AgentShortName => Agent.ShortName;

@@ -1,9 +1,10 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Deventry.Core.Claude;
+using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.Codex;
 
 public sealed record CodexInstall(string Path, Version Version);
 

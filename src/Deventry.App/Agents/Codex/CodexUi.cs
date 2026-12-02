@@ -1,3 +1,4 @@
+using Deventry.Agents.Codex;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
 
@@ -14,7 +15,7 @@ public sealed class CodexUi : IAgentUi
     public Task StartAsync(TabViewModel tab) => tab.StartCodexAsync();
 
     /// <summary>Codex's windows, from <c>account/rateLimits/updated</c> (DESIGN.md §18, "The usage header").</summary>
-    public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => Usage.CodexUsage.From(raw, now);
+    public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => CodexUsage.From(raw, now);
 
-    public System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => Usage.CodexUsage.Rejection(raw, now);
+    public System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => CodexUsage.Rejection(raw, now);
 }

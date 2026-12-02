@@ -1,6 +1,8 @@
 using System.Collections;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Processes;
 using Deventry.Platform;
@@ -47,7 +49,7 @@ public static class DemoLaunch
         var options = new DemoOptions
         {
             ClaudePath = app,
-            CodexPath = app,
+            Agents = [new AgentDemoChoice(CodexDemo.Instance, app)],
             Theme = services.Settings.Appearance.Theme,
             Style = services.Settings.Appearance.Style,
             WriteUsage = (paths, config, tabs) => DemoUsage.Write(paths.UsageDatabase, Path.Combine(config, StandInClaude.UsageFile), now.ToUniversalTime(), tabs),
@@ -64,7 +66,13 @@ public static class DemoLaunch
         }
         environment["DEVENTRY_HOME"] = Path.GetDirectoryName(written.Paths.DataDirectory)!;
         environment["CLAUDE_CONFIG_DIR"] = written.ClaudeConfig;
-        environment["CODEX_HOME"] = written.CodexHome;
+        foreach (var (demo, _) in options.Agents)
+        {
+            if (demo.HomeVariable is { } variable)
+            {
+                environment[variable] = written.Homes[demo.Type.Kind];
+            }
+        }
         environment[DemoMode.Variable] = folder;
         // A source build would copy itself into the demo's folder first (DESIGN.md §9, "Working on Deventry").
         environment["DEVENTRY_RUN_IN_PLACE"] = "1";

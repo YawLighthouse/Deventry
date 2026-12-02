@@ -2,8 +2,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
+using Deventry.Core.Threads;
 
-namespace Deventry.Core.Codex;
+namespace Deventry.Agents.Codex;
 
 /// <summary>One call a Codex item makes: its id, its name as the conversation labels it, its input, and what it does.</summary>
 public sealed record CodexCall(string Id, string Name, JsonObject Input, ToolCall Call);
@@ -52,7 +53,7 @@ public static partial class CodexItems
                 return [new CodexCall(id, ViewImage, Input("file_path", image), new ToolCall(ToolKind.ViewImage, ViewImage) { Path = image })];
             case "dynamicToolCall" when item.GetString("tool") == CodexTools.SendMessage:
                 // A thread's message to a sub-thread, shown as Claude Code's SendMessage is (DESIGN.md §18, "Threads").
-                return [new CodexCall(id, Threads.SendMessageCall.ToolName, item.GetObject("arguments") ?? [], new ToolCall(ToolKind.Other, Threads.SendMessageCall.ToolName))];
+                return [new CodexCall(id, SendMessageCall.ToolName, item.GetObject("arguments") ?? [], new ToolCall(ToolKind.Other, SendMessageCall.ToolName))];
             case "dynamicToolCall":
                 var name = item.GetString("tool") ?? "tool";
                 return [new CodexCall(id, name, item.GetObject("arguments") ?? [], new ToolCall(ToolKind.Other, name))];

@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
@@ -11,8 +14,6 @@ using Deventry.Core.Protocol;
 using Deventry.Core.Remote;
 using Deventry.Core.Settings;
 using Deventry.Platform.Processes;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 using Deventry.App.ViewModels.ToolWindows;
 
@@ -513,7 +514,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// <summary><b>New Codex tab</b> in a group's menu: its next tabs start Codex too, until a Claude Code one.</summary>
     [RelayCommand]
     private Task NewCodexTabInGroupAsync(TabGroupViewModel? group) =>
-        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Core.Agents.CodexAgent.Instance);
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Deventry.Agents.Codex.CodexAgent.Instance);
 
     /// <summary>
     /// <b>Continue in Codex</b> (or Claude Code) at a usage limit (DESIGN.md §18, "Continuing in the other agent"): a tab of

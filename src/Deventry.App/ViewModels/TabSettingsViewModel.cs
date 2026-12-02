@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.App.ViewModels.Settings;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 

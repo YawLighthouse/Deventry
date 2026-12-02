@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Core.Threads;
@@ -53,7 +53,7 @@ public sealed class CodexTabTests
     private static TabViewModel RestoredCodexTab(TabTestHarness h, string thread)
     {
         Directory.CreateDirectory(h.WorkFolder);
-        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = thread, Agent = AgentKinds.Codex }];
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = thread, Agent = CodexAgent.KindName }];
         h.Shell.Restore(null);
         return h.Shell.AllTabs.Single();
     }
@@ -116,7 +116,7 @@ public sealed class CodexTabTests
 
         var second = h.Shell.SelectedTab!;
         Assert.True(second.IsCodex);
-        Assert.Equal(AgentKinds.Codex, AgentsService.ForFolder(h.Services.State, h.WorkFolder).Kind);
+        Assert.Equal(CodexAgent.KindName, AgentsService.ForFolder(h.Services.State, h.WorkFolder).Kind);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class CodexTabTests
         await using var h = new TabTestHarness();
         await OpenCodexTabAsync(h);
 
-        var model = Assert.Single(h.Services.State.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels);
+        var model = Assert.Single(h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels);
         Assert.Equal(("gpt-fake-1", "GPT Fake 1", true, "low"), (model.Value, model.DisplayName, model.IsDefault, model.DefaultEffort));
         Assert.Empty(h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
     }
@@ -135,7 +135,7 @@ public sealed class CodexTabTests
     {
         await using var h = new TabTestHarness();
         h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])];
-        h.Services.State.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels =
+        h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels =
         [
             new ModelInfo("gpt-fake-1", "gpt-fake-1", "GPT-Fake-1", null, true, ["low", "high"]) { IsDefault = true, DefaultEffort = "high" },
             new ModelInfo("gpt-fake-2", "gpt-fake-2", "GPT-Fake-2", null, true, ["low", "medium"]) { DefaultEffort = "medium" },
@@ -148,8 +148,8 @@ public sealed class CodexTabTests
         h.Services.State.Tabs =
         [
             new TabState { Id = "claude", Folder = h.WorkFolder },
-            new TabState { Id = "codex-1", Folder = h.WorkFolder, SessionId = "codex-thread-1", Agent = AgentKinds.Codex },
-            new TabState { Id = "codex-2", Folder = h.WorkFolder, SessionId = "codex-thread-2", Agent = AgentKinds.Codex, Overrides = new TabOverrides { Model = "gpt-fake-2" } },
+            new TabState { Id = "codex-1", Folder = h.WorkFolder, SessionId = "codex-thread-1", Agent = CodexAgent.KindName },
+            new TabState { Id = "codex-2", Folder = h.WorkFolder, SessionId = "codex-thread-2", Agent = CodexAgent.KindName, Overrides = new TabOverrides { Model = "gpt-fake-2" } },
         ];
         h.Services.State.SelectedTabId = "claude";
         h.Shell.Restore(null);
@@ -478,7 +478,7 @@ public sealed class CodexTabTests
 
         var launch = Assert.Single(h.CodexFactory.Launches);
         Assert.Contains(CodexArguments.NoSubagents, launch.ConfigOverrides);
-        Assert.Contains(Core.Subagents.SubagentMessages.StartNote(Core.Settings.SubagentUse.DontAllow, Core.Subagents.SubagentMessages.CodexTool)!, launch.Start.DeveloperInstructions);
+        Assert.Contains(Core.Subagents.SubagentMessages.StartNote(Core.Settings.SubagentUse.DontAllow, CodexAgent.Instance.SubagentTool)!, launch.Start.DeveloperInstructions);
 
         tab.ComposerText = "Count the levels";
         await tab.SendCommand.ExecuteAsync(null);
@@ -740,5 +740,5 @@ public sealed class CodexTabTests
     }
 
     /// <summary>Codex's limits as its half in the App reads them.</summary>
-    private static Usage.UsageSnapshot ReadCodex(TabTestHarness h, JsonObject raw) => Usage.CodexUsage.From(raw, h.Time.GetUtcNow())!;
+    private static Usage.UsageSnapshot ReadCodex(TabTestHarness h, JsonObject raw) => CodexUsage.From(raw, h.Time.GetUtcNow())!;
 }

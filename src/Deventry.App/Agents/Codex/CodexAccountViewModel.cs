@@ -1,5 +1,5 @@
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
-using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 
 namespace Deventry.App.ViewModels;

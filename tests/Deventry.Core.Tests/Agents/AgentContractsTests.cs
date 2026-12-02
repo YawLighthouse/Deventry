@@ -1,10 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Deventry.Agents.Codex;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
+using Deventry.Core.Claude;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
+using Deventry.Core.Tests.Support;
 
 namespace Deventry.Core.Tests.Agents;
 
@@ -45,11 +47,11 @@ public class AgentContractsTests
     public void An_agents_state_keeps_the_models_it_offered_under_its_kind()
     {
         var state = new AppState();
-        state.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels = [new ModelInfo("gpt", "gpt", "GPT", null, true, ["low"])];
+        state.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels = [new ModelInfo("gpt", "gpt", "GPT", null, true, ["low"])];
 
         var read = JsonSerializer.Deserialize<AppState>(JsonSerializer.Serialize(state, JsonFileStore<AppState>.Options), JsonFileStore<AppState>.Options)!;
 
-        Assert.Equal("gpt", Assert.Single(read.Agents.Get<AgentState>(AgentKinds.Codex).KnownModels).Value);
+        Assert.Equal("gpt", Assert.Single(read.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels).Value);
         Assert.Empty(read.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
     }
 
@@ -147,6 +149,33 @@ public class AgentContractsTests
         Assert.False(gates.Gates(ToolGateKind.Subagent));
         Assert.Equal(Core.Threads.ThreadMessages.ToolName, CodexTools.SendMessage);
         Assert.Equal(Core.Threads.ThreadMessages.ToolParameters().ToJsonString(), CodexTools.All()[0]!["inputSchema"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void Every_listed_agents_session_variables_are_left_out_of_what_any_agent_starts_with()
+    {
+        using var temp = new TempFolder();
+        _ = new AgentRuntimes([ClaudeCodeAgent.Instance, CodexAgent.Instance], new AgentContext
+        {
+            Launcher = new FakeProcessLauncher(),
+            Time = TimeProvider.System,
+            Loggers = Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
+            Paths = new AppPaths(temp.Path, temp.Path),
+            Settings = () => new AgentsSettings(),
+            State = () => new AgentsState(),
+            SaveState = () => { },
+            Post = action => action(),
+        });
+
+        // As if Deventry had been started from inside a Codex session, then from inside a Claude Code one.
+        var environment = ClaudeEnvironment.From(new Dictionary<string, string>
+        {
+            ["CODEX_THREAD_ID"] = "thread",
+            ["CLAUDECODE"] = "1",
+            ["CODEX_HOME"] = "/home/codex",
+        });
+
+        Assert.Equal(["CODEX_HOME"], environment.Keys);
     }
 
     [Theory]

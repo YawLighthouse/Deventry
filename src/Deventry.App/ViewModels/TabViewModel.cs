@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
@@ -16,8 +19,6 @@ using Deventry.Core.Settings;
 using Deventry.Core.Status;
 using Deventry.Core.Threads;
 using Deventry.Core.Transcripts;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using LiveMarkdown.Avalonia;
 using Microsoft.Extensions.Logging;
 
@@ -732,7 +733,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>Until its claude reports a mode, the tab shows the one it starts in.</summary>
     private void ShowStartingMode() =>
-        ExpectedPermissionMode = IsCodex ? Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode)
+        ExpectedPermissionMode = IsCodex ? CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode)
             : State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode ?? ClaudeCodeStartingMode;
 
     /// <summary>
@@ -2828,7 +2829,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 if (IsCodex)
                 {
                     // Codex's modes, and its default from Settings → Agents → Codex (DESIGN.md §18, "Modes").
-                    var codexMode = Core.Codex.CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode);
+                    var codexMode = CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode);
                     PermissionMode = await _session.SetPermissionModeAsync(codexMode);
                 }
                 else if ((State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode) is { } mode)
