@@ -17,6 +17,8 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
 
     public event Action? Changed;
 
+    IAgentSessionFactory? IAgentRuntime.Sessions => Sessions is { } sessions ? new ClaudeCodeSessionStarter(sessions) : null;
+
     public IAgentInstallation Installation => this;
 
     public IAgentModelCatalog Models { get; } = new AgentModelCatalog(AgentKinds.ClaudeCode, context);

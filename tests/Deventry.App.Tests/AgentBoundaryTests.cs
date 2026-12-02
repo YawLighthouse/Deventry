@@ -11,7 +11,7 @@ namespace Deventry.App.Tests;
 public partial class AgentBoundaryTests
 {
     /// <summary>How many checks of an agent's kind are still allowed outside its folder. Lower it as they go; never raise it.</summary>
-    private const int Allowed = 68;
+    private const int Allowed = 55;
 
     [Fact]
     public void Code_outside_an_agents_folder_doesnt_ask_which_agent_it_is()

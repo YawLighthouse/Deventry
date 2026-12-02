@@ -1778,14 +1778,25 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
-    private async Task StartAsync()
+    /// <summary>Starts the tab's agent, as its half in the App does it (DESIGN.md §13, "Agents as plugins").</summary>
+    private Task StartAsync() => AgentsService.Ui(Agent).StartAsync(this);
+
+    /// <summary>
+    /// The gates and client tools every tab's launch has, whichever its agent: the threads', so making it a thread later
+    /// needs no restart (DESIGN.md §18, "Threads"); the subagents', so turning them off applies at once (DESIGN.md §5,
+    /// "Subagents"); Changed files' before; and Perforce's check-out before a change (DESIGN.md §18, "Opening files in
+    /// Perforce"). Each agent takes the ones it can.
+    /// </summary>
+    private AgentLaunch WithTabGates(AgentLaunch launch) => launch with
     {
-        if (IsCodex)
-        {
-            await StartCodexAsync();
-            return;
-        }
-        if (_services.Sessions is not { } sessions)
+        Gates = [.. launch.Gates, ThreadGate(), SubagentGate(), ChangedFiles.BeforeGate(), Perforce.CheckOutGate()],
+        ClientTools = [.. launch.ClientTools, ThreadClientTool()],
+    };
+
+    /// <summary>Starts Claude Code: its earlier conversation read, its folder and account asked about, then its session.</summary>
+    internal async Task StartClaudeCodeAsync()
+    {
+        if (_services.Agents.For(Agent).Sessions is not { } sessions)
         {
             return;
         }
@@ -1911,15 +1922,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             {
                 await NoteWhetherWorktreeExistsAsync();
             }
-            var withPerforce = await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new ClaudeLaunchOptions
+            // What only Claude Code reads, under the launch every agent's tab says (DESIGN.md §13, "Agents as plugins").
+            var own = new ClaudeLaunchOptions
             {
                 WorkingDirectory = Folder,
-                Resume = resume,
-                // What other sessions message it by: Claude Code doesn't keep it when a session resumes (DESIGN.md §13).
-                Name = NameForClaudeCode,
-                ForkSession = fork,
-                ResumeSessionAt = resumeAt,
-                ResumeDropsTurn = resumeAt is null ? null : State.ResumeDropsTurn,
                 // Each prompt comes back with its id, the point to rewind or branch from; hook runs come as messages.
                 ReplayUserMessages = true,
                 IncludeHookEvents = true,
@@ -1937,24 +1943,31 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 PromptSuggestions = settings.Agents.ClaudeCode().PromptSuggestions,
                 // A worktree tab's first start makes its worktree, or opens it again (DESIGN.md §4, "Worktree tabs").
                 Worktree = State.NewWorktree,
-                AddDirectories = [.. State.ExtraFolders.Where(Directory.Exists)],
+                DisallowedTools = accountLaunch?.DisallowedTools ?? [],
+                AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            };
+            var launch = WithTabGates(WithSubagentNote(await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new AgentLaunch
+            {
+                WorkingDirectory = Folder,
+                Resume = resume,
+                // What other sessions message it by: Claude Code doesn't keep it when a session resumes (DESIGN.md §13).
+                Name = NameForClaudeCode,
+                Fork = fork,
+                ResumeAt = resumeAt,
+                ResumeDropsTurn = resumeAt is null ? null : State.ResumeDropsTurn,
+                ExtraFolders = [.. State.ExtraFolders.Where(Directory.Exists)],
                 Model = accountLaunch?.Model is { } localModel ? LocalModelToStart(localModel) : State.Overrides.Model ?? settings.Agents.ClaudeCode().NewTabs.Model,
                 Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.Agents.ClaudeCode().NewTabs.Effort,
-                DisallowedTools = accountLaunch?.DisallowedTools ?? [],
-                PermissionMode = chosenMode ?? (resume is null ? starting.LaunchMode : null),
-                AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                Mode = chosenMode ?? (resume is null ? starting.LaunchMode : null),
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
                 // The presence file, among others: no pushes to the phone while Deventry is in front (DESIGN.md §10).
-                EnvironmentOverrides = environment,
-            }));
-            // Every tab has the threads' hook, so making it a thread later needs no restart (DESIGN.md §18, "Threads"), and
-            // the subagents' one, so turning them off applies at once (DESIGN.md §5, "Subagents"), and so does Perforce's
-            // check-out before Claude's file tools (DESIGN.md §18, "Opening files in Perforce").
-            var withSubagents = WithSubagentNote(withPerforce);
-            var options = withSubagents with { Hooks = [.. withSubagents.Hooks, ThreadHook(), SubagentHook(), ChangedFiles.BeforeHook(), Perforce.CheckOutHook()] };
+                Environment = environment,
+                Extensions = [own],
+            }))));
+            var options = ClaudeCodeSessionStarter.Options(launch);
             // Closed while the start was under way: nothing is started for a tab that's gone.
             _closing.Token.ThrowIfCancellationRequested();
-            var session = await sessions.StartAsync(options, _closing.Token);
+            var session = await sessions.StartAsync(launch, _closing.Token);
             if (_closing.IsCancellationRequested)
             {
                 await session.DisposeAsync();
@@ -2007,9 +2020,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             OnPropertyChanged(nameof(EffortLevels));
             OnPropertyChanged(nameof(PermissionModeChoices));
             OnPropertyChanged(nameof(IsAutoModeAvailable));
-            if (State.Ultracode)
+            if (State.Ultracode && session is IHasUltracode ultracode)
             {
-                await ApplyUltracodeAsync(session, on: true);
+                await ApplyUltracodeAsync(ultracode, on: true);
             }
             UpdateOutputStyles(session.Initialization);
             if (chosenMode is null && resume is not null && starting.LaunchMode is { } launchMode
@@ -2886,10 +2899,6 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _services.LiveSessions.Changed -= OnLiveSessionsChanged;
         _checkIns.Dispose();
         _autoContinue.Dispose();
-        if (_hookPipe is { } hookPipe)
-        {
-            await hookPipe.DisposeAsync();
-        }
         _copied?.Dispose();
         AgentTicker.Stop();
         TaskTicker.Stop();

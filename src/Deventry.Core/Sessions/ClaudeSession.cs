@@ -23,7 +23,7 @@ public sealed class ClaudeSessionExitedException(TransportExit exit, StartupFail
 /// One long-running Claude Code process in stream-json mode (DESIGN.md §13). Reads its output, turns it into
 /// <see cref="Events"/>, answers its control requests, and sends messages and control requests to it.
 /// </summary>
-public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewindsFiles, IRemoteControllable, IHasUltracode, IHasOutputStyles, IHasMcpServers
+public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewindsFiles, IRemoteControllable, IHasUltracode, IHasOutputStyles, IHasMcpServers, IGatesToolCalls
 {
     public static readonly TimeSpan DefaultControlTimeout = TimeSpan.FromSeconds(30);
 
@@ -275,6 +275,9 @@ public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewind
     /// <summary>Saves a custom session name, so <c>claude --resume &lt;name&gt;</c> finds it. Undocumented request.</summary>
     public Task RenameSessionAsync(string title, CancellationToken cancellationToken = default) =>
         SendControlRequestAsync(new JsonObject { ["subtype"] = "rename_session", ["title"] = title, ["source"] = "host" }, cancellationToken: cancellationToken);
+
+    /// <summary>Claude Code holds every kind of call at the PreToolUse hooks its launch registered (DESIGN.md §13, "Hook callbacks").</summary>
+    public bool Gates(ToolGateKind kind) => true;
 
     /// <summary>
     /// Connects the session to claude.ai and the Claude app, as SDK hosts such as the VS Code extension do (DESIGN.md

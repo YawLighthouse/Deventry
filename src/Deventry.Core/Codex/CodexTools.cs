@@ -18,7 +18,7 @@ public sealed record CodexToolAnswer(string Text, bool Success);
 public static class CodexTools
 {
     /// <summary>A thread's message to one of its sub-threads.</summary>
-    public const string SendMessage = "deventry_send_message";
+    public const string SendMessage = Threads.ThreadMessages.ToolName;
 
     /// <summary>Every tool, as <c>thread/start</c>'s <c>dynamicTools</c> takes them.</summary>
     public static JsonArray All() => [SendMessageSpec()];
@@ -27,19 +27,7 @@ public static class CodexTools
     {
         ["type"] = "function",
         ["name"] = SendMessage,
-        ["description"] = "Hand work to one of this thread's sub-threads: another Deventry tab, each a session of its own, which Deventry names. "
-            + "Deventry delivers the message as that tab's next turn, and sends you every sub-thread's result in one message once they've all finished. "
-            + "Use it only when Deventry has said this tab is a thread.",
-        ["inputSchema"] = new JsonObject
-        {
-            ["type"] = "object",
-            ["properties"] = new JsonObject
-            {
-                ["to"] = new JsonObject { ["type"] = "string", ["description"] = "The sub-thread's name, as Deventry gave it." },
-                ["message"] = new JsonObject { ["type"] = "string", ["description"] = "The work to hand over, complete enough to do without asking." },
-            },
-            ["required"] = new JsonArray("to", "message"),
-            ["additionalProperties"] = false,
-        },
+        ["description"] = Threads.ThreadMessages.ToolDescription,
+        ["inputSchema"] = Threads.ThreadMessages.ToolParameters(),
     };
 }

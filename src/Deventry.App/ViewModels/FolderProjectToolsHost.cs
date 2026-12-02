@@ -21,6 +21,9 @@ internal sealed class FolderProjectToolsHost(ShellViewModel shell, TabGroupViewM
 
     public string Folder => group.Folder;
 
+    /// <summary>No agent runs here: what the tools would tell one is Deventry's first agent's to hear.</summary>
+    public string AgentShortName => Services.AgentsService.AllTypes[0].ShortName;
+
     public TabState State => _state;
 
     public IAgentSession? Session => null;

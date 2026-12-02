@@ -24,6 +24,31 @@ public sealed record SubThreadReport(string Name, SubThreadOutcome Outcome, stri
 /// </summary>
 public static class ThreadMessages
 {
+    /// <summary>
+    /// Deventry's own tool for a thread's messages to its sub-threads, for an agent without one of its own (Codex): given
+    /// as a client tool at the session's start, which the agent keeps with the session (DESIGN.md §18, "Threads").
+    /// </summary>
+    public const string ToolName = "deventry_send_message";
+
+    /// <summary>What the agent is told the tool does.</summary>
+    public const string ToolDescription =
+        "Hand work to one of this thread's sub-threads: another Deventry tab, each a session of its own, which Deventry names. "
+        + "Deventry delivers the message as that tab's next turn, and sends you every sub-thread's result in one message once they've all finished. "
+        + "Use it only when Deventry has said this tab is a thread.";
+
+    /// <summary>The tool's parameters, as a JSON schema: <c>to</c>, the sub-thread, and <c>message</c>.</summary>
+    public static System.Text.Json.Nodes.JsonObject ToolParameters() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["to"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "The sub-thread's name, as Deventry gave it." },
+            ["message"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["description"] = "The work to hand over, complete enough to do without asking." },
+        },
+        ["required"] = new System.Text.Json.Nodes.JsonArray("to", "message"),
+        ["additionalProperties"] = false,
+    };
+
     /// <summary>How long a reply in a report can be: the rest is in the sub-thread's tab.</summary>
     public const int MaxReplyLength = 20_000;
 

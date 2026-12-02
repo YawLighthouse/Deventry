@@ -34,6 +34,8 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     public event Action? Changed;
 
+    IAgentSessionFactory? IAgentRuntime.Sessions => Sessions is { } sessions ? new CodexSessionStarter(sessions, Variables) : null;
+
     public IAgentInstallation Installation => this;
 
     public IAgentModelCatalog Models { get; }

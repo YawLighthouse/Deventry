@@ -10,4 +10,6 @@ public sealed class CodexUi : IAgentUi
 
     /// <summary>Its account, as its last session said, with its settings where it signs in and out.</summary>
     public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.CodexAccount;
+
+    public Task StartAsync(TabViewModel tab) => tab.StartCodexAsync();
 }

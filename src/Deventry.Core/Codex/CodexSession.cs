@@ -34,7 +34,7 @@ public sealed record RateLimitsReported(JsonObject RateLimits) : SessionEvent;
 /// notifications and requests, turns them into the same <see cref="SessionEvent"/>s a Claude Code session reports, with
 /// each call's <see cref="ToolCall"/> from Codex's items, and answers Codex's approvals.
 /// </summary>
-public sealed class CodexSession : IAgentSession
+public sealed class CodexSession : IAgentSession, IGatesToolCalls, IHostsClientTools
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
@@ -371,8 +371,28 @@ public sealed class CodexSession : IAgentSession
         }
         await _lifetime.CancelAsync().ConfigureAwait(false);
         await _transport.DisposeAsync().ConfigureAwait(false);
+        foreach (var resource in _owned)
+        {
+            await resource.DisposeAsync().ConfigureAwait(false);
+        }
         _lifetime.Dispose();
     }
+
+    // What goes with the session: the pipe Deventry's hook answers over.
+    private readonly List<IAsyncDisposable> _owned = [];
+
+    /// <summary>Disposes <paramref name="resource"/> with the session.</summary>
+    public void Own(IAsyncDisposable resource) => _owned.Add(resource);
+
+    /// <summary>
+    /// Codex holds a file change at Deventry's hook on <c>apply_patch</c> (DESIGN.md §18, "Perforce"), though the hook can't
+    /// refuse it; nothing else: a subagent's tools are taken away instead, and a thread's messages go through Deventry's
+    /// own tool.
+    /// </summary>
+    public bool Gates(ToolGateKind kind) => kind == ToolGateKind.FileChange;
+
+    /// <summary>The client tools this thread has: given at its start, and kept with it.</summary>
+    public IReadOnlyList<string> ClientToolNames => [CodexTools.SendMessage];
 
     /// <summary>
     /// The thread's earlier conversation, oldest first, as the events a live turn reports (DESIGN.md §18, "Codex, a second

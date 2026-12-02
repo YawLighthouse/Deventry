@@ -47,9 +47,9 @@ public partial class TabViewModel
     /// with Deventry's notes for the folder as Codex's developer instructions and the folder's <c>CLAUDE.md</c> read when
     /// it has no <c>AGENTS.md</c>.
     /// </summary>
-    private async Task StartCodexAsync()
+    internal async Task StartCodexAsync()
     {
-        if (_services.Agents.Codex().Sessions is not { } sessions)
+        if (_services.Agents.For(Agent).Sessions is not { } sessions)
         {
             ErrorMessage = "Codex isn't set up";
             Status = TabStatus.Error;
@@ -84,46 +84,29 @@ public partial class TabViewModel
             ExpectedPermissionMode = mode;
             // Deventry's hook, which checks files out of Perforce before Codex's patches (DESIGN.md §18, "Perforce").
             var hook = await PerforceHookCommandAsync();
-            // The same notes Claude Code's system prompt gets: the project's, the Perforce workspace's and the subagents'.
-            var notes = WithSubagentNote(await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new ClaudeLaunchOptions { WorkingDirectory = Folder }))).AppendSystemPrompt;
-            var options = new CodexLaunchOptions
+            // The same notes Claude Code's system prompt gets, as Codex's developer instructions: the project's, the
+            // Perforce workspace's and the subagents'.
+            var launch = WithTabGates(WithSubagentNote(await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new AgentLaunch
             {
-                Start = new CodexStartOptions
-                {
-                    WorkingDirectory = Folder,
-                    Resume = resume,
-                    Fork = fork,
-                    // Up to the point a rewind or branch goes back to (DESIGN.md §18, "Rewind and branch").
-                    ForkAfter = fork ? State.ResumeAt : null,
-                    Model = State.Overrides.Model ?? settings.Agents.Codex().NewTabs.Model,
-                    Effort = State.Overrides.Effort,
-                    Mode = mode,
-                    DeveloperInstructions = notes,
-                    // Deventry's own tools, which a thread's messages to its sub-threads go through (DESIGN.md §18,
-                    // "Threads"); a resumed thread keeps the ones it started with.
-                    DynamicTools = resume is null ? Core.Codex.CodexTools.All() : null,
-                    ClientVersion = _services.AppVersion.ToString(),
-                },
-                // Subagents turned off take Codex's tools for them away (DESIGN.md §18, "Subagents").
-                ConfigOverrides =
-                [
-                    CodexArguments.ClaudeMdFallback,
-                    .. SubagentUse == Core.Settings.SubagentUse.DontAllow ? [CodexArguments.NoSubagents] : Array.Empty<string>(),
-                    .. hook is null ? Array.Empty<string>() : [CodexHooks.Config(hook)],
-                ],
-                EnvironmentOverrides = hook is null
-                    ? _services.Agents.Codex().Variables
-                    : new Dictionary<string, string?>(_services.Agents.Codex().Variables) { [CodexHooks.PipeVariable] = HookPipe().Name },
+                WorkingDirectory = Folder,
+                Resume = resume,
+                Fork = fork,
+                // Up to the point a rewind or branch goes back to (DESIGN.md §18, "Rewind and branch").
+                ResumeAt = fork ? State.ResumeAt : null,
+                Model = State.Overrides.Model ?? settings.Agents.Codex().NewTabs.Model,
+                Effort = State.Overrides.Effort,
+                Mode = mode,
+                ClientVersion = _services.AppVersion.ToString(),
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
-            };
+                Extensions = hook is null ? [] : [new CodexHookCommand(hook)],
+            }))));
             _closing.Token.ThrowIfCancellationRequested();
-            var session = await sessions.StartAsync(options, _closing.Token);
+            var session = (CodexSession)await sessions.StartAsync(launch, _closing.Token);
             if (_closing.IsCancellationRequested)
             {
                 await session.DisposeAsync();
                 return;
             }
-            session.ToolHandler = OnCodexToolCallAsync;
             _session = session;
             _services.RememberModels(Agent, session.Initialization?.Models);
             // Whose account Codex runs under, for the header while a Codex tab is selected (DESIGN.md §18).
@@ -199,13 +182,8 @@ public partial class TabViewModel
         }
     }
 
-    /// <summary>The pipe the tab's hook helper reaches it through, made with the first start that has the hook.</summary>
-    private CodexHookPipe? _hookPipe;
-
     /// <summary>The user said not to trust Deventry's hook, so the tab doesn't ask again until it's opened again.</summary>
     private bool _hookTrustDeclined;
-
-    private CodexHookPipe HookPipe() => _hookPipe ??= new CodexHookPipe(Perforce.CheckOutBeforeCodexPatchAsync);
 
     /// <summary>
     /// Deventry's hook command, when the tab's Codex should have it: Settings → Perforce checks files out before changes,

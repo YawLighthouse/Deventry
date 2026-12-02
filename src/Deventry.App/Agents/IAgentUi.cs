@@ -17,4 +17,10 @@ public interface IAgentUi
     /// tab's agent"): its view model, which the header draws by its template; null shows none.
     /// </summary>
     ViewModelBase? HeaderAccount(MainWindowViewModel window);
+
+    /// <summary>
+    /// Starts <paramref name="tab"/>'s session: what the agent asks before it starts, the launch every tab says with what
+    /// only it reads, through its runtime's <see cref="Core.Agents.IAgentRuntime.Sessions"/>, then what it does once started.
+    /// </summary>
+    Task StartAsync(TabViewModel tab);
 }

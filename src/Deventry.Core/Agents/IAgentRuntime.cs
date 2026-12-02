@@ -56,6 +56,9 @@ public interface IAgentRuntime
     /// <summary>It was found or lost, or became ready, or its account changed (on the UI thread).</summary>
     event Action? Changed;
 
+    /// <summary>Required, once it's found: starting its tabs' sessions; null until then.</summary>
+    IAgentSessionFactory? Sessions { get; }
+
     /// <summary>Required: finding it.</summary>
     IAgentInstallation Installation { get; }
 
