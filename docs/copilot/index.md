@@ -1,0 +1,44 @@
+---
+title: GitHub Copilot
+parent: Agents and threads
+nav_order: 4
+summary: "GitHub Copilot CLI as a third agent, in tabs of its own beside Claude Code's and Codex's."
+---
+
+# GitHub Copilot
+
+{% include unreleased.html %}
+
+Deventry can run GitHub Copilot CLI beside Claude Code and Codex, a tab at a time, through Copilot's own Agent Client Protocol endpoint. A Copilot tab works as a Claude Code tab does for the conversation and its cards, Changed files, permission prompts, the model and effort, stopping a turn, its plan as the to-do list, subagents and History. Claude Code stays the default: nothing changes for someone who never adds Copilot.
+
+## Adding Copilot
+
+Install GitHub Copilot CLI as GitHub's docs say. Deventry looks for it as it starts: on your `PATH`, and where Copilot's installers put it. Settings → Agents → **GitHub Copilot** says what it found under **Found**; if Copilot is somewhere Deventry doesn't look, type its path in **Path to copilot**, then click **Look again**.
+
+Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens your browser to sign in with your GitHub account, as it would in a terminal, and **Sign out** signs Copilot out. Deventry never reads or keeps Copilot's credentials: Copilot keeps them. A sign-in that comes from GitHub CLI or a `GH_TOKEN` variable is signed out there instead. For a GitHub Enterprise Cloud account with data residency, type its host, such as `example.ghe.com`, in **GitHub host**, and every Copilot Deventry starts signs in there.
+
+**New GitHub Copilot tabs** sets the model and mode a new Copilot tab starts with.
+
+## Copilot tabs
+
+Once Copilot is found, a folder group's menu offers **New GitHub Copilot tab here**, and the folder's next new tabs start Copilot too, until you choose another agent there. While a Copilot tab is selected, the header shows the GitHub account Copilot is signed in to.
+
+A Copilot tab has Copilot's own modes:
+
+- **Agent** asks before changing files or running commands, on a permission card as a Claude Code tab's does.
+- **Plan** plans, and asks its questions, before changing anything.
+- **Autopilot** does anything without asking, and keeps going until the task is done, so the tab takes the same warning style as Claude Code's bypass mode.
+
+Deventry's notes for the folder, such as the project's and the Perforce workspace's, reach Copilot as custom instructions, in a folder of the tab's own under Deventry's data folder; your project's own files aren't changed. When Settings → Agents → All agents → **Subagents** says not to use them, Copilot starts without its tools for them.
+
+A Copilot tab picks up where it left off: when Deventry restarts, or from History, Copilot loads the session and hands its earlier conversation back to show.
+
+## What a Copilot tab doesn't do
+
+- It can't be a thread, as Copilot has no way to send sub-threads messages; it can be a sub-thread of another agent's thread.
+- It can't go back to an earlier message, branch or open a copy: Copilot can't carry a session on from a point in it.
+- Its sessions stay on this computer: **Sync to other machines** isn't offered.
+- The usage header has no meters for it, as Copilot doesn't say its plan's limits.
+- What only Claude Code has, such as the Claude app's Remote Control, usage credits and Ultracode, isn't offered.
+
+Copilot support is based on work by Nicholas Helish.

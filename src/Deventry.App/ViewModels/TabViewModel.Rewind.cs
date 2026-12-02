@@ -1,10 +1,10 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Conversation;
 using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -35,6 +35,10 @@ public sealed partial class TabViewModel
     /// <summary>Why the tab can't go back now, or null when it can.</summary>
     private string? CantGoBackReason()
     {
+        if (!Offers(AgentFeatures.Copies))
+        {
+            return $"{Agent.Name} can't go back to an earlier message: it can't carry a session on from a point in it.";
+        }
         if (IsReadOnly)
         {
             return "This session continued on another machine.";

@@ -115,6 +115,19 @@ public interface IRewindsFiles
     Task<RewindResult> RewindFilesAsync(string userMessageId, bool dryRun = false, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// A session whose agent hands back its earlier conversation itself, for an agent without
+/// <see cref="AgentFeatures.Transcripts"/>: a resumed tab shows it as a Claude Code tab's transcript is (DESIGN.md §9).
+/// </summary>
+public interface IReplaysConversation
+{
+    /// <summary>
+    /// The conversation so far, as the events a live session would have sent, each with when it happened where the
+    /// agent says: a prompt is a <see cref="PromptReplayed"/>.
+    /// </summary>
+    Task<IReadOnlyList<(SessionEvent Event, DateTimeOffset? Time)>> ReadTurnsAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>A session the Claude app can reach (DESIGN.md §18, "Remote Control").</summary>
 public interface IRemoteControllable
 {

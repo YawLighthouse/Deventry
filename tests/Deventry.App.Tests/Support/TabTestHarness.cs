@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
 using Deventry.Core;
@@ -92,7 +93,13 @@ internal sealed class ScriptedTransport : IClaudeTransport
     /// </summary>
     public ConcurrentDictionary<string, Func<JsonObject, JsonObject?>> RpcAnswers { get; } = new()
     {
-        ["initialize"] = _ => new JsonObject { ["userAgent"] = "deventry/0.169.0 (test)" },
+        // Codex's and GitHub Copilot's: each reads its own fields.
+        ["initialize"] = _ => new JsonObject
+        {
+            ["userAgent"] = "deventry/0.169.0 (test)",
+            ["agentInfo"] = new JsonObject { ["name"] = "GitHub Copilot", ["version"] = "1.0.117" },
+            ["agentCapabilities"] = new JsonObject { ["loadSession"] = true },
+        },
         ["model/list"] = _ => new JsonObject
         {
             ["data"] = new JsonArray(new JsonObject
@@ -109,7 +116,41 @@ internal sealed class ScriptedTransport : IClaudeTransport
         ["thread/start"] = _ => new JsonObject { ["thread"] = new JsonObject { ["id"] = CodexThread }, ["model"] = "gpt-fake-1", ["reasoningEffort"] = "low" },
         ["thread/resume"] = p => new JsonObject { ["thread"] = new JsonObject { ["id"] = p["threadId"]?.GetValue<string>() }, ["model"] = "gpt-fake-1" },
         ["turn/start"] = _ => new JsonObject { ["turn"] = new JsonObject { ["id"] = CodexTurn, ["status"] = "inProgress" } },
+        // GitHub Copilot's ACP (DESIGN.md §18, "GitHub Copilot CLI, a third agent"). Its prompt is answered as its turn ends.
+        ["session/new"] = _ => CopilotStarted(CopilotSession),
+        ["session/load"] = p => CopilotStarted(p["sessionId"]?.GetValue<string>() ?? CopilotSession),
+        ["session/prompt"] = _ => null,
     };
+
+    /// <summary>The session a Copilot tab's scripted session starts.</summary>
+    public const string CopilotSession = "copilot-session-1";
+
+    private static JsonObject CopilotStarted(string sessionId) => new()
+    {
+        ["sessionId"] = sessionId,
+        ["models"] = new JsonObject
+        {
+            ["currentModelId"] = "auto",
+            ["availableModels"] = new JsonArray(new JsonObject { ["modelId"] = "auto", ["name"] = "Auto" }, new JsonObject { ["modelId"] = "fake-model", ["name"] = "Fake Model" }),
+        },
+        ["modes"] = new JsonObject
+        {
+            ["currentModeId"] = CopilotModes.Agent,
+            ["availableModes"] = new JsonArray(new JsonObject { ["id"] = CopilotModes.Agent }, new JsonObject { ["id"] = CopilotModes.Plan }, new JsonObject { ["id"] = CopilotModes.Autopilot }),
+        },
+    };
+
+    /// <summary>A GitHub Copilot update in <paramref name="sessionId"/>, as ACP's <c>session/update</c> sends it.</summary>
+    public void EmitCopilotUpdate(JsonObject update, string sessionId = CopilotSession) =>
+        Emit(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = sessionId, ["update"] = update } });
+
+    /// <summary>A complete Copilot turn: its reply, then the answer to its <c>session/prompt</c>, which ends it.</summary>
+    public void EmitCopilotTurn(string reply = "ok")
+    {
+        EmitCopilotUpdate(new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = new JsonObject { ["type"] = "text", ["text"] = reply } });
+        var prompt = Sent.Last(m => m["method"]?.GetValue<string>() == "session/prompt");
+        Emit(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = prompt["id"]!.DeepClone(), ["result"] = new JsonObject { ["stopReason"] = "end_turn" } });
+    }
 
     /// <summary>An answer to <see cref="RpcAnswers"/> that refuses the request, as Codex refuses one it can't carry out.</summary>
     public static JsonObject RpcError(string message, int code = -32600) => new() { [RpcErrorKey] = new JsonObject { ["code"] = code, ["message"] = message } };
@@ -372,6 +413,43 @@ internal sealed class ScriptedTransport : IClaudeTransport
             process.Exit(0, "");
             return ValueTask.CompletedTask;
         }
+    }
+}
+
+/// <summary>Starts GitHub Copilot tabs' sessions on the scripted transport, which answers their ACP requests.</summary>
+internal sealed class ScriptedCopilotFactory(ScriptedTransport transport, TimeProvider time) : ICopilotSessionFactory
+{
+    private readonly List<CopilotLaunchOptions> _launches = [];
+
+    public IReadOnlyList<CopilotLaunchOptions> Launches
+    {
+        get
+        {
+            lock (_launches)
+            {
+                return [.. _launches];
+            }
+        }
+    }
+
+    public async Task<CopilotSession> StartAsync(CopilotLaunchOptions options, CancellationToken cancellationToken = default)
+    {
+        var connection = transport.ForSession();
+        lock (_launches)
+        {
+            _launches.Add(options);
+        }
+        var session = new CopilotSession(connection, time);
+        try
+        {
+            await session.StartAsync(options.Start, cancellationToken);
+        }
+        catch
+        {
+            await session.DisposeAsync();
+            throw;
+        }
+        return session;
     }
 }
 
@@ -783,6 +861,8 @@ internal sealed class TabTestHarness : IAsyncDisposable
         Services.RemoteControl.EnvironmentVariable = _ => null;
         // Nor whether it has Codex (DESIGN.md §18, "Codex, a second agent"): not found, unless a test says it is.
         Services.Agents.Codex().Find = _ => Task.FromResult(new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
+        // Nor GitHub Copilot CLI (DESIGN.md §18, "GitHub Copilot CLI, a third agent").
+        Services.Agents.Copilot().Find = _ => Task.FromResult(new CopilotLocateResult(null, CopilotInstallProblem.NotFound, "GitHub Copilot CLI wasn't found."));
         // Ollama's and llama-server's programs aren't found, whatever this machine has, unless a test says where they are.
         Services.LocalServers.FileExists = _ => false;
         // Nor do its organization's managed Claude Code settings (DESIGN.md §7, "Starting mode").
@@ -810,6 +890,8 @@ internal sealed class TabTestHarness : IAsyncDisposable
         Services.UseSessionFactory(Factory);
         CodexFactory = new ScriptedCodexFactory(Transport, Time);
         Services.Agents.Codex().UseSessionFactory(CodexFactory);
+        CopilotFactory = new ScriptedCopilotFactory(Transport, Time);
+        Services.Agents.Copilot().UseSessionFactory(CopilotFactory);
         Shell = new ShellViewModel(Services, () => OnAuthenticationRequired());
     }
 
@@ -880,6 +962,8 @@ internal sealed class TabTestHarness : IAsyncDisposable
     public ScriptedSessionFactory Factory { get; }
 
     public ScriptedCodexFactory CodexFactory { get; }
+
+    public ScriptedCopilotFactory CopilotFactory { get; }
 
     public AppServices Services { get; }
 

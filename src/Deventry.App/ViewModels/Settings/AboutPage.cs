@@ -47,6 +47,8 @@ public sealed partial class AboutPage : SettingsPage
     [
         new("Steklorez", "Steklorez",
             "Claude Code's projects in the sidebar, with their past sessions; your messages set apart from Claude's; collapsing tool calls; pinning a group to the top; folding each chain of steps into the reply after it; remembering what an organization turned off; a warning before a conversation carries on under another account; New project… and cloning a repository; tab rows colored by what Claude is doing; how many subagents are still running, on a tab's row; restarting into new builds by itself, from Settings; restored tabs that start with your first message, and unloading idle tabs to save memory; finding a tab by part of its name or its project's."),
+        new("Nicholas Helish", "YawLighthouse",
+            "GitHub Copilot CLI as a third agent: its sessions over the Agent Client Protocol, reading its tool calls and subagents, its sign-in and its past sessions in History."),
     ];
 
     /// <summary><b>Try the demo</b>, at the window's foot (DESIGN.md §11, "Demo mode").</summary>

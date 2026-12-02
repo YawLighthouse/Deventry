@@ -11,7 +11,7 @@ namespace Deventry.App.Tests;
 public partial class AgentBoundaryTests
 {
     /// <summary>How many checks of an agent's kind are still allowed outside its folder. Lower it as they go; never raise it.</summary>
-    private const int Allowed = 33;
+    private const int Allowed = 28;
 
     [Fact]
     public void Code_outside_an_agents_folder_doesnt_ask_which_agent_it_is()
@@ -36,6 +36,7 @@ public partial class AgentBoundaryTests
     [InlineData("if (IsCodex)", true)]
     [InlineData("tab.Agent.Kind == CodexAgent.KindName", true)]
     [InlineData("_session is CodexSession codex", true)]
+    [InlineData("services.Agents.Copilot() is CopilotRuntime copilot", true)]
     [InlineData("using Deventry.Agents.Codex;", true)]
     [InlineData("using Deventry.Agents.Copilot;", true)]
     [InlineData("var agent = ClaudeCodeAgent.Instance;", true)]
@@ -61,7 +62,7 @@ public partial class AgentBoundaryTests
     }
 
     /// <summary>A line that names an agent: its kind, an <c>Is…</c> for one, its type, or a type of its own namespace.</summary>
-    [GeneratedRegex(@"\bIs(Codex|Copilot|ClaudeCode)\b|\bAgentKinds\.|\bClaudeCodeAgent\b|\bCopilotAgent\b|\bCodex(Session|Agent|Modes|Tools|Hooks|Items|Auth|History|Locator|Installer|Install|LaunchOptions|StartOptions|Arguments)\b|\bCore\.Codex\.|using Deventry\.(Core\.Codex|Agents\.\w+);")]
+    [GeneratedRegex(@"\bIs(Codex|Copilot|ClaudeCode)\b|\bAgentKinds\.|\bClaudeCodeAgent\b|\bCopilotAgent\b|\bCodex(Session|Agent|Modes|Tools|Hooks|Items|Auth|History|Locator|Installer|Install|LaunchOptions|StartOptions|Arguments)\b|\bCopilot(Session|Runtime|Modes|Auth|History|Locator|Install|Settings|Host|LaunchOptions|StartOptions|Arguments)\b|\bCore\.Codex\.|using Deventry\.(Core\.Codex|Agents\.\w+);")]
     private static partial Regex AgentCheck();
 
     private static string RepoRoot()

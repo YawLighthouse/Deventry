@@ -1,7 +1,9 @@
 using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.App.Agents;
 using Deventry.App.Agents.ClaudeCode;
 using Deventry.App.Agents.Codex;
+using Deventry.App.Agents.Copilot;
 using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
@@ -9,15 +11,16 @@ namespace Deventry.App.Services;
 
 /// <summary>
 /// The agents a tab can run (DESIGN.md §18, "Codex, a second agent"), as <c>ProjectToolsService.AllTypes</c> lists the
-/// project types: Claude Code, the one Deventry is made for and every tab's default, then Codex. A folder remembers the
-/// agent its last new tab used.
+/// project types: Claude Code, the one Deventry is made for and every tab's default, then Codex, then GitHub Copilot. A
+/// folder remembers the agent its last new tab used. This and each agent's folder in <c>Agents/</c> are the only places
+/// that name an agent (DESIGN.md §13, "Agents as plugins").
 /// </summary>
 public static class AgentsService
 {
-    public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance];
+    public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance, CopilotAgent.Instance];
 
     /// <summary>Each agent's half in the App, in the same order (DESIGN.md §13, "Agents as plugins").</summary>
-    public static IReadOnlyList<IAgentUi> AllUis { get; } = [new ClaudeCodeUi(), new CodexUi()];
+    public static IReadOnlyList<IAgentUi> AllUis { get; } = [new ClaudeCodeUi(), new CodexUi(), new CopilotUi()];
 
     /// <summary>The App's half of <paramref name="agent"/>.</summary>
     public static IAgentUi Ui(IAgentType agent) => AllUis.FirstOrDefault(ui => ui.Type.Kind == agent.Kind) ?? AllUis[0];

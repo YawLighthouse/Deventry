@@ -147,7 +147,7 @@ public partial class TabViewModel
             {
                 // Before the session's own events, which wait for the pump.
                 _restoredTranscript = true;
-                await ReplayCodexTurnsAsync(session, fork ? _forkNote ?? "Opened as a copy. The original session is left as it was."
+                await ReplayTurnsAsync(session, fork ? _forkNote ?? "Opened as a copy. The original session is left as it was."
                     : pickedUp is not null ? PickedUpNote(pickedUp) : "Resumed.");
                 _forkNote = null;
             }
@@ -249,54 +249,6 @@ public partial class TabViewModel
         catch (Exception ex) when (ex is CodexRequestException or TimeoutException or IOException)
         {
             _conversation.AddNote($"Couldn't trust Deventry's hook in Codex's configuration: {ex.Message}", NoteKind.Warning);
-        }
-    }
-
-    /// <summary>
-    /// A resumed Codex tab's earlier conversation, which Codex keeps and reads back (DESIGN.md §18, "History"), shown as a
-    /// Claude Code tab's transcript is (<see cref="RestoreTranscriptAsync"/>).
-    /// </summary>
-    /// <param name="note">What the tab says under them: resumed, picked up from another machine, or opened as a copy.</param>
-    private async Task ReplayCodexTurnsAsync(CodexSession session, string note)
-    {
-        IReadOnlyList<(SessionEvent Event, DateTimeOffset? Time)> turns;
-        try
-        {
-            turns = await session.ReadTurnsAsync(_closing.Token);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _conversation.AddNote($"Couldn't read the earlier conversation: {ex.Message}", NoteKind.Warning);
-            return;
-        }
-        Agents.IsReplaying = true;
-        var todoListClosed = State.TodoListClosed;
-        var recallPrompts = _recall.Count == 0;
-        using (Items.DeferNotifications())
-        {
-            foreach (var (sessionEvent, time) in turns)
-            {
-                if (sessionEvent is PromptReplayed { Message: var prompt })
-                {
-                    var text = prompt.PromptText ?? "";
-                    _conversation.ReplayUserMessage(text, [], time, prompt.Uuid);
-                    if (recallPrompts)
-                    {
-                        _recall.Add(text);
-                    }
-                    continue;
-                }
-                _conversation.Replay(sessionEvent, time);
-                ChangedFiles.Record(sessionEvent, live: false, time);
-            }
-        }
-        RestoreChosenPlan();
-        RestoreTodoListClosed(todoListClosed);
-        ChangedFiles.ChangesRead();
-        if (turns.Count > 0)
-        {
-            _titleRequested = true;
-            _conversation.AddNote(note);
         }
     }
 

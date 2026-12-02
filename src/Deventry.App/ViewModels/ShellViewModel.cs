@@ -3,7 +3,6 @@ using System.ComponentModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
@@ -88,8 +87,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.StateChanged += (_, _) => OnRemovedPastSessionsChanged();
         // An account added, renamed or removed, or a folder's changed: the groups' and tabs' tags and menus follow.
         _services.Accounts.Changed += OnAccountsChanged;
-        // Codex found: a group's menu offers a Codex tab (DESIGN.md §18, "Codex, a second agent").
-        _services.Agents.Codex().Changed += () => OnPropertyChanged(nameof(IsCodexAvailable));
+        // An agent found: a group's menu offers a tab of it (DESIGN.md §18, "A tab's agent").
+        foreach (var runtime in _services.Agents.All)
+        {
+            runtime.Changed += OnAgentsAvailableChanged;
+        }
         _services.Library.LeaseLost += (sessionId, machine) =>
         {
             foreach (var tab in AllTabs.Where(t => t.State.SessionId == sessionId))
@@ -511,10 +513,15 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     private Task NewClaudeCodeTabInGroupAsync(TabGroupViewModel? group) =>
         group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Core.Agents.ClaudeCodeAgent.Instance);
 
-    /// <summary><b>New Codex tab</b> in a group's menu: its next tabs start Codex too, until a Claude Code one.</summary>
+    /// <summary><b>New Codex tab</b> in a group's menu: its next tabs start Codex too, until another agent's.</summary>
     [RelayCommand]
     private Task NewCodexTabInGroupAsync(TabGroupViewModel? group) =>
         group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Deventry.Agents.Codex.CodexAgent.Instance);
+
+    /// <summary><b>New GitHub Copilot tab</b> in a group's menu: its next tabs start Copilot too, until another agent's.</summary>
+    [RelayCommand]
+    private Task NewCopilotTabInGroupAsync(TabGroupViewModel? group) =>
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Deventry.Agents.Copilot.CopilotAgent.Instance);
 
     /// <summary>
     /// <b>Continue in Codex</b> (or Claude Code) at a usage limit (DESIGN.md §18, "Continuing in the other agent"): a tab of
@@ -529,7 +536,20 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }, agent: agent);
 
     /// <summary>Codex was found, so a group's menu can offer a Codex tab (DESIGN.md §18, "Codex, a second agent").</summary>
-    public bool IsCodexAvailable => _services.Agents.Codex().Sessions is not null;
+    public bool IsCodexAvailable => AgentsService.CanStart(_services, Deventry.Agents.Codex.CodexAgent.Instance);
+
+    /// <summary>GitHub Copilot CLI was found, so a group's menu can offer a Copilot tab (DESIGN.md §18, "GitHub Copilot CLI, a third agent").</summary>
+    public bool IsCopilotAvailable => AgentsService.CanStart(_services, Deventry.Agents.Copilot.CopilotAgent.Instance);
+
+    /// <summary>Another agent than Claude Code was found: a group's menu offers each agent's tab, Claude Code's among them.</summary>
+    public bool IsOtherAgentAvailable => AgentsService.AllTypes.Skip(1).Any(agent => AgentsService.CanStart(_services, agent));
+
+    private void OnAgentsAvailableChanged()
+    {
+        OnPropertyChanged(nameof(IsCodexAvailable));
+        OnPropertyChanged(nameof(IsCopilotAvailable));
+        OnPropertyChanged(nameof(IsOtherAgentAvailable));
+    }
 
     /// <summary>
     /// A tab's folder moved (<b>Choose folder…</b> for a missing folder, DESIGN.md §9): the tab joins that folder's

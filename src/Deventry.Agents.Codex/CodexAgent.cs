@@ -23,7 +23,7 @@ public sealed class CodexAgent : IAgentType
 
     public string ShortName => "Codex";
 
-    public AgentFeatures Features => AgentFeatures.None;
+    public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
 
     public string IconKey => "IconAgentCodex";
 

@@ -33,7 +33,7 @@ public sealed class CodexThreadMissingException(string threadId, CodexRequestExc
 /// notifications and requests, turns them into the same <see cref="SessionEvent"/>s a Claude Code session reports, with
 /// each call's <see cref="ToolCall"/> from Codex's items, and answers Codex's approvals.
 /// </summary>
-public sealed class CodexSession : IAgentSession, IGatesToolCalls, IHostsClientTools
+public sealed class CodexSession : IAgentSession, IGatesToolCalls, IHostsClientTools, IReplaysConversation
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 

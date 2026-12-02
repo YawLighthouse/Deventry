@@ -32,14 +32,22 @@ public enum TurnOutcome
 /// </remarks>
 public static class AgentEvents
 {
-    /// <summary>A turn's end: how it ended, its reply or why it failed, and what its calls used.</summary>
-    public static TurnCompleted TurnEnded(TurnOutcome outcome, string? reply, string? error, string? sessionId, ModelUsageTotals usage, JsonObject? raw = null) =>
-        new(outcome switch
+    /// <summary>A turn's end: how it ended, its reply or why it failed, what its calls used, and how long it took, which its card shows.</summary>
+    public static TurnCompleted TurnEnded(TurnOutcome outcome, string? reply, string? error, string? sessionId, ModelUsageTotals usage, JsonObject? raw = null,
+        TimeSpan? duration = null)
+    {
+        raw ??= [];
+        if (duration is { } took)
         {
-            TurnOutcome.Stopped => new ResultMessage("error_during_execution", true, null, ResultMessage.Stopped, sessionId, null, null, null, raw ?? []),
-            TurnOutcome.Failed => new ResultMessage("error_during_execution", true, error, "error", sessionId, null, null, null, raw ?? []),
-            _ => new ResultMessage("success", false, reply, null, sessionId, null, null, null, raw ?? []),
+            raw["duration_ms"] = Math.Round(took.TotalMilliseconds);
+        }
+        return new(outcome switch
+        {
+            TurnOutcome.Stopped => new ResultMessage("error_during_execution", true, null, ResultMessage.Stopped, sessionId, null, null, null, raw),
+            TurnOutcome.Failed => new ResultMessage("error_during_execution", true, error, "error", sessionId, null, null, null, raw),
+            _ => new ResultMessage("success", false, reply, null, sessionId, null, null, null, raw),
         }, usage);
+    }
 
     /// <summary>The agent's reply, or a subagent's under <paramref name="parent"/>, its call to start it.</summary>
     public static AssistantMessageReceived Reply(string text, string? model, string? parent = null) =>

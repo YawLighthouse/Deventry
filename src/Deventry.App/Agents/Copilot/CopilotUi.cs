@@ -1,0 +1,29 @@
+using Deventry.Agents.Copilot;
+using Deventry.App.Services;
+using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
+
+namespace Deventry.App.Agents.Copilot;
+
+/// <summary>
+/// GitHub Copilot's half in the App (DESIGN.md §13, "Agents as plugins"; §18, "GitHub Copilot CLI, a third agent"): its
+/// folder, its Settings page (<c>CopilotPage</c>), and nothing else of its own. Its tabs start, and its account shows in
+/// the header, as any agent's do through the contracts.
+/// </summary>
+public sealed class CopilotUi : IAgentUi
+{
+    public IAgentType Type => CopilotAgent.Instance;
+
+    /// <summary>Its folder, which History reads its sessions from: <c>COPILOT_HOME</c>, or <c>.copilot</c> in the user's profile.</summary>
+    public void Prepare(AppServices services) =>
+        services.Agents.Copilot().Home = CopilotLocator.HomeFor(Environment.GetEnvironmentVariable("COPILOT_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.AccountOf(Type, $"{SettingsCategory.Copilot}#account");
+
+    public Task StartAsync(TabViewModel tab) => tab.StartAgentAsync();
+
+    /// <summary>None: Copilot doesn't say its plan's limits over ACP.</summary>
+    public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;
+
+    public System.Text.Json.Nodes.JsonObject? LimitReached(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;
+}

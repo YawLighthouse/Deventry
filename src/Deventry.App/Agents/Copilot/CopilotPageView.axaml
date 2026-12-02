@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.CopilotPageView" ClipToBounds="False"
+             x:DataType="settings:CopilotPage">
+  <!-- GitHub Copilot, in Agents (DESIGN.md §18, "GitHub Copilot CLI, a third agent") -->
+  <StackPanel Spacing="32">
+    <c:SettingsSection Key="installed">
+      <c:SettingRow Key="agents.copilot.found" Description="{Binding FoundText}">
+        <Button Content="Look again" Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsBusy}" />
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.path" IsStacked="True">
+        <TextBox Classes="mono" Text="{Binding CopilotPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to copilot" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <c:SettingsSection Key="account">
+      <c:SettingRow Key="agents.copilot.account">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Sign in" Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}" />
+          <Button Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding CanSignOut}" />
+        </StackPanel>
+        <c:SettingRow.Details>
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding SignInText}" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding SignInProblem}"
+                       IsVisible="{Binding SignInProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.host" IsStacked="True">
+        <TextBox Text="{Binding Host, UpdateSourceTrigger=LostFocus}" PlaceholderText="github.com" AutomationProperties.Name="GitHub host" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <c:SettingsSection Key="newTabs">
+      <c:SettingRow Key="agents.copilot.newTabs.model">
+        <TextBox Text="{Binding DefaultModel, UpdateSourceTrigger=LostFocus}" PlaceholderText="Copilot's default" MinWidth="200" AutomationProperties.Name="Model" />
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.newTabs.mode">
+        <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" AutomationProperties.Name="Mode">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Description}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </c:SettingRow>
+    </c:SettingsSection>
+  </StackPanel>
+</UserControl>

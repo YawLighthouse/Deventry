@@ -20,6 +20,12 @@ public sealed record ProcessStartSpec(string FileName, IReadOnlyList<string> Arg
     public bool Detached { get; init; }
 
     /// <summary>
+    /// Its standard input and output carry messages framed by a <c>Content-Length</c> header instead of lines
+    /// (<see cref="ContentLengthMessages"/>): GitHub Copilot CLI's headless endpoint. Each output item is one message.
+    /// </summary>
+    public bool ContentLengthFraming { get; init; }
+
+    /// <summary>
     /// The arguments as one command line, passed as they are instead of <see cref="Arguments"/>. Only for
     /// <c>cmd.exe</c> on Windows, which doesn't read its command line by the usual quoting rules, so the arguments of a
     /// <c>.bat</c> file have to be quoted for it by hand (<see cref="ProjectTools.CommandLines"/>). Null uses

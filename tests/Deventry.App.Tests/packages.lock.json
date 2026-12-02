@@ -388,6 +388,7 @@
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Deventry.Agents.Codex": "[1.2.0, )",
+          "Deventry.Agents.Copilot": "[1.2.0, )",
           "Deventry.Core": "[1.2.0, )",
           "Deventry.Platform": "[1.2.0, )",
           "Deventry.Usage": "[1.2.0, )",
@@ -403,6 +404,13 @@
         "dependencies": {
           "Deventry.Core": "[1.2.0, )",
           "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
+      "deventry.agents.copilot": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
         }
       },

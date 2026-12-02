@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Deventry.Core\Deventry.Core.csproj" />
     <ProjectReference Include="..\..\src\Deventry.Agents.Codex\Deventry.Agents.Codex.csproj" />
+    <ProjectReference Include="..\..\src\Deventry.Agents.Copilot\Deventry.Agents.Copilot.csproj" />
     <ProjectReference Include="..\..\src\Deventry.Usage\Deventry.Usage.csproj" />
     <ProjectReference Include="..\..\tools\Deventry.MockApi\Deventry.MockApi.csproj" />
     <ProjectReference Include="..\..\tools\Deventry.FakeClaude\Deventry.FakeClaude.csproj" />

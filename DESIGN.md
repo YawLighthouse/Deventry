@@ -5176,6 +5176,29 @@ On 2026-11-17, against Codex 0.169.0 installed from npm into a folder of its own
 - A real model's turns in code mode, with a real sign-in, and a real account's rate limits.
 - Whether OpenAI wants `deventry` on its list of known clients (`clientInfo.name`, for its compliance logs).
 
+### GitHub Copilot CLI, a third agent
+
+Built 2026-12-02 as step 7 of [Agents as plugins](#agents-as-plugins), from GitHub Copilot CLI support by Nicholas Helish (pull request #152), whose Core Deventry kept and whose App changes it didn't take. GitHub Copilot CLI is the third agent, and the first built as a plugin from the start: `src/Deventry.Agents.Copilot` goes through Core's contracts alone, and its App half (`Agents/Copilot/`) is its Settings page and little else. Claude Code stays the default; nothing changes for someone who never adds Copilot.
+
+#### What people see
+
+- **A tab's agent.** Once Copilot CLI is found, a folder group's menu has **New GitHub Copilot tab here**, and **New Claude Code tab here** shows while any other agent is found. A folder remembers the agent its last new tab used, as for Codex.
+- **Settings → Agents → GitHub Copilot**: **Found** and **Look again**; **Path to copilot**; **Sign in** (Copilot's own `copilot login --web-flow`, in the browser) and **Sign out** (`account.logoutCurrent`, which Copilot refuses for a sign-in from GitHub CLI or `GH_TOKEN`, and the page says where to sign out instead); **GitHub host** (`agents.copilot.host`), a GitHub Enterprise Cloud host with data residency that every `copilot` Deventry starts gets as `COPILOT_GH_HOST`; and **New GitHub Copilot tabs**' model and mode. Deventry installs nothing for Copilot: GitHub's own installers do.
+- **The header's account** on a Copilot tab is the GitHub login Copilot says it's signed in as, which Deventry asks its headless endpoint (`--headless --stdio`, whose messages are framed by `Content-Length` headers) as it finds Copilot and after signing in. No meters: Copilot doesn't say its plan's limits over ACP.
+- **Modes.** Copilot's ACP session modes, in its words: **Agent** (asks), **Plan**, and **Autopilot**, which asks nothing and takes the bypass style.
+- **Instructions.** Deventry's notes for the tab go in an `AGENTS.md` in a folder of the session's own under the data folder, which `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` names before the user's own; the folder goes with the session, and any a crashed Deventry left go as it next starts.
+- **Subagents.** With Settings → Agents → All agents → **Subagents** at **Don't allow**, Copilot starts without its subagents' tools (`--excluded-tools task run_dynamic_workflow`). A subagent's updates come in its parent's session, tagged with its id, and go in its group.
+- **History.** Copilot's sessions in `COPILOT_HOME/session-state` are in History. A restored or reopened tab loads its session (`session/load`), and Copilot replays the conversation before it answers, which the session hands back as events (`IReplaysConversation`) for the tab to show.
+- **What a Copilot tab doesn't do**, each a feature its agent doesn't declare: be a thread (ACP gives an agent no client tools to send sub-threads messages with; `AgentFeatures.Threads`), go back to an earlier message, branch or open a copy (ACP has no fork; `Copies`), sync to other machines (`SessionLibrary`), and all of what only Claude Code has. A Copilot tab can be another agent's sub-thread.
+- **Not taken from the pull request**: an agent filter in the sidebar, a chooser dialog for each new tab, switches to turn agents on and off, deleting sessions from History, changed wording elsewhere, the header without an email, polling Copilot's quota and status, per-branch run scripts, and a card reviewing the project's Copilot configuration at each start.
+
+#### Still to check
+
+- A real Copilot CLI's turns, sign-in and session replay: the tests run on a scripted ACP transport, never a real CLI or account, so `compat/copilot-surface.yaml` has no tested version yet.
+- Its premium requests and quota (`account.getQuota`), for the header's meters.
+- Checking files out of Perforce before Copilot changes them: ACP asks permission only in Agent mode, so a Copilot tab has no gate for file changes yet.
+- A demo Copilot tab, for the guide's pictures.
+
 ### Ollama and llama.cpp accounts
 
 Designed 2026-11-25, with the user, from [issue #61](https://github.com/dotBunny/Deventry/issues/61)'s wish for local models ("Ollama would be a good one cause of local usage, could pass off to it"), and [spiked](#the-spike-1) the same day. Built the same day in the [steps](#steps-2) below.

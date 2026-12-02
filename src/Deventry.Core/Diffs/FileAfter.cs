@@ -22,10 +22,15 @@ public static class FileAfter
         {
             return Of(call.Name, input, result, @base, baseKnown);
         }
-        // Another agent's change: a new file's whole content, or hunks made to the file as it was.
+        // Another agent's change: a new file's whole content, hunks made to the file as it was, or a find-and-replace.
         if (call.Hunks is { } hunks)
         {
             return baseKnown && ApplyPatch(@base ?? "", UnifiedHunks.ToStructuredPatch(hunks)) is { } patched ? (patched, true) : (null, false);
+        }
+        if (call is { Kind: Sessions.ToolKind.Edit, OldText: { } oldText, NewText: { } newText } && baseKnown)
+        {
+            return oldText.Length == 0 ? (string.IsNullOrEmpty(@base) ? (newText, true) : (null, false))
+                : Replace(@base ?? "", oldText, newText, false) is { } replaced ? (replaced, true) : (null, false);
         }
         return call is { Kind: Sessions.ToolKind.Write, Content: { } content } ? (content, true) : (null, false);
     }
@@ -82,6 +87,10 @@ public static class FileAfter
                 return (null, false);
         }
     }
+
+    /// <summary><paramref name="text"/> with <paramref name="from"/> replaced where it's there once, as <see cref="Replace"/> does; else null.</summary>
+    internal static string? ReplaceOnce(string text, string from, string to) =>
+        Replace(text, from, to, false) is { } first && first == Replace(text, from, to, true) ? first : null;
 
     /// <summary>
     /// <paramref name="text"/> with <paramref name="from"/> replaced, once or everywhere, or null when it isn't there.

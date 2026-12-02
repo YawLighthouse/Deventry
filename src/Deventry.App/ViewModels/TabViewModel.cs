@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
@@ -627,7 +626,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     {
         var known = _services.KnownModels(Agent);
         var model = State.Overrides.Model ?? DefaultModelSetting;
-        if (IsCodex)
+        if (!IsClaudeCode)
         {
             var info = model is null ? known.FirstOrDefault(m => m.IsDefault) : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
             ModelName = info?.DisplayName ?? model;
@@ -639,10 +638,26 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>The model Settings starts a new tab of the tab's agent with; null for the agent's own default.</summary>
-    public string? DefaultModelSetting => IsCodex ? _services.Settings.Agents.Codex().NewTabs.Model : _services.Settings.Agents.ClaudeCode().NewTabs.Model;
+    public string? DefaultModelSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Model;
 
-    /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's. Codex has no setting for it.</summary>
-    public string? DefaultEffortSetting => IsCodex ? null : _services.Settings.Agents.ClaudeCode().NewTabs.Effort;
+    /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's. Only Claude Code's page sets one.</summary>
+    public string? DefaultEffortSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Effort;
+
+    /// <summary>
+    /// The tab runs Claude Code, whose own default model and mode are its settings files' rather than on its lists, as every
+    /// other agent's are (DESIGN.md §13, "Agents as plugins").
+    /// </summary>
+    internal bool IsClaudeCode => Agent.Kind == AgentKinds.ClaudeCode;
+
+    /// <summary>The mode a new tab of another agent than Claude Code starts in, as its agent takes it.</summary>
+    private string? AgentStartingMode
+    {
+        get
+        {
+            var mode = State.Overrides.PermissionMode ?? Agent.SettingsIn(_services.Settings.Agents).NewTabs.Mode;
+            return Agent.Modes.Normalize is { } normalize ? normalize(mode) : mode;
+        }
+    }
 
     /// <summary>
     /// The second line of the tab's row in the sidebar (DESIGN.md §4): the model and effort, or what needs attention
@@ -733,7 +748,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>Until its claude reports a mode, the tab shows the one it starts in.</summary>
     private void ShowStartingMode() =>
-        ExpectedPermissionMode = IsCodex ? CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode)
+        ExpectedPermissionMode = !IsClaudeCode ? AgentStartingMode
             : State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode ?? ClaudeCodeStartingMode;
 
     /// <summary>
@@ -1727,9 +1742,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             return;
         }
-        if (IsCodex)
+        if (!Offers(AgentFeatures.Transcripts))
         {
-            // Codex keeps the conversation, and reads it back only once it has started (DESIGN.md §18, "History").
+            // The agent keeps the conversation, and reads it back only once it has started (DESIGN.md §18, "History").
             _ = EnsureStartedAsync();
             return;
         }
@@ -2516,7 +2531,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 FollowTaskFolder();
                 // The session is the tab's own now (a new one, a copy's, or after /clear): it has the tab's mark.
                 RememberMark();
-                if (!IsCodex && started.Init.ClaudeCodeVersion is { } reported && Version.TryParse(reported, out var version))
+                if (IsClaudeCode && started.Init.ClaudeCodeVersion is { } reported && Version.TryParse(reported, out var version))
                 {
                     SetRunningVersion(version);
                 }
@@ -2809,8 +2824,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         try
         {
-            // Codex's own default is a model on its list, and its effort the model's, which it goes back to by name.
-            var model = State.Overrides.Model ?? DefaultModelSetting ?? (IsCodex ? Models.FirstOrDefault(m => m.IsDefault)?.Value : null);
+            // Another agent's own default is a model on its list, and its effort the model's, which it goes back to by name.
+            var model = State.Overrides.Model ?? DefaultModelSetting ?? (!IsClaudeCode ? Models.FirstOrDefault(m => m.IsDefault)?.Value : null);
             if (State.Overrides.Model != previous.Model)
             {
                 await _session.SetModelAsync(model);
@@ -2818,7 +2833,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 ModelName = ModelDisplayName(_modelId) ?? model;
                 ForgetPromptCache();
             }
-            var effort = State.Overrides.Effort ?? DefaultEffortSetting ?? (IsCodex ? FindModel(_modelId)?.DefaultEffort : null);
+            var effort = State.Overrides.Effort ?? DefaultEffortSetting ?? (!IsClaudeCode ? FindModel(_modelId)?.DefaultEffort : null);
             if (State.Overrides.Effort != previous.Effort)
             {
                 await _session.SetEffortAsync(effort);
@@ -2826,11 +2841,13 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             }
             if (State.Overrides.PermissionMode != previous.PermissionMode)
             {
-                if (IsCodex)
+                if (!IsClaudeCode)
                 {
-                    // Codex's modes, and its default from Settings → Agents → Codex (DESIGN.md §18, "Modes").
-                    var codexMode = CodexModes.Normalize(State.Overrides.PermissionMode ?? _services.Settings.Agents.Codex().NewTabs.Mode);
-                    PermissionMode = await _session.SetPermissionModeAsync(codexMode);
+                    // The agent's modes, and its default from its Settings page (DESIGN.md §18, "Modes").
+                    if (AgentStartingMode is { } agentMode)
+                    {
+                        PermissionMode = await _session.SetPermissionModeAsync(agentMode);
+                    }
                 }
                 else if ((State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode) is { } mode)
                 {

@@ -13,6 +13,12 @@ public interface IAgentUi
     IAgentType Type { get; }
 
     /// <summary>
+    /// Readies the agent's runtime as the App starts, with what only the running App knows, such as its folder from the
+    /// user's environment. Tests leave it out.
+    /// </summary>
+    void Prepare(Services.AppServices services);
+
+    /// <summary>
     /// The header's account while one of the agent's tabs is selected (DESIGN.md §18, "The header follows the selected
     /// tab's agent"): its view model, which the header draws by its template; null shows none.
     /// </summary>

@@ -618,14 +618,18 @@
                             <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                             </MenuItem>
-                            <!-- Either agent, which the folder's next new tabs take too, once Codex is found (DESIGN.md §18, "A tab's agent") -->
+                            <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                             <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
                                       IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                              <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
                             </MenuItem>
                             <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                             <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
@@ -1050,7 +1054,7 @@
                                     <Separator />
                                     <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                                     <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                               Command="{Binding ToggleSyncToLibraryCommand}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -1337,14 +1341,18 @@
                         <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                         </MenuItem>
-                        <!-- Either agent, which the folder's next new tabs take too, once Codex is found (DESIGN.md §18, "A tab's agent") -->
+                        <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                         <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
                                   IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
                         </MenuItem>
                         <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                         <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
@@ -1556,7 +1564,7 @@
                               <Separator />
                               <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                               <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                         Command="{Binding ToggleSyncToLibraryCommand}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                               </MenuItem>

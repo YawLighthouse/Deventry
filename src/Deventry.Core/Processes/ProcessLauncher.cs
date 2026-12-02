@@ -64,7 +64,7 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
         var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Could not start '{spec.FileName}'.");
 #pragma warning restore RS0030
-        return new RunningProcess(process, redirect, _time, _drain);
+        return new RunningProcess(process, redirect, spec.ContentLengthFraming, _time, _drain);
     }
 
     private sealed class RunningProcess : IRunningProcess
@@ -79,13 +79,15 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
         private bool _closeAsked;
 
         private readonly bool _redirected;
+        private readonly bool _framed;
         private readonly TimeProvider _time;
         private readonly TimeSpan _drain;
 
-        public RunningProcess(Process process, bool redirected, TimeProvider time, TimeSpan drain)
+        public RunningProcess(Process process, bool redirected, bool framed, TimeProvider time, TimeSpan drain)
         {
             _process = process;
             _redirected = redirected;
+            _framed = framed;
             _time = time;
             _drain = drain;
             if (!redirected)
@@ -97,7 +99,7 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
             }
             _process.StandardInput.NewLine = "\n";
             _process.StandardInput.AutoFlush = false;
-            var stdoutPump = PumpAsync(process.StandardOutput, _stdout.Writer);
+            var stdoutPump = framed ? PumpFramesAsync(process.StandardOutput.BaseStream, _stdout.Writer) : PumpAsync(process.StandardOutput, _stdout.Writer);
             var stderrPump = PumpAsync(process.StandardError, _stderr.Writer);
             _exited = WaitForExitAsync(stdoutPump, stderrPump);
         }
@@ -115,8 +117,15 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
             await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _process.StandardInput.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
-                await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+                if (_framed)
+                {
+                    await ContentLengthMessages.WriteAsync(_process.StandardInput.BaseStream, line, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _process.StandardInput.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
+                    await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
             finally
             {
@@ -212,6 +221,30 @@ public sealed class ProcessLauncher(TimeProvider? timeProvider = null, TimeSpan?
         /// </summary>
         private static Task PumpAsync(StreamReader reader, ChannelWriter<string> writer) =>
             Task.Factory.StartNew(() => Pump(reader, writer), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        /// <summary>Reads messages framed by their length (<see cref="ProcessStartSpec.ContentLengthFraming"/>), on a thread of its own too.</summary>
+        private static Task PumpFramesAsync(Stream output, ChannelWriter<string> writer) =>
+            Task.Factory.StartNew(() => PumpFrames(output, writer), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        private static void PumpFrames(Stream output, ChannelWriter<string> writer)
+        {
+            try
+            {
+                using var buffered = new BufferedStream(output);
+                while (ContentLengthMessages.Read(buffered) is { } message)
+                {
+                    writer.TryWrite(message);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or InvalidDataException)
+            {
+                // The pipe broke because the process ended, or it sent something that isn't a framed message: its output ends.
+            }
+            finally
+            {
+                writer.TryComplete();
+            }
+        }
 
         private static void Pump(StreamReader reader, ChannelWriter<string> writer)
         {

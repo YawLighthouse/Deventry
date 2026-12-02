@@ -1,13 +1,14 @@
 using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Library;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -21,6 +22,9 @@ public sealed partial class TabViewModel
     /// unless the tab opted in; a tab that doesn't sync never writes to the library and ignores leases.
     /// </summary>
     public bool SyncToLibrary => State.SyncToLibrary;
+
+    /// <summary>The tab's agent syncs its sessions through the library: the tab offers <b>Sync to other machines</b>.</summary>
+    public bool OffersSessionLibrary => Offers(AgentFeatures.SessionLibrary);
 
     /// <summary>
     /// This tab's Claude Code was started as a copy (<b>Open a copy</b>, a branch, or a conflict copy) and hasn't had its
@@ -39,7 +43,7 @@ public sealed partial class TabViewModel
     /// </summary>
     public void SetSyncToLibrary(bool on)
     {
-        if (on == State.SyncToLibrary)
+        if (on == State.SyncToLibrary || on && !OffersSessionLibrary)
         {
             return;
         }

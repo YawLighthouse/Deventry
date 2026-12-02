@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Deventry.Agents.Codex;
 using Deventry.App.Mascot;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
@@ -41,10 +40,35 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     // The agent whose account the header shows.
     private IAgentType _headerAgent = AgentsService.AllTypes[0];
 
+    // The header's accounts of the agents whose App halves have none of their own, by kind.
+    private readonly Dictionary<string, AgentAccountViewModel> _agentAccounts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// <paramref name="agent"/>'s account for the header, as every agent without a header of its own shows it, with its
+    /// settings at <paramref name="settingsTarget"/>: made once, the first time its tab is selected.
+    /// </summary>
+    public AgentAccountViewModel AccountOf(IAgentType agent, string settingsTarget)
+    {
+        if (!_agentAccounts.TryGetValue(agent.Kind, out var account))
+        {
+            _agentAccounts[agent.Kind] = account = new AgentAccountViewModel(services.Agents.For(agent), settingsTarget);
+        }
+        return account;
+    }
+
     private void ShowHeaderAccount(IAgentType agent)
     {
         _headerAgent = agent;
         OnPropertyChanged(nameof(HeaderAccount));
+    }
+
+    /// <summary>Looks for every agent besides Claude Code, which the launch has found already, in the background.</summary>
+    private static void LocateOtherAgents(AppServices services)
+    {
+        foreach (var runtime in services.Agents.All.Where(r => r.Type.Kind != AgentKinds.ClaudeCode))
+        {
+            _ = runtime.Installation.LocateAsync();
+        }
     }
 
     /// <summary>Claude's service status: the header's dot and the banner (DESIGN.md §18, "Service status").</summary>
@@ -236,8 +260,8 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             var install = result.Problem is ClaudeInstallProblem.NotFound or ClaudeInstallProblem.DesktopApp or ClaudeInstallProblem.UnsupportedLauncher
                 ? new SetupInstall(services.CreateInstaller().CommandText, InstallClaudeAsync)
                 : null;
-            // Codex, the second agent, is offered beside it (DESIGN.md §18, "Installing and signing in").
-            _ = services.Agents.Codex().LocateCodexAsync();
+            // The other agents are offered beside it (DESIGN.md §18, "Installing and signing in").
+            LocateOtherAgents(services);
             CurrentPage = new SetupViewModel(result, services.Platform, CheckInstallAsync, update, () => CheckInstallAsync(path), install, new Demo.DemoStarter(services),
                 new CodexSetupViewModel(services));
             return;
@@ -250,8 +274,8 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             services.SaveSettings();
         }
         services.UseInstall(result.Install!);
-        // Codex, the second agent, is looked for alongside, without holding up the window (DESIGN.md §18).
-        _ = services.Agents.Codex().LocateCodexAsync();
+        // The other agents are looked for alongside, without holding up the window (DESIGN.md §18).
+        LocateOtherAgents(services);
         if (_launchUpdate is { } launchUpdate)
         {
             services.ClaudeUpdates!.RecordLaunchUpdate(launchUpdate);
@@ -699,6 +723,10 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var account in _agentAccounts.Values)
+        {
+            account.Dispose();
+        }
         var closing = Closing;
         // The remote clients say Deventry is closing, while the tabs are still there to name.
         var bots = services.RemoteClients.ConnectedNames;

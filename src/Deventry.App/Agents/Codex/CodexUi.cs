@@ -12,6 +12,10 @@ public sealed class CodexUi : IAgentUi
     /// <summary>Its account, as its last session said, with its settings where it signs in and out.</summary>
     public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.CodexAccount;
 
+    /// <summary>Its folder, which History reads its sessions from: <c>CODEX_HOME</c>, or <c>.codex</c> in the user's profile.</summary>
+    public void Prepare(Services.AppServices services) =>
+        services.Agents.Codex().Home = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
     public Task StartAsync(TabViewModel tab) => tab.StartCodexAsync();
 
     /// <summary>Codex's windows, from <c>account/rateLimits/updated</c> (DESIGN.md §18, "The usage header").</summary>

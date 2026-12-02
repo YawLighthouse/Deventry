@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Remote;
 using Deventry.Core.Threads;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -93,8 +93,11 @@ public sealed partial class TabViewModel
     /// <summary>A thread with sub-threads, which <b>Show with its sub-threads</b> puts beside it (DESIGN.md §18, "Split panes").</summary>
     public bool HasSubThreads => IsThread && SubThreads.Count > 0;
 
-    /// <summary>Neither a thread nor a sub-thread: it can become a thread. Threads don't nest.</summary>
-    public bool CanMakeThread => !IsThread && !IsSubThread;
+    /// <summary>
+    /// Neither a thread nor a sub-thread, and its agent has a tool to send sub-threads messages with: it can become a
+    /// thread. Threads don't nest.
+    /// </summary>
+    public bool CanMakeThread => !IsThread && !IsSubThread && Offers(AgentFeatures.Threads);
 
     /// <summary>The thread asks the user before its Claude's message goes to a sub-thread.</summary>
     public bool AskBeforeSendingToSubThreads => State.AskBeforeSendingToSubThreads;

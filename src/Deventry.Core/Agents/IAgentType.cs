@@ -36,7 +36,7 @@ public interface IAgentType
 
     /// <summary>
     /// The tool a thread sends its sub-threads messages with (DESIGN.md §18, "Threads"): Claude Code's own
-    /// <c>SendMessage</c>, or one Deventry gives it.
+    /// <c>SendMessage</c>, or one Deventry gives it. Empty for an agent without <see cref="AgentFeatures.Threads"/>.
     /// </summary>
     string ThreadTool { get; }
 
@@ -111,4 +111,22 @@ public enum AgentFeatures
     /// its limits itself as its sessions run (<see cref="Sessions.AgentLimitsReported"/>), or has none to say.
     /// </summary>
     PolledUsage = 1 << 11,
+
+    /// <summary>
+    /// A tab of it can be a thread (DESIGN.md §18, "Threads"): it has a tool to send its sub-threads messages with
+    /// (<see cref="IAgentType.ThreadTool"/>). Any agent's tab can be a sub-thread.
+    /// </summary>
+    Threads = 1 << 12,
+
+    /// <summary>
+    /// It carries a session on as a copy, from its end or an earlier point in it: <b>Open a copy</b>, rewind and branch
+    /// (DESIGN.md §5, "Rewind and branch").
+    /// </summary>
+    Copies = 1 << 13,
+
+    /// <summary>
+    /// Its sessions sync to other machines through the session library (DESIGN.md §9): Deventry copies its session's file
+    /// there, and brings another machine's later turns back into it.
+    /// </summary>
+    SessionLibrary = 1 << 14,
 }
