@@ -323,6 +323,58 @@ public sealed class UsageStoreTests : IDisposable
     }
 
     [Fact]
+    public void Each_agents_turns_are_its_own_and_only_claude_codes_use_the_plan_or_an_account()
+    {
+        var store = Open();
+        store.AddTurns(
+        [
+            // One turn of Claude Code's on two models, one of Codex's and two of Copilot's.
+            new TurnRecord(Start, "tab-1", "s1", "opus", 100, 10, 0, 0, 0.25),
+            new TurnRecord(Start, "tab-1", "s1", "haiku", 20, 2, 0, 0, 0.01),
+            new TurnRecord(Start, "tab-2", "s2", "gpt-5.5", 300, 30, 0, 50, 0) { Agent = "codex" },
+            new TurnRecord(Start, "tab-3", "s3", "gpt-5.5", 10, 1, 0, 0, 0) { Agent = "github-copilot" },
+            new TurnRecord(Start.AddMinutes(1), "tab-3", "s3", "gpt-5.5", 10, 1, 0, 0, 0) { Agent = "github-copilot" },
+        ]);
+        // Read back after reopening: the agent is stored, not only kept in memory.
+        store.Dispose();
+        store = Open();
+
+        Assert.Equal([null, null], store.GetTurns(Start, Start, "tab-1").Select(t => t.Agent));
+        Assert.Equal("codex", Assert.Single(store.GetTurns(Start, Start, "tab-2")).Agent);
+        Assert.Equal(
+            [("codex", 380L, 0.0, 1), ("claude-code", 132L, 0.26, 1), ("github-copilot", 22L, 0.0, 2)],
+            store.GetTokensByAgent(Start).Select(a => (a.Agent, a.Total, Math.Round(a.CostUsd, 6), a.Turns)));
+        Assert.Equal(["tab-2", "tab-1", "tab-3"], store.GetTokensByTab(Start).Select(s => s.TabId));
+        Assert.Equal(["tab-1"], store.GetTokensByTab(Start, planOnly: true).Select(s => s.TabId));
+        // Accounts are Claude Code's.
+        Assert.Equal([(null, 132L, 1)], store.GetTokensByAccount(Start).Select(s => (s.Account, s.Total, s.Turns)));
+        Assert.Equal([null, null], store.GetSessionUsage("s1", "desk", "Desktop").Turns.Select(t => t.Agent));
+        Assert.Equal(["github-copilot", "github-copilot"], store.GetSessionUsage("s3", "desk", "Desktop").Turns.Select(t => t.Agent));
+    }
+
+    [Fact]
+    public void A_history_from_before_agents_is_upgraded_and_its_turns_are_claude_codes()
+    {
+        var store = Open();
+        store.AddTurns([new TurnRecord(Start, "tab-1", "s1", "opus", 1, 1, 1, 1, 0.5)]);
+        store.Dispose();
+        // Version 8 had no agent column.
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE turns DROP COLUMN agent; PRAGMA user_version = 8;";
+            command.ExecuteNonQuery();
+        }
+
+        var upgraded = Open();
+        upgraded.AddTurns([new TurnRecord(Start.AddMinutes(1), "tab-2", "s2", "gpt-5.5", 1, 0, 0, 0, 0) { Agent = "codex" }]);
+
+        Assert.Null(Assert.Single(upgraded.GetTurns(Start, Start, "tab-1")).Agent);
+        Assert.Equal(["claude-code", "codex"], upgraded.GetTokensByAgent(DateTimeOffset.MinValue).Select(a => a.Agent).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void A_history_from_before_accounts_is_upgraded_and_its_turns_are_the_Default_accounts()
     {
         var store = Open();

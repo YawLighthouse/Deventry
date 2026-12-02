@@ -22,6 +22,12 @@ public sealed partial class TabViewModel
     /// </summary>
     public ClaudeAccount? Account => IsCodex || IsCopilot ? null : _services.Accounts.Find(State.AccountId);
 
+    /// <summary>
+    /// Its turns use Claude's plan, so they have a share of its session limit: a Claude Code tab on the Default account.
+    /// An API key's don't (DESIGN.md §4, "Accounts"), and nor do other agents' (DESIGN.md §6, "Each agent's usage").
+    /// </summary>
+    public bool UsesPlan => Account is null && !IsCodex && !IsCopilot;
+
     public string AccountName => IsCodex ? "Codex's own sign-in" : IsCopilot ? "GitHub Copilot CLI sign-in" : _services.Accounts.NameOf(State.AccountId);
 
     /// <summary>The tag on the tab's row, while its account isn't the one its group's new tabs use; none on a Codex tab.</summary>

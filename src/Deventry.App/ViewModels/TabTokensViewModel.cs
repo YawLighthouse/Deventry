@@ -362,7 +362,7 @@ public sealed partial class TabTokensViewModel : ObservableObject
         {
             var totals = _tab.State.Tokens;
             var text = $"{_tab.Context.TokensShort} · about {Formats.Dollars(totals.EstimatedCostUsd)} · {TabBurnRow.TurnsText(totals.Turns)}";
-            return _limit is { Points: > 0 } limit && _tab.Account is null
+            return _limit is { Points: > 0 } limit && _tab.UsesPlan
                 ? text + string.Create(CultureInfo.CurrentCulture, $" · ≈ {limit.Points:0}% of the session limit")
                 : text;
         }
@@ -420,7 +420,7 @@ public sealed partial class TabTokensViewModel : ObservableObject
         var read = ++_reads;
         var now = _services.Time.GetUtcNow();
         var tabId = _tab.Id;
-        var plan = _tab.Account is null;
+        var plan = _tab.UsesPlan;
         try
         {
             var (breakdown, limit) = await Task.Run(() =>

@@ -240,6 +240,27 @@
           </ItemsControl>
         </StackPanel>
 
+        <!-- Tokens per agent, over the same period, once more than one has turns in it (DESIGN.md §18, "The Usage panel") -->
+        <StackPanel Spacing="6" IsVisible="{Binding HasAgentRows}">
+          <TextBlock Classes="section" Text="Agents" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap"
+                     Text="Each agent's tokens across all its tabs. Only Claude Code's turns count toward Claude's plan limits." />
+          <ItemsControl ItemsSource="{Binding AgentRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:AgentBurnRow">
+                <Grid ColumnDefinitions="Auto,*,120,80,90,70" Margin="0,3" Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
+                  <Path Classes="usageagent" Margin="0,0,8,0" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <ProgressBar Grid.Column="2" Classes="share" Value="{Binding Share}" VerticalAlignment="Center" Margin="8,0" />
+                  <TextBlock Grid.Column="3" Classes="mono small" Text="{Binding Tokens}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Classes="mono small muted" Text="{Binding Cost}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Classes="small muted" Text="{Binding Turns}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
         <!-- Tokens and estimated spend per account, over the same period (DESIGN.md §4, "Accounts") -->
         <StackPanel Spacing="6" IsVisible="{Binding HasAccounts}">
           <TextBlock Classes="section" Text="Accounts" />

@@ -343,7 +343,8 @@ public sealed class UsageTracker : IAsyncDisposable
     /// Adds the turns other machines ran in synced sessions to the history, from each session's usage file that changed
     /// since it was last read (DESIGN.md §6, "Sharing across machines"). The Default account's turns count only from
     /// machines signed in to the same plan account (<paramref name="plan"/>), as its readings do; an API-key account's
-    /// always do, and match this machine's account of the same name. Returns the turns added. Called under _sharing.
+    /// always do, and match this machine's account of the same name, and so do other agents' (DESIGN.md §6, "Each agent's
+    /// usage"). Returns the turns added. Called under _sharing.
     /// </summary>
     private List<SharedTurn> ImportSessionTurns(SessionLibrary library, string plan, TimeSpan? keep)
     {
@@ -372,7 +373,8 @@ public sealed class UsageTracker : IAsyncDisposable
                 }
                 else
                 {
-                    var theirs = usage.Turns.Where(t => t.Machine != _machineId && (t.AccountId is not null || t.Plan == plan)).ToList();
+                    // An API-key account's turns, the Default account's on this machine's plan, and other agents' (which use no plan of Claude's).
+                    var theirs = usage.Turns.Where(t => t.Machine != _machineId && (t.AccountId is not null || t.Plan == plan || !UsageAgents.IsClaudeCode(t.Agent))).ToList();
                     added.AddRange(Store.ImportTurns(file.SessionId, theirs, usage.Machines, usage.Tabs, keep));
                     // Their calls, tools' results and events, for the turns of theirs this machine counts (DESIGN.md §18).
                     Store.ImportDetail(file.SessionId, usage, theirs.Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal), keep);
@@ -456,11 +458,16 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <param name="accountName">That account's name, which other machines match their own accounts by.</param>
     /// <param name="turnId">The turn's id, which its card keeps; a new one when not given.</param>
     /// <param name="index">The turn's number in its tab, as its card says it.</param>
+    /// <param name="agent">The kind of agent that ran it (<see cref="Deventry.Core.Agents.AgentKinds"/>); null for Claude Code.</param>
     public void OnTurnCompleted(string tabId, string tabName, TurnCompleted turn, string? project = null, string? account = null, string? accountName = null,
-        string? turnId = null, int? index = null)
+        string? turnId = null, int? index = null, string? agent = null)
     {
-        Record(tabId, tabName, turn.Usage, turn.Calls, turn.Result.SessionId, project, account, accountName, turnId, index);
-        _poller.NotifyTurnCompleted();
+        Record(tabId, tabName, turn.Usage, turn.Calls, turn.Result.SessionId, project, account, accountName, turnId, index, agent);
+        // Only Claude Code's turns move the plan's limits, which the poll reads (DESIGN.md §6, "Each agent's usage").
+        if (UsageAgents.IsClaudeCode(agent))
+        {
+            _poller.NotifyTurnCompleted();
+        }
     }
 
     /// <summary>
@@ -470,11 +477,11 @@ public sealed class UsageTracker : IAsyncDisposable
     /// </summary>
     /// <param name="usage">What the calls add up to by model (<see cref="TurnCallLog.Priced"/>).</param>
     public void OnTurnCutShort(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project = null,
-        string? account = null, string? accountName = null, int? index = null) =>
-        Record(tabId, tabName, usage, calls, sessionId, project, account, accountName, null, index);
+        string? account = null, string? accountName = null, int? index = null, string? agent = null) =>
+        Record(tabId, tabName, usage, calls, sessionId, project, account, accountName, null, index, agent);
 
     private void Record(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project, string? account,
-        string? accountName, string? turnId, int? index)
+        string? accountName, string? turnId, int? index, string? agent)
     {
         var records = TurnRecord.From(usage, sessionId, tabId, _services.Time.GetUtcNow(), project, account);
         // Its calls, tools' results and compactions, which point to it by its id (DESIGN.md §18, "What's recorded").
@@ -491,8 +498,11 @@ public sealed class UsageTracker : IAsyncDisposable
             callRecords,
             StepRecord.From(calls, turnId),
             UsageEvent.From(calls, turnId, tabId, sessionId));
-        // Which plan the Default account's turn used, so only machines on the same one count it (DESIGN.md §6).
-        var plan = account is null && _services.RemoteControl.Account is { } signedIn ? UsageSharing.AccountKey(signedIn.Email, signedIn.OrganizationName) : null;
+        // Which plan the Default account's turn used, so only machines on the same one count it (DESIGN.md §6). Another
+        // agent's turns don't use Claude's plan.
+        var plan = account is null && UsageAgents.IsClaudeCode(agent) && _services.RemoteControl.Account is { } signedIn
+            ? UsageSharing.AccountKey(signedIn.Email, signedIn.OrganizationName)
+            : null;
         // The turn's estimate gives way to its record, unless the tab's next turn has started since.
         var running = RunningOf(tabId);
         if (records.Count == 0)
@@ -518,6 +528,7 @@ public sealed class UsageTracker : IAsyncDisposable
                         Turn = turnId,
                         IdleBefore = calls.IdleBefore,
                         Index = index,
+                        Agent = UsageAgents.Stored(agent),
                     }), detail);
                     ClearRunning(tabId, running);
                 }

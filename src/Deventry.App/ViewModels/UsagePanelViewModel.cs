@@ -147,6 +147,37 @@ public sealed record AccountBurnRow(string Name, string Tokens, string Cost, str
     }
 }
 
+/// <summary>
+/// An agent's tokens over the period the Usage panel's <b>Projects</b> list shows, once more than one agent has turns in it
+/// (DESIGN.md §6, "Each agent's usage").
+/// </summary>
+/// <param name="IconKey">The agent's icon, by its key in App.axaml.</param>
+/// <param name="Share">The agent's part of all the agents' tokens in the period, from 0 to 1.</param>
+public sealed record AgentBurnRow(string Name, string IconKey, string Tokens, string Cost, string Turns, double Share)
+{
+    /// <summary>What the cost means: an agent that reports none says so, rather than $0.00, which would read as free.</summary>
+    public string? Tooltip { get; init; }
+
+    /// <summary>One row per agent, the heaviest first.</summary>
+    public static IReadOnlyList<AgentBurnRow> From(IReadOnlyList<AgentTokenSum> sums)
+    {
+        var total = Math.Max(1, sums.Sum(s => s.Total));
+        return sums
+            .OrderByDescending(s => s.Total)
+            .Select(s =>
+            {
+                var name = AgentsService.NameOf(s.Agent);
+                var priced = s.CostUsd > 0 || UsageAgents.IsClaudeCode(s.Agent);
+                return new AgentBurnRow(name, AgentsService.IconKeyOf(s.Agent), TokenTotals.Short(s.Total),
+                    priced ? Formats.Dollars(s.CostUsd) : "not reported", TabBurnRow.TurnsText(s.Turns), (double)s.Total / total)
+                {
+                    Tooltip = priced ? null : $"{name} doesn't report what its turns cost.",
+                };
+            })
+            .ToArray();
+    }
+}
+
 /// <summary>How the Usage panel names the machines that shared turns (DESIGN.md §6, "Sharing across machines").</summary>
 internal static class MachineNames
 {
@@ -428,6 +459,16 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 
     public bool HasAccounts => Accounts.Count > 0;
 
+    /// <summary>
+    /// Tokens per agent over <see cref="SelectedPeriod"/>, once more than one agent has turns in it (DESIGN.md §6, "Each
+    /// agent's usage").
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAgentRows))]
+    public partial IReadOnlyList<AgentBurnRow> AgentRows { get; set; } = [];
+
+    public bool HasAgentRows => AgentRows.Count > 0;
+
     [ObservableProperty]
     public partial IReadOnlyList<PastWindowRow> PastSessions { get; set; } = [];
 
@@ -512,7 +553,8 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
             _ => weekStart,
         };
         (IReadOnlyList<UsageSample> Samples, TokenBreakdown Breakdown, IReadOnlyDictionary<string, string> Names, IReadOnlyList<ProjectTokenSum> Projects,
-            IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks, IReadOnlyDictionary<string, string> Machines) data;
+            IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<AgentTokenSum> Agents, IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks,
+            IReadOnlyDictionary<string, string> Machines) data;
         try
         {
             data = await Task.Run(() => (
@@ -522,6 +564,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
                 store.GetTabNames(),
                 store.GetTokensByProject(from),
                 store.GetTokensByAccount(from),
+                store.GetTokensByAgent(from),
                 store.GetPastWindows(UsageWindow.Session, now),
                 store.GetPastWindows(UsageWindow.Weekly, now),
                 store.GetMachineNames()));
@@ -543,6 +586,8 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         Accounts = _services.Accounts.HasAccounts || data.Accounts.Any(a => a.Account is not null)
             ? AccountBurnRow.From(data.Accounts, _services.Accounts, data.Machines)
             : [];
+        // A single agent's list would only repeat the totals.
+        AgentRows = data.Agents.Count > 1 ? AgentBurnRow.From(data.Agents) : [];
         OnPropertyChanged(nameof(ProjectsNote));
 
         // Past windows, as far back as the history goes; the lists show a page at a time.
@@ -609,6 +654,11 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         {
             detail.Add(account);
         }
+        // Another agent's tab says whose it is: the list is every agent's (DESIGN.md §6, "Each agent's usage").
+        if (!UsageAgents.IsClaudeCode(tab.Agent))
+        {
+            detail.Add(AgentsService.NameOf(tab.Agent));
+        }
         return new TabTokensRow(name, string.Join(" · ", detail), KindValues.Of(tab.Costs), costliest > 0 ? tab.CostUsd / costliest : 0,
             Formats.Tokens(tab.Tokens.Total), TokenBreakdownViewModel.Dollars(tab.CostUsd), TabBurnRow.TurnsText(tab.Turns),
             tab.CacheExpired switch
@@ -617,6 +667,6 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
                 1 => "1 expired cache",
                 var n => string.Create(CultureInfo.CurrentCulture, $"{n} expired caches"),
             },
-            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.Account is null));
+            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.UsesPlan));
     }
 }

@@ -25,6 +25,12 @@ public static class AgentsService
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 
+    /// <summary>
+    /// An agent's name by its kind, as the usage history keeps it (DESIGN.md §6, "Each agent's usage"): Claude Code's for
+    /// null, and the kind itself for one a later Deventry on another machine knows and this one doesn't.
+    /// </summary>
+    public static string NameOf(string? kind) => kind is null ? ClaudeCodeAgent.Instance.Name : AllTypes.FirstOrDefault(a => a.Kind == kind)?.Name ?? kind;
+
     /// <summary>The agent's icon, by its key in App.axaml (DESIGN.md §18, "Its icon"); Claude Code's for a kind this Deventry doesn't know.</summary>
     public static string IconKeyOf(string? kind) => kind switch
     {

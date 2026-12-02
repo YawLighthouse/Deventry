@@ -385,6 +385,29 @@ public sealed class CodexTabTests
     }
 
     [Fact]
+    public async Task The_usage_panel_lists_each_agents_tokens_once_more_than_one_has_turns()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        h.Services.UseUsageTracker(tracker);
+        using var header = new UsageViewModel(h.Services, tracker);
+        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
+        var now = h.Time.GetUtcNow();
+        tracker.Store.AddTurns([new TurnRecord(now, "tab-1", "s1", "claude-opus-5-5", 100, 10, 0, 0, 0.5)]);
+
+        await panel.RefreshAsync();
+        Assert.False(panel.HasAgentRows);
+
+        tracker.Store.AddTurns([new TurnRecord(now, "tab-2", "s2", "gpt-5.5", 1000, 100, 0, 0, 0) { Agent = AgentKinds.Codex }]);
+        await panel.RefreshAsync();
+
+        Assert.True(panel.HasAgentRows);
+        Assert.Equal([("Codex", "not reported"), ("Claude Code", "$0.50")], panel.AgentRows.Select(a => (a.Name, a.Cost)));
+        Assert.Equal("Codex doesn't report what its turns cost.", panel.AgentRows[0].Tooltip);
+        Assert.Null(panel.AgentRows[1].Tooltip);
+    }
+
+    [Fact]
     public async Task A_codex_tab_runs_under_codexs_own_sign_in_not_its_groups_account()
     {
         await using var h = new TabTestHarness();
