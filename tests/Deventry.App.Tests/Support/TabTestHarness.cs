@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
 using Deventry.Agents.Copilot;
 using Deventry.App.Services;
@@ -8,7 +9,6 @@ using Deventry.App.ViewModels;
 using Deventry.Core;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
-using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Platform.Processes;
 using Deventry.Testing;
@@ -883,7 +883,7 @@ internal sealed class TabTestHarness : IAsyncDisposable
         if (updater is not null)
         {
             Services.UpdaterFactory = _ => updater;
-            Services.UseInstall(new Core.Installation.ClaudeInstall("claude", updater.Installed));
+            Services.UseInstall(new ClaudeInstall("claude", updater.Installed));
         }
         Services.ProjectsDirectory = ProjectsDirectory;
         Factory = new ScriptedSessionFactory(Transport, Time);

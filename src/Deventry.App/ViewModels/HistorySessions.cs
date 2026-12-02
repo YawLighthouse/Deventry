@@ -159,7 +159,7 @@ internal static class HistorySessions
         var who = lastMachine == context.Machine ? "This machine" : lastMachine;
         var details = new List<string> { who, Formats.Ago(context.Now - last) };
         // Codex's sessions say so; Claude Code's, as ever, say nothing (DESIGN.md §18, "Codex, a second agent").
-        if (Services.AgentsService.Find(agent) is { Kind: not Core.Agents.AgentKinds.ClaudeCode } other)
+        if (Services.AgentsService.Find(agent) is var other && other.Kind != Services.AgentsService.Default.Kind)
         {
             details.Insert(0, other.Name);
         }

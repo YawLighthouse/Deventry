@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.ProjectTools;
 
@@ -21,7 +20,7 @@ public interface ICodexInstaller
 /// Installs Codex with the command its docs give (DESIGN.md §18, "Codex, a second agent", "Installing and signing in"):
 /// <c>irm https://chatgpt.com/codex/install.ps1 | iex</c> in PowerShell on Windows, <c>curl -fsSL
 /// https://chatgpt.com/codex/install.sh | sh</c> elsewhere, into the user's home with no admin rights, as
-/// <see cref="ClaudeInstaller"/> installs Claude Code. <c>CODEX_NON_INTERACTIVE</c> has its prompts take their defaults.
+/// <c>ClaudeInstaller</c> installs Claude Code. <c>CODEX_NON_INTERACTIVE</c> has its prompts take their defaults.
 /// </summary>
 public sealed partial class CodexInstaller(
     ToolOS os,

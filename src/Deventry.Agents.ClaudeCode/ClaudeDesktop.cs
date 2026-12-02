@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Deventry.Core.Diffs;
 using Deventry.Core.ProjectTools;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>Which of the Claude desktop app's files a path is, if any.</summary>
 public enum ClaudeDesktopFile

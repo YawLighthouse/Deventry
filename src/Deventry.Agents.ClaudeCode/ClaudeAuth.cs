@@ -1,22 +1,12 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using Deventry.Core.Auth;
 using Deventry.Core.Claude;
 using Deventry.Core.Json;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 
-namespace Deventry.Core.Auth;
-
-/// <summary>The output of <c>claude auth status</c> (DESIGN.md §11, "Detecting").</summary>
-public sealed record AuthStatus(
-    bool LoggedIn,
-    string? AuthMethod,
-    string? ApiProvider,
-    string? Email,
-    string? OrganizationName,
-    string? SubscriptionType,
-    string? ConfigDirectory,
-    string? ProjectsDirectory);
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>Runs Claude Code's documented <c>auth</c> commands.</summary>
 /// <param name="environment">Added to the clean environment of each command. Tests use it for fake-claude's options.</param>

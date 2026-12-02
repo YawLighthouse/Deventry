@@ -1,16 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using Deventry.Core.Protocol;
 
-namespace Deventry.Core.Protocol;
-
-/// <summary>A control request that Claude Code answered with an error.</summary>
-public sealed class ControlRequestException(string subtype, string error)
-    : Exception($"Claude Code rejected the '{subtype}' control request: {error}")
-{
-    public string Subtype { get; } = subtype;
-
-    public string Error { get; } = error;
-}
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Sends control requests and matches Claude Code's responses to them by <c>request_id</c> (DESIGN.md §13).

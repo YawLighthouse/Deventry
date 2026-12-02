@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Services;
 using Deventry.Core.Accounts;
 using Deventry.Core.Credentials;
 using Deventry.Core.Settings;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels.Settings;
 

@@ -1,7 +1,7 @@
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Accounts;
 using Deventry.Core.Agents;
-using Deventry.Core.Installation;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels.Settings;
 

@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Deventry.Core.Claude;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 
 namespace Deventry.Agents.Codex;
@@ -21,7 +20,7 @@ public sealed record CodexLocateResult(CodexInstall? Install, CodexInstallProble
 }
 
 /// <summary>
-/// Finds the <c>codex</c> to run (DESIGN.md §18, "Codex, a second agent"), as <see cref="ClaudeLocator"/> finds
+/// Finds the <c>codex</c> to run (DESIGN.md §18, "Codex, a second agent"), as <c>ClaudeLocator</c> finds
 /// <c>claude</c>: the one Settings names, else one on the <c>PATH</c> or where Codex's installers put it, checked by its
 /// <c>--version</c>.
 /// </summary>

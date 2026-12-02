@@ -1,9 +1,10 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Core.Subagents;
 using Deventry.Core.Threads;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Starts Claude Code's sessions from an <see cref="AgentLaunch"/> (DESIGN.md §13, "Agents as plugins"): its own options

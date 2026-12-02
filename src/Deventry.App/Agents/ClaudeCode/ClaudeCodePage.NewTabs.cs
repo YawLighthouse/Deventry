@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core;
 using Deventry.Core.Agents;
 

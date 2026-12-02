@@ -1,9 +1,10 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
 using Deventry.Core.Auth;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 
 namespace Deventry.App.ViewModels;

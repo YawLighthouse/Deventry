@@ -7,7 +7,7 @@ namespace Deventry.Agents.Codex;
 
 /// <summary>
 /// Deventry standing in for its demo's <c>codex</c> (DESIGN.md §11, "Demo mode"; §18, "Codex, a second agent"), as
-/// <see cref="StandInClaude"/> stands in for Claude Code: it speaks <c>codex app-server</c>'s JSON-RPC, reads a thread's
+/// <c>StandInClaude</c> stands in for Claude Code: it speaks <c>codex app-server</c>'s JSON-RPC, reads a thread's
 /// earlier turns back from <c>CODEX_HOME</c> (<see cref="DemoCodex.TurnsFolder"/>), answers each message with the next
 /// of a few example turns, and reports Codex's usage for the header. It reads no project and runs nothing.
 /// </summary>
@@ -119,7 +119,7 @@ public sealed class StandInCodex
                 });
                 return;
             case "account/read":
-                await RespondAsync(id, new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = StandInClaude.Email, ["planType"] = "pro" }, ["requiresOpenaiAuth"] = true });
+                await RespondAsync(id, new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = DemoHome.Email, ["planType"] = "pro" }, ["requiresOpenaiAuth"] = true });
                 return;
             case "thread/start":
                 _thread = Guid.CreateVersion7().ToString();

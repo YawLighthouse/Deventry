@@ -1,7 +1,8 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
+using Deventry.Core.Demo;
 
-namespace Deventry.Core.Demo;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Deventry standing in for Claude Code in its demo (DESIGN.md §11, "Demo mode"): what <c>Program.Main</c> runs when
@@ -22,7 +23,7 @@ public sealed class StandInClaude
     /// <summary>The Claude Code it says it is: one Deventry supports.</summary>
     public const string Version = "2.1.284";
 
-    public const string Email = "demo@example.com";
+    public const string Email = DemoHome.Email;
 
     private const string Model = "claude-opus-5-5";
 

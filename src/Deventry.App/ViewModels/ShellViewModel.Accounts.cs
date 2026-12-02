@@ -1,3 +1,4 @@
+using Deventry.App.Services;
 using Deventry.Core.Accounts;
 
 namespace Deventry.App.ViewModels;
@@ -12,7 +13,7 @@ public sealed partial class ShellViewModel
     public ClaudeAccount? SelectedAccount => SelectedTab?.Account;
 
     /// <summary>The selected tab's agent, whose plan the header shows (DESIGN.md §18, "The usage header"); Claude Code with none.</summary>
-    public Core.Agents.IAgentType SelectedAgent => SelectedTab?.Agent ?? Core.Agents.ClaudeCodeAgent.Instance;
+    public Core.Agents.IAgentType SelectedAgent => SelectedTab?.Agent ?? AgentsService.Default;
 
     /// <summary>A tab moved to another account: the header follows if it's the selected one.</summary>
     internal void OnTabAccountChanged(TabViewModel tab)

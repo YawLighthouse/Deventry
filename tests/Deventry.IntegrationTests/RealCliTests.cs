@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Accounts;
 using Deventry.Core.Composer;
 using Deventry.Core.Diffs;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;

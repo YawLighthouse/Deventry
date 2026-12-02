@@ -1,5 +1,5 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Agents;
-using Deventry.Core.Installation;
 using Microsoft.Extensions.Logging;
 
 namespace Deventry.App.Services;

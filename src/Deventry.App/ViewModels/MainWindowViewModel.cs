@@ -1,11 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Mascot;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Development;
-using Deventry.Core.Installation;
 
 namespace Deventry.App.ViewModels;
 
@@ -65,7 +65,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>Looks for every agent besides Claude Code, which the launch has found already, in the background.</summary>
     private static void LocateOtherAgents(AppServices services)
     {
-        foreach (var runtime in services.Agents.All.Where(r => r.Type.Kind != AgentKinds.ClaudeCode))
+        foreach (var runtime in services.Agents.All.Where(r => r.Type.Kind != AgentsService.Default.Kind))
         {
             _ = runtime.Installation.LocateAsync();
         }

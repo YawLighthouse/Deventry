@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Auth;
 using Deventry.Core.Protocol;
 using Deventry.Core.RemoteControl;
-using Deventry.Core.Sessions;
 using Deventry.Core.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
 

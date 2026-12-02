@@ -1,10 +1,11 @@
 using Deventry.Core.Claude;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
+using Deventry.Core.Sessions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Deventry.Core.Sessions;
+namespace Deventry.Agents.ClaudeCode;
 
 public interface IClaudeSessionFactory
 {

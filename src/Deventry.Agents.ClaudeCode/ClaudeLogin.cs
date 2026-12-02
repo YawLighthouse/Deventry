@@ -1,7 +1,8 @@
 using System.Text.RegularExpressions;
+using Deventry.Core.Auth;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Auth;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// A running <c>claude auth login</c>: the documented fallback when the sign-in control requests aren't available, and

@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Controls;
 using Deventry.App.Services;
 using Deventry.Usage;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -104,7 +104,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AgentName))]
-    public partial Core.Agents.IAgentType ShownAgent { get; private set; } = Core.Agents.ClaudeCodeAgent.Instance;
+    public partial Core.Agents.IAgentType ShownAgent { get; private set; } = AgentsService.Default;
 
     /// <summary>Tabs of more than one agent are open: the Usage panel names whose plan its session is, and gives the other's a line.</summary>
     [ObservableProperty]

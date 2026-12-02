@@ -1,6 +1,6 @@
 using System.Diagnostics;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Accounts;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;

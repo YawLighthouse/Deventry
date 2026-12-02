@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:settings="using:Deventry.App.ViewModels.Settings"
-             xmlns:installation="using:Deventry.Core.Installation"
+             xmlns:installation="using:Deventry.Agents.ClaudeCode"
              xmlns:c="using:Deventry.App.Controls"
              x:Class="Deventry.App.Views.Settings.ClaudeCodePageView" ClipToBounds="False"
              x:DataType="settings:ClaudeCodePage">

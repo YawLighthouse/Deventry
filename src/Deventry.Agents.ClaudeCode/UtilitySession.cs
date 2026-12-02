@@ -1,7 +1,8 @@
 using System.Text.Json.Nodes;
 using Deventry.Core.Protocol;
+using Deventry.Core.Sessions;
 
-namespace Deventry.Core.Sessions;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>The two sign-in URLs from <c>claude_authenticate</c> (DESIGN.md §11, "Signing in").</summary>
 /// <param name="AutomaticUrl">Redirects back to a local port Claude Code listens on; sign-in finishes without copying anything.</param>

@@ -3,7 +3,7 @@ using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>A usable Claude Code installation.</summary>
 public sealed record ClaudeInstall(string Path, Version Version);

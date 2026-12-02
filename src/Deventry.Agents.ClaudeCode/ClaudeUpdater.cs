@@ -2,7 +2,7 @@ using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>What a check found (DESIGN.md §12, "Detecting an update").</summary>
 /// <param name="InstalledVersion">From <c>claude --version</c>: what new tabs will run.</param>

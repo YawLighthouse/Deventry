@@ -1,5 +1,4 @@
-using Deventry.Core.Auth;
-using Deventry.Core.Installation;
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.Core.Tests.Installation;
 

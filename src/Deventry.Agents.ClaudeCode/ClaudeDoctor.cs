@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>How Claude Code was installed: the first word of the <c>Running:</c> line of <c>claude doctor</c>.</summary>
 public enum ClaudeInstallType

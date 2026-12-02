@@ -4,7 +4,7 @@ using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 using Deventry.Core.ProjectTools;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>How <b>Install Claude Code</b> went.</summary>
 public sealed record ClaudeInstallResult(bool Succeeded, string Message);

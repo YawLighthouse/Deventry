@@ -1,11 +1,12 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
 using Deventry.Core;
 using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 using Deventry.Core.TimedMessages;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels.Settings;
 

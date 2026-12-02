@@ -2,22 +2,14 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Deventry.Core.Agents;
+using Deventry.Core.Auth;
 using Deventry.Core.Protocol;
 using Deventry.Core.RemoteControl;
+using Deventry.Core.Sessions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Deventry.Core.Sessions;
-
-/// <summary>The session's process ended while a request was waiting for it.</summary>
-public sealed class ClaudeSessionExitedException(TransportExit exit, StartupFailure? startupFailure = null)
-    : Exception(startupFailure?.Summary ?? $"Claude Code exited (code {exit.ExitCode?.ToString() ?? "unknown"}).")
-{
-    public TransportExit Exit { get; } = exit;
-
-    /// <summary>Why Claude Code refused to start, when it said (DESIGN.md §4, "Why it couldn't start").</summary>
-    public StartupFailure? StartupFailure { get; } = startupFailure;
-}
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// One long-running Claude Code process in stream-json mode (DESIGN.md §13). Reads its output, turns it into
@@ -519,7 +511,7 @@ public sealed class ClaudeSession : IAgentSession, IWritesSessionTitles, IRewind
                 break;
 
             case AssistantMessage assistant:
-                if (Auth.SignInErrors.IsSignInCategory(assistant.Error))
+                if (SignInErrors.IsSignInCategory(assistant.Error))
                 {
                     Publish(new AuthenticationRequired(assistant.Content.OfType<TextBlock>().FirstOrDefault()?.Text));
                 }

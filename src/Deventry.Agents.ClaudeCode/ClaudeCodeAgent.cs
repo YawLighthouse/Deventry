@@ -1,8 +1,9 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Subagents;
 using Deventry.Core.Threads;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>Claude Code, Deventry's first agent and the one it's made for: the default for a new tab.</summary>
 public sealed class ClaudeCodeAgent : IAgentType

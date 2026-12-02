@@ -55,6 +55,9 @@ public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyL
 /// </summary>
 public static class DemoHome
 {
+    /// <summary>The demo's account, which every agent standing in for itself says it's signed in to.</summary>
+    public const string Email = "demo@example.com";
+
     /// <summary>
     /// Writes the demo into <paramref name="folder"/>, with its projects under <paramref name="projects"/>, made by
     /// <paramref name="make"/>, as of <paramref name="now"/>.

@@ -1,6 +1,7 @@
+using Deventry.Core.Agents;
 using Deventry.Core.History;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Claude Code's past sessions (DESIGN.md §9, "History"): the transcripts in its projects folder, through History's index

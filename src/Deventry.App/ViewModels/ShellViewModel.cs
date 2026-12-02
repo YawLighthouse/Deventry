@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
@@ -511,7 +512,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// <summary><b>New Claude Code tab</b> in a group's menu: its next tabs start Claude Code too (DESIGN.md §18, "A tab's agent").</summary>
     [RelayCommand]
     private Task NewClaudeCodeTabInGroupAsync(TabGroupViewModel? group) =>
-        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Core.Agents.ClaudeCodeAgent.Instance);
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: AgentsService.Default);
 
     /// <summary><b>New Codex tab</b> in a group's menu: its next tabs start Codex too, until another agent's.</summary>
     [RelayCommand]

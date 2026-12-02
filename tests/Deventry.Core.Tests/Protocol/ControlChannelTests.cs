@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Protocol;
+using Deventry.Agents.ClaudeCode;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Deventry.Core.Tests.Protocol;

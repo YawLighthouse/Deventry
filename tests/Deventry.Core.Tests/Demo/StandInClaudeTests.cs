@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using Deventry.Core.Demo;
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.Core.Tests.Demo;
 

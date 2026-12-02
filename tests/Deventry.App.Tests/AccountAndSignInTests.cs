@@ -1,11 +1,11 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Auth;
 using Deventry.Core.Claude;
-using Deventry.Core.Installation;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 

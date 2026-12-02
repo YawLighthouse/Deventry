@@ -1,4 +1,6 @@
-namespace Deventry.Core.Sessions;
+using Deventry.Core.Sessions;
+
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>How to start one <c>claude</c> process in streaming mode (DESIGN.md §13, "Launch").</summary>
 public sealed record ClaudeLaunchOptions

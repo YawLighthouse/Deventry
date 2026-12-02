@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Deventry.Core.Installation;
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.Core.Tests;
 

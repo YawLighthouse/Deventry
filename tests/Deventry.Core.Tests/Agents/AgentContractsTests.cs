@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
 using Deventry.Core.Agents;
 using Deventry.Core.Claude;

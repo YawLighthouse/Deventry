@@ -1,11 +1,11 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Deventry.Core.Diffs;
 using Deventry.Core.Json;
 using Deventry.Core.Processes;
 
-namespace Deventry.Core.Installation;
+namespace Deventry.Agents.ClaudeCode;
 
 public enum ClaudeUpdateKind
 {

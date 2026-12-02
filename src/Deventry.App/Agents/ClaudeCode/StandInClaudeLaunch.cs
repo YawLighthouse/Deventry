@@ -1,5 +1,5 @@
 using System.Text;
-using Deventry.Core.Demo;
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.App.Demo;
 

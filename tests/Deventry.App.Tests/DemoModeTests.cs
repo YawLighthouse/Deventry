@@ -1,9 +1,9 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Demo;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core;
 using Deventry.Core.Agents;
-using Deventry.Core.Demo;
 using Deventry.Core.Settings;
 using Deventry.Platform;
 

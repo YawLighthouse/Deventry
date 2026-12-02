@@ -31,7 +31,7 @@ public static class ClaudeEnvironment
         }
     }
 
-    /// <summary>Claude Code's own, which its agent declares (<see cref="Agents.ClaudeCodeAgent.SessionVariables"/>).</summary>
+    /// <summary>Claude Code's own, which its agent declares as its <c>SessionVariables</c>.</summary>
     public static IReadOnlyList<string> ClaudeCodeVariables =>
     [
         "CLAUDECODE",

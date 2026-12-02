@@ -387,6 +387,7 @@
           "AvaloniaEdit.TextMate": "[12.0.0, )",
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "Deventry.Agents.ClaudeCode": "[1.2.0, )",
           "Deventry.Agents.Codex": "[1.2.0, )",
           "Deventry.Agents.Copilot": "[1.2.0, )",
           "Deventry.Core": "[1.2.0, )",
@@ -397,6 +398,14 @@
           "SkiaSharp": "[3.119.4, )",
           "TextMateSharp": "[2.0.5, )",
           "TextMateSharp.Grammars": "[2.0.5, )"
+        }
+      },
+      "deventry.agents.claudecode": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
         }
       },
       "deventry.agents.codex": {

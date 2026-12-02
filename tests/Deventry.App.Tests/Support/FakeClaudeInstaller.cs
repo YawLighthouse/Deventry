@@ -1,4 +1,5 @@
-using Deventry.Core.Installation;
+
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.App.Tests.Support;
 

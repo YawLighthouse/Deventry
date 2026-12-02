@@ -1,9 +1,8 @@
-using Deventry.Core.Auth;
+using Deventry.Core.Agents;
 using Deventry.Core.History;
-using Deventry.Core.Installation;
 using Deventry.Core.Sessions;
 
-namespace Deventry.Core.Agents;
+namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Claude Code on this machine (DESIGN.md §11, §13): the <c>claude</c> Deventry found, its sessions and its sign-in once

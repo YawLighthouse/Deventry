@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
 using Deventry.Agents.Copilot;
 using Deventry.App.Agents;
@@ -18,6 +19,9 @@ namespace Deventry.App.Services;
 public static class AgentsService
 {
     public static IReadOnlyList<IAgentType> AllTypes { get; } = [ClaudeCodeAgent.Instance, CodexAgent.Instance, CopilotAgent.Instance];
+
+    /// <summary>The agent a tab runs when it names none, and every new tab's until a folder remembers another: Claude Code.</summary>
+    public static IAgentType Default => ClaudeCodeAgent.Instance;
 
     /// <summary>Each agent's half in the App, in the same order (DESIGN.md §13, "Agents as plugins").</summary>
     public static IReadOnlyList<IAgentUi> AllUis { get; } = [new ClaudeCodeUi(), new CodexUi(), new CopilotUi()];
