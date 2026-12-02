@@ -2629,7 +2629,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                     NotifyTurnFinished(completed.Result);
                     TellMascot(mascot => mascot.TurnFinished());
                 }
-                else if (completed.Result.TerminalReason != "aborted_streaming")
+                else if (completed.Result.Outcome != TurnOutcome.Stopped)
                 {
                     // A turn that failed, rather than one the user stopped.
                     TellMascot(mascot => mascot.TurnFailed());

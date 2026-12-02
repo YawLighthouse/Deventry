@@ -149,6 +149,30 @@ public class AgentContractsTests
         Assert.Equal(Core.Threads.ThreadMessages.ToolParameters().ToJsonString(), CodexTools.All()[0]!["inputSchema"]!.ToJsonString());
     }
 
+    [Theory]
+    [InlineData(TurnOutcome.Completed, "done", false)]
+    [InlineData(TurnOutcome.Stopped, null, true)]
+    [InlineData(TurnOutcome.Failed, "It broke.", true)]
+    public void A_turns_end_made_from_an_agents_words_reads_as_it_ended(TurnOutcome outcome, string? result, bool error)
+    {
+        var ended = AgentEvents.TurnEnded(outcome, "done", "It broke.", "s1", ModelUsageTotals.Empty);
+
+        Assert.Equal((outcome, result, error, "s1"), (ended.Result.Outcome, ended.Result.Result, ended.Result.IsError, ended.Result.SessionId));
+    }
+
+    [Fact]
+    public void A_tool_call_and_its_result_are_made_as_the_conversation_reads_them()
+    {
+        var input = new JsonObject { ["path"] = "/work/a.cs" };
+        var use = AgentEvents.ToolUse("call-1", "Read file", new ToolCall(ToolKind.Read, "Read file") { Path = "/work/a.cs" }, input, "model", parent: "task-1");
+        var result = AgentEvents.ToolResult("call-1", "the file", failed: false, parent: "task-1");
+
+        var block = Assert.IsType<ToolUseBlock>(Assert.Single(use.Message.Content));
+        Assert.Equal(("call-1", "Read file", ToolKind.Read, "task-1"), (block.Id, block.Name, block.Call!.Kind, use.Message.ParentToolUseId));
+        var answer = Assert.IsType<ToolResultBlock>(Assert.Single(result.Message.Content));
+        Assert.Equal(("call-1", "the file", false), (answer.ToolUseId, answer.Text, answer.IsError));
+    }
+
     private sealed class FakeGates(Func<ToolGateKind, bool> gates) : IGatesToolCalls
     {
         public bool Gates(ToolGateKind kind) => gates(kind);

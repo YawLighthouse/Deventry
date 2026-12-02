@@ -1061,7 +1061,7 @@ public sealed class ConversationBuilder
         TurnTasksSummary = null;
         // A plan still waiting can't be answered once its turn is over.
         _todoList?.EndWaitingPlans();
-        if (result.TerminalReason == "aborted_streaming")
+        if (result.Outcome == Core.Agents.TurnOutcome.Stopped)
         {
             AddNote("Stopped.", NoteKind.Warning);
             AddTurnDocs();

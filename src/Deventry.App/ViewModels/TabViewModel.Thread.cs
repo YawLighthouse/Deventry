@@ -470,9 +470,9 @@ public sealed partial class TabViewModel
         }
         _threadMessagesSent = 0;
         var name = ThreadHead?.NameOf(this) ?? DisplayName;
-        _threadReply = result.TerminalReason == "aborted_streaming"
+        _threadReply = result.Outcome == TurnOutcome.Stopped
             ? new SubThreadReport(name, SubThreadOutcome.Stopped, LastReplyForThread())
-            : result.IsError
+            : result.Outcome == TurnOutcome.Failed
                 ? new SubThreadReport(name, SubThreadOutcome.Failed, null, result.Result?.Trim())
                 : new SubThreadReport(name, SubThreadOutcome.Finished, result.Result?.Trim());
         if (!HoldsThreadMessages)
