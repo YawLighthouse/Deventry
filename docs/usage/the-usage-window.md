@@ -15,7 +15,12 @@ The Usage window is the header's detail: a larger chart of the session, where th
 
 Click the usage header, or its charts when [the detailed header](the-detailed-header.md) is on. A usage alert's notification opens it too. While a tab on an API-key account is selected, clicking the header's spend opens it.
 
-The window follows the same agent as the header. Under its session, each other enabled agent has a section of its own with its icon and latest readings; one with no reading yet says why rather than showing zero. With GitHub Copilot shown, its quotas take the session chart's place: its meters in a line, what's unlimited, the latest session counters, kept separate, and **Refresh usage**, which asks Copilot again. Copilot's section under another agent has **Refresh usage** too. The week's chart and past sessions are Claude Code's only.
+The window follows the same agent as the header. Under its session, each other enabled agent has a section of its own with its icon and latest readings; one with no reading yet says why rather than showing zero. With GitHub Copilot shown, its quotas take the session chart's place: its meters in a line, what's unlimited, the latest session counters, kept separate, and **Refresh usage**, which asks Copilot again. Copilot's section under another agent has **Refresh usage** too.
+
+Deventry keeps each agent's readings in the [usage history](usage-history.md), so the charts below follow the agent shown:
+
+- **Claude Code** and **Codex** have [This week](#this-week)'s chart and [past sessions and weeks](#past-sessions-and-past-weeks). After a restart, Codex's meters and sparkline show its last reading before a Codex tab reports again.
+- **GitHub Copilot** has a chart of its premium requests over the month before they reset, such as *Premium requests since Oct 14*, from each time Copilot's quotas were read. Its quotas have no session window, so it has no past sessions.
 
 ## This session (5-hour window)
 

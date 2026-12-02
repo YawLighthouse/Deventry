@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Copilot;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
@@ -24,6 +25,9 @@ public sealed class UsageTracker : IAsyncDisposable
     public static readonly TimeSpan ShareInterval = TimeSpan.FromMinutes(1);
 
     private static readonly TimeSpan UsageCommandTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long Codex's session window lasts, to find its start from its reset.</summary>
+    private static readonly TimeSpan CodexSessionLength = TimeSpan.FromHours(5);
 
     private readonly AppServices _services;
     private readonly UsagePoller _poller;
@@ -64,6 +68,7 @@ public sealed class UsageTracker : IAsyncDisposable
             Current = latest.ToSnapshot();
             _poller.Restore(Current);
         }
+        RestoreCodex();
         _machineId = services.MachineId;
         // Turns recorded before projects had keys take their folder's, so a project's turns are one row.
         WriteHistory(() =>
@@ -97,7 +102,7 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <summary>Copilot's cumulative ACP usage counters, without quota percentages it doesn't report.</summary>
     public CopilotUsageReported? CopilotCurrent { get; private set; }
 
-    /// <summary>Codex's session readings since its window began, for the header's sparkline and projection. Kept in memory.</summary>
+    /// <summary>Codex's session readings since its window began, for the header's sparkline and projection, from the history after a restart.</summary>
     public IReadOnlyList<UsagePoint> CodexHistory => _codexHistory;
 
     private readonly List<UsagePoint> _codexHistory = [];
@@ -126,7 +131,59 @@ public sealed class UsageTracker : IAsyncDisposable
             _codexHistory.Add(new UsagePoint(now, session.Percent));
         }
         CodexCurrent = snapshot;
+        RecordAgentReading(AgentKinds.Codex, snapshot);
         CodexUpdated?.Invoke(snapshot);
+    }
+
+    /// <summary>
+    /// Saves another agent's reading of its limits in the usage history, off the UI thread, for the Usage window's charts
+    /// and past windows (DESIGN.md §6, "Each agent's usage"). The store keeps one a minute, and only when it changed.
+    /// </summary>
+    public void RecordAgentReading(string agent, UsageSnapshot snapshot) => WriteHistory(() =>
+    {
+        try
+        {
+            if (Store.AddAgentSample(agent, snapshot))
+            {
+                _services.Dispatcher.Post(() => AgentReadingRecorded?.Invoke(agent));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't save {Agent}'s usage reading.", agent);
+        }
+    });
+
+    /// <summary>
+    /// Raised on the UI thread after another agent's reading was saved in the usage history, with the agent's kind: the
+    /// Usage window's charts of it take it in.
+    /// </summary>
+    public event Action<string>? AgentReadingRecorded;
+
+    /// <summary>
+    /// Codex's last reading, and its session's readings since the window began, from the history, so its header shows
+    /// them after a restart before a tab reports again.
+    /// </summary>
+    private void RestoreCodex()
+    {
+        try
+        {
+            if (Store.GetLatestAgentSample(AgentKinds.Codex) is not { } latest)
+            {
+                return;
+            }
+            CodexCurrent = latest;
+            if (latest.Session?.ResetsAt is { } resets && resets > _services.Time.GetUtcNow())
+            {
+                _codexHistory.AddRange(Store.GetAgentSamples(AgentKinds.Codex, resets - CodexSessionLength, resets)
+                    .Where(s => s.Session?.ResetsAt is { } r && Math.Abs((r - resets).TotalMinutes) <= 1)
+                    .Select(s => new UsagePoint(s.AsOf, s.Session!.Percent)));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't read Codex's last usage reading.");
+        }
     }
 
     /// <summary>Copilot's own cumulative usage counters, reported through ACP rather than a fabricated limit reading.</summary>

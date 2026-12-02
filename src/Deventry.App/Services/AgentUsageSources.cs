@@ -14,7 +14,10 @@ public enum AgentUsageCapabilities
     /// <summary>Its limits raise usage alerts: thresholds, the projection, and a limit resetting.</summary>
     Alerts = 1 << 0,
 
-    /// <summary>The usage history keeps its readings: the week's chart, the past windows and the busiest tabs.</summary>
+    /// <summary>
+    /// The usage history keeps its plan's samples and its tabs' turns against them: the busiest tabs, and the samples
+    /// other machines share (DESIGN.md §6, "Usage history").
+    /// </summary>
     StoredHistory = 1 << 1,
 
     /// <summary>Usage credits pay past its limits (DESIGN.md §6, "Usage credits").</summary>
@@ -28,6 +31,12 @@ public enum AgentUsageCapabilities
 
     /// <summary>Weekly limits of its own for some models, which Settings → Usage → Show model meters shows.</summary>
     ModelLimits = 1 << 5,
+
+    /// <summary>
+    /// The usage history keeps its limits' readings over time: the week's chart, the past sessions and weeks, and a
+    /// quota's chart over its month.
+    /// </summary>
+    ReadingHistory = 1 << 6,
 }
 
 /// <summary>
@@ -97,8 +106,8 @@ internal sealed class ClaudeUsageSource : IAgentUsageSource
     public IAgentType Agent { get; }
 
     public AgentUsageCapabilities Capabilities =>
-        AgentUsageCapabilities.Alerts | AgentUsageCapabilities.StoredHistory | AgentUsageCapabilities.Credits
-        | AgentUsageCapabilities.SessionWindow | AgentUsageCapabilities.ModelLimits;
+        AgentUsageCapabilities.Alerts | AgentUsageCapabilities.StoredHistory | AgentUsageCapabilities.ReadingHistory
+        | AgentUsageCapabilities.Credits | AgentUsageCapabilities.SessionWindow | AgentUsageCapabilities.ModelLimits;
 
     public UsageSnapshot? Current => _tracker.Current;
 
@@ -153,7 +162,10 @@ internal sealed class ClaudeUsageSource : IAgentUsageSource
     }
 }
 
-/// <summary>Codex's plan, which its tabs report with each turn (DESIGN.md §18, "The usage header").</summary>
+/// <summary>
+/// Codex's plan, which its tabs report with each turn (DESIGN.md §18, "The usage header"), and which the usage history
+/// keeps as its readings.
+/// </summary>
 internal sealed class CodexUsageSource : IAgentUsageSource
 {
     private readonly UsageTracker _tracker;
@@ -167,7 +179,8 @@ internal sealed class CodexUsageSource : IAgentUsageSource
 
     public IAgentType Agent { get; }
 
-    public AgentUsageCapabilities Capabilities => AgentUsageCapabilities.Alerts | AgentUsageCapabilities.SessionWindow;
+    public AgentUsageCapabilities Capabilities =>
+        AgentUsageCapabilities.Alerts | AgentUsageCapabilities.SessionWindow | AgentUsageCapabilities.ReadingHistory;
 
     public UsageSnapshot? Current => _tracker.CodexCurrent;
 
@@ -194,7 +207,8 @@ internal sealed class CodexUsageSource : IAgentUsageSource
 
 /// <summary>
 /// GitHub Copilot's account quotas, which Deventry asks Copilot CLI for (DESIGN.md §18, "GitHub Copilot"), as meters
-/// without a session window; and a session's counters, which have no limit to measure against.
+/// without a session window, kept in the usage history as its readings; and a session's counters, which have no limit to
+/// measure against.
 /// </summary>
 internal sealed class CopilotUsageSource : IAgentUsageSource
 {
@@ -215,7 +229,8 @@ internal sealed class CopilotUsageSource : IAgentUsageSource
 
     public IAgentType Agent { get; }
 
-    public AgentUsageCapabilities Capabilities => AgentUsageCapabilities.Alerts | AgentUsageCapabilities.RefreshOnDemand;
+    public AgentUsageCapabilities Capabilities =>
+        AgentUsageCapabilities.Alerts | AgentUsageCapabilities.RefreshOnDemand | AgentUsageCapabilities.ReadingHistory;
 
     public UsageSnapshot? Current => _current;
 
@@ -281,7 +296,7 @@ internal sealed class CopilotUsageSource : IAgentUsageSource
 
     /// <summary>
     /// The quotas as a reading, each limited one a meter; the same reading until the quotas change. Returns the reading
-    /// when it's new.
+    /// when it's new, after saving it in the usage history.
     /// </summary>
     private UsageSnapshot? Read()
     {
@@ -295,6 +310,10 @@ internal sealed class CopilotUsageSource : IAgentUsageSource
             .Where(q => !q.Unlimited && q.PercentUsed is not null)
             .Select(q => new LimitReading(LimitKind.Quota, q.Name, q.PercentUsed!.Value, q.ResetsAt, null, true))];
         _current = limits.Count == 0 ? null : new UsageSnapshot(limits, _services.CopilotUsage.CheckedAt ?? _services.Time.GetUtcNow(), UsageSource.GetUsage);
+        if (_current is not null)
+        {
+            _tracker.RecordAgentReading(AgentKinds.Copilot, _current);
+        }
         return _current;
     }
 

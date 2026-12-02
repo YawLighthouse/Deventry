@@ -112,7 +112,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// tab's agent"). Claude Code until a tab of another agent is selected.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AgentName), nameof(ShowsStoredHistory), nameof(ShowsQuotaChart), nameof(CanRefreshUsage))]
+    [NotifyPropertyChangedFor(nameof(AgentName), nameof(ShowsStoredHistory), nameof(ShowsReadingHistory), nameof(ShowsPastWindows), nameof(ShowsQuotaChart), nameof(CanRefreshUsage))]
     public partial IAgentType ShownAgent { get; private set; } = ClaudeCodeAgent.Instance;
 
     /// <summary>Tabs of more than one agent are open: the Usage panel names whose plan its session is, and gives the others a line.</summary>
@@ -143,8 +143,14 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// <summary>The session's sparkline and chart: the shown agent's plan has a session window to draw them against.</summary>
     public bool ShowsQuotaChart => Shows(AgentUsageCapabilities.SessionWindow);
 
-    /// <summary>The week's chart and the past windows, which the usage history keeps for the shown agent's plan.</summary>
+    /// <summary>The busiest tabs, which the usage history keeps against the shown agent's plan.</summary>
     public bool ShowsStoredHistory => Shows(AgentUsageCapabilities.StoredHistory);
+
+    /// <summary>The week's chart, which the usage history keeps the shown agent's readings for.</summary>
+    public bool ShowsReadingHistory => Shows(AgentUsageCapabilities.ReadingHistory);
+
+    /// <summary>The past sessions and weeks: the history keeps the shown agent's readings, and its plan has sessions.</summary>
+    public bool ShowsPastWindows => Shows(AgentUsageCapabilities.ReadingHistory) && Shows(AgentUsageCapabilities.SessionWindow);
 
     /// <summary>The shown agent's reading is asked for rather than reported, so it can be asked for again.</summary>
     public bool CanRefreshUsage => Shows(AgentUsageCapabilities.RefreshOnDemand);
@@ -191,6 +197,11 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         Alert = _hiddenAlerts.Remove(agent.Kind, out var alert) ? alert : null;
         Weekly.Clear();
         Refresh();
+        if (IsDetailed)
+        {
+            // The week's chart is the shown agent's, so it's read again for the agent now shown.
+            QueryDetails();
+        }
     }
 
     /// <summary>The session readings the sparkline and projection go by: the shown agent's.</summary>
@@ -301,7 +312,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     private void OnReported(IAgentUsageSource source, UsageSnapshot snapshot)
     {
         Refresh();
-        if (source.Capabilities.HasFlag(AgentUsageCapabilities.StoredHistory))
+        if (ReferenceEquals(source, ShownSource) && source.Capabilities.HasFlag(AgentUsageCapabilities.ReadingHistory))
         {
             QueryDetailsIfDue(snapshot);
         }
@@ -319,7 +330,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     private void OnChanged(IAgentUsageSource source)
     {
         Refresh();
-        if (IsDetailed && source.Capabilities.HasFlag(AgentUsageCapabilities.StoredHistory))
+        if (IsDetailed && ReferenceEquals(source, ShownSource) && source.Capabilities.HasFlag(AgentUsageCapabilities.ReadingHistory))
         {
             QueryDetails();
         }

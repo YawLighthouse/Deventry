@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
@@ -25,6 +26,8 @@ public class UsageHeaderTests
         using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
         Assert.True(header.ShowsQuotaChart);
         Assert.True(header.ShowsStoredHistory);
+        Assert.True(header.ShowsReadingHistory);
+        Assert.True(header.ShowsPastWindows);
         Assert.False(header.CanRefreshUsage);
         Assert.Equal(["Codex", "GitHub Copilot"], panel.AgentUsage.Select(a => a.Name));
         Assert.True(Assert.Single(panel.AgentUsage, a => a.Name == "GitHub Copilot").CanRefresh);
@@ -34,12 +37,18 @@ public class UsageHeaderTests
         Assert.True(header.CanRefreshUsage);
         Assert.False(header.ShowsQuotaChart);
         Assert.False(header.ShowsStoredHistory);
+        // Its quotas are kept and charted, but have no sessions to list.
+        Assert.True(header.ShowsReadingHistory);
+        Assert.False(header.ShowsPastWindows);
         Assert.Equal(["Claude Code", "Codex"], panel.AgentUsage.Select(a => a.Name));
 
         header.ShowAgent(CodexAgent.Instance);
-        // Codex's plan has a session window, so its sparkline and charts are drawn; the usage history keeps only Claude's.
+        // Codex's plan has a session window, so its sparkline and charts are drawn, and the history keeps its readings for
+        // the week's chart and its past windows; the busiest tabs are only Claude's.
         Assert.True(header.ShowsQuotaChart);
         Assert.False(header.ShowsStoredHistory);
+        Assert.True(header.ShowsReadingHistory);
+        Assert.True(header.ShowsPastWindows);
         Assert.False(header.CanRefreshUsage);
         header.ShowAgent(CopilotAgent.Instance);
 
@@ -540,6 +549,99 @@ public class UsageHeaderTests
     }
 
     [Fact]
+    public async Task Codexs_last_reading_and_its_sessions_readings_come_back_after_a_restart()
+    {
+        await using var h = new TabTestHarness();
+        var path = Path.Combine(h.Root, "usage.db");
+        var resets = h.Time.GetUtcNow().AddHours(2);
+        using (var store = new UsageStore(path, h.Time))
+        {
+            await using var tracker = new UsageTracker(h.Services, store);
+            var saved = 0;
+            tracker.AgentReadingRecorded += _ => saved++;
+            InlineDispatcher.Run(() => tracker.OnCodexRateLimits(CodexLimits(30, resets)));
+            await TabTestHarness.Eventually(() => saved == 1, "the first reading to be saved");
+            h.Time.Advance(TimeSpan.FromMinutes(5));
+            InlineDispatcher.Run(() => tracker.OnCodexRateLimits(CodexLimits(36, resets)));
+            await TabTestHarness.Eventually(() => saved == 2, "the second reading to be saved");
+        }
+
+        // Before a Codex tab reports again, its header has the last reading and the session's sparkline.
+        await using var restarted = new UsageTracker(h.Services, new UsageStore(path, h.Time));
+        Assert.Equal(36, restarted.CodexCurrent?.Session?.Percent);
+        Assert.Equal([30.0, 36.0], restarted.CodexHistory.Select(p => p.Percent));
+    }
+
+    [Fact]
+    public async Task The_usage_panel_charts_Codexs_week_and_lists_its_past_sessions()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
+        tracker.AgentReadingRecorded += panel.OnAgentReadingRecorded;
+        var saved = 0;
+        tracker.AgentReadingRecorded += _ => saved++;
+        var week = h.Time.GetUtcNow().AddDays(5);
+        header.ShowAgent(CodexAgent.Instance);
+
+        // A session that has reset since, then the one under way, in the same week.
+        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(CodexLimits(64, h.Time.GetUtcNow().AddHours(1), 20, week)));
+        await TabTestHarness.Eventually(() => saved == 1, "the first reading to be saved");
+        h.Time.Advance(TimeSpan.FromHours(2));
+        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(CodexLimits(12, h.Time.GetUtcNow().AddHours(3), 25, week)));
+
+        await TabTestHarness.Eventually(() => panel.WeekPoints.Count == 2 && panel.PastSessions.Count == 1, "the panel to take in the second reading");
+        Assert.Equal([20.0, 25.0], panel.WeekPoints.Select(p => p.Value));
+        Assert.Equal("peaked at 64%", panel.PastSessions[0].Peak);
+        Assert.Empty(panel.PastWeeks);
+    }
+
+    [Fact]
+    public async Task The_usage_panel_charts_Copilots_quota_over_the_month_before_it_resets()
+    {
+        var launcher = new FakeLauncher();
+        await using var h = new TabTestHarness(launcher: launcher);
+        h.Services.Settings.Copilot.CheckForUpdates = false;
+        h.Services.UseCopilotInstall(new Core.Installation.CopilotInstall("copilot", new Version(1, 0, 0)));
+        var resets = DateTimeOffset.FromUnixTimeSeconds(h.Time.GetUtcNow().AddDays(10).ToUnixTimeSeconds());
+        var response = new JsonObject
+        {
+            ["id"] = 1,
+            ["result"] = new JsonObject
+            {
+                ["quotaSnapshots"] = new JsonObject
+                {
+                    ["premium_interactions"] = new JsonObject { ["remainingPercentage"] = 80, ["resetDate"] = resets.ToString("O", CultureInfo.InvariantCulture) },
+                },
+            },
+        }.ToJsonString();
+        launcher.OnStart = (spec, process) =>
+        {
+            if (spec.ContentLengthFraming)
+            {
+                process.WriteOutput(response);
+            }
+        };
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        // The day before's reading.
+        tracker.Store.AddAgentSample(AgentKinds.Copilot, new UsageSnapshot(
+            [new LimitReading(LimitKind.Quota, "Premium requests", 5, resets, null, true)], h.Time.GetUtcNow(), UsageSource.GetUsage));
+        h.Time.Advance(TimeSpan.FromDays(1));
+        using var header = new UsageViewModel(h.Services, tracker);
+        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
+        tracker.AgentReadingRecorded += panel.OnAgentReadingRecorded;
+
+        header.ShowAgent(CopilotAgent.Instance);
+
+        await TabTestHarness.Eventually(() => panel.QuotaPoints.Count == 2, "Copilot's quota to be charted");
+        Assert.Equal([5.0, 20.0], panel.QuotaPoints.Select(p => p.Value));
+        Assert.Equal(resets, panel.QuotaEnd);
+        Assert.StartsWith("Premium requests since ", panel.QuotaTitle, StringComparison.Ordinal);
+        Assert.Empty(panel.PastSessions);
+    }
+
+    [Fact]
     public async Task The_usage_panel_lists_projects_for_the_period_picked()
     {
         await using var h = new TabTestHarness();
@@ -675,6 +777,20 @@ public class UsageHeaderTests
 
     private static UsageSnapshot UsageSnapshotAt(DateTimeOffset asOf, double session, DateTimeOffset resetsAt) =>
         new([new LimitReading(LimitKind.Session, "Session", session, resetsAt, null, false)], asOf, UsageSource.GetUsage);
+
+    /// <summary>Codex's <c>rateLimits</c>: its five-hour window, and its week's when given.</summary>
+    private static JsonObject CodexLimits(double session, DateTimeOffset sessionResets, double? weekly = null, DateTimeOffset? weekResets = null)
+    {
+        var limits = new JsonObject
+        {
+            ["primary"] = new JsonObject { ["usedPercent"] = session, ["windowDurationMins"] = 300, ["resetsAt"] = sessionResets.ToUnixTimeSeconds() },
+        };
+        if (weekly is { } percent && weekResets is { } resets)
+        {
+            limits["secondary"] = new JsonObject { ["usedPercent"] = percent, ["windowDurationMins"] = 10080, ["resetsAt"] = resets.ToUnixTimeSeconds() };
+        }
+        return limits;
+    }
 
     [Fact]
     public async Task A_tab_turn_is_recorded_for_the_usage_panel()

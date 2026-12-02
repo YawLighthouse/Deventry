@@ -120,6 +120,15 @@
           </ItemsControl>
           <TextBlock Classes="muted" Text="{Binding Header.ProjectionText}" TextWrapping="Wrap"
                      IsVisible="{Binding Header.ProjectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <!-- Its first quota over the month before it resets, from the readings the usage history keeps -->
+          <StackPanel Spacing="6" IsVisible="{Binding HasQuotaHistory}">
+            <TextBlock Classes="muted small" Text="{Binding QuotaTitle}" />
+            <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="MMM d"
+                                 Points="{Binding QuotaPoints}" RangeStart="{Binding QuotaStart}" RangeEnd="{Binding QuotaEnd}"
+                                 WarnLevel="{Binding Header.WarnPercent}" CriticalLevel="{Binding Header.CriticalPercent}"
+                                 LineBrush="{DynamicResource MeterBrush}" WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
+                                 GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
+          </StackPanel>
           <Button Content="Refresh usage" Command="{Binding Header.RefreshUsageCommand}" HorizontalAlignment="Left"
                   IsVisible="{Binding Header.CanRefreshUsage}" />
         </StackPanel>
@@ -355,7 +364,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="ddd" IsVisible="{Binding Header.ShowsStoredHistory}"
+          <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="ddd" IsVisible="{Binding Header.ShowsReadingHistory}"
                                Points="{Binding WeekPoints}" RangeStart="{Binding WeekStart}" RangeEnd="{Binding WeekEnd}"
                                WarnLevel="{Binding Header.WarnPercent}" CriticalLevel="{Binding Header.CriticalPercent}"
                                LineBrush="{DynamicResource MeterBrush}" WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
@@ -363,7 +372,7 @@
         </StackPanel>
 
         <!-- History -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding Header.ShowsStoredHistory}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding Header.ShowsPastWindows}">
           <StackPanel Spacing="6">
             <TextBlock Classes="section" Text="Past sessions" />
             <TextBlock Classes="muted small" Text="None recorded yet." IsVisible="{Binding !PastSessions.Count}" />

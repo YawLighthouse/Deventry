@@ -241,12 +241,14 @@ public partial class MainWindow : Window
         tracker.TurnRecorded += OnTurnRecorded;
         tracker.SamplesImported += panel.Refresh;
         tracker.TurnsImported += OnTurnsImported;
+        tracker.AgentReadingRecorded += panel.OnAgentReadingRecorded;
         _usageWindow = new UsageWindow { DataContext = panel };
         _usageWindow.Closed += (_, _) =>
         {
             tracker.TurnRecorded -= OnTurnRecorded;
             tracker.SamplesImported -= panel.Refresh;
             tracker.TurnsImported -= OnTurnsImported;
+            tracker.AgentReadingRecorded -= panel.OnAgentReadingRecorded;
             panel.Dispose();
             _usageWindow = null;
         };

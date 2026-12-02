@@ -9,7 +9,7 @@ namespace Deventry.Usage;
 /// </summary>
 internal static class UsageSchema
 {
-    public const int Version = 9;
+    public const int Version = 10;
 
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
@@ -208,6 +208,22 @@ internal static class UsageSchema
             create.CommandText = "ALTER TABLE turns ADD COLUMN agent TEXT";
             create.ExecuteNonQuery();
         }
+        // Version 10: other agents' plan readings, one row for each limit of each reading (DESIGN.md §6, "Each agent's
+        // usage"). Claude Code's stay in samples. The kind is its name, so a kind a later version adds is skipped.
+        create.CommandText = """
+            CREATE TABLE IF NOT EXISTS agent_samples (
+                id INTEGER PRIMARY KEY,
+                agent TEXT NOT NULL,
+                timestamp INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                label TEXT NOT NULL,
+                percent REAL NOT NULL,
+                resets_at INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS agent_samples_by_agent ON agent_samples (agent, timestamp);
+            CREATE INDEX IF NOT EXISTS agent_samples_by_time ON agent_samples (timestamp);
+            """;
+        create.ExecuteNonQuery();
         create.CommandText = """
             CREATE INDEX IF NOT EXISTS turns_by_turn ON turns (turn) WHERE turn IS NOT NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS turns_by_uid ON turns (uid) WHERE uid IS NOT NULL;

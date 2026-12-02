@@ -292,6 +292,18 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e) => RefreshAgents();
 
+    /// <summary>
+    /// Another agent's reading was saved in the usage history: the charts take it in while that agent is the one shown
+    /// (Claude Code's follow its turns and imports).
+    /// </summary>
+    public void OnAgentReadingRecorded(string agent)
+    {
+        if (agent == _header.ShownAgent.Kind)
+        {
+            _ = RefreshAsync();
+        }
+    }
+
     private void OnHeaderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(UsageViewModel.ShownAgent))
@@ -362,6 +374,26 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     public partial DateTimeOffset WeekEnd { get; set; }
+
+    /// <summary>
+    /// The shown agent's first quota over its month, for an agent without a session window whose readings the usage
+    /// history keeps (DESIGN.md §6, "Each agent's usage").
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQuotaHistory))]
+    public partial IReadOnlyList<ChartPoint> QuotaPoints { get; set; } = [];
+
+    [ObservableProperty]
+    public partial DateTimeOffset QuotaStart { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset QuotaEnd { get; set; }
+
+    /// <summary>The charted quota's name: *Premium requests since May 1*.</summary>
+    [ObservableProperty]
+    public partial string? QuotaTitle { get; set; }
+
+    public bool HasQuotaHistory => QuotaPoints.Count > 0;
 
     // ---- Tokens over the period (DESIGN.md §18, "The Usage panel") --------------------------------------------------
 
@@ -541,7 +573,7 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         var store = _tracker.Store;
         var snapshot = _tracker.Current;
 
-        // The week: the weekly limit's own window when known, else the last 7 days.
+        // The token sections' week: the weekly limit's own window when known, else the last 7 days.
         var weekEnd = snapshot?.WeeklyAll?.ResetsAt is { } weekReset && weekReset > now ? weekReset : now;
         var weekStart = weekEnd - TimeSpan.FromDays(7);
         var windowStart = snapshot?.Session?.ResetsAt is { } sessionReset ? sessionReset - SessionWindow : now - SessionWindow;
@@ -552,22 +584,72 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
             UsagePanelPeriod.Month => now - TimeSpan.FromDays(30),
             _ => weekStart,
         };
-        (IReadOnlyList<UsageSample> Samples, TokenBreakdown Breakdown, IReadOnlyDictionary<string, string> Names, IReadOnlyList<ProjectTokenSum> Projects,
-            IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<AgentTokenSum> Agents, IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks,
-            IReadOnlyDictionary<string, string> Machines) data;
+
+        // The charts and the past windows are the shown agent's: Claude Code's from the history's samples, another
+        // agent's from the readings it keeps for it (DESIGN.md §6, "Each agent's usage").
+        var agent = _header.ShownAgent.Kind;
+        var capabilities = _header.ShownSource.Capabilities;
+        var shown = _header.ShownSource.Current;
+        var samples = capabilities.HasFlag(AgentUsageCapabilities.StoredHistory);
+        var readings = capabilities.HasFlag(AgentUsageCapabilities.ReadingHistory);
+        var sessions = capabilities.HasFlag(AgentUsageCapabilities.SessionWindow);
+        var shownWeekEnd = shown?.WeeklyAll?.ResetsAt is { } shownReset && shownReset > now ? shownReset : now;
+        var shownWeekStart = shownWeekEnd - TimeSpan.FromDays(7);
+        // Without a session window, the first quota that resets is charted over the month before its reset.
+        var quota = sessions ? null : shown?.Quotas.FirstOrDefault(q => q.ResetsAt is not null);
+        var quotaEnd = quota?.ResetsAt ?? now;
+        var quotaStart = quotaEnd.AddMonths(-1);
+
+        (IReadOnlyList<ChartPoint> Week, IReadOnlyList<ChartPoint> Quota, TokenBreakdown Breakdown, IReadOnlyDictionary<string, string> Names,
+            IReadOnlyList<ProjectTokenSum> Projects, IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<AgentTokenSum> Agents,
+            IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks, IReadOnlyDictionary<string, string> Machines) data;
         try
         {
-            data = await Task.Run(() => (
-                store.GetSamples(weekStart, now),
-                // With no end, as the sections beside it: another machine's clock may run ahead of this one's.
-                TokenBreakdown.ReadPeriod(store, from, DateTimeOffset.MaxValue),
-                store.GetTabNames(),
-                store.GetTokensByProject(from),
-                store.GetTokensByAccount(from),
-                store.GetTokensByAgent(from),
-                store.GetPastWindows(UsageWindow.Session, now),
-                store.GetPastWindows(UsageWindow.Weekly, now),
-                store.GetMachineNames()));
+            data = await Task.Run(() =>
+            {
+                IReadOnlyList<ChartPoint> week = [];
+                IReadOnlyList<ChartPoint> quotaPoints = [];
+                IReadOnlyList<WindowPeak> pastSessions = [];
+                IReadOnlyList<WindowPeak> pastWeeks = [];
+                if (samples)
+                {
+                    week = [.. store.GetSamples(shownWeekStart, now)
+                        .Where(s => s.WeeklyPercent is not null)
+                        .Select(s => new ChartPoint(s.Timestamp, s.WeeklyPercent!.Value))];
+                    pastSessions = store.GetPastWindows(UsageWindow.Session, now);
+                    pastWeeks = store.GetPastWindows(UsageWindow.Weekly, now);
+                }
+                else if (readings)
+                {
+                    var read = store.GetAgentSamples(agent, quota is null || shownWeekStart < quotaStart ? shownWeekStart : quotaStart, now);
+                    week = [.. read
+                        .Where(r => r.AsOf >= shownWeekStart && r.WeeklyAll is not null)
+                        .Select(r => new ChartPoint(r.AsOf, r.WeeklyAll!.Percent))];
+                    if (quota is not null)
+                    {
+                        quotaPoints = [.. read
+                            .Where(r => r.AsOf >= quotaStart)
+                            .SelectMany(r => r.Quotas.Where(q => q.Label == quota.Label).Take(1).Select(q => new ChartPoint(r.AsOf, q.Percent)))];
+                    }
+                    if (sessions)
+                    {
+                        pastSessions = store.GetAgentPastWindows(agent, LimitKind.Session, now);
+                        pastWeeks = store.GetAgentPastWindows(agent, LimitKind.WeeklyAll, now);
+                    }
+                }
+                return (
+                    week,
+                    quotaPoints,
+                    // With no end, as the sections beside it: another machine's clock may run ahead of this one's.
+                    TokenBreakdown.ReadPeriod(store, from, DateTimeOffset.MaxValue),
+                    store.GetTabNames(),
+                    store.GetTokensByProject(from),
+                    store.GetTokensByAccount(from),
+                    store.GetTokensByAgent(from),
+                    pastSessions,
+                    pastWeeks,
+                    store.GetMachineNames());
+            });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -578,9 +660,13 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         {
             return;
         }
-        WeekEnd = weekEnd;
-        WeekStart = weekStart;
-        WeekPoints = data.Samples.Where(s => s.WeeklyPercent is not null).Select(s => new ChartPoint(s.Timestamp, s.WeeklyPercent!.Value)).ToArray();
+        WeekEnd = shownWeekEnd;
+        WeekStart = shownWeekStart;
+        WeekPoints = data.Week;
+        QuotaEnd = quotaEnd;
+        QuotaStart = quotaStart;
+        QuotaTitle = quota is null ? null : $"{quota.Label} since {quotaStart.ToLocalTime():MMM d}";
+        QuotaPoints = data.Quota;
         ShowTokens(data.Breakdown, data.Names, data.Machines);
         Projects = ProjectBurnRow.From(data.Projects, data.Machines);
         Accounts = _services.Accounts.HasAccounts || data.Accounts.Any(a => a.Account is not null)
