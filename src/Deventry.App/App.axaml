@@ -616,6 +616,8 @@
     <StyleInclude Source="avares://Deventry/Themes/MenuStyles.axaml" />
     <!-- The start screen: its card, the list of agents and an agent's panel (DESIGN.md §11, "The start screen"). -->
     <StyleInclude Source="avares://Deventry/Themes/StartStyles.axaml" />
+    <!-- The header's agents: their lines, the card for one, and an agent's details (DESIGN.md §6, "The header's agents"). -->
+    <StyleInclude Source="avares://Deventry/Themes/HeaderAgentsStyles.axaml" />
     <!-- Flyouts: room for the 480 the widest ask for (Fluent's 456 holds 430 inside its padding and border), and never
          scrolled sideways, so what's wider wraps or trims and a row's buttons stay in view. -->
     <Style Selector="FlyoutPresenter">

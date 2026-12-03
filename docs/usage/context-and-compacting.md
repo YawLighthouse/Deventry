@@ -1,7 +1,7 @@
 ---
 title: Context and compacting
 parent: Usage and limits
-nav_order: 6
+nav_order: 7
 summary: "Separate from your plan's limits, each tab has a context window: how much of the conversation Claude can hold at once."
 ---
 

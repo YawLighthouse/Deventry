@@ -1,0 +1,64 @@
+---
+title: Your agents in the header
+parent: Usage and limits
+nav_order: 2
+summary: "The header's right end shows each agent you're using, with its service status and what's left of its limits, and its details a click away."
+---
+
+# Your agents in the header
+
+{% include unreleased.html %}
+
+The header's right end shows each agent you're using: Claude Code, Codex, GitHub Copilot. Each has its provider's service status, what's left of its limits, and its details a click away. The meters at the header's left are still the selected tab's, as [the usage header](the-usage-header.md) describes.
+
+{% include shot.html name="guide/usage/header-agents" alt="The header's right end with two agents: Claude Code's line, outlined as the selected tab's, with its session's bar at 61% and W 41%, and Codex's line under it at 35% and W 12%" %}
+
+## Which agents show
+
+An agent shows when it's signed in, or when a tab of it is open. One that's signed in with no tab open still shows, with the last limits it reported. One that isn't installed, or is signed out with no tab open, doesn't.
+
+Deventry asks Codex and Copilot whether they're signed in once the window is up, so their lines can take a moment to appear.
+
+## One agent, or several
+
+- **One agent** is a card: its status dot, icon, name and plan (*Claude Code · Max plan*) above, and its session's bar and percent and its week below (*61% · week 41%*). An agent with no limits says who it's signed in as instead.
+- **Two or more** are a stack of lines, two to a column, so the header stays as tall. Each line has its status dot, icon and short name, its session's bar and percent, and its week (*W 41%*). An agent with no limits says who it's signed in as, and one that's signed out says **Sign in**, in amber.
+- **The selected tab's agent** is outlined: the meters at the header's left are its.
+- **Colors** are the meters': amber at the warning level and red at the alert level (Settings → Usage, 75% and 90% by default).
+- **Old numbers**, limits an agent said more than an hour ago, are dimmed, and its details say when they're from.
+
+Hover over a line for all of it: the agent, its plan and account, each limit and when it resets, how old the numbers are, and its provider's incident if there is one.
+
+## More than four
+
+The stack takes two columns at most. With more than four agents in use, it keeps the selected tab's agent first, then those that need you (signed out, or at a limit), then those with tabs open, and shows them in their usual order. Its last line is **+N more**, with the icons of the rest. Click it for a list of every agent in use, and click one there for its details.
+
+## An agent's details
+
+Click an agent's line, or the card, for its details.
+
+{% include shot.html name="guide/usage/agent-details" alt="Claude Code's details: its name and Max plan, the account it's signed in as, the session's, week's and Fable's limits with their bars and resets and a Plan usage link, the session's projection and what's left of the week, three other accounts with their spend today and this month, its tabs and version, and the buttons Usage window, Plan and billing, Settings and Sign out" %}
+
+- **Who it's signed in as**, and for Claude Code the organization.
+- **Its provider's status**, while **Show the agents' service status** is on: the level, when it was read, any incident, and a link to the status page. See [Claude is having problems](../troubleshooting/claude-is-having-problems.md).
+- **Its limits**, each with its bar, percent and when it resets, then the session's projection and what's left of the week. The link beside them opens the plan's usage page: **Plan usage ›** on claude.ai for Claude Code (**Console billing ›** for a Console account), **Copilot on GitHub ›** for Copilot.
+- **Other accounts**, for Claude Code: the [accounts](../accounts/index.md) besides Default that its tabs run under, each with its spend today and this month.
+- **Its tabs** (*7 open · 2 working · 1 waiting on you*) and its version.
+- **What you can do from there**. For Claude Code: **Usage window**, **Plan and billing** (or **Console billing**), **Settings** and **Sign out…**, which [Your Claude sign-in](../accounts/your-claude-sign-in.md) describes. For Codex and Copilot: **Settings**.
+
+When an agent is signed out, its details sign it in. Claude Code opens its sign-in, as at [the start](../getting-started/signing-in.md); Codex and Copilot show the same sign-in as the start screen.
+
+Codex and Copilot don't report every limit. Codex's are its sessions' windows, as its tabs report them. Copilot doesn't report its plan's limits to Deventry, so its details say so and link to your Copilot settings on GitHub.
+
+## In a narrow window
+
+When the window narrows, the agents fold before the meters at the left lose more than their trendline and countdown: first to their dots, icons and the tighter of their limits, then to their dots and icons. Click one for its details as before. See [In a narrow window](the-usage-header.md#in-a-narrow-window).
+
+## Settings
+
+Settings → General → **Show the agents' service status**, on by default, shows the status dots and checks each provider's status page. Off hides the dots and the banner. See [Claude is having problems](../troubleshooting/claude-is-having-problems.md).
+
+## See also
+
+- [The usage header](the-usage-header.md), for the meters at the left.
+- [Codex](../codex/index.md) and [GitHub Copilot](../copilot/index.md), the agents besides Claude Code.

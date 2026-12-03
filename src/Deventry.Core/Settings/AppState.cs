@@ -271,6 +271,12 @@ public sealed class AppState
     public ServiceStatusDismissal? DismissedServiceStatus { get; set; }
 
     /// <summary>
+    /// The other agents' providers' banners the user dismissed, by the agent's kind, as <see cref="DismissedServiceStatus"/>
+    /// is Claude's.
+    /// </summary>
+    public Dictionary<string, ServiceStatusDismissal>? DismissedServiceStatuses { get; set; }
+
+    /// <summary>
     /// Which copy of Deventry the login entry starts, and the installed release a source build prefers to it (DESIGN.md
     /// §9, "Starting at login"). Whether the entry is on is the OS's to say.
     /// </summary>

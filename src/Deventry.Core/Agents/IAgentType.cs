@@ -25,6 +25,13 @@ public interface IAgentType
     /// <summary>What only some agents have, which a tab of this agent shows (<see cref="AgentFeatures"/>).</summary>
     AgentFeatures Features { get; }
 
+    /// <summary>
+    /// Its provider's public status page, for its status dot in the header and the banner (DESIGN.md §18, "Service
+    /// status"); one whose <see cref="Status.StatusPage.SummaryUrl"/> is null has no feed Deventry can read, and its status is
+    /// always unknown.
+    /// </summary>
+    Status.StatusPage StatusPage { get; }
+
     /// <summary>Its icon, by its key in the App's resources: the tab's row, menus and the header.</summary>
     string IconKey { get; }
 

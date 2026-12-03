@@ -9,8 +9,14 @@ public sealed class ClaudeCodeUi : IAgentUi
 {
     public IAgentType Type => ClaudeCodeAgent.Instance;
 
-    /// <summary>Its account menu, once <c>claude auth status</c> has said who's signed in (DESIGN.md §11).</summary>
-    public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.Account.Status is null ? null : window.Account;
+    public AgentHeaderViewModel CreateHeaderAgent(MainWindowViewModel window) => new ClaudeCodeHeaderViewModel(window);
+
+    /// <summary>The plan's meters, or the spend of the tab's API-key or cloud account, or its local model (DESIGN.md §4, "Accounts").</summary>
+    public ViewModelBase? HeaderUsage(MainWindowViewModel window, TabViewModel? tab) =>
+        window.Spend is { IsShown: true } spend ? spend : window.Usage;
+
+    /// <summary>The launch asked <c>claude auth status</c> already (DESIGN.md §11, "Detecting").</summary>
+    public Task CheckSignInAsync(Services.AppServices services) => Task.CompletedTask;
 
     public void Prepare(Services.AppServices services)
     {

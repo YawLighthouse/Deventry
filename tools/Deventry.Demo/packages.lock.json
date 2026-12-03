@@ -58,6 +58,13 @@
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
         }
       },
+      "deventry.agents.copilot": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
       "deventry.core": {
         "type": "Project",
         "dependencies": {

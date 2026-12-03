@@ -1052,19 +1052,19 @@ items:
   - id: "claude_authenticate"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: claude auth login (documented), which Deventry runs whenever claude_authenticate is rejected or gives no address, with the pasted code written to its input (DESIGN.md §11).
   - id: "claude_oauth_wait_for_completion"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: See claude_authenticate.
   - id: "claude_oauth_callback"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: See claude_authenticate.
   - id: "generate_session_title"
@@ -1430,7 +1430,7 @@ items:
   - id: "claude auth login"
     kind: command
     status: documented
-    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs, src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs, src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: SignInTests, FakeClaudeSignInTests, AccountAndSignInTests
     fallback: The fallback for the sign-in control requests, and the only way to sign in with SSO. Success is read from its exit code (0), which isn't documented; claude auth status then confirms the sign-in either way.
@@ -1461,7 +1461,7 @@ items:
   - id: "loginWithClaudeAi"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests
     fallback: The claude_authenticate field that picks a Claude subscription (true) or an Anthropic Console account (false), as the TypeScript SDK's claudeAuthenticate sends it. If it goes away, sign in to a Console account with claude auth login --console.
   - id: "oauth_org_not_allowed"

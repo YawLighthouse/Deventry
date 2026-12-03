@@ -19,61 +19,86 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     [ObservableProperty]
     public partial ViewModelBase CurrentPage { get; set; } = new BusyViewModel("Starting…");
 
-    /// <summary>The start screen's agents stop following theirs once it's gone, and the header shows the tabs' account.</summary>
+    /// <summary>The start screen's agents stop following theirs once it's gone, and the header shows the tabs' agents.</summary>
     partial void OnCurrentPageChanged(ViewModelBase oldValue, ViewModelBase newValue)
     {
         (oldValue as StartViewModel)?.Dispose();
-        OnPropertyChanged(nameof(HeaderAccount));
+        OnHeaderUsageChanged();
     }
 
     /// <summary>The account menu, the sign-in banner and its dialog, and signing out (DESIGN.md §11).</summary>
     public AccountViewModel Account { get; } = new(services);
 
-    /// <summary>Codex's account, which the header shows in place of Claude Code's while a Codex tab is selected (DESIGN.md §18).</summary>
-    public CodexAccountViewModel CodexAccount { get; } = new(services);
+    /// <summary>
+    /// The header's right end (DESIGN.md §6, "The header's agents"): the agents in use, with their status and usage, and
+    /// each one's details. Null until the tabs are up.
+    /// </summary>
+    [ObservableProperty]
+    public partial HeaderAgentsViewModel? HeaderAgents { get; private set; }
 
     /// <summary>
-    /// The header's account: the selected tab's agent's, drawn by its template (DESIGN.md §18, "The header follows the
-    /// selected tab's agent"); null shows none, as on the start screen, where no agent is ready yet.
+    /// The header's left side for the selected tab (DESIGN.md §6, "The header's agents"), its agent's to say
+    /// (<see cref="Agents.IAgentUi.HeaderUsage"/>): the shared meters, an account's spend, or the agent's line.
     /// </summary>
-    public ViewModelBase? HeaderAccount => CurrentPage is ShellViewModel ? AgentsService.Ui(_headerAgent).HeaderAccount(this) : null;
+    public ViewModelBase? HeaderUsage => CurrentPage is ShellViewModel ? AgentsService.Ui(_headerAgent).HeaderUsage(this, _shell?.SelectedTab) : null;
 
-    // The agent whose account the header shows.
+    /// <summary>The selected tab's agent's line at the header's left, for an agent with no limits to meter; null otherwise.</summary>
+    public AgentHeaderViewModel? HeaderLine => HeaderUsage as AgentHeaderViewModel;
+
+    public bool ShowsHeaderLine => HeaderLine is not null;
+
+    // The agent whose part of the header shows: the selected tab's.
     private IAgentType _headerAgent = AgentsService.AllTypes[0];
 
-    // The header's accounts of the agents whose App halves have none of their own, by kind.
-    private readonly Dictionary<string, AgentAccountViewModel> _agentAccounts = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// <paramref name="agent"/>'s account for the header, as every agent without a header of its own shows it, with its
-    /// settings at <paramref name="settingsTarget"/>: made once, the first time its tab is selected.
-    /// </summary>
-    public AgentAccountViewModel AccountOf(IAgentType agent, string settingsTarget)
-    {
-        if (!_agentAccounts.TryGetValue(agent.Kind, out var account))
-        {
-            _agentAccounts[agent.Kind] = account = new AgentAccountViewModel(services.Agents.For(agent), settingsTarget);
-        }
-        return account;
-    }
-
-    private void ShowHeaderAccount(IAgentType agent)
+    private void ShowHeaderAgent(IAgentType agent)
     {
         _headerAgent = agent;
-        OnPropertyChanged(nameof(HeaderAccount));
+        HeaderAgents?.ShowSelected(agent);
+        OnHeaderUsageChanged();
     }
 
-    /// <summary>Looks for every agent after the first, which the launch has found already, in the background.</summary>
+    private void OnHeaderUsageChanged()
+    {
+        OnPropertyChanged(nameof(HeaderUsage));
+        OnPropertyChanged(nameof(HeaderLine));
+        OnPropertyChanged(nameof(ShowsHeaderLine));
+        OnPropertyChanged(nameof(HasUsage));
+        OnPropertyChanged(nameof(ShowsSpend));
+        OnPropertyChanged(nameof(ShowsTitle));
+        OnPropertyChanged(nameof(ShowsUsageDetails));
+    }
+
+    /// <summary>
+    /// Looks for every agent after the first, which the launch has found already, in the background, then asks each whether
+    /// it's signed in, for the header's agents.
+    /// </summary>
     private static void LocateOtherAgents(AppServices services)
     {
         foreach (var runtime in services.Agents.All.Skip(1))
         {
-            _ = runtime.Installation.LocateAsync();
+            _ = LocateAndCheckAsync(services, runtime);
+        }
+    }
+
+    private static async Task LocateAndCheckAsync(AppServices services, IAgentRuntime runtime)
+    {
+        try
+        {
+            await runtime.Installation.LocateAsync();
+            // The runtime takes what it found in a step posted to the UI thread: the sign-in is asked of that, after it.
+            var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            services.Dispatcher.Post(() => taken.TrySetResult());
+            await taken.Task;
+            await AgentsService.Ui(runtime.Type).CheckSignInAsync(services);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Not found, or it couldn't say: the header leaves it out until it does.
         }
     }
 
     /// <summary>Claude's service status: the header's dot and the banner (DESIGN.md §18, "Service status").</summary>
-    public ServiceStatusViewModel ServiceStatus { get; } = new(services);
+    public ServiceStatusesViewModel ServiceStatus { get; } = new(services);
 
     /// <summary>The header's remote clients icon, beside the cup (DESIGN.md §18, "Remote clients").</summary>
     public RemoteClientsIndicatorViewModel RemoteClients { get; } = new(services);
@@ -116,8 +141,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     {
         if (e.PropertyName == nameof(UsageViewModel.HasData))
         {
-            OnPropertyChanged(nameof(HasUsage));
-            OnPropertyChanged(nameof(ShowsTitle));
+            OnHeaderUsageChanged();
         }
         if (e.PropertyName is nameof(UsageViewModel.ShowDetails) or nameof(UsageViewModel.HasData))
         {
@@ -126,23 +150,24 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     }
 
     /// <summary>
-    /// True once plan usage has arrived, and the selected tab runs under the Default account, whose plan it is. API-key
-    /// accounts have no plan limits: the header shows their spend instead (<see cref="Spend"/>), or stays plain.
+    /// True once the selected tab's agent has said its usage, and its part of the header is the shared meters
+    /// (<see cref="HeaderUsage"/>). An API-key account has no plan limits: the header shows its spend instead
+    /// (<see cref="Spend"/>), or stays plain.
     /// </summary>
-    public bool HasUsage => Usage is { HasData: true } && Spend is not { IsShown: true };
+    public bool HasUsage => HeaderUsage is UsageViewModel { HasData: true };
 
     /// <summary>The header while the selected tab runs under an API key: its estimated spend (DESIGN.md §4, "Accounts").</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUsage), nameof(ShowsSpend), nameof(ShowsTitle), nameof(ShowsUsageDetails))]
     public partial AccountSpendViewModel? Spend { get; set; }
 
-    public bool ShowsSpend => Spend is { IsShown: true };
+    public bool ShowsSpend => HeaderUsage is AccountSpendViewModel { IsShown: true };
 
     /// <summary>The detailed header's charts, which are the Default plan's: not while an API key's spend shows.</summary>
-    public bool ShowsUsageDetails => Usage is { ShowDetails: true } && !ShowsSpend;
+    public bool ShowsUsageDetails => HeaderUsage is UsageViewModel { ShowDetails: true };
 
-    /// <summary>The header just says Deventry: no plan usage to show, and no API key's spend.</summary>
-    public bool ShowsTitle => !HasUsage && !ShowsSpend;
+    /// <summary>The header just says Deventry: no plan usage to show, no API key's spend, and no agent's line.</summary>
+    public bool ShowsTitle => !HasUsage && !ShowsSpend && !ShowsHeaderLine;
 
     /// <summary>This is a demo (DESIGN.md §11, "Demo mode").</summary>
     public bool IsDemo => Services.Demo is not null;
@@ -164,11 +189,35 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     }
 
     /// <summary>
-    /// Set by the window: it's too narrow for the session's meter beside everything else in the header, so the plan and
-    /// the processes' totals make room, and the account is its icon (DESIGN.md §6, "Header meters").
+    /// Set by the window: it's too narrow for the session's meter beside everything else in the header, so the processes'
+    /// totals make room, and the agents' lines fold to their dots, icons and tighter limits (DESIGN.md §6, "Header meters").
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHeaderAgentsCompact))]
     public partial bool IsHeaderNarrow { get; set; }
+
+    /// <summary>Set by the window: narrower still, so the agents are their dots and icons alone.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHeaderAgentsCompact))]
+    public partial bool IsHeaderNarrower { get; set; }
+
+    /// <summary>The agents' lines folded to dots, icons and tighter limits: narrow, not narrower.</summary>
+    public bool IsHeaderAgentsCompact => IsHeaderNarrow && !IsHeaderNarrower;
+
+    partial void OnIsHeaderNarrowChanged(bool value) => FoldHeaderAgents();
+
+    partial void OnIsHeaderNarrowerChanged(bool value) => FoldHeaderAgents();
+
+    partial void OnHeaderAgentsChanged(HeaderAgentsViewModel? value) => FoldHeaderAgents();
+
+    private void FoldHeaderAgents()
+    {
+        if (HeaderAgents is { } agents)
+        {
+            agents.IsCompact = IsHeaderAgentsCompact;
+            agents.IsIconsOnly = IsHeaderNarrower;
+        }
+    }
 
     /// <summary>
     /// The header is the window's title bar, as in JetBrains Rider (DESIGN.md §3, "Window frame"), with Deventry's logo
@@ -199,12 +248,30 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     /// <summary>The main UI, once an agent is ready.</summary>
     public ShellViewModel? Shell => _shell;
 
-    /// <summary>For tests: <paramref name="shell"/> is the main UI, as after signing in.</summary>
+    /// <summary>For tests: <paramref name="shell"/> is the main UI, as after signing in, with the header's agents.</summary>
     internal void UseShell(ShellViewModel shell)
     {
         _shell = shell;
         CurrentPage = shell;
         OnPropertyChanged(nameof(Shell));
+        StartHeaderAgents(shell);
+    }
+
+    /// <summary>The agents in use at the header's right, each with its status and usage (DESIGN.md §6, "The header's agents").</summary>
+    private void StartHeaderAgents(ShellViewModel shell)
+    {
+        HeaderAgents?.Dispose();
+        var agents = HeaderAgents = new HeaderAgentsViewModel(services, [.. AgentsService.AllUis.Select(ui => ui.CreateHeaderAgent(this))]);
+        shell.TabStatusChanged += agents.RefreshAll;
+        // The selected tab's agent: its part of the header, and its marked line (DESIGN.md §6, "The header's agents").
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.SelectedAccount) && HeaderAgents == agents)
+            {
+                ShowHeaderAgent(shell.SelectedAgent);
+            }
+        };
+        ShowHeaderAgent(shell.SelectedAgent);
     }
 
     public AppServices Services => services;
@@ -230,7 +297,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             if (e.PropertyName == nameof(AccountViewModel.Status))
             {
                 OnPropertyChanged(nameof(AccountText));
-                ShowHeaderAccount(_headerAgent);
+                OnHeaderUsageChanged();
             }
         };
         return CheckAgentsAsync();
@@ -316,12 +383,11 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             {
                 Spend?.Show(_shell.SelectedAccount);
             }
-            // And the selected tab's agent: its plan and its account (DESIGN.md §18).
+            // And the selected tab's agent: its plan (DESIGN.md §18).
             if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents))
             {
                 Usage?.ShowAgent(_shell.SelectedAgent);
                 Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
-                ShowHeaderAccount(_shell.SelectedAgent);
             }
         };
         OnPropertyChanged(nameof(Shell));
@@ -340,6 +406,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         }
         // Plan usage is asked for once Claude Code is signed in.
         StartUsage(poll: Account.IsSignedIn);
+        StartHeaderAgents(_shell);
         // The tabs are up: a remote client Settings turns on can reach them (DESIGN.md §18, "Remote clients").
         services.RemoteClients.Start(_shell);
         StartUpdateChecks(_shell);
@@ -407,10 +474,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             {
                 if (e.PropertyName == nameof(AccountSpendViewModel.IsShown))
                 {
-                    OnPropertyChanged(nameof(HasUsage));
-                    OnPropertyChanged(nameof(ShowsSpend));
-                    OnPropertyChanged(nameof(ShowsTitle));
-                    OnPropertyChanged(nameof(ShowsUsageDetails));
+                    OnHeaderUsageChanged();
                 }
             };
             Spend.Show(_shell?.SelectedAccount);
@@ -659,10 +723,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var account in _agentAccounts.Values)
-        {
-            account.Dispose();
-        }
+        HeaderAgents?.Dispose();
         var closing = Closing;
         // The remote clients say Deventry is closing, while the tabs are still there to name.
         var bots = services.RemoteClients.ConnectedNames;

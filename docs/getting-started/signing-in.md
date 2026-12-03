@@ -55,9 +55,9 @@ Or choose another agent from the **Agent** list: Codex or GitHub Copilot CLI rea
 
 ## In the middle of a session
 
-If Claude Code loses its sign-in while Deventry is running, a banner runs across the top of every tab: *Claude Code needs you to sign in.* The tabs stay open. **Sign in** on the banner opens the same sign-in, *Sign in to Claude*, as a window over the main one, which you can close. It's the same if Deventry opened on another agent while Claude Code was signed out: a Claude Code tab shows the banner once it needs Claude Code. **Dismiss** hides the banner until Claude Code needs a sign-in again; the header's account menu still has **Sign in**, and messages you send still wait for it. If Deventry isn't in front, you also get one notification, whatever the number of tabs.
+If Claude Code loses its sign-in while Deventry is running, a banner runs across the top of every tab: *Claude Code needs you to sign in.* The tabs stay open. **Sign in** on the banner opens the same sign-in, *Sign in to Claude*, as a window over the main one, which you can close. It's the same if Deventry opened on another agent while Claude Code was signed out: a Claude Code tab shows the banner once it needs Claude Code. **Dismiss** hides the banner until Claude Code needs a sign-in again; Claude Code's details in the header still have **Sign in**, and messages you send still wait for it. If Deventry isn't in front, you also get one notification, whatever the number of tabs.
 
-Your account, its plan and **Sign out…** are in the header's account menu: see [Your Claude sign-in](../accounts/your-claude-sign-in.md). Settings → Claude Code has **Sign in** and **Sign out…** too.
+Your account, its plan and **Sign out…** are in Claude Code's details, which its line in the header opens: see [Your Claude sign-in](../accounts/your-claude-sign-in.md). Settings → Claude Code has **Sign in** and **Sign out…** too.
 
 ## When it goes wrong
 

@@ -51,6 +51,7 @@ public static class DemoLaunch
         {
             ClaudePath = app,
             Agents = [new AgentDemoChoice(CodexDemo.Instance, app)],
+            WithoutStandIn = [.. AgentsService.AllTypes.Skip(1).Where(agent => agent.Kind != CodexDemo.Instance.Type.Kind)],
             Theme = services.Settings.Appearance.Theme,
             Style = services.Settings.Appearance.Style,
             WriteUsage = (paths, config, tabs) => DemoUsage.Write(paths.UsageDatabase, Path.Combine(config, StandInClaude.UsageFile), now.ToUniversalTime(), tabs),

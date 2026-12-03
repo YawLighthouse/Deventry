@@ -46,8 +46,9 @@ public class StartScreenTests
         Assert.Equal(["Anthropic", "OpenAI · 0.169.0", "GitHub"], start.Agents.Select(a => a.Byline));
         var codex = Assert.IsType<CodexSetupViewModel>(start.Selected);
         Assert.Equal("Codex is installed. Sign in to use it.", codex.Summary);
-        // The header has no agent's account to show yet.
-        Assert.Null(main.HeaderAccount);
+        // The header has no agents to show yet.
+        Assert.Null(main.HeaderAgents);
+        Assert.Null(main.HeaderUsage);
     }
 
     [Fact]

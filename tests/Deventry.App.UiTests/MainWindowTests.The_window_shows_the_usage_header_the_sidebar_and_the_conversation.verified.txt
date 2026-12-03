@@ -1,4 +1,5 @@
 ﻿[image] "Deventry"
+[button] Menu
 [button] Usage details
   "Session"
   [meter 62%]
@@ -10,8 +11,13 @@
   "38%"
 [button] Expand the usage header
 [toggle] Keep this computer awake
-[button] Account: me@example.com
-[button] Plan usage: Max plan
+[button] Claude Code: 62% used
+  "Claude Code"
+  "· Max plan"
+  [meter 62%]
+  "62%"
+  "· week 38%"
+[button] Settings
 [button] New tab
 [button] Find a tab
 [button] History

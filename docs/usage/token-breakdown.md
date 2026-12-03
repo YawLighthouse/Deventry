@@ -1,7 +1,7 @@
 ---
 title: A tab's token breakdown
 parent: Usage and limits
-nav_order: 5
+nav_order: 6
 summary: "What a tab's tokens went on, turn by turn and call by call, in tokens and cost, with what cost more than it needed to, and what the next message will cost."
 ---
 

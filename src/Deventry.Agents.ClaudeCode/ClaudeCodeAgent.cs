@@ -1,5 +1,6 @@
 using Deventry.Core.Agents;
 using Deventry.Core.Claude;
+using Deventry.Core.Status;
 using Deventry.Core.Subagents;
 using Deventry.Core.Threads;
 
@@ -27,6 +28,18 @@ public sealed class ClaudeCodeAgent : IAgentType
         | AgentFeatures.PromptSuggestions | AgentFeatures.PromptCacheTimer | AgentFeatures.ClaudeDocs | AgentFeatures.SessionMessaging
         | AgentFeatures.GeneratedTitles | AgentFeatures.Accounts | AgentFeatures.Transcripts | AgentFeatures.PolledUsage
         | AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
+
+    /// <summary>
+    /// Claude's status page (DESIGN.md §18, "Service status"): Claude Code itself; the Claude API it calls, a name containing
+    /// "Claude API" or "api.anthropic.com" (today "Claude API (api.anthropic.com)"); and claude.ai, for sign-in and Remote
+    /// Control. Others, such as the Console, don't count. status.claude.ai redirects to this host.
+    /// </summary>
+    public StatusPage StatusPage { get; } = new("Claude", "https://status.claude.com", "https://status.claude.com/api/v2/summary.json",
+    [
+        WatchedComponent.Named("Claude Code"),
+        new("Claude API", name => name.Contains("Claude API", StringComparison.OrdinalIgnoreCase) || name.Contains("api.anthropic.com", StringComparison.OrdinalIgnoreCase)),
+        WatchedComponent.Named("claude.ai"),
+    ]);
 
     public string IconKey => "IconAgentClaudeCode";
 

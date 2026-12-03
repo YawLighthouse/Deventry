@@ -21,7 +21,7 @@ Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens y
 
 ## Copilot tabs
 
-Once Copilot is found, a folder group's menu offers **New GitHub Copilot tab here**, and the folder's next new tabs start Copilot too, until you choose another agent there. While a Copilot tab is selected, the header shows the GitHub account Copilot is signed in to.
+Once Copilot is found, a folder group's menu offers **New GitHub Copilot tab here**, and the folder's next new tabs start Copilot too, until you choose another agent there. While a Copilot tab is selected, the header's left shows the GitHub account Copilot is signed in to, and its line at the header's right, with GitHub's status for Copilot, is outlined: see [Your agents in the header](../usage/your-agents-in-the-header.md).
 
 A Copilot tab has Copilot's own modes:
 

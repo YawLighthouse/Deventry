@@ -1,0 +1,194 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:views="using:Deventry.App.Views"
+             xmlns:conversation="using:Deventry.App.Conversation"
+             x:Class="Deventry.App.Views.HeaderAgentsView"
+             x:DataType="vm:HeaderAgentsViewModel">
+  <!-- The header's agents (DESIGN.md §6, "The header's agents"): a card for one agent, a stack of lines for more, two to a
+       column; each opens its details. A narrow window folds them to dots, icons and tighter limits, then dots and icons.
+       Their look is Themes/HeaderAgentsStyles.axaml. -->
+  <UserControl.DataTemplates>
+    <!-- An agent's line in the stack -->
+    <DataTemplate DataType="vm:AgentHeaderViewModel">
+      <Button Classes="agentline" Classes.selected="{Binding IsSelected}" Classes.open="{Binding IsOpen}"
+              ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding AccessibleName}">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" Opened="OnDetailsOpened" Closed="OnDetailsClosed">
+            <views:AgentDetailsView />
+          </Flyout>
+        </Button.Flyout>
+        <Panel>
+          <Grid IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="AgentName" />
+              <ColumnDefinition Width="40" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="AgentPercent" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="AgentWeek" />
+            </Grid.ColumnDefinitions>
+            <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                     Classes.outage="{Binding Status.IsOutage}" Margin="0,0,5,0" />
+            <Path Grid.Column="1" Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" Margin="0,0,5,0" />
+            <TextBlock Grid.Column="2" Classes="agentname" Text="{Binding ShortName}" Margin="0,0,7,0" />
+            <ProgressBar Grid.Column="3" Classes="agentmeter" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
+                         Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
+            <TextBlock Grid.Column="4" Classes="agentnumber" Text="{Binding BarText}" Classes.warning="{Binding IsBarWarning}"
+                       Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" MinWidth="30" IsVisible="{Binding !ShowsLineText}" />
+            <TextBlock Grid.Column="5" Classes="muted agentnumber" Text="{Binding WeekText, FallbackValue=''}" Classes.stale="{Binding IsStale}"
+                       Margin="5,0,0,0" IsVisible="{Binding !ShowsLineText}" />
+            <TextBlock Grid.Column="3" Grid.ColumnSpan="3" Classes="muted" Classes.needssignin="{Binding NeedsSignIn}" Text="{Binding LineText}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="120" IsVisible="{Binding ShowsLineText}" />
+          </Grid>
+          <!-- Narrow: the dot, the icon and the tighter limit -->
+          <StackPanel Orientation="Horizontal" Spacing="5"
+                      IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsCompact, FallbackValue=False}">
+            <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                     Classes.outage="{Binding Status.IsOutage}" />
+            <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+            <TextBlock Classes="agentnumber" Text="{Binding TighterText}" Classes.warning="{Binding IsTighterWarning}"
+                       Classes.critical="{Binding IsTighterCritical}" Classes.stale="{Binding IsStale}" MinWidth="28" />
+          </StackPanel>
+          <!-- Narrowest: the dot and the icon -->
+          <StackPanel Orientation="Horizontal" Spacing="5"
+                      IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsIconsOnly, FallbackValue=False}">
+            <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                     Classes.outage="{Binding Status.IsOutage}" />
+            <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+          </StackPanel>
+        </Panel>
+      </Button>
+    </DataTemplate>
+
+    <!-- The stack's last line when it can't hold every agent: +N more, which lists them all -->
+    <DataTemplate DataType="vm:MoreAgentsViewModel">
+      <Button Classes="agentline" ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding Text}">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" Closed="OnMoreClosed">
+            <Panel>
+              <!-- Every agent in use -->
+              <StackPanel Width="380" Spacing="6" Margin="4" IsVisible="{Binding IsListShown}">
+                <TextBlock Text="Your agents" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <TextBlock Classes="muted small" Text="In the header" />
+                <ItemsControl ItemsSource="{Binding Shown}" ItemTemplate="{StaticResource AgentListRow}" />
+                <TextBlock Classes="muted small" Text="{Binding Text, StringFormat='Folded into {0}'}" Margin="0,6,0,0" />
+                <ItemsControl ItemsSource="{Binding Folded}" ItemTemplate="{StaticResource AgentListRow}" />
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="The header shows the selected tab's agent, any that needs you, then those with tabs open." />
+              </StackPanel>
+              <!-- One of them, opened from the list -->
+              <StackPanel Spacing="6" IsVisible="{Binding !IsListShown}">
+                <Button Classes="flat small" Content="‹ Your agents" Command="{Binding BackCommand}" HorizontalAlignment="Left" />
+                <views:AgentDetailsView DataContext="{Binding Opened}" />
+              </StackPanel>
+            </Panel>
+          </Flyout>
+        </Button.Flyout>
+        <Panel>
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                      IsVisible="{Binding !$parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsIconsOnly, FallbackValue=True}">
+            <ItemsControl ItemsSource="{Binding Folded}" VerticalAlignment="Center"
+                          IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentHeaderViewModel">
+                  <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" Text="{Binding Text}" VerticalAlignment="Center"
+                       IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}" />
+            <TextBlock Classes="muted" Text="{Binding ShortText}" VerticalAlignment="Center"
+                       IsVisible="{Binding !$parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=False}" />
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding ShortText}" VerticalAlignment="Center"
+                     IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsIconsOnly, FallbackValue=False}" />
+        </Panel>
+      </Button>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <UserControl.Resources>
+    <!-- An agent in +N more's list: opens its details there -->
+    <DataTemplate x:Key="AgentListRow" x:DataType="vm:AgentHeaderViewModel">
+      <Button Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="4,3"
+              Click="OnListRowClicked" AutomationProperties.Name="{Binding AccessibleName}">
+        <Grid ColumnDefinitions="Auto,Auto,*,60,36,Auto" ColumnSpacing="7">
+          <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                   Classes.outage="{Binding Status.IsOutage}" />
+          <Path Grid.Column="1" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" Stroke="{DynamicResource MutedTextBrush}"
+                StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="13" Height="13" />
+          <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <ProgressBar Grid.Column="3" Classes="agentmeter" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
+                       Classes.critical="{Binding IsBarCritical}" IsVisible="{Binding !ShowsLineText}" />
+          <TextBlock Grid.Column="4" Classes="small agentnumber" Text="{Binding BarText}" IsVisible="{Binding !ShowsLineText}" />
+          <TextBlock Grid.Column="3" Grid.ColumnSpan="2" Classes="muted small" Classes.needssignin="{Binding NeedsSignIn}" Text="{Binding LineText}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsLineText}" />
+          <TextBlock Grid.Column="5" Classes="muted small" Text="{Binding TabsText}" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel VerticalAlignment="Center">
+    <!-- One agent: its card, with its plan -->
+    <ContentControl Content="{Binding Solo}" IsVisible="{Binding IsSolo}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:AgentHeaderViewModel">
+          <Button Classes="agentline card" Classes.open="{Binding IsOpen}" ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding AccessibleName}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight" Opened="OnDetailsOpened" Closed="OnDetailsClosed">
+                <views:AgentDetailsView />
+              </Flyout>
+            </Button.Flyout>
+            <Panel>
+              <StackPanel Spacing="2" VerticalAlignment="Center"
+                          IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                           Classes.outage="{Binding Status.IsOutage}" />
+                  <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                  <TextBlock Classes="agentname" Text="{Binding Name}" />
+                  <TextBlock Classes="muted" Text="{Binding PlanText, StringFormat='· {0}', FallbackValue=''}" VerticalAlignment="Center"
+                             IsVisible="{Binding PlanText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
+                  <ProgressBar Classes="agentmeter" Width="64" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
+                               Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
+                  <TextBlock Classes="agentnumber" Text="{Binding BarText}" Classes.warning="{Binding IsBarWarning}" Classes.critical="{Binding IsBarCritical}"
+                             Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
+                  <TextBlock Classes="muted" Text="{Binding CardWeekText, FallbackValue=''}" VerticalAlignment="Center"
+                             IsVisible="{Binding CardWeekText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="muted" Classes.needssignin="{Binding NeedsSignIn}" Text="{Binding LineText}" VerticalAlignment="Center"
+                             IsVisible="{Binding ShowsLineText}" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                          IsVisible="{Binding !$parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=False}">
+                <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                         Classes.outage="{Binding Status.IsOutage}" />
+                <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                <TextBlock Classes="agentnumber" Text="{Binding TighterText}" Classes.warning="{Binding IsTighterWarning}" Classes.critical="{Binding IsTighterCritical}"
+                           IsVisible="{Binding !$parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsIconsOnly, FallbackValue=True}" />
+              </StackPanel>
+            </Panel>
+          </Button>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+
+    <!-- Two or more: a stack of lines, two to a column -->
+    <ItemsControl Name="AgentLines" ItemsSource="{Binding Lines}" IsVisible="{Binding IsStack}" Grid.IsSharedSizeScope="True">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Vertical" Height="36" ItemSpacing="2" LineSpacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+  </Panel>
+</UserControl>

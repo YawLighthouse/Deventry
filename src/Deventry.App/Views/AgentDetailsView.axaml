@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:agents="using:Deventry.App.Agents"
+             xmlns:conversation="using:Deventry.App.Conversation"
+             x:Class="Deventry.App.Views.AgentDetailsView"
+             x:DataType="vm:AgentHeaderViewModel">
+  <!-- An agent's details, which its line in the header opens (DESIGN.md §6, "The header's agents"): who it's signed in as,
+       its provider's status, its limits, its other accounts, its tabs and version, and what its account menu does. Its
+       look is Themes/HeaderAgentsStyles.axaml. -->
+  <StackPanel Width="380" Spacing="10" Margin="4">
+    <DockPanel>
+      <Border DockPanel.Dock="Right" Classes="agentplan" IsVisible="{Binding PlanText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="small" Text="{Binding PlanText}" />
+      </Border>
+      <Path Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.3"
+            StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,9,0" />
+      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+    </DockPanel>
+    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="24,-6,0,0"
+               Text="{Binding AccountName, FallbackValue=''}" IsVisible="{Binding AccountName, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="24,-8,0,0"
+               Text="{Binding AccountDetail, FallbackValue=''}" IsVisible="{Binding AccountDetail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- Signed out: its sign-in, its panel from the start screen or its own -->
+    <Border Classes="agentsection" IsVisible="{Binding NeedsSignIn}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="small needssignin" Text="Sign-in needed. Its tabs wait until it's signed in." TextWrapping="Wrap" />
+        <ContentControl Content="{Binding SignInPanel}" ContentTemplate="{x:Static agents:AgentSetupTemplate.Instance}" IsVisible="{Binding HasSignInPanel}" />
+        <Button Classes="accent" Content="Sign in" Command="{Binding SignInCommand}" IsVisible="{Binding HasSignInCommand}" HorizontalAlignment="Left" />
+      </StackPanel>
+    </Border>
+
+    <!-- Its provider's status page -->
+    <Border Classes="agentsection" IsVisible="{Binding Status.IsVisible}">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="flat" Padding="0" Command="{Binding Status.OpenStatusPageCommand}" ToolTip.Tip="{Binding Status.Tooltip}"
+                  AutomationProperties.Name="{Binding Status.PageHost, StringFormat='Open {0}'}">
+            <TextBlock Classes="small" Foreground="{DynamicResource AccentStatusBrush}" Text="{Binding Status.PageHost, StringFormat='{}{0} ›'}" />
+          </Button>
+          <TextBlock DockPanel.Dock="Right" Classes="muted small" Text="{Binding Status.AsOfText, FallbackValue=''}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <Ellipse Classes="agentdot" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                   Classes.outage="{Binding Status.IsOutage}" Margin="0,0,8,0" />
+          <TextBlock Classes="small" Text="{Binding Status.ShortText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Border Classes="agentincident" IsVisible="{Binding Status.HasIncident}">
+          <TextBlock Classes="small" Text="{Binding Status.Incident, FallbackValue=''}" TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Its limits -->
+    <Border Classes="agentsection">
+      <StackPanel Spacing="7">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="flat" Padding="0" Command="{Binding LimitsLink.Command, FallbackValue={x:Null}}"
+                  IsVisible="{Binding LimitsLink, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="small" Foreground="{DynamicResource AccentStatusBrush}" Text="{Binding LimitsLink.Text, FallbackValue=''}" />
+          </Button>
+          <TextBlock Classes="muted small" Text="Limits" VerticalAlignment="Center" />
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Limits}" Classes.stale="{Binding IsStale}" IsVisible="{Binding HasLimits}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AgentLimitLine">
+              <Grid ColumnDefinitions="64,*,40,130" ColumnSpacing="8">
+                <TextBlock Classes="muted small" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Grid.Column="1" Classes="agentmeter" Value="{Binding Percent}" Classes.warning="{Binding IsWarning}" Classes.critical="{Binding IsCritical}" />
+                <TextBlock Grid.Column="2" Classes="small agentnumber" Text="{Binding PercentText}" Classes.warning="{Binding IsWarning}" Classes.critical="{Binding IsCritical}" />
+                <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding ResetText, FallbackValue=''}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="muted small" Text="{Binding NoLimitsText}" TextWrapping="Wrap" IsVisible="{Binding !HasLimits}" />
+        <TextBlock Classes="muted small" Text="{Binding LimitsNote, FallbackValue=''}" TextWrapping="Wrap"
+                   IsVisible="{Binding LimitsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="muted small" Text="{Binding AsOfText, FallbackValue=''}" TextWrapping="Wrap" IsVisible="{Binding IsStale}" />
+      </StackPanel>
+    </Border>
+
+    <!-- The other accounts its tabs run under -->
+    <Border Classes="agentsection" IsVisible="{Binding HasOtherAccounts}">
+      <StackPanel Spacing="5">
+        <TextBlock Classes="muted small" Text="Other accounts" />
+        <ItemsControl ItemsSource="{Binding OtherAccounts}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AgentOtherAccount">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="small" Text="{Binding Spend}" VerticalAlignment="Center" />
+                <Border Classes="accountswatch" Background="{Binding Brush}" Margin="0,0,8,0" />
+                <TextBlock Classes="small" Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Classes="muted small" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Its tabs and its version -->
+    <Border Classes="agentsection">
+      <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+        <TextBlock Classes="muted small" Text="Tabs" />
+        <TextBlock Grid.Column="1" Classes="small" Text="{Binding TabsText}" />
+        <TextBlock Grid.Row="1" Classes="muted small" Text="Version" IsVisible="{Binding VersionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding VersionText, FallbackValue=''}"
+                   IsVisible="{Binding VersionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </Grid>
+    </Border>
+
+    <!-- What its account menu did -->
+    <ItemsControl ItemsSource="{Binding Actions}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel ItemSpacing="6" LineSpacing="6" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:AgentHeaderAction">
+          <Button Classes="agentaction" Content="{Binding Text}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" Click="OnActionClicked" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

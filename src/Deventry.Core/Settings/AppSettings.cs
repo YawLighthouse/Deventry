@@ -365,8 +365,8 @@ public sealed class GeneralSettings
     public bool IncludePrereleases { get; set; }
 
     /// <summary>
-    /// Show Claude's service status from status.claude.com: a dot in the header, and a banner while Claude has an
-    /// incident (DESIGN.md §18, "Service status"). Off stops the checks too.
+    /// Show the agents' service status from their providers' status pages: a dot on each agent's line in the header, and a
+    /// banner while one has an incident (DESIGN.md §18, "Service status"). Off stops the checks too.
     /// </summary>
     public bool ShowServiceStatus { get; set; } = true;
 

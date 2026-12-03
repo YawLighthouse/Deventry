@@ -19,10 +19,23 @@ public interface IAgentUi
     void Prepare(Services.AppServices services);
 
     /// <summary>
-    /// The header's account while one of the agent's tabs is selected (DESIGN.md §18, "The header follows the selected
-    /// tab's agent"): its view model, which the header draws by its template; null shows none.
+    /// The agent in the header's right end (DESIGN.md §6, "The header's agents"): its line in the stack, its card when it's
+    /// the only one, and its details. Made once the tabs are up, and disposed with the window.
     /// </summary>
-    ViewModelBase? HeaderAccount(MainWindowViewModel window);
+    AgentHeaderViewModel CreateHeaderAgent(MainWindowViewModel window);
+
+    /// <summary>
+    /// The header's left side while one of its tabs is selected (DESIGN.md §6, "The header's agents"): the window's
+    /// <see cref="UsageViewModel"/> for the shared meters, its <see cref="AccountSpendViewModel"/> for an account's spend,
+    /// or its <see cref="AgentHeaderViewModel"/> for a line of what it has; null leaves the header saying Deventry.
+    /// </summary>
+    ViewModelBase? HeaderUsage(MainWindowViewModel window, TabViewModel? tab);
+
+    /// <summary>
+    /// Asks the agent whether it's signed in, in the background once the tabs are up, so the header knows whether it's in
+    /// use. An agent the launch asked already does nothing.
+    /// </summary>
+    Task CheckSignInAsync(Services.AppServices services);
 
     /// <summary>
     /// Its panel on the start screen (DESIGN.md §11, "The start screen"): finding it, installing or updating it, and signing

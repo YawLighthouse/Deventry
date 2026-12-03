@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
@@ -14,7 +13,6 @@ using Deventry.App.ViewModels;
 using Deventry.App.Views;
 using Deventry.Core.Auth;
 using Deventry.Core.Settings;
-using Deventry.Core.Status;
 using Deventry.Core.Tests.Support;
 
 namespace Deventry.App.UiTests;
@@ -41,20 +39,26 @@ public class ServiceStatusUiTests
         """;
 
     /// <summary>The main window, signed in, once the status page has answered with <paramref name="summary"/>.</summary>
-    private static async Task<(TabTestHarness H, MainWindow Window)> ShowAsync(string summary)
+    private static async Task<(TabTestHarness H, MainWindow Window, MainWindowViewModel Main)> ShowAsync(string summary)
     {
-        var page = new FakeHttpHandler().OnJson(StatusFeed.SummaryUrl, summary);
+        var page = new FakeHttpHandler().OnJson("https://status.claude.com/api/v2/summary.json", summary);
         var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher(), http: page);
-        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell };
+        var main = new MainWindowViewModel(h.Services);
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        main.UseShell(h.Shell);
         var window = new MainWindow { DataContext = main, Width = 1200, Height = 800 };
         window.Show();
         h.Services.ServiceStatus.Start();
         await UiText.SettleUntilAsync(window, () => h.Services.ServiceStatus.Report is not null, "the status");
-        return (h, window);
+        return (h, window, main);
     }
 
-    private static Button Dot(Window window) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServiceStatusDot");
+    /// <summary>Claude's status dot, in Claude Code's card at the header's right (DESIGN.md §6, "The header's agents").</summary>
+    private static Ellipse Dot(Window window) =>
+        window.GetVisualDescendants().OfType<Ellipse>().First(e => e.Classes.Contains("agentdot") && e.IsEffectivelyVisible);
+
+    private static Button Card(Window window) =>
+        window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
 
     private static Border Banner(Window window) => window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ServiceStatusBanner");
 
@@ -66,15 +70,15 @@ public class ServiceStatusUiTests
     private static Color Token(Window window, string key) => ColorOf(window.FindResource(window.ActualThemeVariant, key) as IBrush);
 
     [AvaloniaFact]
-    public async Task The_dot_sits_before_the_account_with_each_service_in_its_tooltip_and_the_banner_names_the_incident()
+    public async Task The_dot_sits_in_Claude_Codes_card_with_the_incident_in_its_tooltip_and_the_banner_names_it()
     {
-        var (h, window) = await ShowAsync(Incident);
+        var (h, window, main) = await ShowAsync(Incident);
         await using var _ = h;
         var dot = Dot(window);
         var banner = Banner(window);
 
-        Assert.True(dot.IsEffectivelyVisible);
-        Assert.Equal("Claude's service status: Claude has an outage", AutomationProperties.GetName(dot));
+        Assert.Contains("outage", dot.Classes);
+        Assert.Equal("Claude's service status: Claude has an outage", main.ServiceStatus.Default.AccessibleName);
         Assert.Equal("""
             Claude has an outage
             Claude Code: Partial outage
@@ -83,13 +87,11 @@ public class ServiceStatusUiTests
             Latest incident: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)
             as of 12:00
             Click to open status.claude.com
-            """.ReplaceLineEndings("\n"), ToolTip.GetTip(dot));
-        Assert.Contains("outage", dot.GetVisualDescendants().OfType<Ellipse>().Single().Classes);
-        // Just before the account name, at the header's right.
-        var account = window.GetVisualDescendants().OfType<ContentControl>().Single(c => c.Name == "HeaderAccount");
-        Assert.Contains(account.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Account");
-        var row = Assert.IsType<StackPanel>(dot.Parent);
-        Assert.Equal(row.Children.IndexOf(account) - 1, row.Children.IndexOf(dot));
+            """.ReplaceLineEndings("\n"), main.ServiceStatus.Default.Tooltip);
+        // The only agent in use: its card, whose tooltip has the incident.
+        var card = Card(window);
+        Assert.Contains(card.GetVisualDescendants(), v => v == dot);
+        Assert.Contains("Outage: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)", ToolTip.GetTip(card) as string);
         Assert.True(banner.IsEffectivelyVisible);
         Assert.DoesNotContain("info", banner.Classes);
 
@@ -101,15 +103,15 @@ public class ServiceStatusUiTests
     }
 
     [AvaloniaFact]
-    public async Task Dismiss_hides_the_banner_and_the_dot_opens_the_status_page()
+    public async Task Dismiss_hides_the_banner_and_the_details_open_the_status_page()
     {
-        var (h, window) = await ShowAsync(Incident);
+        var (h, window, main) = await ShowAsync(Incident);
         await using var _ = h;
 
         Click(window, BannerButton(window, "Dismiss"));
         Assert.False(Banner(window).IsEffectivelyVisible);
         Assert.True(Dot(window).IsEffectivelyVisible);
-        Click(window, Dot(window));
+        main.ServiceStatus.Default.OpenStatusPageCommand.Execute(null);
 
         Assert.Equal(["https://status.claude.com"], h.Platform.OpenedUrls);
         Assert.Equal(["4xvtc2gnq73l"], h.Services.State.DismissedServiceStatus?.IncidentIds);
@@ -120,8 +122,8 @@ public class ServiceStatusUiTests
     {
         var app = (App)Application.Current!;
         var before = app.RequestedThemeVariant;
-        var (h, window) = await ShowAsync(Incident);
-        await using var _ = h;
+        var (h, window, _) = await ShowAsync(Incident);
+        await using var __ = h;
         try
         {
             foreach (var style in Enum.GetValues<AppStyle>())
@@ -132,7 +134,7 @@ public class ServiceStatusUiTests
                     app.RequestedThemeVariant = variant;
                     UiText.Settle(window);
                     var what = $"{style} {variant}";
-                    Assert.True(Token(window, "MeterCriticalBrush") == ColorOf(Dot(window).GetVisualDescendants().OfType<Ellipse>().Single().Fill), what);
+                    Assert.True(Token(window, "MeterCriticalBrush") == ColorOf(Dot(window).Fill), what);
                     Assert.True(Token(window, "CautionBackgroundBrush") == ColorOf(Banner(window).Background), what);
                     Assert.True(Token(window, "CautionBorderBrush") == ColorOf(Banner(window).BorderBrush), what);
                 }
@@ -151,14 +153,14 @@ public class ServiceStatusUiTests
     [AvaloniaFact]
     public async Task Maintenance_is_an_amber_dot_and_a_quieter_banner()
     {
-        var (h, window) = await ShowAsync(Maintenance);
+        var (h, window, _) = await ShowAsync(Maintenance);
         await using var _ = h;
         var banner = Banner(window);
 
         Assert.True(banner.IsEffectivelyVisible);
         Assert.Contains("info", banner.Classes);
         Assert.Equal(Token(window, "SubtleBrush"), ColorOf(banner.Background));
-        Assert.Equal(Token(window, "MeterWarningBrush"), ColorOf(Dot(window).GetVisualDescendants().OfType<Ellipse>().Single().Fill));
+        Assert.Equal(Token(window, "MeterWarningBrush"), ColorOf(Dot(window).Fill));
         Assert.Contains("Claude maintenance in progress: Scheduled database maintenance", UiText.Describe(banner));
     }
 

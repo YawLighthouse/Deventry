@@ -21,6 +21,12 @@ public sealed record DemoOptions
     /// </summary>
     public IReadOnlyList<AgentDemoChoice> Agents { get; init; } = [];
 
+    /// <summary>
+    /// The agents the demo has no stand-in for (GitHub Copilot's): each one's path names a file that isn't there, so the
+    /// demo never finds the user's own and runs it, to ask whether it's signed in (DESIGN.md §11, "Demo mode").
+    /// </summary>
+    public IReadOnlyList<IAgentType> WithoutStandIn { get; init; } = [];
+
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
     public AppStyle Style { get; init; } = AppStyle.Standard;
@@ -98,6 +104,10 @@ public static class DemoHome
         foreach (var (demo, path) in options.Agents)
         {
             demo.Type.SettingsIn(settings.Agents).Path = path;
+        }
+        foreach (var agent in options.WithoutStandIn)
+        {
+            agent.SettingsIn(settings.Agents).Path = Path.Combine(folder, $"{agent.Kind}-not-in-the-demo", agent.Kind);
         }
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;

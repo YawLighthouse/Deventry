@@ -1,4 +1,5 @@
 using Deventry.Core.Agents;
+using Deventry.Core.Status;
 
 namespace Deventry.Agents.Copilot;
 
@@ -25,6 +26,16 @@ public sealed class CopilotAgent : IAgentType
     public string ShortName => "Copilot";
 
     public string Maker => "GitHub";
+
+    /// <summary>
+    /// GitHub's status page (DESIGN.md §18, "Service status"), an Atlassian Statuspage: its Copilot component, and the AI
+    /// model providers Copilot's turns go to.
+    /// </summary>
+    public StatusPage StatusPage { get; } = new("GitHub Copilot", "https://www.githubstatus.com", "https://www.githubstatus.com/api/v2/summary.json",
+    [
+        WatchedComponent.Named("Copilot"),
+        new("Copilot's model providers", name => name.Equals("Copilot AI Model Providers", StringComparison.OrdinalIgnoreCase)),
+    ]);
 
     public AgentFeatures Features => AgentFeatures.None;
 

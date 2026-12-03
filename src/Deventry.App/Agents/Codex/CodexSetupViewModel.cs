@@ -236,6 +236,7 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
         IsSignedIn = signedIn;
         SignInText = text;
         _signInKnown = true;
+        Runtime.ReportSignedIn(signedIn);
         UpdateState();
     }
 
@@ -264,6 +265,7 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
             IsSignedIn = result.SignedIn;
             SignInText = result.Text;
             _signInKnown = true;
+            Runtime.ReportSignedIn(result.SignedIn);
         }
         catch (Exception ex)
         {

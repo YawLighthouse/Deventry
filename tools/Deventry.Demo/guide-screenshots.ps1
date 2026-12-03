@@ -169,19 +169,13 @@ function Show-SidePage([string] $tab, [string] $kind, [string] $title) {
 Write-Host "standard $($Themes -join ', ')"
 
 # No agent ready: the start screen, with Claude Code's sign-in (DESIGN.md §11, "The start screen"). Claude Code and Codex
-# start signed out; the demo's Ollama account would open the tabs without a sign-in, so it goes, and its Copilot is pointed
-# where there's none, so a copilot on this machine doesn't count.
+# start signed out, and the demo's Ollama account would open the tabs without a sign-in, so it goes. The demo has no
+# Copilot (DemoOptions.WithoutStandIn), so a copilot on this machine doesn't count.
 function Remove-ReadyAgents {
     $statePath = Join-Path $Work 'home\data\state.json'
     $state = Get-Content $statePath -Raw | ConvertFrom-Json
     $state.accounts = @($state.accounts | Where-Object { $_.kind -notin 'ollama', 'llamaCpp' })
     $state | ConvertTo-Json -Depth 64 | Set-Content $statePath -Encoding utf8
-    $settingsPath = Join-Path $Work 'home\settings\settings.json'
-    $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
-    if (-not $settings.agents) { $settings | Add-Member agents ([pscustomobject]@{}) }
-    if (-not $settings.agents.copilot) { $settings.agents | Add-Member copilot ([pscustomobject]@{}) }
-    $settings.agents.copilot | Add-Member path (Join-Path $Work 'no-copilot\copilot.exe') -Force
-    $settings | ConvertTo-Json -Depth 64 | Set-Content $settingsPath -Encoding utf8
 }
 
 if (Test-Wanted 'getting-started/sign-in') {
@@ -197,7 +191,7 @@ if (Test-Wanted 'getting-started/sign-in') {
 
 # As the demo is.
 if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'tabs/command-palette', 'conversation/tool-calls',
-    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/token-breakdown',
+    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
     'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
     'tabs/tab-settings', 'project-files/files-tab', 'project-files/markdown-preview') {
     Use-Deventry @{} {
@@ -258,6 +252,24 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             Show-SidePage 'Grappling hook' 'Files' 'Changed files'
             Show-ToolWindow 'ScratchPad' 'Scratch pad'
             Save-Elements $window $path @((Find-ByText $window 'Tool window at the right'), (Find-ByText $window 'Tool window at the right, below'), (Find-ByText $window 'Tool windows')) @(8, 8, 0, 8)
+        }
+
+        # The header's agents (DESIGN.md §6, "The header's agents"): Claude Code's line, marked as the selected tab's agent,
+        # and Codex's under it.
+        Shot 'usage/header-agents' {
+            param($path)
+            Invoke-ByText $window 'Grappling hook'
+            Save-Element $window $path (Find-ById $window 'HeaderAgents') @(14, 10, 14, 10)
+        }
+
+        # Claude Code's details, from its line: its plan, limits, other accounts, tabs and version.
+        Shot 'usage/agent-details' {
+            param($path)
+            Invoke-Element (Find-ByPrefix $window 'Claude Code:') "Claude Code's line"
+            $details = Get-OtherWindow $deventry $window "Claude Code's details"
+            Wait-Settled $details
+            Save-Window $details $path
+            Send-WindowKey $details 'Escape'
         }
 
         Shot 'usage/usage-window' {

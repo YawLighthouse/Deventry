@@ -30,7 +30,7 @@ The countdown, the trendline and the line under the session meter are left out. 
 When the window is too narrow for everything, the header makes room for the session's meter rather than cut it off, in this order:
 
 1. The trendline goes, then the session's countdown.
-2. At the header's right, your plan and the processes' totals go, and your email becomes an icon, which opens the same account menu. The menu still has your plan's usage, and the Processes window the totals.
+2. At the header's right, the processes' totals go, and [your agents](your-agents-in-the-header.md) fold to their status dots, icons and tighter limits, then to their dots and icons. Each still opens its details, and the Processes window has the totals.
 3. The weekly meters go.
 4. The session's bar gets shorter, and in the narrowest window the word *Session* goes too, its bar and percent staying.
 
@@ -82,7 +82,7 @@ Within one window a meter only goes up. A reading lower than the one shown, for 
 
 ## When there are no meters
 
-A sign-in with no plan limits, such as an API key, has no meters, and the header just says **Deventry**. If Deventry can't start tracking usage, the header says **Usage unavailable** and why, and your tabs keep working.
+A sign-in with no plan limits, such as an API key, has no meters, and the header just says **Deventry**. An agent with no limits to show, such as GitHub Copilot, has a line there instead: its name, who it's signed in as, and a link to where its usage is. If Deventry can't start tracking usage, the header says **Usage unavailable** and why, and your tabs keep working.
 
 ## Opening the details
 
@@ -103,5 +103,6 @@ All in Settings → Usage.
 
 ## See also
 
+- [Your agents in the header](your-agents-in-the-header.md), for each agent's status and limits at the header's right.
 - [The detailed header](the-detailed-header.md) for the charts.
-- [Your Claude sign-in](../accounts/your-claude-sign-in.md) for the plan beside your email, which opens your plan's usage on claude.ai.
+- [Your Claude sign-in](../accounts/your-claude-sign-in.md) for Claude Code's plan, which opens your plan's usage on claude.ai.

@@ -2487,7 +2487,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         if (ApiTrouble.Reports(sessionEvent))
         {
             // Claude's status may explain it: check now rather than at the next poll (DESIGN.md §18, "Service status").
-            _services.ServiceStatus.OnApiTrouble();
+            _services.StatusOf(Agent).OnApiTrouble();
         }
         switch (sessionEvent)
         {

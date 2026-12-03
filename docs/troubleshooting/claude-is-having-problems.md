@@ -7,11 +7,11 @@ summary: "When Claude itself has trouble, tabs fail in ways that look like Deven
 
 # Claude is having problems
 
-When Claude itself has trouble, tabs fail in ways that look like Deventry's fault or yours: retries, overloaded errors, a sign-in that won't finish. Deventry reads Claude's public status page and tells you, with a dot in the header and a banner across the top while there's an incident.
+When Claude itself has trouble, tabs fail in ways that look like Deventry's fault or yours: retries, overloaded errors, a sign-in that won't finish. Deventry reads Claude's public status page and tells you, with a dot in the header and a banner across the top while there's an incident. It does the same for GitHub Copilot, from GitHub's status page: see [Other agents' providers](#other-agents-providers).
 
 ## The dot
 
-The dot sits at the right of the header, before your account's name.
+The dot sits on Claude Code's line or card at the right of the header ([Your agents in the header](../usage/your-agents-in-the-header.md)). Each other agent's line has its provider's.
 
 | Color | Level |
 |---|---|
@@ -20,7 +20,7 @@ The dot sits at the right of the header, before your account's name.
 | Red | *Claude has an outage* |
 | Grey | *Status unknown*, or not checked yet |
 
-Hover it for the level, each service Deventry watches and its status, the latest incident and where it's at, any maintenance under way, and when it last checked. Click it to open status.claude.com.
+Hover the line for the level and the latest incident. Click it for Claude Code's details, which say the level, when it was checked and the incident, with a link to status.claude.com.
 
 Deventry watches the services it relies on: Claude Code, the Claude API (what Claude Code calls for the model) and claude.ai (sign-in, and the Claude app). The Console and other products don't count.
 
@@ -32,6 +32,17 @@ While a watched service isn't operational, or an open incident concerns one, a b
 - **Dismiss** hides the banner until a different incident or maintenance arrives, or things get worse. It's remembered on this computer.
 
 The banner goes by itself when everything is operational again, and the dot stays, green. If a check fails, the banner hides and the dot goes grey, because the status is then unknown.
+
+{% include unreleased.html %}
+
+When more than one provider has trouble, the banner is about the first agent's in the header's order, Claude's before Copilot's, and names it: *GitHub Copilot is having problems: …*. Dismissing it is remembered for each provider.
+
+## Other agents' providers
+
+{% include unreleased.html %}
+
+- **GitHub Copilot**: githubstatus.com, watching Copilot and Copilot's model providers. Deventry checks it every 5 minutes while you're signed in to Copilot or have a Copilot tab open, and its dot and banner work as Claude's do.
+- **Codex**: OpenAI's status page has no summary Deventry can rely on, so Codex's dot stays grey, *Status unknown*, and its details link to status.openai.com.
 
 ## When it checks
 
@@ -49,9 +60,9 @@ The check reads status.claude.com's public summary. There's no sign-in, and Deve
 
 ## Settings
 
-Settings → General → **Show Claude's service status**, on by default. Off hides the dot and the banner and stops the checks. It's this computer's and doesn't sync.
+Settings → General → **Show the agents' service status**, on by default. Off hides the dots and the banner and stops the checks. It's this computer's and doesn't sync. It was called **Show Claude's service status** before every agent had a dot.
 
 ## See also
 
-- [A tour of the window](../getting-started/a-tour-of-the-window.md), for where the dot is.
+- [Your agents in the header](../usage/your-agents-in-the-header.md), for where the dots are.
 - [What leaves this computer](../privacy/what-leaves-this-computer.md)

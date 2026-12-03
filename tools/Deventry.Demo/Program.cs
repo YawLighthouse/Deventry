@@ -116,6 +116,8 @@ var written = await DemoHome.WriteAsync(folder, projects, now, new DemoOptions
 {
     ClaudePath = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-claude.exe" : "fake-claude"),
     Agents = [new AgentDemoChoice(CodexDemo.Instance, Path.Combine(codex, OperatingSystem.IsWindows() ? "fake-codex.exe" : "fake-codex"))],
+    // No stand-in for GitHub Copilot: the demo mustn't run the copilot of whoever takes the screenshots.
+    WithoutStandIn = [Deventry.Agents.Copilot.CopilotAgent.Instance],
     Theme = theme,
     Style = style,
     Still = still,

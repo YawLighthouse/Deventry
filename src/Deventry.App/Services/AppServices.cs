@@ -215,7 +215,8 @@ public sealed class AppServices : IAsyncDisposable
         Tickets = new TicketsService(this, credentials ?? new UnavailableCredentialStore());
         TimedMessages = new TimedMessagesService(this, wakeTimer ?? new NoWakeTimer());
         ProjectTools = new ProjectToolsService(this, systemProcesses, unrealRegistry ?? NoUnrealEngineRegistry.Instance, otherPrograms);
-        ServiceStatus = new ServiceStatusService(this);
+        ServiceStatuses = [.. AgentsService.AllTypes.Select(agent =>
+            new ServiceStatusService(this, agent.StatusPage, agent.Kind, isDefault: agent.Kind == AgentsService.Default.Kind))];
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
         UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
@@ -235,7 +236,10 @@ public sealed class AppServices : IAsyncDisposable
             Notifications.OnSettingsChanged();
             KeepAwake.OnSettingsChanged();
             RemoteClients.OnSettingsChanged();
-            ServiceStatus.OnSettingsChanged();
+            foreach (var status in ServiceStatuses)
+            {
+                status.OnSettingsChanged();
+            }
             Tips.Refresh();
         };
     }
@@ -437,7 +441,14 @@ public sealed class AppServices : IAsyncDisposable
     /// Claude's service status from status.claude.com (DESIGN.md §18, "Service status"): the header's dot and the banner.
     /// The window starts it at launch; tabs report API errors to it.
     /// </summary>
-    public ServiceStatusService ServiceStatus { get; }
+    public ServiceStatusService ServiceStatus => ServiceStatuses[0];
+
+    /// <summary>Each agent's provider's service status, in the App's order of the agents: Claude's first (DESIGN.md §18).</summary>
+    public IReadOnlyList<ServiceStatusService> ServiceStatuses { get; }
+
+    /// <summary><paramref name="agent"/>'s provider's service status.</summary>
+    public ServiceStatusService StatusOf(IAgentType agent) =>
+        ServiceStatuses[Math.Max(0, AgentsService.AllTypes.ToList().FindIndex(a => a.Kind == agent.Kind))];
 
     /// <summary>The Claude Code sessions running on this machine, and the names they're reached by (DESIGN.md §13).</summary>
     public LiveSessionsService LiveSessions { get; }
@@ -887,7 +898,10 @@ public sealed class AppServices : IAsyncDisposable
         TimedMessages.Dispose();
         WhenDone.Dispose();
         KeepAwake.Dispose();
-        ServiceStatus.Dispose();
+        foreach (var status in ServiceStatuses)
+        {
+            status.Dispose();
+        }
         LiveSessions.Dispose();
         EditorLogs.Dispose();
         // The servers Deventry started for Ollama and llama.cpp accounts: nothing else was using them.

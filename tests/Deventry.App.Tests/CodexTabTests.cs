@@ -298,24 +298,27 @@ public sealed class CodexTabTests
     }
 
     /// <summary>
-    /// The header names Codex's account while a Codex tab is selected (DESIGN.md §18): the email and plan its session read
-    /// as it started, and nothing once Codex signs out.
+    /// Codex in the header's agents names the account Codex said (DESIGN.md §6, "The header's agents"): the email and plan its
+    /// session read as it started, and nothing once Codex signs out.
     /// </summary>
     [Fact]
     public async Task The_header_names_the_account_Codex_said_and_forgets_it_when_Codex_signs_out()
     {
         await using var h = new TabTestHarness();
-        using var account = new CodexAccountViewModel(h.Services);
-        Assert.Equal(("Codex", false), (account.HeaderName, account.IsKnown));
+        var main = new MainWindowViewModel(h.Services);
+        main.UseShell(h.Shell);
+        using var codex = new CodexHeaderViewModel(main);
+        Assert.Null(codex.AccountName);
 
         await OpenCodexTabAsync(h);
-        await TabTestHarness.Eventually(() => account.IsKnown, "Codex's account");
+        await TabTestHarness.Eventually(() => codex.AccountName is not null, "Codex's account");
 
-        Assert.Equal(("fake@example.com", "Pro plan", "Signed in to Codex as"), (account.HeaderName, account.PlanText, account.SignedInText));
+        Assert.Equal(("fake@example.com", "Pro plan"), (codex.AccountName, codex.PlanText));
+        Assert.True(codex.HasTabs);
         InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(new Deventry.Core.Sessions.AccountInfo(null, null, null, "apiKey", "openai")));
-        Assert.Equal(("API key", null), (account.HeaderName, account.PlanText));
+        Assert.Equal(("API key", null), (codex.AccountName, codex.PlanText));
         InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(null));
-        Assert.Equal(("Codex", false), (account.HeaderName, account.IsKnown));
+        Assert.Null(codex.AccountName);
     }
 
     [Theory]
@@ -325,7 +328,7 @@ public sealed class CodexTabTests
     [InlineData("unknown", null)]
     [InlineData(null, null)]
     public void Codexs_plan_reads_as_ChatGPTs_names_it(string? planType, string? name) =>
-        Assert.Equal(name, CodexAccountViewModel.PlanName(planType));
+        Assert.Equal(name, CodexHeaderViewModel.PlanName(planType));
 
     [Fact]
     public async Task Codexs_limits_alert_by_name_and_its_line_shows_with_its_plan()

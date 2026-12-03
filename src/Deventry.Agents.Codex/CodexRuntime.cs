@@ -121,12 +121,47 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         Changed?.Invoke();
     }
 
+    /// <summary>Codex is signed in, as <c>codex login status</c> or a session last said; null until one has.</summary>
+    public bool? SignedIn { get; private set; }
+
+    /// <summary>
+    /// Asks Codex whether it's signed in (<c>codex login status</c>), for the header's agents (DESIGN.md §6, "The header's
+    /// agents"); nothing while Codex isn't found. A check that can't run leaves what was known.
+    /// </summary>
+    public async Task CheckSignInAsync(CancellationToken cancellationToken = default)
+    {
+        if (Auth is not { } auth)
+        {
+            return;
+        }
+        try
+        {
+            var status = await auth.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+            ReportSignedIn(status.SignedIn);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+        }
+    }
+
+    /// <summary>What Codex said about its sign-in, from its setup or <see cref="CheckSignInAsync"/>: kept, on the UI thread.</summary>
+    public void ReportSignedIn(bool signedIn) => _context.Post(() =>
+    {
+        if (signedIn != SignedIn)
+        {
+            SignedIn = signedIn;
+            Changed?.Invoke();
+        }
+    });
+
     /// <summary>A Codex session said its account, or Codex signed out (null): the header follows, on the UI thread.</summary>
     public void ReportAccount(AccountInfo? account) => _context.Post(() =>
     {
-        if (account != Account)
+        if (account != Account || (account is not null && SignedIn != true))
         {
             Account = account;
+            // A session that says its account is signed in.
+            SignedIn = account is not null ? true : SignedIn;
             Changed?.Invoke();
         }
     });

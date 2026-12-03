@@ -103,8 +103,11 @@ public class MainWindowTests
         // The tab is idle before the turn arrives too: its footer is what says it has, and then that it's idle again.
         await TabTestHarness.Eventually(() => usage.HasData && h.Shell.SelectedTab!.Status != TabStatus.Working
             && h.Shell.SelectedTab!.Items.OfType<Conversation.TurnSummaryItem>().Any(), "the meters and the reply");
-        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
+        // The tracker the app's services keep, as the header's agents read it (DESIGN.md §6, "The header's agents").
+        h.Services.UseUsageTracker(tracker);
+        var main = new MainWindowViewModel(h.Services) { Usage = usage };
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        main.UseShell(h.Shell);
 
         var window = new MainWindow { DataContext = main, Width = 1200, Height = 800 };
         window.Show();
@@ -129,7 +132,8 @@ public class MainWindowTests
         window.Show();
         await UiText.SettleUntilAsync(window, () => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t is { Name: "ProcessTotals", IsEffectivelyVisible: true }), "the total");
         var totals = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ProcessTotals");
-        var account = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Account");
+        // Claude Code's card, the header's agents (DESIGN.md §6, "The header's agents").
+        var account = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("agentline") && b.IsEffectivelyVisible);
 
         Assert.True(totals.IsEffectivelyVisible);
         Assert.Equal("21% CPU · 150 MB", totals.Text);
@@ -156,12 +160,13 @@ public class MainWindowTests
         await UiText.SettleUntilAsync(window, () => window.GetVisualDescendants().OfType<Button>().Any(b => b is { Name: "MainMenu", IsEffectivelyVisible: true }), "the menu");
         var menu = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MainMenu");
         var logo = window.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "HeaderLogo");
-        var plan = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Plan usage");
+        // The header's agents: Claude Code's card alone (DESIGN.md §6, "The header's agents").
+        var plan = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
         var meters = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Usage details");
         var settings = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SettingsButton");
         double Left(Control c) => c.TranslatePoint(default, window)!.Value.X;
 
-        // The menu at the left, and Settings after the plan.
+        // The menu at the left, and Settings after the agents.
         Assert.True(Left(menu) < Left(plan) && Left(plan) < Left(settings));
         Assert.Equal("Settings", AutomationProperties.GetName(settings));
         Assert.Same(h.Shell.OpenSettingsCommand, settings.Command);
@@ -465,15 +470,15 @@ public class MainWindowTests
         await using var tracker = new UsageTracker(h.Services, store);
         using var usage = new UsageViewModel(h.Services, tracker);
         await TabTestHarness.Eventually(() => usage.Weekly.Count == 2, "the weekly meters");
-        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
+        var main = new MainWindowViewModel(h.Services) { Usage = usage };
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        main.UseShell(h.Shell);
         var window = new MainWindow { DataContext = main, Width = 2400, Height = 800 };
         window.Show();
         UiText.Settle(window);
         var panel = window.GetVisualDescendants().OfType<UsageMetersPanel>().Single(p => p.Name == "FullMeters");
-        var (email, accountIcon) = (window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "AccountName"),
-            window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "AccountIcon"));
-        Assert.True(email.IsVisible && !accountIcon.IsVisible);
+        var agents = main.HeaderAgents!;
+        Assert.True(agents.IsFull);
         Control Part(string name) => panel.Children.Single(c => c.Name == name);
         var (session, countdown, trend, weekly) = (Part("SessionBar"), Part("SessionReset"), Part("Sparkline"), Part("WeeklyMeters"));
         var chevron = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UsageDetailsToggle");
@@ -491,11 +496,10 @@ public class MainWindowTests
             }
             Assert.False(UsageMetersPanel.GetIsLeftOut(session));
             Assert.True(Right(panel) <= chevron.TranslatePoint(default, window)!.Value.X + 0.5, $"At {at}, the meters run past the chevron");
-            // The header's end folds, the plan going and the email becoming its icon, before the weekly meters go; and
+            // The header's end folds, the agents' card to its dot, icon and tighter limit, before the weekly meters go; and
             // while it's folded, the trendline and the countdown stay out.
             Assert.True(!UsageMetersPanel.GetIsLeftOut(weekly) || main.IsHeaderNarrow, $"At {at}, the weekly meters went before the header's end folded");
-            Assert.Equal(main.IsHeaderNarrow, !email.IsVisible);
-            Assert.Equal(main.IsHeaderNarrow, accountIcon.IsVisible);
+            Assert.Equal(main.IsHeaderNarrow, !agents.IsFull);
             Assert.True(!main.IsHeaderNarrow || (UsageMetersPanel.GetIsLeftOut(trend) && UsageMetersPanel.GetIsLeftOut(countdown)));
         }
 
@@ -540,7 +544,7 @@ public class MainWindowTests
         Assert.Equal(seen[0], Shown());
         Assert.Equal(160, bar.Bounds.Width);
         Assert.False(main.IsHeaderNarrow);
-        Assert.True(email.IsVisible);
+        Assert.True(agents.IsFull);
 
         // Compact, the weekly meters go before the session's.
         h.Services.Settings.Usage.CompactHeader = true;

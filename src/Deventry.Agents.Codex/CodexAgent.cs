@@ -1,4 +1,5 @@
 using Deventry.Core.Agents;
+using Deventry.Core.Status;
 
 namespace Deventry.Agents.Codex;
 
@@ -24,6 +25,13 @@ public sealed class CodexAgent : IAgentType
     public string ShortName => "Codex";
 
     public string Maker => "OpenAI";
+
+    /// <summary>
+    /// OpenAI's status page, which runs on incident.io (DESIGN.md §18, "Service status"). Its Statuspage-style summary
+    /// lists no Codex component and lags weeks behind, and its component list has Codex's parts but no incidents, so
+    /// Deventry has no feed of it to rely on: Codex's status stays unknown, and the page is a link.
+    /// </summary>
+    public StatusPage StatusPage { get; } = new("Codex", "https://status.openai.com", null, []);
 
     public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
 

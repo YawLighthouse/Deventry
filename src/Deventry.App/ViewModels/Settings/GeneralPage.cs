@@ -50,10 +50,10 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
         ]);
         Section("updates", "Updates and status",
         [
-            Setting("general.showServiceStatus", "Show Claude's service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
-                "A dot in the header, and a banner while Claude has an incident.",
-                "Read from status.claude.com every 5 minutes: Claude Code, the Claude API and claude.ai. Off, it isn't checked at all.",
-                ["outage", "incident", "status page"]),
+            Setting("general.showServiceStatus", "Show the agents' service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
+                "A dot on each agent in the header, and a banner while its provider has an incident.",
+                "Read from each agent's status page every 5 minutes once it's in use: status.claude.com for Claude Code, the Claude API and claude.ai, and githubstatus.com for Copilot. OpenAI's has no feed Deventry can read yet. Off, none is checked at all.",
+                ["outage", "incident", "status page", "claude", "github", "copilot"]),
             Setting("general.checkForAppUpdates", "Check for Deventry updates automatically", s => s.General.CheckForAppUpdates, (s, v) => s.General.CheckForAppUpdates = v,
                 "From Deventry's releases on GitHub, at launch and every few hours.", keywords: ["version", "upgrade"]),
             Setting("general.includePrereleases", "Include pre-releases", s => s.General.IncludePrereleases, (s, v) => s.General.IncludePrereleases = v,

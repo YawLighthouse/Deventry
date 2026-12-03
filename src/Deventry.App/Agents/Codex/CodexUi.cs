@@ -9,8 +9,13 @@ public sealed class CodexUi : IAgentUi
 {
     public IAgentType Type => CodexAgent.Instance;
 
-    /// <summary>Its account, as its last session said, with its settings where it signs in and out.</summary>
-    public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.CodexAccount;
+    public AgentHeaderViewModel CreateHeaderAgent(MainWindowViewModel window) => new CodexHeaderViewModel(window);
+
+    /// <summary>The shared meters, over the windows Codex reported (DESIGN.md §18, "The usage header").</summary>
+    public ViewModelBase? HeaderUsage(MainWindowViewModel window, TabViewModel? tab) => window.Usage;
+
+    /// <summary><c>codex login status</c>, once Codex is found.</summary>
+    public Task CheckSignInAsync(Services.AppServices services) => services.Agents.Codex().CheckSignInAsync();
 
     /// <summary>Its folder, which History reads its sessions from: <c>CODEX_HOME</c>, or <c>.codex</c> in the user's profile.</summary>
     public void Prepare(Services.AppServices services) =>

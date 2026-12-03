@@ -18,7 +18,13 @@ public sealed class CopilotUi : IAgentUi
     public void Prepare(AppServices services) =>
         services.Agents.Copilot().Home = CopilotLocator.HomeFor(Environment.GetEnvironmentVariable("COPILOT_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
-    public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.AccountOf(Type, $"{SettingsCategory.Copilot}#account");
+    public AgentHeaderViewModel CreateHeaderAgent(MainWindowViewModel window) => new CopilotHeaderViewModel(window);
+
+    /// <summary>No limits to meter: a line of who it's signed in as, and where its usage is.</summary>
+    public ViewModelBase? HeaderUsage(MainWindowViewModel window, TabViewModel? tab) => window.HeaderAgents?.For(Type);
+
+    /// <summary>Its headless endpoint's account, once Copilot is found.</summary>
+    public Task CheckSignInAsync(AppServices services) => services.Agents.Copilot().CheckSignInAsync(services.Paths.DataDirectory);
 
     public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CopilotSetupViewModel(window.Services);
 

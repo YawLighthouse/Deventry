@@ -1,7 +1,7 @@
 ---
 title: The Usage window
 parent: Usage and limits
-nav_order: 3
+nav_order: 4
 summary: "The Usage window is the header's detail: a larger chart of the session, where the tokens went and which tab, project, model and tool used the most, the week, and how past sessions and weeks went."
 ---
 
