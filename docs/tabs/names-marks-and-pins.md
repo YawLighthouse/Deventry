@@ -36,9 +36,9 @@ If another session already has a tab's name, Claude Code adds to it. The [info c
 A mark is a small icon of your own on a tab, meaning whatever you want it to. Deventry gives it no meaning.
 
 1. Right-click the tab and open **Mark ▸**.
-2. Pick one: **Check**, **Cross**, **Question mark**, **Star**, **Flag** or **Pause**.
+2. Pick one: **Check**, **Cross**, **Question mark**, **Star**, **Flag**, **Pause** or **Coordinator**.
 
-The mark shows at the start of the tab's second line, or under its status icon with [status dots](the-sidebar.md#status-dots): a green check, a red cross, an amber question mark, a gold star, a flag in the accent color and a muted pause sign. Hover it for its name.
+The mark shows at the start of the tab's second line, or under its status icon with [status dots](the-sidebar.md#status-dots): a green check, a red cross, an amber question mark, a gold star, a flag in the accent color, a muted pause sign, and for **Coordinator** a violet hub, a disc joined to three smaller ones. Hover it for its name.
 
 The menu ticks the tab's mark, and picking it again takes it off. **Clear mark**, in the menu while the tab has one, does the same.
 

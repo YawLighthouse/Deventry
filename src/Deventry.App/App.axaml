@@ -507,7 +507,7 @@
 
     <!-- A tab's mark (DESIGN.md §4, "Marks"), drawn by MarkIcon: each in its own color, all at one scale from the grid
          their icons are drawn on, which MarkIcon fits to the box, so none is stretched taller than the others. The check,
-         cross and question mark are lines; the star, flag and pause sign are filled. -->
+         cross and question mark are lines; the star, flag, pause sign and coordinator's hub are filled. -->
     <Style Selector="Path.mark">
       <Setter Property="Width" Value="10" />
       <Setter Property="Height" Value="10" />
@@ -538,6 +538,11 @@
     <Style Selector="Path.mark.pause">
       <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
       <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="StrokeThickness" Value="1" />
+    </Style>
+    <Style Selector="Path.mark.coordinator">
+      <Setter Property="Stroke" Value="{DynamicResource MarkCoordinatorBrush}" />
+      <Setter Property="Fill" Value="{DynamicResource MarkCoordinatorBrush}" />
       <Setter Property="StrokeThickness" Value="1" />
     </Style>
     <!-- Over the mark while every changed file is reviewed: a filled disc with the check cut out, so it isn't taken for
@@ -802,6 +807,9 @@
       <StreamGeometry x:Key="IconMarkStar">M6,0.8 L7.38,4.5 L11.33,4.67 L8.24,7.13 L9.29,10.93 L6,8.75 L2.71,10.93 L3.76,7.13 L0.67,4.67 L4.62,4.5 Z</StreamGeometry>
       <StreamGeometry x:Key="IconMarkFlag">M2.5,11 L2.5,1 M2.5,1.5 L10,1.5 L8,4.25 L10,7 L2.5,7 Z</StreamGeometry>
       <StreamGeometry x:Key="IconMarkPause">M3,2 L5,2 L5,10 L3,10 Z M7,2 L9,2 L9,10 L7,10 Z</StreamGeometry>
+      <!-- A hub: a disc joined to three smaller ones around it, far enough apart that the spokes show at the row's 10 pixels.
+           The hub sits low, at the triangle's middle, so the whole is centered on the grid as the other marks are. -->
+      <StreamGeometry x:Key="IconMarkCoordinator">M6,7.15 L6,2.4 M6,7.15 L1.89,9.53 M6,7.15 L10.11,9.53 M4.2,7.15 A1.8,1.8 0 1 1 7.8,7.15 A1.8,1.8 0 1 1 4.2,7.15 Z M4.7,2.4 A1.3,1.3 0 1 1 7.3,2.4 A1.3,1.3 0 1 1 4.7,2.4 Z M0.59,9.53 A1.3,1.3 0 1 1 3.19,9.53 A1.3,1.3 0 1 1 0.59,9.53 Z M8.81,9.53 A1.3,1.3 0 1 1 11.41,9.53 A1.3,1.3 0 1 1 8.81,9.53 Z</StreamGeometry>
       <!-- Not a mark: what covers it while every changed file is reviewed. Filled even-odd, so the check is a hole. -->
       <StreamGeometry x:Key="IconMarkReviewed">F0 M0.5,6 A5.5,5.5 0 1 1 11.5,6 A5.5,5.5 0 1 1 0.5,6 Z M2.5,6.6 L5.2,9.3 L9.5,4.65 L7.9,3.15 L5.2,6.1 L4.1,5 Z</StreamGeometry>
       <!-- The Settings sidebar's pages (DESIGN.md §14), with IconSettings, IconCardClaude, IconCardYou, IconCardStats,
@@ -884,6 +892,8 @@
           <SolidColorBrush x:Key="OkTextBrush" Color="#107C10" />
           <!-- The star a tab can be marked with (DESIGN.md §4, "Marks"): gold, apart from the question mark's amber. -->
           <SolidColorBrush x:Key="MarkStarBrush" Color="#B8860B" />
+          <!-- The coordinator a tab can be marked with: violet, apart from the other marks' colors and the accent's blue. -->
+          <SolidColorBrush x:Key="MarkCoordinatorBrush" Color="#6250D6" />
           <!-- Games with Joulene (DESIGN.md §18): the user's marks and pieces blue, hers in her rose. -->
           <SolidColorBrush x:Key="GameYouBrush" Color="#2A78D6" />
           <SolidColorBrush x:Key="GameJouleneBrush" Color="#A85E74" />
@@ -1030,6 +1040,7 @@
           <SolidColorBrush x:Key="WarningTextBrush" Color="#FCE100" />
           <SolidColorBrush x:Key="OkTextBrush" Color="#6CCB5F" />
           <SolidColorBrush x:Key="MarkStarBrush" Color="#F5B83D" />
+          <SolidColorBrush x:Key="MarkCoordinatorBrush" Color="#9085E9" />
           <SolidColorBrush x:Key="GameYouBrush" Color="#5B9BD5" />
           <SolidColorBrush x:Key="GameJouleneBrush" Color="#E29AAE" />
           <SolidColorBrush x:Key="GameSlotBrush" Color="#26282B" />

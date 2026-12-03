@@ -13,6 +13,7 @@ public enum TabMark
     Star,
     Flag,
     Pause,
+    Coordinator,
 }
 
 /// <summary>
@@ -33,6 +34,7 @@ public static class TabMarks
         TabMark.Star => "star",
         TabMark.Flag => "flag",
         TabMark.Pause => "pause",
+        TabMark.Coordinator => "coordinator",
         _ => throw new ArgumentOutOfRangeException(nameof(mark), mark, null),
     };
 
