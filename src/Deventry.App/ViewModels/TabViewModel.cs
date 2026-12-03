@@ -1816,6 +1816,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     {
         if (_services.Agents.For(Agent).Sessions is not { } sessions)
         {
+            ShowAgentNotFound();
             return;
         }
         // This start takes the extra folders and the account as they are now.

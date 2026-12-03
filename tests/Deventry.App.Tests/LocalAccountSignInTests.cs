@@ -33,16 +33,19 @@ public class LocalAccountSignInTests
         return h;
     }
 
+    /// <summary>Claude Code's sign-in, in its panel on the start screen, which chose it: it's the closest to ready.</summary>
+    private static SignInViewModel SignIn(MainWindowViewModel main) =>
+        Assert.IsType<ClaudeCodeSetupViewModel>(Assert.IsType<StartViewModel>(main.CurrentPage).Selected).SignIn!;
+
     [Fact]
-    public async Task Signed_out_without_one_the_sign_in_screen_offers_Ollama_or_llama_cpp_instead()
+    public async Task Signed_out_without_one_Claude_Codes_panel_offers_Ollama_or_llama_cpp_instead()
     {
         await using var h = SignedOut(new FakeLauncher());
         var main = new MainWindowViewModel(h.Services);
 
         await main.StartAsync();
 
-        var signIn = Assert.IsType<SignInViewModel>(main.CurrentPage);
-        var offer = signIn.LocalAccount!;
+        var offer = SignIn(main).LocalAccount!;
         Assert.Equal("Use Ollama or llama.cpp instead", LocalAccountOfferViewModel.OfferText);
         Assert.False(offer.IsOpen);
         Assert.Equal(["Ollama", "llama.cpp"], offer.Kinds.Select(k => k.Label));
@@ -68,13 +71,13 @@ public class LocalAccountSignInTests
     }
 
     [Fact]
-    public async Task The_sign_in_screen_adds_one_makes_it_what_new_folders_use_and_opens_the_tabs()
+    public async Task Claude_Codes_panel_adds_one_makes_it_what_new_folders_use_and_opens_the_tabs()
     {
         using var ollama = FakeLocalServers.Ollama();
         await using var h = SignedOut(new FakeLauncher(), ollama);
         var main = new MainWindowViewModel(h.Services);
         await main.StartAsync();
-        var offer = Assert.IsType<SignInViewModel>(main.CurrentPage).LocalAccount!;
+        var offer = SignIn(main).LocalAccount!;
 
         offer.OpenCommand.Execute(null);
         Assert.True(offer.IsOpen);

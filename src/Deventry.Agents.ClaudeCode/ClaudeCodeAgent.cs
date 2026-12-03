@@ -20,6 +20,8 @@ public sealed class ClaudeCodeAgent : IAgentType
 
     public string ShortName => "Claude";
 
+    public string Maker => "Anthropic";
+
     public AgentFeatures Features =>
         AgentFeatures.RemoteControl | AgentFeatures.UsageCredits | AgentFeatures.Ultracode | AgentFeatures.OutputStyles
         | AgentFeatures.PromptSuggestions | AgentFeatures.PromptCacheTimer | AgentFeatures.ClaudeDocs | AgentFeatures.SessionMessaging

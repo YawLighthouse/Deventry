@@ -23,6 +23,8 @@ public sealed class CodexAgent : IAgentType
 
     public string ShortName => "Codex";
 
+    public string Maker => "OpenAI";
+
     public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
 
     public string IconKey => "IconAgentCodex";

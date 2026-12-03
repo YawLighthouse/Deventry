@@ -606,6 +606,12 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Every agent on this machine, in the order the App lists them (DESIGN.md §13, "Agents as plugins").</summary>
     public AgentRuntimes Agents { get; }
 
+    /// <summary>
+    /// The agent a new tab starts with where its folder remembers none (DESIGN.md §11, "The start screen"): the one
+    /// Deventry opened on, Claude Code unless it wasn't ready and another was.
+    /// </summary>
+    public IAgentType NewTabAgent { get; set; } = AgentsService.Default;
+
     /// <summary>The variable the Default account's token comes from (<c>CLAUDE_CODE_OAUTH_TOKEN</c>), or null.</summary>
     public string? ClaudeEnvironmentToken { get; private set; }
 

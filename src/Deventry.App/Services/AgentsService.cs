@@ -42,9 +42,12 @@ public static class AgentsService
     /// <summary>The kind a tab's state keeps: null for Claude Code, so a state saved before agents reads the same.</summary>
     public static string? StateKind(IAgentType agent) => agent.Kind == AgentKinds.ClaudeCode ? null : agent.Kind;
 
-    /// <summary>The agent a new tab in <paramref name="folder"/> starts with: the one its last new tab used.</summary>
-    public static IAgentType ForFolder(AppState state, string folder) =>
-        Find(state.FolderAgents.FirstOrDefault(e => FolderHistory.SamePath(e.Key, folder)).Value);
+    /// <summary>
+    /// The agent a new tab in <paramref name="folder"/> starts with: the one its last new tab used, or for a folder that
+    /// remembers none, <paramref name="otherwise"/> (<see cref="AppServices.NewTabAgent"/>), Claude Code when not given.
+    /// </summary>
+    public static IAgentType ForFolder(AppState state, string folder, IAgentType? otherwise = null) =>
+        state.FolderAgents.FirstOrDefault(e => FolderHistory.SamePath(e.Key, folder)).Value is { } kind ? Find(kind) : otherwise ?? Default;
 
     /// <summary>Remembers <paramref name="agent"/> for <paramref name="folder"/>'s next new tab.</summary>
     public static void Remember(AppState state, string folder, IAgentType agent)

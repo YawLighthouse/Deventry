@@ -16,6 +16,10 @@ public sealed class CodexUi : IAgentUi
     public void Prepare(Services.AppServices services) =>
         services.Agents.Codex().Home = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
+    public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CodexSetupViewModel(window.Services);
+
+    public Avalonia.Controls.Control CreateSetupView() => new Views.CodexSetupView();
+
     public Task StartAsync(TabViewModel tab) => tab.StartCodexAsync();
 
     /// <summary>Codex's windows, from <c>account/rateLimits/updated</c> (DESIGN.md §18, "The usage header").</summary>

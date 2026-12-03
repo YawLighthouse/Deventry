@@ -16,6 +16,10 @@ public sealed class ClaudeCodeUi : IAgentUi
     {
     }
 
+    public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new ClaudeCodeSetupViewModel(window);
+
+    public Avalonia.Controls.Control CreateSetupView() => new Views.ClaudeCodeSetupView();
+
     public Task StartAsync(TabViewModel tab) => tab.StartClaudeCodeAsync();
 
     /// <summary>Claude Code's plan is asked for, not reported (<see cref="AgentFeatures.PolledUsage"/>).</summary>

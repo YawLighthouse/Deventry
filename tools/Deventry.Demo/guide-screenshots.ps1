@@ -9,7 +9,7 @@ to crop to, from the control's UI Automation bounds with a margin; it's saved as
 Each shot is taken in every theme at the same moment: Deventry's theme is switched between them (the command channel's
 appearance), so the steps to it run once. It starts Deventry on the demo (fake-claude as Claude Code, so no account and
 no tokens) four times:
-- signed out (FAKE_CLAUDE_LOGGED_IN=0), for the sign-in screen;
+- with no agent ready (Claude Code and Codex signed out, no Ollama account, no Copilot), for the start screen;
 - as the demo is, after visiting every tab so each shows its model and any reviewed icon, for the shots that leave it
   alone: the new tab picker, the sidebar, a tab's info card, the command palette, a Tool calls card, the composer, the
   Changed files, Scratch pad, Media and Project tool windows, a Files tab, the Usage window, the Settings window on General,
@@ -168,15 +168,31 @@ function Show-SidePage([string] $tab, [string] $kind, [string] $title) {
 
 Write-Host "standard $($Themes -join ', ')"
 
-# Signed out.
+# No agent ready: the start screen, with Claude Code's sign-in (DESIGN.md §11, "The start screen"). Claude Code and Codex
+# start signed out; the demo's Ollama account would open the tabs without a sign-in, so it goes, and its Copilot is pointed
+# where there's none, so a copilot on this machine doesn't count.
+function Remove-ReadyAgents {
+    $statePath = Join-Path $Work 'home\data\state.json'
+    $state = Get-Content $statePath -Raw | ConvertFrom-Json
+    $state.accounts = @($state.accounts | Where-Object { $_.kind -notin 'ollama', 'llamaCpp' })
+    $state | ConvertTo-Json -Depth 64 | Set-Content $statePath -Encoding utf8
+    $settingsPath = Join-Path $Work 'home\settings\settings.json'
+    $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+    if (-not $settings.agents) { $settings | Add-Member agents ([pscustomobject]@{}) }
+    if (-not $settings.agents.copilot) { $settings.agents | Add-Member copilot ([pscustomobject]@{}) }
+    $settings.agents.copilot | Add-Member path (Join-Path $Work 'no-copilot\copilot.exe') -Force
+    $settings | ConvertTo-Json -Depth 64 | Set-Content $settingsPath -Encoding utf8
+}
+
 if (Test-Wanted 'getting-started/sign-in') {
-    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0' } {
+    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0'; FAKE_CODEX_LOGGED_IN = '0' } {
         Shot 'getting-started/sign-in' {
             param($path)
-            Wait-Until { Find-ByText $window 'Sign in' -Optional } 'the sign-in screen' 30
+            Wait-Until { Find-ByText $window 'Choose an agent to start with' -Optional } 'the start screen' 30
+            Wait-Until { Find-ByText $window 'Sign in' -Optional } "Claude Code's sign-in" 30
             Save-Window $window $path
         }
-    }
+    } { Remove-ReadyAgents }
 }
 
 # As the demo is.

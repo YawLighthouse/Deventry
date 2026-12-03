@@ -20,6 +20,10 @@ public sealed class CopilotUi : IAgentUi
 
     public ViewModelBase? HeaderAccount(MainWindowViewModel window) => window.AccountOf(Type, $"{SettingsCategory.Copilot}#account");
 
+    public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CopilotSetupViewModel(window.Services);
+
+    public Avalonia.Controls.Control CreateSetupView() => new Views.CopilotSetupView();
+
     public Task StartAsync(TabViewModel tab) => tab.StartAgentAsync();
 
     /// <summary>None: Copilot doesn't say its plan's limits over ACP.</summary>

@@ -24,6 +24,8 @@ public sealed class CopilotAgent : IAgentType
 
     public string ShortName => "Copilot";
 
+    public string Maker => "GitHub";
+
     public AgentFeatures Features => AgentFeatures.None;
 
     public string IconKey => "IconAgentCopilot";

@@ -16,9 +16,7 @@ public partial class TabViewModel
     {
         if (_services.Agents.For(Agent).Sessions is not { } sessions)
         {
-            ErrorMessage = $"{Agent.Name} isn't set up";
-            Status = TabStatus.Error;
-            _conversation.AddNote($"Deventry hasn't found {Agent.Name}. Point Deventry at it in Settings → Agents → {Agent.Name}; then restart the tab.", NoteKind.Error);
+            ShowAgentNotFound();
             return;
         }
         _restartForExtraFolders = false;
@@ -97,6 +95,17 @@ public partial class TabViewModel
             _conversation.AddNote($"Couldn't start {Agent.Name}: {ex.Message}", NoteKind.Error);
             NotifyProcessError($"Couldn't start {Agent.Name}: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// The tab's agent wasn't found, so its session can't start: Deventry can open on another agent without it (DESIGN.md
+    /// §11, "The start screen").
+    /// </summary>
+    internal void ShowAgentNotFound()
+    {
+        ErrorMessage = $"{Agent.Name} isn't set up";
+        Status = TabStatus.Error;
+        _conversation.AddNote($"Deventry hasn't found {Agent.Name}. Point Deventry at it in Settings → Agents → {Agent.Name}; then restart the tab.", NoteKind.Error);
     }
 
     /// <summary>

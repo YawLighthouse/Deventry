@@ -620,7 +620,7 @@
                             </MenuItem>
                             <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                             <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
@@ -1343,7 +1343,7 @@
                         </MenuItem>
                         <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                         <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsOtherAgentAvailable}">
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"

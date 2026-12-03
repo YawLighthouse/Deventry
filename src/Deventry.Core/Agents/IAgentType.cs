@@ -19,6 +19,9 @@ public interface IAgentType
     /// </summary>
     string ShortName { get; }
 
+    /// <summary>Who makes it: "Anthropic", under its name in the start screen's list of agents (DESIGN.md §11, "The start screen").</summary>
+    string Maker { get; }
+
     /// <summary>What only some agents have, which a tab of this agent shows (<see cref="AgentFeatures"/>).</summary>
     AgentFeatures Features { get; }
 

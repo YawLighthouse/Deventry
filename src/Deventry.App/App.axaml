@@ -16,16 +16,18 @@
     <DataTemplate DataType="vm:BusyViewModel">
       <views:BusyView />
     </DataTemplate>
-    <DataTemplate DataType="vm:SetupViewModel">
-      <views:SetupView />
+    <!-- The start screen, while no agent is ready (DESIGN.md §11, "The start screen") -->
+    <DataTemplate DataType="vm:StartViewModel">
+      <views:StartView />
     </DataTemplate>
+    <!-- Claude Code's sign-in dialog, which the sign-in banner opens (DESIGN.md §11, "Signing in") -->
     <DataTemplate DataType="vm:SignInViewModel">
       <views:SignInView />
     </DataTemplate>
     <DataTemplate DataType="vm:ShellViewModel">
       <views:ShellView />
     </DataTemplate>
-    <!-- An Ollama or llama.cpp account's form, in Settings and on the sign-in screen (DESIGN.md §18) -->
+    <!-- An Ollama or llama.cpp account's form, in Settings and in Claude Code's panel on the start screen (DESIGN.md §18) -->
     <DataTemplate DataType="settingsvm:LocalAccountForm">
       <settingsviews:LocalAccountFormView />
     </DataTemplate>
@@ -612,6 +614,8 @@
     <StyleInclude Source="avares://Deventry/Themes/WindowFrameStyles.axaml" />
     <!-- Menus in sections, with an icon before each entry: the header's ≡, a group's and a tab's. -->
     <StyleInclude Source="avares://Deventry/Themes/MenuStyles.axaml" />
+    <!-- The start screen: its card, the list of agents and an agent's panel (DESIGN.md §11, "The start screen"). -->
+    <StyleInclude Source="avares://Deventry/Themes/StartStyles.axaml" />
     <!-- Flyouts: room for the 480 the widest ask for (Fluent's 456 holds 430 inside its padding and border), and never
          scrolled sideways, so what's wider wraps or trims and a row's buttons stay in view. -->
     <Style Selector="FlyoutPresenter">

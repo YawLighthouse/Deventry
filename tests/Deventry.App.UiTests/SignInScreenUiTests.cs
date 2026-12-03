@@ -7,8 +7,8 @@ using Deventry.App.Views;
 namespace Deventry.App.UiTests;
 
 /// <summary>
-/// The sign-in screen rendered with its <b>Use Ollama or llama.cpp instead</b> (DESIGN.md §18, "Without a Claude
-/// account"): the offer under Sign in, then the Ollama form it opens.
+/// Claude Code's sign-in in its panel on the start screen, with <b>Use Ollama or llama.cpp instead</b> under More options
+/// (DESIGN.md §18, "Without a Claude account"): the sign-in, then the Ollama form it opens.
 /// </summary>
 public class SignInScreenUiTests
 {
@@ -17,7 +17,7 @@ public class SignInScreenUiTests
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
         var signIn = new SignInViewModel(h.Services, () => Task.CompletedTask) { LocalAccount = new LocalAccountOfferViewModel(h.Services, () => Task.CompletedTask) };
-        var window = UiText.Show(new SignInView { DataContext = signIn }, 900, 900);
+        var window = UiText.Show(new ClaudeSignInPanel { DataContext = signIn }, 900, 900);
         UiText.Settle(window);
         var closed = UiText.Describe(window);
 

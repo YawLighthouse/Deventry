@@ -10,20 +10,17 @@ using Microsoft.Extensions.Logging;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// Signs in through Claude Code's own flow (DESIGN.md §11, "Signing in"): the launch screen, and the dialog the
-/// sign-in banner opens. The utility session's control requests come first; when they aren't available it runs
+/// Signs in through Claude Code's own flow (DESIGN.md §11, "Signing in"): Claude Code's panel on the start screen, and the
+/// dialog the sign-in banner opens. The utility session's control requests come first; when they aren't available it runs
 /// <c>claude auth login</c> instead, which is also the only way to sign in with SSO.
 /// </summary>
 public sealed partial class SignInViewModel : ViewModelBase
 {
     public const string NeedsSignInText = "Claude Code needs you to sign in.";
 
-    /// <summary>Codex, offered beside Claude Code on the launch screen (DESIGN.md §18, "Installing and signing in"); null in the banner's dialog.</summary>
-    public CodexSetupViewModel? Codex { get; init; }
-
     /// <summary>
-    /// An Ollama or llama.cpp account in place of a sign-in, on the launch screen (DESIGN.md §18, "Without a Claude
-    /// account"); null in the banner's dialog.
+    /// An Ollama or llama.cpp account in place of a sign-in, under <b>More options</b> on the start screen (DESIGN.md §18,
+    /// "Without a Claude account"); null in the banner's dialog.
     /// </summary>
     public LocalAccountOfferViewModel? LocalAccount { get; init; }
     private const string FinishInBrowserText = "Finish signing in in your browser.";
@@ -48,12 +45,8 @@ public sealed partial class SignInViewModel : ViewModelBase
         _services = services;
         _onSignedIn = onSignedIn;
         _close = close;
-        Demo = new Demo.DemoStarter(services);
         _logger = services.Loggers.CreateLogger<SignInViewModel>();
     }
-
-    /// <summary><b>Try the demo</b>, for someone without a Claude subscription (DESIGN.md §11, "Demo mode").</summary>
-    public Demo.DemoStarter Demo { get; }
 
     [ObservableProperty]
     public partial string Status { get; set; } = NeedsSignInText;
@@ -89,7 +82,7 @@ public sealed partial class SignInViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsUsingCommand { get; set; }
 
-    /// <summary>A dialog over the tabs, which can be closed; the launch screen can't.</summary>
+    /// <summary>A dialog over the tabs, which can be closed; the start screen's panel can't.</summary>
     public bool CanClose => _close is not null;
 
     [RelayCommand]

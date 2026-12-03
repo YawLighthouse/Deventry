@@ -11,12 +11,9 @@ The demo is Deventry on made-up projects, with stand-ins for Claude and Codex, s
 
 ## Starting it
 
-Choose **Try the demo**:
+Choose **Try the demo**, at the foot of the start screen, which Deventry shows while no agent is ready ([The first launch](the-first-launch.md#the-start-screen)).
 
-- on the sign-in screen, beside **Sign in** ([Signing in](signing-in.md));
-- or on the setup screen, when Claude Code isn't installed or can't be used ([The first launch](the-first-launch.md)).
-
-The demo opens in a window of its own, titled *Deventry demo*. The window you started it from stays as it was: your tabs, or the sign-in screen.
+The demo opens in a window of its own, titled *Deventry demo*. The window you started it from stays as it was: your tabs, or the start screen.
 
 ## What's in it
 

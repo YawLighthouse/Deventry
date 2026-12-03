@@ -6,12 +6,15 @@ using Deventry.App.Services;
 
 namespace Deventry.App.ViewModels;
 
-/// <summary><b>Install Claude Code</b> on the setup screen (DESIGN.md §12, "Installing Claude Code").</summary>
+/// <summary><b>Install Claude Code</b> in its panel on the start screen (DESIGN.md §12, "Installing Claude Code").</summary>
 /// <param name="Command">The installer's command as Claude Code's setup page gives it, shown before it runs.</param>
 /// <param name="Run">Runs it, passing each line of output, and says whether Claude Code can now be found.</param>
 public sealed record SetupInstall(string Command, Func<Action<string>, Task<ClaudeInstallResult>> Run);
 
-/// <summary>Shown when Claude Code is missing, too old or unusable (DESIGN.md §2, "Dependency").</summary>
+/// <summary>
+/// Claude Code's panel on the start screen while it's missing, too old or unusable (DESIGN.md §2, "Dependency"; §11, "The
+/// start screen"): installing or updating it, or pointing Deventry at it.
+/// </summary>
 /// <param name="update">
 /// <b>Update now</b> for a version below the minimum (DESIGN.md §12): runs the install method's update command,
 /// passing each line of output. Null when there's nothing to update.
@@ -21,22 +24,14 @@ public sealed record SetupInstall(string Command, Func<Action<string>, Task<Clau
 /// <b>Install Claude Code</b>, when it's missing (DESIGN.md §12, "Installing Claude Code"); after it works, Deventry looks
 /// for it again. Null when it isn't offered.
 /// </param>
-/// <param name="demo"><b>Try the demo</b>, which needs no Claude Code (DESIGN.md §11, "Demo mode"); null when it isn't offered.</param>
-/// <param name="codex">Codex, offered beside Claude Code (DESIGN.md §18, "Installing and signing in"); null when it isn't.</param>
-public sealed partial class SetupViewModel(
+public sealed partial class ClaudeInstallViewModel(
     ClaudeLocateResult result,
     IPlatformServices platform,
     Func<string?, Task> checkAgain,
     Func<Action<string>, Task<ClaudeUpdateResult>>? update = null,
     Func<Task>? recheck = null,
-    SetupInstall? install = null,
-    Demo.DemoStarter? demo = null,
-    CodexSetupViewModel? codex = null) : ViewModelBase
+    SetupInstall? install = null) : ViewModelBase
 {
-    public Demo.DemoStarter? Demo { get; } = demo;
-
-    public CodexSetupViewModel? Codex { get; } = codex;
-
     public const string InstallDocsUrl = "https://code.claude.com/docs/en/setup";
 
     private readonly StringBuilder _output = new();

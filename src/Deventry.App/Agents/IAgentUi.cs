@@ -25,6 +25,15 @@ public interface IAgentUi
     ViewModelBase? HeaderAccount(MainWindowViewModel window);
 
     /// <summary>
+    /// Its panel on the start screen (DESIGN.md §11, "The start screen"): finding it, installing or updating it, and signing
+    /// it in, until it's ready. Made as Deventry starts, and disposed with the screen.
+    /// </summary>
+    AgentSetupViewModel CreateSetup(MainWindowViewModel window);
+
+    /// <summary>The view that draws <see cref="CreateSetup"/>'s panel (<see cref="AgentSetupTemplate"/>).</summary>
+    Avalonia.Controls.Control CreateSetupView();
+
+    /// <summary>
     /// Starts <paramref name="tab"/>'s session: what the agent asks before it starts, the launch every tab says with what
     /// only it reads, through its runtime's <see cref="Core.Agents.IAgentRuntime.Sessions"/>, then what it does once started.
     /// </summary>

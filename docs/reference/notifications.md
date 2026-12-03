@@ -28,7 +28,7 @@ Two more switches in Settings → Notifications, under **The Dock or taskbar ico
 ## Skipped notifications
 
 - A notification about a tab is skipped when Deventry is in front and that tab is on screen, selected or beside the one you're in.
-- App-wide ones (usage, sign-in, updates) are skipped while Deventry is in front, because the header, the banner or the sign-in screen already says it.
+- App-wide ones (usage, sign-in, updates) are skipped while Deventry is in front, because the header, the banner or the start screen already says it.
 - A newer notification replaces an older one of the same kind for the same tab. A tab's notifications go away once you look at it, and a waiting prompt's goes once it's answered.
 - A screen reader hears what a notification would say, shown or not. See [Accessibility](../settings/accessibility.md).
 

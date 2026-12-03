@@ -13,7 +13,7 @@ Deventry can run GitHub Copilot CLI beside Claude Code and Codex, a tab at a tim
 
 ## Adding Copilot
 
-Install GitHub Copilot CLI as GitHub's docs say. Deventry looks for it as it starts: on your `PATH`, and where Copilot's installers put it. Settings → Agents → **GitHub Copilot** says what it found under **Found**; if Copilot is somewhere Deventry doesn't look, type its path in **Path to copilot**, then click **Look again**.
+Install GitHub Copilot CLI as [GitHub's docs](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) say. When no agent is ready yet, the start screen gives the command for your system: choose **GitHub Copilot** in its **Agent** list, run the command in a terminal, then click **Look again**, and **Sign in** once it's found ([The first launch](../getting-started/the-first-launch.md#the-start-screen)). Once Copilot is signed in, Deventry opens on it, with or without Claude Code. Deventry looks for it as it starts: on your `PATH`, and where Copilot's installers put it. Settings → Agents → **GitHub Copilot** says what it found under **Found**; if Copilot is somewhere Deventry doesn't look, type its path in **Path to copilot**, then click **Look again**.
 
 Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens your browser to sign in with your GitHub account, as it would in a terminal, and **Sign out** signs Copilot out. Deventry never reads or keeps Copilot's credentials: Copilot keeps them. A sign-in that comes from GitHub CLI or a `GH_TOKEN` variable is signed out there instead. For a GitHub Enterprise Cloud account with data residency, type its host, such as `example.ghe.com`, in **GitHub host**, and every Copilot Deventry starts signs in there.
 

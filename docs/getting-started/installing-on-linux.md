@@ -33,7 +33,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 claude --version
 ```
 
-That's Claude Code's own installer, which puts `claude` in `~/.local/bin`. Any way its [setup page](https://code.claude.com/docs/en/setup) describes works too. You can also skip this step: when Deventry doesn't find Claude Code, its first screen offers **Install Claude Code**, which runs the same installer ([The first launch](the-first-launch.md)).
+That's Claude Code's own installer, which puts `claude` in `~/.local/bin`. Any way its [setup page](https://code.claude.com/docs/en/setup) describes works too. You can also skip this step: when Deventry doesn't find Claude Code, its start screen offers **Install Claude Code**, which runs the same installer ([The first launch](the-first-launch.md)).
 
 ## Get the source
 

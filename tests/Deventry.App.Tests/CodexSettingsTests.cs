@@ -37,7 +37,7 @@ public sealed class CodexSettingsTests
     }
 
     [Fact]
-    public async Task The_setup_screen_offers_codex_beside_claude_code()
+    public async Task The_start_screen_offers_codex_beside_claude_code()
     {
         await using var h = new TabTestHarness();
         h.Services.Settings.Agents.ClaudeCode().Path = Path.Combine(h.Root, "missing", "claude");
@@ -50,7 +50,7 @@ public sealed class CodexSettingsTests
 
         await main.StartAsync();
 
-        var codex = Assert.IsType<SetupViewModel>(main.CurrentPage).Codex!;
+        var codex = Assert.Single(Assert.IsType<StartViewModel>(main.CurrentPage).Agents.OfType<CodexSetupViewModel>());
         await TabTestHarness.Eventually(() => codex.Summary == "Codex isn't installed.", "Codex to be looked for");
         Assert.True(codex.CanInstall);
         await codex.InstallCommand.ExecuteAsync(null);

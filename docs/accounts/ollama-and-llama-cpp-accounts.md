@@ -68,7 +68,7 @@ Claude Code still talks to Anthropic for its updates, telemetry and error report
 
 ## Without a Claude account
 
-You don't need a Claude account for an Ollama or llama.cpp account's tabs. On the sign-in screen, **Use Ollama or llama.cpp instead** has the same form: fill it in and click **Add it and open Deventry**. The account becomes what new folders use, and Deventry opens. With such an account, Deventry opens without asking you to sign in, and the account menu says *Not signed in*, with **Sign in** for when you want Claude too. Claude Code itself still has to be installed.
+You don't need a Claude account for an Ollama or llama.cpp account's tabs. On the start screen, Claude Code's **More options** → **Use Ollama or llama.cpp instead, without a Claude account…** has the same form: fill it in and click **Add it and open Deventry**. The account becomes what new folders use, and Deventry opens. With such an account, Deventry opens without asking you to sign in, and the account menu says *Not signed in*, with **Sign in** for when you want Claude too. Claude Code itself still has to be installed.
 
 ## Moving a tab onto one
 

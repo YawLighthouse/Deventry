@@ -8,16 +8,16 @@ using CommunityToolkit.Mvvm.Input;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// The sign-in screen's <b>Use Ollama or llama.cpp instead</b> (DESIGN.md §18, "Without a Claude account"): an Ollama
-/// or llama.cpp account added there, with the same form as Settings, made what new folders use, and the tabs opened,
-/// with no Claude sign-in.
+/// <b>Use Ollama or llama.cpp instead</b>, under <b>More options</b> in Claude Code's panel on the start screen (DESIGN.md
+/// §18, "Without a Claude account"): an Ollama or llama.cpp account added there, with the same form as Settings, made what
+/// new folders use, and the tabs opened, with no Claude sign-in.
 /// </summary>
 public sealed partial class LocalAccountOfferViewModel : ObservableObject
 {
     private readonly AppServices _services;
     private readonly Func<Task> _onAdded;
 
-    /// <param name="onAdded">Goes on from the sign-in screen, as a sign-in would.</param>
+    /// <param name="onAdded">Goes on from the start screen, as a sign-in would.</param>
     public LocalAccountOfferViewModel(AppServices services, Func<Task> onAdded)
     {
         _services = services;
@@ -27,6 +27,9 @@ public sealed partial class LocalAccountOfferViewModel : ObservableObject
     }
 
     public const string OfferText = "Use Ollama or llama.cpp instead";
+
+    /// <summary>The entry under <b>More options</b> that opens the form.</summary>
+    public const string MenuText = OfferText + ", without a Claude account…";
 
     public string Note => "Claude Code can run on a model your own Ollama or llama-server serves, with no Claude account. You can sign in to Claude later, from the account menu.";
 
@@ -93,7 +96,7 @@ public sealed partial class LocalAccountOfferViewModel : ObservableObject
         {
             var account = await _services.Accounts.AddLocalAccountAsync(name, form.Kind, form.ToSettings(), form.Secret);
             // The account is added on the UI thread, in a step posted before this one: once it's there, new folders use
-            // it, and the sign-in screen goes on, finding it.
+            // it, and the start screen goes on, finding it.
             _services.Dispatcher.Post(() =>
             {
                 _services.Accounts.NewFolderAccount = account.Id;

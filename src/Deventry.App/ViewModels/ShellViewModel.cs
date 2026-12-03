@@ -484,7 +484,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             AgentsService.Remember(_services.State, normalized, agent);
         }
-        agent ??= AgentsService.ForFolder(_services.State, normalized);
+        agent ??= AgentsService.ForFolder(_services.State, normalized, _services.NewTabAgent);
         var state = new TabState
         {
             Folder = normalized,
@@ -545,11 +545,18 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// <summary>Another agent than Claude Code was found: a group's menu offers each agent's tab, Claude Code's among them.</summary>
     public bool IsOtherAgentAvailable => AgentsService.AllTypes.Skip(1).Any(agent => AgentsService.CanStart(_services, agent));
 
+    /// <summary>
+    /// A group's menu offers a Claude Code tab beside the other agents': Claude Code was found too. Deventry can open
+    /// without it, on another agent (DESIGN.md §11, "The start screen").
+    /// </summary>
+    public bool IsDefaultAgentOffered => IsOtherAgentAvailable && AgentsService.CanStart(_services, AgentsService.Default);
+
     private void OnAgentsAvailableChanged()
     {
         OnPropertyChanged(nameof(IsCodexAvailable));
         OnPropertyChanged(nameof(IsCopilotAvailable));
         OnPropertyChanged(nameof(IsOtherAgentAvailable));
+        OnPropertyChanged(nameof(IsDefaultAgentOffered));
     }
 
     /// <summary>
