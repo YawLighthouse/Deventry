@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Controls;
@@ -127,15 +126,24 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         }
         ShownAgent = agent;
         (Alert, _otherAgentsAlert) = (_otherAgentsAlert, Alert);
-        Weekly.Clear();
+        ModelMeter = null;
         Refresh();
     }
 
     /// <summary>The session readings the sparkline and projection go by: the shown agent's.</summary>
     private IReadOnlyList<UsagePoint> History => IsReportedShown ? _tracker.HistoryOf(ShownAgent) : _history;
 
-    /// <summary>The weekly limit across all models, then each model-specific weekly limit.</summary>
-    public ObservableCollection<MeterViewModel> Weekly { get; } = [];
+    /// <summary>
+    /// The model's own weekly limit, Fable's, beside the session in the header (DESIGN.md §6, "Header meters"); null
+    /// without one, or with Settings → Usage → Show model-specific weekly limits off. The week across all models is on the
+    /// agent's card at the header's right end, so it isn't here too. Claude Code limits one model apart, and should it say
+    /// more than one, the first it says.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasModelMeter))]
+    public partial MeterViewModel? ModelMeter { get; private set; }
+
+    public bool HasModelMeter => ModelMeter is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowDetails))]
@@ -347,34 +355,18 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
             Alert = UsageAlerts.Refresh(alert, snapshot, projection, now);
         }
 
-        var weekly = new List<LimitReading>();
-        if (snapshot.WeeklyAll is { } all)
+        if (!IsReportedShown && usage.ShowModelMeters && _tracker.ModelLimitsAvailable && snapshot.WeeklyModels is [var model, ..])
         {
-            weekly.Add(all);
-        }
-        if (!IsReportedShown && usage.ShowModelMeters && _tracker.ModelLimitsAvailable)
-        {
-            weekly.AddRange(snapshot.WeeklyModels);
-        }
-        // Keep meter objects stable so the header doesn't flicker.
-        var labels = weekly.Select(r => WeeklyLabel(r)).ToList();
-        for (var i = Weekly.Count - 1; i >= 0; i--)
-        {
-            if (!labels.Contains(Weekly[i].Label))
+            // The same meter while it's the same model's, so the header doesn't flicker.
+            if (ModelMeter?.Label != model.Label)
             {
-                Weekly.RemoveAt(i);
+                ModelMeter = new MeterViewModel(model.Label, MeterViewModel.ShortLabelOf(model.Label, [Session.ShortLabel]));
             }
+            Fill(ModelMeter!, model, now, weekly: true);
         }
-        foreach (var reading in weekly)
+        else
         {
-            var label = WeeklyLabel(reading);
-            var meter = Weekly.FirstOrDefault(m => m.Label == label);
-            if (meter is null)
-            {
-                meter = new MeterViewModel(label, MeterViewModel.ShortLabelOf(label, [Session.ShortLabel, .. Weekly.Select(m => m.ShortLabel)]));
-                Weekly.Add(meter);
-            }
-            Fill(meter, reading, now, weekly: true);
+            ModelMeter = null;
         }
 
         if (IsDetailed)
@@ -427,7 +419,6 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private static string WeeklyLabel(LimitReading reading) => reading.Kind == LimitKind.WeeklyAll ? "Weekly" : reading.Label;
 
     public void Dispose()
     {

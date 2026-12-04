@@ -96,7 +96,7 @@ It shows, under a line, only while one of these does.
 
 | Icon | What it means | More |
 |---|---|---|
-| The session and weekly meters | How much of your plan's limits you've used, with a warning color near the limit | [The usage header](../usage/the-usage-header.md) |
+| The session and Fable's meters | How much of your plan's limits you've used, with a warning color near the limit; the week is on the agent's card | [The usage header](../usage/the-usage-header.md) |
 | CPU and memory totals | Every tab's processes added up, while the process monitor is on | [Processes](../tabs/processes.md) |
 | A cup | **Keep this computer awake**: accent-colored while it's on, and steaming while sleep is held off | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | A green dot | Claude's services are operational | [Claude is having problems](../troubleshooting/claude-is-having-problems.md) |

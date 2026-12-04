@@ -305,7 +305,8 @@ public sealed class CodexTabTests
         Assert.True(codex.ShowsAgentIcon && claude.ShowsAgentIcon);
         Assert.Equal("Codex", header.AgentName);
         Assert.Equal(42, header.Session.Percent);
-        Assert.Equal("12%", Assert.Single(header.Weekly).PercentText);
+        // Codex has no model's own limit; its week is on its card at the header's right end.
+        Assert.Null(header.ModelMeter);
 
         InlineDispatcher.Run(() => header.ShowAgent(claude.Agent));
         Assert.Equal("Claude Code", header.AgentName);

@@ -9,7 +9,7 @@ summary: "The header's right end shows each agent you're using, with its service
 
 {% include unreleased.html %}
 
-The header's right end shows each agent you're using: Claude Code, Codex, GitHub Copilot. Each has its provider's service status, what's left of its limits, and its details a click away. The meters at the header's left are still the selected tab's, as [the usage header](the-usage-header.md) describes.
+The header's right end shows each agent you're using: Claude Code, Codex, GitHub Copilot. Each has its provider's service status, what's left of its limits, its week among them, and its details a click away. They come first, before the processes' totals, the cup and the remote clients. The meters at the header's left are still the selected tab's, as [the usage header](the-usage-header.md) describes.
 
 {% include shot.html name="guide/usage/header-agents" alt="The header's right end with two agents: Claude's line, outlined as the selected tab's, with its session's bar at 61% and W 41%, and Codex's line under it at 35% and W 12%" %}
 
