@@ -171,7 +171,7 @@ public sealed class CopilotSessionTests
     }
 
     [Fact]
-    public async Task Rename_is_sent_only_when_the_session_advertises_the_command()
+    public async Task Rename_never_goes_as_a_prompt_which_would_be_a_turn()
     {
         _transport.AutoRespondRpc["session/new"] = _ => new JsonObject
         {
@@ -184,10 +184,10 @@ public sealed class CopilotSessionTests
         await session.StartAsync(new CopilotStartOptions { WorkingDirectory = @"C:\Demo\starfall", ClientVersion = "1.2.0" }, Token);
         await using (session)
         {
-            await session.RenameSessionAsync("project notes", Token);
+            await Assert.ThrowsAsync<NotSupportedException>(() => session.RenameSessionAsync("project notes", Token));
 
-            var prompt = await _transport.WaitForSentAsync(message => message.GetString("method") == "session/prompt");
-            Assert.Equal("/rename project notes", prompt["params"]!["prompt"]![0]!["text"]!.GetValue<string>());
+            Assert.Equal(SessionState.Idle, session.State);
+            Assert.DoesNotContain(_transport.Sent, message => message.GetString("method") == "session/prompt");
         }
     }
 

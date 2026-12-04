@@ -60,6 +60,30 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task Renaming_a_copilot_tab_keeps_the_name_in_deventry_without_a_turn()
+    {
+        await using var h = new TabTestHarness();
+        h.Transport.RpcAnswers["session/new"] = _ => new JsonObject
+        {
+            ["sessionId"] = ScriptedTransport.CopilotSession,
+            ["models"] = new JsonObject { ["currentModelId"] = "auto" },
+            // Copilot's own /rename, which goes as a prompt.
+            ["commands"] = new JsonArray(new JsonObject { ["name"] = "rename" }),
+        };
+        var tab = await OpenCopilotTabAsync(h);
+
+        tab.StartRenameCommand.Execute(null);
+        tab.RenameText = "Release notes";
+        await tab.CommitRenameCommand.ExecuteAsync(null);
+        await TabTestHarness.Eventually(() => tab.IsSettled, "the rename");
+
+        Assert.Equal("Release notes", tab.DisplayName);
+        Assert.DoesNotContain("session/prompt", h.Transport.SentRpcMethods);
+        Assert.Empty(tab.Items.OfType<UserMessageItem>());
+        Assert.Equal(TabStatus.Idle, tab.Status);
+    }
+
+    [Fact]
     public async Task A_copilot_tab_cant_be_a_thread_go_back_or_sync_and_keeps_its_session_on_this_machine()
     {
         await using var h = new TabTestHarness();

@@ -351,15 +351,12 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
         return normalized;
     }
 
-    /// <summary>Through Copilot's own <c>/rename</c>, when it offers it.</summary>
-    public async Task RenameSessionAsync(string title, CancellationToken cancellationToken = default)
-    {
-        if (Initialization?.Commands.Any(command => command.Name.Equals("rename", StringComparison.OrdinalIgnoreCase)) != true)
-        {
-            throw new NotSupportedException("GitHub Copilot CLI doesn't offer /rename.");
-        }
-        await SendUserMessageAsync($"/rename {title}", [], null, null, cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>
+    /// Not over ACP, which has no request for it. Copilot's own <c>/rename</c> goes as a prompt, which would be a turn in the
+    /// tab, refuse the user's next message while it ran, and fail while one runs: the tab keeps its name in Deventry.
+    /// </summary>
+    public Task RenameSessionAsync(string title, CancellationToken cancellationToken = default) =>
+        Task.FromException(new NotSupportedException("GitHub Copilot CLI has no way to rename a session but a prompt."));
 
     /// <summary>As Copilot last said it (<c>usage_update</c>).</summary>
     public Task<ContextUsage> GetContextUsageAsync(CancellationToken cancellationToken = default) => Task.FromResult(_context);
