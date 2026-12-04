@@ -51,6 +51,21 @@ public sealed class CodexTabTests
         Assert.Equal(TabStatus.Idle, tab.Status);
     }
 
+    [Fact]
+    public async Task A_codex_tab_shows_no_prompt_cache_countdown_which_follows_anthropics_lifetimes()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCodexTabAsync(h);
+
+        tab.ComposerText = "hello";
+        await tab.SendCommand.ExecuteAsync(null);
+        h.Transport.EmitCodexTurn("pong");
+        await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().Any() && tab.IsSettled, "the turn to end");
+
+        Assert.False(tab.IsPromptCacheShown);
+        Assert.Null(tab.PromptCacheLifetime);
+    }
+
     private static TabViewModel RestoredCodexTab(TabTestHarness h, string thread)
     {
         Directory.CreateDirectory(h.WorkFolder);

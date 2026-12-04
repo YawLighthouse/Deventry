@@ -44,6 +44,22 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task A_copilot_tab_shows_no_prompt_cache_countdown_which_follows_anthropics_lifetimes()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+
+        tab.ComposerText = "hello";
+        await tab.SendCommand.ExecuteAsync(null);
+        await TabTestHarness.Eventually(() => h.Transport.SentRpcMethods.Contains("session/prompt"), "the prompt to go to Copilot");
+        h.Transport.EmitCopilotTurn("pong");
+        await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().Any() && tab.IsSettled, "the turn to end");
+
+        Assert.False(tab.IsPromptCacheShown);
+        Assert.Null(tab.PromptCacheLifetime);
+    }
+
+    [Fact]
     public async Task A_copilot_tab_cant_be_a_thread_go_back_or_sync_and_keeps_its_session_on_this_machine()
     {
         await using var h = new TabTestHarness();
