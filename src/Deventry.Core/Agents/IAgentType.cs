@@ -153,4 +153,11 @@ public enum AgentFeatures
     /// there, and brings another machine's later turns back into it.
     /// </summary>
     SessionLibrary = 1 << 14,
+
+    /// <summary>
+    /// A tab of it can start in a new git worktree of its own, which its agent makes (Claude Code's <c>--worktree</c>):
+    /// <b>New tab in a worktree</b>, and a ticket's, a timed message's or a sub-thread's in one (DESIGN.md §4, "Worktree
+    /// tabs").
+    /// </summary>
+    Worktrees = 1 << 15,
 }

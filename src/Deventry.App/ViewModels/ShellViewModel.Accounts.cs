@@ -29,6 +29,7 @@ public sealed partial class ShellViewModel
     {
         group.AccountChosen = SetGroupAccount;
         RefreshGroupAccount(group);
+        RefreshWorktreeOffer(group);
     }
 
     private void RefreshGroupAccount(TabGroupViewModel group)

@@ -483,6 +483,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         if (agent is not null)
         {
             AgentsService.Remember(_services.State, normalized, agent);
+            // The folder's new tabs start another agent now, which may not make worktrees.
+            if (Groups.FirstOrDefault(g => FolderHistory.SamePath(g.Folder, normalized)) is { } group)
+            {
+                RefreshWorktreeOffer(group);
+            }
         }
         agent ??= AgentsService.ForFolder(_services.State, normalized, _services.NewTabAgent);
         // The model the new tab picker last chose for the folder and agent, over Settings' (DESIGN.md §4, "Opening a tab").
@@ -563,6 +568,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         OnPropertyChanged(nameof(IsCopilotAvailable));
         OnPropertyChanged(nameof(IsOtherAgentAvailable));
         OnPropertyChanged(nameof(IsDefaultAgentOffered));
+        foreach (var group in Groups)
+        {
+            RefreshWorktreeOffer(group);
+        }
     }
 
     /// <summary>

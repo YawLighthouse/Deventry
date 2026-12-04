@@ -27,7 +27,7 @@ public sealed class ClaudeCodeAgent : IAgentType
         AgentFeatures.RemoteControl | AgentFeatures.UsageCredits | AgentFeatures.Ultracode | AgentFeatures.OutputStyles
         | AgentFeatures.PromptSuggestions | AgentFeatures.PromptCacheTimer | AgentFeatures.ClaudeDocs | AgentFeatures.SessionMessaging
         | AgentFeatures.GeneratedTitles | AgentFeatures.Accounts | AgentFeatures.Transcripts | AgentFeatures.PolledUsage
-        | AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
+        | AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary | AgentFeatures.Worktrees;
 
     /// <summary>
     /// Claude's status page (DESIGN.md §18, "Service status"): Claude Code itself; the Claude API it calls, a name containing

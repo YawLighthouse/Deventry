@@ -99,6 +99,12 @@ public sealed partial class TabViewModel
     /// </summary>
     public bool CanMakeThread => !IsThread && !IsSubThread && Offers(AgentFeatures.Threads);
 
+    /// <summary>
+    /// <b>New sub-thread in a worktree</b>: a thread of an agent that makes worktrees, Claude Code, whose sub-thread starts
+    /// Claude Code in one (DESIGN.md §4, "Worktree tabs").
+    /// </summary>
+    public bool OffersSubThreadsInWorktrees => IsThread && Offers(AgentFeatures.Worktrees);
+
     /// <summary>The thread asks the user before its Claude's message goes to a sub-thread.</summary>
     public bool AskBeforeSendingToSubThreads => State.AskBeforeSendingToSubThreads;
 
@@ -149,6 +155,7 @@ public sealed partial class TabViewModel
     private void ThreadRoleChanged()
     {
         OnPropertyChanged(nameof(IsThread));
+        OnPropertyChanged(nameof(OffersSubThreadsInWorktrees));
         OnPropertyChanged(nameof(ThreadHead));
         OnPropertyChanged(nameof(IsSubThread));
         OnPropertyChanged(nameof(IsFoldedAway));
