@@ -472,7 +472,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// Select the new tab, as opening one does; false leaves the tab the user is in selected, as a timed message's does
     /// (DESIGN.md §18, "Timed messages"), unless none is.
     /// </param>
-    public Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true, Core.Agents.IAgentType? agent = null)
+    /// <param name="remember">
+    /// <paramref name="agent"/> becomes the folder's usual, as a choice the user made does; false for a tab Deventry opens
+    /// on its own, such as a timed message's.
+    /// </param>
+    public Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true, Core.Agents.IAgentType? agent = null,
+        bool remember = true)
     {
         if (!Directory.Exists(folder))
         {
@@ -480,7 +485,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
         var normalized = FolderHistory.Normalize(folder);
         FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
-        if (agent is not null)
+        if (agent is not null && remember)
         {
             AgentsService.Remember(_services.State, normalized, agent);
             // The folder's new tabs start another agent now, which may not make worktrees.

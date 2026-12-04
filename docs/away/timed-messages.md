@@ -20,15 +20,16 @@ Any of these opens Settings → **Timed messages** on a new message:
 - **Add a timed message…** in the command palette.
 - **Add a timed message…** on the Settings page itself.
 
-{% include shot.html name="guide/away/timed-messages" alt="Settings on Timed messages, with the editor of a new message: Name, Morning triage; Project, the starfall folder, with Browse…; Message, Triage the issues filed overnight; Opens in, A new tab or A new tab in a worktree; Mode, Model and Effort, each Project default; and When, with Once, On days and Advanced, a time, the days of the week from Mon to Sun with Mon to Fri on, Every day and Weekdays, From and Until, and the next three times it will be sent. Add and Cancel are at the bottom." %}
+{% include shot.html name="guide/away/timed-messages" alt="Settings on Timed messages, with the editor of a new message: Name, Morning triage; Project, the starfall folder, with Browse…; Message, Triage the issues filed overnight; Agent, Claude Code; Opens in, A new tab or A new tab in a worktree; Mode, Model and Effort, each Project default; and When, with Once, On days and Advanced, a time, the days of the week from Mon to Sun with Mon to Fri on, Every day and Weekdays, From and Until, and the next three times it will be sent. Add and Cancel are at the bottom." %}
 
 Then fill in:
 
 - **Name**, such as *Morning triage*. The cup's menu, the notifications and the message's card use it.
 - **Project**: the folder the tab opens in, from your open groups and recent folders, or **Browse…**.
-- **Message**: what Claude is asked, as you'd type it in the message box.
-- **Opens in**: **A new tab** in the folder, or **A new tab in a worktree** of its own, named after the message, so its changes don't meet your main checkout's. A folder outside a git repository always gets a plain tab.
-- **Mode**, **Model** and **Effort**: **Project default**, or one chosen for this message. Nobody may be there to answer a permission prompt, so think about the mode: **Plan** changes nothing without you, and **Bypass permissions** lets Claude run anything. A [remote client](remote-clients.md) can answer prompts from your phone.
+- **Message**: what the agent is asked, as you'd type it in the message box.
+- **Agent**, once you have more than one set up, such as [Codex](../codex/index.md): which agent's tab the message opens. A new message starts with the folder's usual agent. The modes and models below are that agent's.
+- **Opens in**: **A new tab** in the folder, or for Claude Code, **A new tab in a worktree** of its own, named after the message, so its changes don't meet your main checkout's. A folder outside a git repository always gets a plain tab.
+- **Mode**, **Model** and **Effort**: **Project default**, or one chosen for this message. Nobody may be there to answer a permission prompt, so think about the mode: **Plan** changes nothing without you, and **Bypass permissions** (Codex's **Full access**) lets the agent run anything. A [remote client](remote-clients.md) can answer prompts from your phone.
 - **When** (below).
 
 The editor shows the next three times the message will be sent, or what's missing before it can be added.

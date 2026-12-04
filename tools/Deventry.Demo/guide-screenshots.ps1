@@ -695,6 +695,9 @@ if (Test-Wanted 'away/timed-messages', 'away/timed-messages-cup') {
             Set-ElementText (Find-ByType $settings 'Edit' 'Message') 'Triage the issues filed overnight: label each, and say which need me first.'
             Wait-Settled $settings
             Save-Window $settings $path
+            # In view first: the editor is taller than the window, and a click on a button at its bottom edge can miss.
+            Show-Element $settings (Find-ByText $settings 'Add')
+            Wait-Settled $settings
             Invoke-ByText $settings 'Add'
             Wait-Until { -not (Find-ByText $settings 'New timed message' -Optional) } 'the message added' 20
             Close-Other $settings

@@ -1,6 +1,8 @@
 using Deventry.App.Conversation;
+using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.App.ViewModels.Settings;
 using Deventry.Core;
 using Deventry.Core.TimedMessages;
 
@@ -96,6 +98,67 @@ public class TimedMessagesTests
         await TabTestHarness.Eventually(() => SentTexts(h).Contains(Text), "the timed message sent");
         var tab = InlineDispatcher.Read(() => h.Shell.AllTabs.Single());
         Assert.Null(tab.State.NewWorktree);
+    }
+
+    [Fact]
+    public async Task A_codex_message_opens_a_codex_tab_and_leaves_the_folders_usual_agent()
+    {
+        await using var h = await StartedAsync();
+        var message = Once(h, h.Time.GetUtcNow().AddMinutes(1));
+        message.Agent = Deventry.Agents.Codex.CodexAgent.KindName;
+        message.InWorktree = true;
+        h.OnUiThread(() => h.Services.TimedMessages.Save(message));
+
+        h.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await TabTestHarness.Eventually(() => h.Transport.SentRpcMethods.Contains("turn/start"), "the timed message sent to Codex");
+        var tab = InlineDispatcher.Read(() => h.Shell.AllTabs.Single());
+        Assert.Equal(Deventry.Agents.Codex.CodexAgent.KindName, tab.Agent.Kind);
+        // Codex can't start in a worktree of its own: in the folder.
+        Assert.Null(tab.State.NewWorktree);
+        Assert.Empty(h.Factory.Launches);
+        Assert.Equal(AgentsService.Default, AgentsService.ForFolder(h.Services.State, h.WorkFolder));
+    }
+
+    [Fact]
+    public async Task A_message_saved_before_agents_is_claude_codes_whatever_the_folders_usual()
+    {
+        await using var h = await StartedAsync();
+        AgentsService.Remember(h.Services.State, h.WorkFolder, Deventry.Agents.Codex.CodexAgent.Instance);
+        h.OnUiThread(() => h.Services.TimedMessages.Save(Once(h, h.Time.GetUtcNow().AddMinutes(1))));
+
+        h.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await TabTestHarness.Eventually(() => SentTexts(h).Contains(Text), "the timed message sent to Claude Code");
+        Assert.Equal(AgentsService.Default, InlineDispatcher.Read(() => h.Shell.AllTabs.Single()).Agent);
+        Assert.Empty(h.CodexFactory.Launches);
+    }
+
+    [Fact]
+    public async Task The_editor_lists_the_chosen_agents_modes_and_models_and_its_worktree_only_for_claude_code()
+    {
+        await using var h = await StartedAsync();
+        var editor = new TimedMessageEditor(h.Services, TimedMessagesService.NewMessage(h.WorkFolder),
+            _ => Task.FromResult<string?>(null), () => { });
+        Assert.True(editor.ShowsAgents);
+        Assert.Equal(AgentsService.Default.Kind, editor.SelectedAgent.Value);
+        Assert.True(editor.OffersWorktree);
+        editor.InWorktree = true;
+        editor.SelectedMode = editor.ModeChoices.Single(c => c.Value == "plan");
+
+        var codex = Deventry.Agents.Codex.CodexAgent.Instance;
+        editor.SelectedAgent = editor.AgentChoices.Single(c => c.Value == codex.Kind);
+
+        Assert.False(editor.OffersWorktree);
+        Assert.False(editor.InWorktree);
+        Assert.Equal(codex.Modes.Choices.Select(m => m.Label), editor.ModeChoices.Skip(1).Select(c => c.Label));
+        // Plan is Codex's too, so it stays chosen.
+        Assert.Equal(codex.Modes.NormalizeMode("plan"), editor.SelectedMode.Value);
+        editor.Name = "Nightly";
+        editor.Text = Text;
+        h.OnUiThread(() => editor.SaveCommand.Execute(null));
+        var saved = h.Services.Settings.TimedMessages.Messages.Single();
+        Assert.Equal((codex.Kind, false), (saved.Agent, saved.InWorktree));
     }
 
     [Fact]
