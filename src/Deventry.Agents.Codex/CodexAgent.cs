@@ -37,6 +37,9 @@ public sealed class CodexAgent : IAgentType
 
     public string IconKey => "IconAgentCodex";
 
+    /// <summary>OpenAI's API list prices, which price each Codex turn's tokens (DESIGN.md §6, "Each agent's usage").</summary>
+    public IAgentPricing? Pricing => CodexPrices.Instance;
+
     public string ReplyIconKey => IconKey;
 
     /// <summary>A Codex tab's modes, in Codex's words (DESIGN.md §18, "Codex, a second agent", "Modes").</summary>

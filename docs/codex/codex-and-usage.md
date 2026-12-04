@@ -15,7 +15,11 @@ Codex has usage limits of its own, a five-hour window and a weekly one, separate
 
 Select a Codex tab, and the meters show Codex's windows: its session and week, the countdown to the session's reset, the sparkline and the projection. Select a Claude Code tab, and they're Claude's again. Codex's line at the header's right is outlined while they're its, and its details have the account Codex is signed in to, its plan, such as *Pro plan*, its limits, and **Settings**, where Codex signs in and out. Codex's line stays there while you're signed in to it, so you can see its limits whichever tab is selected: see [Your agents in the header](../usage/your-agents-in-the-header.md). Codex sends its limits with each turn, so the meters fill in after a Codex tab's first turn. See [The usage header](../usage/the-usage-header.md).
 
-The Usage window's session section names the agent while tabs of both are open, with the other agent's session and week on a line of their own under it. See [The Usage window](../usage/the-usage-window.md).
+Deventry keeps Codex's readings in your [usage history](../usage/usage-history.md), so its meters are back after a restart before its tabs report again, and [shares them](../usage/sharing-usage-across-machines.md) with your other machines signed in to the same Codex account.
+
+## In the Usage window
+
+[The Usage window](../usage/the-usage-window.md) opens on Codex while a Codex tab is selected, with Codex's own session, week, past windows and turns, and its **Agent** list shows Claude Code's, or **All agents** side by side. Codex's turns are priced at OpenAI's API prices: on a ChatGPT plan, that's what the same tokens would cost through the API, not what you pay.
 
 ## Alerts
 

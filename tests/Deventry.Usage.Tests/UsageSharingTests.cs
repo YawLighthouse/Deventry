@@ -29,6 +29,24 @@ public class UsageSharingTests
     }
 
     [Fact]
+    public void Other_agents_readings_go_beside_the_plans_each_with_its_own_account()
+    {
+        UsageSample[] codex = [new(At, 42, At.AddHours(2), 12, At.AddDays(4), [])];
+
+        var shared = UsageSharing.Read(UsageSharing.Write("DESKTOP-01", "0.3.0", "", At, [], [new SharedAgentUsage("codex", "d4e5f6", codex)]));
+
+        // No Claude account signed in: the plan's part is empty, and Codex's is there.
+        Assert.NotNull(shared);
+        Assert.Equal(("", 0), (shared.Account, shared.Samples.Count));
+        var theirs = Assert.Single(shared.Agents!);
+        Assert.Equal(("codex", "d4e5f6"), (theirs.Agent, theirs.Account));
+        Assert.Equal(codex, theirs.Samples.Select(s => s with { Models = [] }));
+
+        // A file written before agents has none.
+        Assert.Empty(UsageSharing.Read(UsageSharing.Write("DESKTOP-01", "0.3.0", "a1b2c3", At, codex))!.Agents!);
+    }
+
+    [Fact]
     public void The_account_is_named_by_a_hash_that_ignores_the_emails_case()
     {
         var key = UsageSharing.AccountKey("Me@Example.com", "Acme");

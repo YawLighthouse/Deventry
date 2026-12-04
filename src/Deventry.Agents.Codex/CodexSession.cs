@@ -1404,6 +1404,11 @@ public sealed class CodexSession : IAgentSession, IGatesToolCalls, IHostsClientT
         var status = turn.GetString("status");
         var error = turn.GetObject("error")?.GetString("message");
         var spent = _total.Minus(_atTurnStart);
+        // Priced at OpenAI's API list price, as Claude Code prices its own turns at Anthropic's (DESIGN.md §6, "Each agent's usage").
+        if (CodexPrices.Instance.For(Model) is { } price)
+        {
+            spent = spent with { CostUsd = price.Cost(spent) };
+        }
         var usage = spent.IsZero ? ModelUsageTotals.Empty : new ModelUsageTotals(new Dictionary<string, UsageCounts> { [Model ?? "codex"] = spent });
         var raw = new JsonObject { ["type"] = "result", ["duration_ms"] = turn["durationMs"]?.DeepClone() };
         if (turn.GetObject("error")?["codexErrorInfo"] is { } info && info.ToJsonString().Contains("usageLimitExceeded", StringComparison.Ordinal))

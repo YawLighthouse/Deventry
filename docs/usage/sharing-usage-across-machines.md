@@ -15,7 +15,7 @@ Settings → Usage → **Share usage with my other machines**. It's off by defau
 
 ## What's shared
 
-- **Plan readings** from the last 8 days: the session, weekly and model percentages, their reset times and when each was taken.
+- **Plan readings** from the last 8 days: the session, weekly and model percentages, their reset times and when each was taken. Another agent's readings, such as Codex's, are shared beside them, and only machines signed in to that agent's same account take them in.
 - **Turns of tabs that sync to the library** ([Syncing a tab](../history/syncing-a-tab.md)): each turn's time, model, tokens, estimated cost, project and tab name, and the account it ran under. Turns from before turns could be shared, and turns of a tab that doesn't sync, stay on their machine.
 
 Your prompts, replies and code aren't part of it. The usage database itself never goes into the library: each machine writes its own readings as a small file there, and each synced session carries its turns.

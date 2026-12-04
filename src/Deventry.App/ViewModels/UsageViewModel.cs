@@ -214,11 +214,14 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private Task OpenCreditsSettingsAsync() => _services.Platform.OpenUrlAsync(AccountViewModel.ClaudeUsageUrl);
 
-    /// <summary>Set by the view: opens the Usage panel.</summary>
-    public Func<Task>? ShowUsagePanel { get; set; }
+    /// <summary>
+    /// Set by the view: opens the Usage panel, on the agent given or, for none, the selected tab's (DESIGN.md §6, "Each
+    /// agent's usage").
+    /// </summary>
+    public Func<Core.Agents.IAgentType?, Task>? ShowUsagePanel { get; set; }
 
     [RelayCommand]
-    private Task OpenPanelAsync() => ShowUsagePanel?.Invoke() ?? Task.CompletedTask;
+    private Task OpenPanelAsync(Core.Agents.IAgentType? agent) => ShowUsagePanel?.Invoke(agent) ?? Task.CompletedTask;
 
     private void OnUpdated(UsageSnapshot snapshot)
     {
@@ -400,7 +403,7 @@ public sealed partial class UsageViewModel : ViewModelBase, IDisposable
     /// The dotted line that carries the rate on from now: to where it hits the limit, or to the reset. None when
     /// there's no rate, or the reset isn't known.
     /// </summary>
-    private static IReadOnlyList<ChartPoint> ProjectionLine(BurnProjection projection, DateTimeOffset? resetsAt, DateTimeOffset now) =>
+    internal static IReadOnlyList<ChartPoint> ProjectionLine(BurnProjection projection, DateTimeOffset? resetsAt, DateTimeOffset now) =>
         projection is { IsIdle: false, RatePerHour: > 0 } && resetsAt is { } end
             ? [new ChartPoint(now, projection.CurrentPercent), new ChartPoint(projection.LimitAt is { } limit && limit < end ? limit : end, Math.Min(100, projection.PercentAtReset ?? 100))]
             : [];

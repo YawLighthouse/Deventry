@@ -271,3 +271,12 @@ public static class UsageAgents
     /// </summary>
     public static string? Stored(string? kind) => kind is null or Deventry.Core.Agents.AgentKinds.ClaudeCode ? null : kind;
 }
+
+/// <summary>One agent's turns, for a total that's that agent's alone (DESIGN.md §6, "Each agent's usage").</summary>
+/// <param name="Stored">The agent's kind as the history keeps it (<see cref="UsageAgents.Stored"/>): null for Claude Code.</param>
+public sealed record AgentFilter(string? Stored)
+{
+    public static AgentFilter Of(string kind) => new(UsageAgents.Stored(kind));
+
+    public bool Matches(TurnRecord turn) => turn.Agent == Stored;
+}

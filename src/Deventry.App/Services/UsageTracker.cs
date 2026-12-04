@@ -63,6 +63,8 @@ public sealed class UsageTracker : IAsyncDisposable
             Current = latest.ToSnapshot();
             _poller.Restore(Current);
         }
+        // So does every other agent that says its limits itself, with its session's readings so far.
+        RestoreReported(services.Time.GetUtcNow());
         _machineId = services.MachineId;
         // Turns recorded before projects had keys take their folder's, so a project's turns are one row.
         WriteHistory(() =>
@@ -122,7 +124,60 @@ public sealed class UsageTracker : IAsyncDisposable
         }
         _reported[agent.Kind] = (snapshot, history);
         AgentUpdated?.Invoke(agent, snapshot);
+        // Kept in the history as Claude Code's plan's readings are, at most one a minute, so its charts and projection
+        // survive a restart and its readings go to the user's other machines (DESIGN.md §6, "Each agent's usage").
+        WriteHistory(() =>
+        {
+            try
+            {
+                if (Store.AddSample(snapshot, agent.Kind))
+                {
+                    _ = ShareAsync(publish: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't save {Agent}'s usage sample.", agent.Name);
+            }
+        });
     }
+
+    /// <summary>The agents that say their limits themselves, rather than being asked (<see cref="AgentFeatures.PolledUsage"/>).</summary>
+    private static IEnumerable<IAgentType> ReportingAgents => AgentsService.AllTypes.Where(a => !a.Features.HasFlag(AgentFeatures.PolledUsage));
+
+    /// <summary>
+    /// Each reporting agent's newest reading in the history, from this machine or another, with its session's readings
+    /// since its window began, as the header and the Usage window draw them. On the UI thread.
+    /// </summary>
+    private void RestoreReported(DateTimeOffset now)
+    {
+        foreach (var agent in ReportingAgents)
+        {
+            try
+            {
+                if (Store.GetLatestSample(agent.Kind) is not { } latest)
+                {
+                    continue;
+                }
+                var snapshot = latest.ToSnapshot();
+                var start = snapshot.Session?.ResetsAt is { } resets ? resets - BurnRate.SessionLength : now - BurnRate.SessionLength;
+                var history = BurnRate.SessionHistory(Store.GetSamples(start, now, agent.Kind));
+                if (_reported.TryGetValue(agent.Kind, out var known) && known.Snapshot.AsOf >= snapshot.AsOf)
+                {
+                    continue;
+                }
+                _reported[agent.Kind] = (snapshot, history);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't read {Agent}'s usage history.", agent.Name);
+            }
+        }
+    }
+
+    /// <summary>The account a reporting agent is signed in to, as shared usage keys it; null while it hasn't said.</summary>
+    private string? AccountKeyOf(IAgentType agent) =>
+        _services.Agents.For(agent) is IAgentSignIn { Account: { Email: { } email } account } ? UsageSharing.AccountKey(email, account.Organization) : null;
 
     /// <summary>False when <c>get_usage</c> doesn't work and the <c>/usage</c> fallback is off: no model-specific meters.</summary>
     public bool ModelLimitsAvailable => _poller.ModelLimitsAvailable;
@@ -180,7 +235,10 @@ public sealed class UsageTracker : IAsyncDisposable
     public async Task ShareAsync(bool publish = false)
     {
         var account = _services.RemoteControl.Account;
-        if (_disposed || !_services.Settings.Usage.ShareThroughLibrary || UsageSharing.AccountKey(account?.Email, account?.OrganizationName) is not { } key)
+        var key = UsageSharing.AccountKey(account?.Email, account?.OrganizationName);
+        // Each other agent that says its limits shares them beside the plan's, by the account it's signed in to.
+        var agents = ReportingAgents.Select(agent => (Agent: agent, Key: AccountKeyOf(agent))).Where(a => a.Key is not null).ToList();
+        if (_disposed || !_services.Settings.Usage.ShareThroughLibrary || (key is null && agents.Count == 0))
         {
             return;
         }
@@ -198,21 +256,35 @@ public sealed class UsageTracker : IAsyncDisposable
             var now = _services.Time.GetUtcNow();
             if (publish || _sharedTo != library.LibraryFolder)
             {
-                var json = UsageSharing.Write(machineName, _services.AppVersion.ToString(), key, now, Store.GetOwnSamples(now - UsageSharing.SharedPeriod));
+                var json = UsageSharing.Write(machineName, _services.AppVersion.ToString(), key ?? "", now,
+                    key is null ? [] : Store.GetOwnSamples(now - UsageSharing.SharedPeriod),
+                    agents.Select(a => new SharedAgentUsage(a.Agent.Kind, a.Key!, Store.GetOwnSamples(now - UsageSharing.SharedPeriod, a.Agent.Kind))));
                 await library.WriteSharedUsageAsync(_machineId, json).ConfigureAwait(false);
                 _sharedTo = library.LibraryFolder;
             }
             var imported = 0;
+            var importedAgents = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (machineId, text) in await Task.Run(() => library.ReadSharedUsage(_machineId)).ConfigureAwait(false))
             {
-                // Another account's readings would say nothing about this one's limits.
-                if (UsageSharing.Read(text) is not { } shared || shared.Account != key)
+                if (UsageSharing.Read(text) is not { } shared)
                 {
                     continue;
                 }
                 try
                 {
-                    imported += Import(machineId, shared, keep, now);
+                    // Another account's readings would say nothing about this one's limits.
+                    if (key is not null && shared.Account == key)
+                    {
+                        imported += Import(machineId, shared, keep, now);
+                    }
+                    foreach (var theirs in shared.IsNewerFormat ? [] : shared.Agents ?? [])
+                    {
+                        if (agents.Any(a => a.Agent.Kind == theirs.Agent && a.Key == theirs.Account)
+                            && Store.ImportSamples(machineId, keep is { } k ? theirs.Samples.Where(s => s.Timestamp >= now - k) : theirs.Samples, theirs.Agent) > 0)
+                        {
+                            importedAgents.Add(theirs.Agent);
+                        }
+                    }
                 }
                 catch (Exception ex) when (ex is not ObjectDisposedException)
                 {
@@ -234,6 +306,25 @@ public sealed class UsageTracker : IAsyncDisposable
                     }
                     SamplesImported?.Invoke();
                 });
+            }
+            if (importedAgents.Count > 0)
+            {
+                _services.Dispatcher.Post(() =>
+                {
+                    // Another machine's newer reading of an agent's limits is the one its header shows.
+                    RestoreReported(now);
+                    foreach (var agent in ReportingAgents.Where(a => importedAgents.Contains(a.Kind)))
+                    {
+                        if (_reported.TryGetValue(agent.Kind, out var reported))
+                        {
+                            AgentUpdated?.Invoke(agent, reported.Snapshot);
+                        }
+                    }
+                });
+            }
+            if (key is null)
+            {
+                return;
             }
             var turns = await Task.Run(() => ImportSessionTurns(library, key, keep)).ConfigureAwait(false);
             if (turns.Count > 0)

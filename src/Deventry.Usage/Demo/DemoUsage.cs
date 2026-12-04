@@ -70,6 +70,15 @@ public static class DemoUsage
                     DemoBreakdown.Write(store, tab, sessionStart, (long)(WindowTokens * share));
                     continue;
                 }
+                if (tab.Agent is { } agent)
+                {
+                    // Another agent's tab has that agent's turns (DESIGN.md §6, "Each agent's usage"): Codex's are its own.
+                    if (agent == CodexKind)
+                    {
+                        turns.AddRange(CodexTurns(tab, sessionStart, (long)(WindowTokens * share)));
+                    }
+                    continue;
+                }
                 for (var turn = 0; turn < 4; turn++)
                 {
                     var tokens = (long)(WindowTokens * share / 4);
@@ -99,6 +108,27 @@ public static class DemoUsage
                     Limit("weekly_scoped", Fable(Weekly(last)), weeklyResets, "Fable")),
             },
         }.ToJsonString());
+    }
+
+    private const string CodexKind = "codex";
+
+    /// <summary>
+    /// A Codex tab's three turns on <c>gpt-5.5-codex</c>, mostly cached input, at OpenAI's API price for <c>gpt-5.5</c>,
+    /// as Codex's <c>CodexPrices</c> has it: $5 a million fresh, $1 cached and $30 out, with nothing to write the cache.
+    /// </summary>
+    private static IEnumerable<TurnRecord> CodexTurns(TabState tab, DateTimeOffset sessionStart, long total)
+    {
+        for (var turn = 0; turn < 3; turn++)
+        {
+            var tokens = total / 3;
+            var (fresh, output) = (tokens / 20, tokens / 30);
+            var cached = tokens - fresh - output;
+            var cost = ((fresh * 5.0) + cached + (output * 30.0)) / 1_000_000;
+            yield return new TurnRecord(sessionStart.AddMinutes(130 + (turn * 20)), tab.Id, tab.SessionId, "gpt-5.5-codex", fresh, output, 0, cached, cost, tab.Folder)
+            {
+                Agent = CodexKind,
+            };
+        }
     }
 
     /// <summary>

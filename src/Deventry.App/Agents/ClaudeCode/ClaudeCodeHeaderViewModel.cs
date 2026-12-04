@@ -79,9 +79,9 @@ public sealed class ClaudeCodeHeaderViewModel : AgentHeaderViewModel
         get
         {
             var actions = new List<AgentHeaderAction>();
-            if (Window.Usage is { } usage)
+            if (UsageWindowAction is { } usage)
             {
-                actions.Add(new("Usage window", usage.OpenPanelCommand));
+                actions.Add(usage);
             }
             if (_account.HasBilling)
             {

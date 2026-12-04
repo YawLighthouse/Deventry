@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Deventry.Platform.Shell.Windows;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Views;
 
@@ -235,8 +236,11 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    /// <summary>The Usage panel (DESIGN.md §6). One at a time; clicking the header again brings it forward.</summary>
-    private Task ShowUsagePanelAsync()
+    /// <summary>
+    /// The Usage panel (DESIGN.md §6). One at a time; clicking the header again brings it forward. It opens on the agent
+    /// given, or the selected tab's, and an agent's own <b>Usage window</b> shows that agent in the one that's open.
+    /// </summary>
+    private Task ShowUsagePanelAsync(IAgentType? agent)
     {
         if (_viewModel is not { Usage: { } header, Services.Usage: { } tracker } main)
         {
@@ -244,12 +248,23 @@ public partial class MainWindow : Window
         }
         if (_usageWindow is not null)
         {
-            (_usageWindow.DataContext as UsagePanelViewModel)?.Refresh();
+            if (_usageWindow.DataContext is UsagePanelViewModel open)
+            {
+                if (agent is not null)
+                {
+                    open.Show(agent);
+                }
+                open.Refresh();
+            }
             UnfocusedWindows.Activate(_usageWindow);
             return Task.CompletedTask;
         }
         var panel = new UsagePanelViewModel(main.Services, tracker, header, id => main.Shell?.AllTabs.FirstOrDefault(t => t.Id == id)?.DisplayName,
-            tab => main.Shell?.ShowTokenBreakdown(tab));
+            tab => main.Shell?.ShowTokenBreakdown(tab), a => main.HeaderAgents?.For(a));
+        if (agent is not null)
+        {
+            panel.Show(agent);
+        }
         void OnTurnRecorded(string tabId) => panel.Refresh();
         void OnTurnsImported(IReadOnlyCollection<string> accountNames) => panel.Refresh();
         tracker.TurnRecorded += OnTurnRecorded;

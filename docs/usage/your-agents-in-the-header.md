@@ -44,7 +44,7 @@ Click an agent's line, or the card, for its details.
 - **Its limits**, each with its bar, percent and when it resets, then the session's projection and what's left of the week. The link beside them opens the plan's usage page: **Plan usage ›** on claude.ai for Claude Code (**Console billing ›** for a Console account), **Copilot on GitHub ›** for Copilot.
 - **Other accounts**, for Claude Code: the [accounts](../accounts/index.md) besides Default that its tabs run under, each with its spend today and this month.
 - **Its tabs** (*7 open · 2 working · 1 waiting on you*) and its version.
-- **What you can do from there**. For Claude Code: **Usage window**, **Plan and billing** (or **Console billing**), **Settings** and **Sign out…**, which [Your Claude sign-in](../accounts/your-claude-sign-in.md) describes. For Codex and Copilot: **Settings**.
+- **What you can do from there**. For every agent, **Usage window**, which opens [the Usage window](the-usage-window.md) on it. For Claude Code: **Plan and billing** (or **Console billing**), **Settings** and **Sign out…**, which [Your Claude sign-in](../accounts/your-claude-sign-in.md) describes. For Codex and Copilot: **Settings**.
 
 When an agent is signed out, its details sign it in. Claude Code opens its sign-in, as at [the start](../getting-started/signing-in.md); Codex and Copilot show the same sign-in as the start screen.
 

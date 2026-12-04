@@ -168,6 +168,9 @@ public abstract partial class AgentHeaderViewModel : ViewModelBase, IDisposable
     /// <summary>The links and actions at the foot of its details: what its account menu did.</summary>
     public virtual IReadOnlyList<AgentHeaderAction> Actions => [];
 
+    /// <summary>The Usage window on this agent (DESIGN.md §6, "Each agent's usage"), first among its actions.</summary>
+    protected AgentHeaderAction? UsageWindowAction => Window.Usage is { } usage ? new("Usage window", usage.OpenPanelCommand, Agent) : null;
+
     /// <summary>A link beside its limits: its plan's usage on its maker's site; null without one.</summary>
     public virtual AgentHeaderAction? LimitsLink => null;
 

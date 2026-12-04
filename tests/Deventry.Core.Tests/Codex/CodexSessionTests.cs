@@ -236,6 +236,29 @@ public sealed class CodexSessionTests
 
         var context = await session.GetContextUsageAsync(Token);
         Assert.Equal((1200, 258400), (context.TotalTokens, context.MaxTokens));
+        // A model OpenAI's prices don't list is spent without a cost.
+        Assert.Equal(0, spent.CostUsd);
+    }
+
+    [Fact]
+    public async Task A_turn_on_a_listed_model_costs_its_tokens_at_openais_api_price()
+    {
+        _transport.AutoRespondRpc["thread/start"] = _ => new JsonObject { ["thread"] = new JsonObject { ["id"] = Thread }, ["model"] = "gpt-5.5" };
+        await using var session = await StartedAsync();
+        await session.SendUserMessageAsync("hello", [], null, new MessageStamp("msg-1", true), Token);
+
+        TurnStarted();
+        Notify("thread/tokenUsage/updated", new JsonObject
+        {
+            ["threadId"] = Thread,
+            ["turnId"] = Turn,
+            ["tokenUsage"] = new JsonObject { ["total"] = new JsonObject { ["inputTokens"] = 1200, ["cachedInputTokens"] = 800, ["outputTokens"] = 40 } },
+        });
+        TurnCompleted();
+
+        var (completed, _) = await session.ReadUntilAsync<TurnCompleted>();
+        // 400 fresh at $5, 800 cached at $1 and 40 out at $30, a million each (DESIGN.md §6, "Each agent's usage").
+        Assert.Equal(0.004, completed.Usage.Models["gpt-5.5"].CostUsd, 9);
     }
 
     [Fact]

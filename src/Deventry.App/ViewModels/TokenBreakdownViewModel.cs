@@ -234,7 +234,7 @@ public sealed partial class TokenBreakdownViewModel : ObservableObject, IDisposa
     partial void OnFindingsChanged(IReadOnlyList<TokenFindingRow> value) => OnPropertyChanged(nameof(HasFindings));
 
     public string Footnote =>
-        "Costs are Claude Code's estimates at list price, not your bill; on a plan, its limits are what count. The share of the session limit is an estimate: "
+        "Costs are estimates at the model's list price, not your bill; on a plan, its limits are what count. The share of the session limit is an estimate: "
         + "how far the session meter rose while this tab worked, split between the tabs working then by their cost. Each model call is counted once, subagents "
         + "included. The usage history keeps only numbers and tools' names: the prompts are read from the conversation.";
 

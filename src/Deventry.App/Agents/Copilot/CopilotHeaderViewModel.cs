@@ -26,9 +26,11 @@ public sealed class CopilotHeaderViewModel(MainWindowViewModel window) : AgentHe
 
     public override AgentHeaderAction? LimitsLink => new("Copilot on GitHub ›", OpenUsageCommand);
 
-    public override IReadOnlyList<AgentHeaderAction> Actions => Window.Shell is { } shell
-        ? [new("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Copilot}#account")]
-        : [];
+    public override IReadOnlyList<AgentHeaderAction> Actions =>
+    [
+        .. UsageWindowAction is { } usage ? [usage] : Array.Empty<AgentHeaderAction>(),
+        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Copilot}#account")] : Array.Empty<AgentHeaderAction>(),
+    ];
 
     private CommunityToolkit.Mvvm.Input.IAsyncRelayCommand OpenUsageCommand =>
         _openUsage ??= new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => Services.Platform.OpenUrlAsync(UsageUrl));

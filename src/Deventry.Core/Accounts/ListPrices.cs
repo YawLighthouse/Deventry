@@ -8,6 +8,18 @@ namespace Deventry.Core.Accounts;
 /// </summary>
 public static class ListPrices
 {
+    /// <summary>Claude Code's models at Anthropic's list prices, as the agent's <see cref="Agents.IAgentType.Pricing"/>.</summary>
+    public static Agents.IAgentPricing Pricing { get; } = new AnthropicPricing();
+
+    private sealed class AnthropicPricing : Agents.IAgentPricing
+    {
+        public string Source => "Anthropic's list prices of 2026-09-25";
+
+        /// <summary>Fresh input's price, and the weights every Claude model shares for the rest (<see cref="Sessions.CallTokens.Weighted"/>).</summary>
+        public Agents.ModelPrice? For(string? model) =>
+            Input(model) is { } input ? new Agents.ModelPrice(input * 1_000_000, input * 1_000_000 * 0.1, input * 1_000_000 * 1.25, input * 1_000_000 * 2.0, input * 1_000_000 * 5.0) : null;
+    }
+
     /// <summary>US dollars per million tokens of fresh input, by model id prefix, longest prefixes first.</summary>
     private static readonly (string Prefix, double PerMillion)[] InputPrices =
     [

@@ -191,7 +191,7 @@ if (Test-Wanted 'getting-started/sign-in') {
 
 # As the demo is.
 if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'tabs/command-palette', 'conversation/tool-calls',
-    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
+    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/usage-window-agents', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
     'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
     'tabs/tab-settings', 'project-files/files-tab', 'project-files/markdown-preview') {
     Use-Deventry @{} {
@@ -276,6 +276,20 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             param($path)
             Invoke-ByText $window 'Usage details'
             $usage = Get-OtherWindow $deventry $window 'the Usage window'
+            Save-Window $usage $path
+            Close-Other $usage
+        }
+
+        # All agents (DESIGN.md §6, "Each agent's usage"): a card for each agent and By agent. The list is above the
+        # window's agent, so Up chooses it, without the list's popup, which would be a window of its own.
+        Shot 'usage/usage-window-agents' {
+            param($path)
+            Invoke-ByText $window 'Usage details'
+            $usage = Get-OtherWindow $deventry $window 'the Usage window'
+            Send-ElementCommand 'focus' (Find-ById $usage 'AgentChoice') | Out-Null
+            Send-Keys $usage 'Up'
+            Wait-Until { Find-ByText $usage "Every agent's limits" -Optional } 'All agents' 20
+            Wait-Settled $usage
             Save-Window $usage $path
             Close-Other $usage
         }

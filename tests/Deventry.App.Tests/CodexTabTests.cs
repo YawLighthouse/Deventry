@@ -356,35 +356,6 @@ public sealed class CodexTabTests
     }
 
     [Fact]
-    public async Task The_usage_panel_names_the_shown_agent_and_gives_the_others_plan_a_line()
-    {
-        await using var h = new TabTestHarness();
-        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
-        h.Services.UseUsageTracker(tracker);
-        using var header = new UsageViewModel(h.Services, tracker);
-        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
-        Assert.Equal(("This session (5-hour window)", false), (panel.SessionTitle, panel.HasOtherAgent));
-
-        InlineDispatcher.Run(() =>
-        {
-            tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, new JsonObject
-            {
-                ["primary"] = new JsonObject { ["usedPercent"] = 42, ["windowDurationMins"] = 300, ["resetsAt"] = h.Time.GetUtcNow().AddHours(2).ToUnixTimeSeconds() },
-                ["secondary"] = new JsonObject { ["usedPercent"] = 12, ["windowDurationMins"] = 10080 },
-            }));
-            // Tabs of both agents are open, as the shell says.
-            header.HasSeveralAgents = true;
-        });
-
-        Assert.Equal("Claude Code: this session (5-hour window)", panel.SessionTitle);
-        Assert.Equal(("Codex", "IconAgentCodex", "Session 42%, resets in 2h 00m · Weekly 12%"), (panel.OtherAgentName, panel.OtherAgentIconKey, panel.OtherAgentText));
-        InlineDispatcher.Run(() => header.ShowAgent(CodexAgent.Instance));
-        Assert.Equal("Codex: this session (5-hour window)", panel.SessionTitle);
-        // Claude Code has no reading yet.
-        Assert.False(panel.HasOtherAgent);
-    }
-
-    [Fact]
     public async Task A_codex_tab_runs_under_codexs_own_sign_in_not_its_groups_account()
     {
         await using var h = new TabTestHarness();

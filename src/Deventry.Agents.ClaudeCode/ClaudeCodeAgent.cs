@@ -43,6 +43,9 @@ public sealed class ClaudeCodeAgent : IAgentType
 
     public string IconKey => "IconAgentClaudeCode";
 
+    /// <summary>Anthropic's list prices; Claude Code also prices its own turns, which its records keep.</summary>
+    public IAgentPricing? Pricing => Core.Accounts.ListPrices.Pricing;
+
     public string ReplyIconKey => "IconCardClaude";
 
     /// <summary>Claude Code's permission modes, with the names Deventry shows for them (DESIGN.md §7).</summary>

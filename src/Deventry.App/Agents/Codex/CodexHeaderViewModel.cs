@@ -24,9 +24,11 @@ public sealed class CodexHeaderViewModel(MainWindowViewModel window) : AgentHead
 
     public override string NoLimitsText => "Codex says its limits as its tabs work: none has yet.";
 
-    public override IReadOnlyList<AgentHeaderAction> Actions => Window.Shell is { } shell
-        ? [new("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Codex}#account")]
-        : [];
+    public override IReadOnlyList<AgentHeaderAction> Actions =>
+    [
+        .. UsageWindowAction is { } usage ? [usage] : Array.Empty<AgentHeaderAction>(),
+        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Codex}#account")] : Array.Empty<AgentHeaderAction>(),
+    ];
 
     /// <summary>"Pro plan" for <c>pro</c>, as Codex names its plans; null for none.</summary>
     internal static string? PlanName(string? planType) => planType switch

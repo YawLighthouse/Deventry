@@ -338,9 +338,17 @@ public sealed class TokenBreakdown
     private static readonly TimeSpan LongestTurn = TimeSpan.FromDays(1);
 
     /// <summary>Every tab's turns between <paramref name="from"/> and <paramref name="to"/>, for the Usage panel. Synchronous: keep it off the UI thread.</summary>
-    public static TokenBreakdown ReadPeriod(UsageStore store, DateTimeOffset from, DateTimeOffset to)
+    /// <param name="keep">
+    /// Which of them count: one agent's, or each agent's from its own session window's start (DESIGN.md §6, "Each agent's
+    /// usage"); every one when not given.
+    /// </param>
+    public static TokenBreakdown ReadPeriod(UsageStore store, DateTimeOffset from, DateTimeOffset to, Func<TurnRecord, bool>? keep = null)
     {
         var turns = store.GetTurns(from, to);
+        if (keep is not null)
+        {
+            turns = [.. turns.Where(keep)];
+        }
         var ids = turns.Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal);
         // Read from a day before the period, not the whole history: a year of it is millions of calls.
         var start = from == DateTimeOffset.MinValue ? from : from - LongestTurn;

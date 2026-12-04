@@ -33,6 +33,13 @@ public interface IAgentType
     bool SupportsSessionSync => Features.HasFlag(AgentFeatures.SessionLibrary);
 
     /// <summary>
+    /// What its models' tokens cost at their maker's list price (DESIGN.md §6, "Each agent's usage"), which prices its turns
+    /// in dollars as every agent's are; null for one that bills its own way (GitHub Copilot's premium requests), whose turns
+    /// go unpriced.
+    /// </summary>
+    IAgentPricing? Pricing => null;
+
+    /// <summary>
     /// Its provider's public status page, for its status dot in the header and the banner (DESIGN.md §18, "Service
     /// status"); one whose <see cref="Status.StatusPage.SummaryUrl"/> is null has no feed Deventry can read, and its status is
     /// always unknown.
