@@ -1384,7 +1384,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         // A mention of another session or agent reaches Claude as its name, and a session's ID as it is, with how to
         // message it (DESIGN.md §5, "Autocomplete"); the card keeps what was typed.
         var mentions = OutgoingMessages.IsSlashCommand(text) ? null : ResolveMentions(text);
-        var mentionNote = mentions is null ? null : SessionMentions.Note(mentions.Mentioned, mentions.ById);
+        var mentionNote = mentions is null ? null : SessionMentions.Note(mentions.Mentioned, mentions.ById, Agent.ThreadTool);
         var card = _conversation.AddUserMessage(text, suffixText, images: images, threadNote: threadNote, mentionNote: mentionNote,
             mentioned: mentions?.Mentioned.Select(m => m.Name).ToArray(), subagentNote: subagentNote is { } told ? (told.Note, told.Line) : null, via: via, label: label);
         card.SubagentsToldBefore = subagentNote?.Before;
