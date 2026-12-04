@@ -535,6 +535,20 @@ public sealed class CodexTabTests
     }
 
     [Fact]
+    public void The_work_goes_on_in_the_first_other_agent_that_can_start()
+    {
+        IAgentType claude = ClaudeCodeAgent.Instance, codex = CodexAgent.Instance, copilot = Deventry.Agents.Copilot.CopilotAgent.Instance;
+
+        Assert.Same(codex, AgentsService.OtherThan(claude, _ => true));
+        // Without Codex, GitHub Copilot: the next one that's there, not a Codex that can't start.
+        Assert.Same(copilot, AgentsService.OtherThan(claude, agent => agent != codex));
+        Assert.Same(claude, AgentsService.OtherThan(codex, _ => true));
+        Assert.Same(claude, AgentsService.OtherThan(copilot, _ => true));
+        Assert.Same(copilot, AgentsService.OtherThan(codex, agent => agent != claude));
+        Assert.Null(AgentsService.OtherThan(claude, agent => agent == claude));
+    }
+
+    [Fact]
     public async Task Without_the_setting_the_limit_bar_offers_no_other_agent()
     {
         await using var h = new TabTestHarness();

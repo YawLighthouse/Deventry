@@ -32,9 +32,15 @@ public static class AgentsService
     /// <summary>The agent of a kind; Claude Code for null, or a kind this Deventry doesn't know.</summary>
     public static IAgentType Find(string? kind) => AllTypes.FirstOrDefault(a => a.Kind == kind) ?? ClaudeCodeAgent.Instance;
 
-    /// <summary>The agent a tab's work goes on in at its agent's limit: Claude Code from any other, the next one from Claude Code.</summary>
-    public static IAgentType OtherThan(IAgentType agent) =>
-        agent.Kind == AllTypes[0].Kind ? AllTypes[1] : AllTypes[0];
+    /// <summary>
+    /// The agent a tab's work goes on in at its agent's limit: the first other one that can start, in the App's order, so
+    /// Claude Code from any other; null when none can.
+    /// </summary>
+    public static IAgentType? OtherThan(AppServices services, IAgentType agent) => OtherThan(agent, other => CanStart(services, other));
+
+    /// <inheritdoc cref="OtherThan(AppServices, IAgentType)"/>
+    public static IAgentType? OtherThan(IAgentType agent, Func<IAgentType, bool> canStart) =>
+        AllTypes.FirstOrDefault(other => other.Kind != agent.Kind && canStart(other));
 
     /// <summary>A tab of <paramref name="agent"/> can start: Deventry has found it.</summary>
     public static bool CanStart(AppServices services, IAgentType agent) => services.Agents.For(agent).IsReady;
