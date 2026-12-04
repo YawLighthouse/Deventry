@@ -17,12 +17,13 @@ public sealed record DemoOptions
 
     /// <summary>
     /// The other agents in the demo, each with its own folder and tabs (<see cref="IAgentDemo"/>): Codex's, with
-    /// <c>fake-codex</c> for the screenshots and Deventry itself in the app's demo. None for a demo of Claude Code alone.
+    /// <c>fake-codex</c> for the screenshots and Deventry itself in the app's demo, and GitHub Copilot's past sessions, with
+    /// no stand-in. None for a demo of Claude Code alone.
     /// </summary>
     public IReadOnlyList<AgentDemoChoice> Agents { get; init; } = [];
 
     /// <summary>
-    /// The agents the demo has no stand-in for (GitHub Copilot's): each one's path names a file that isn't there, so the
+    /// The agents the demo has nothing of (<see cref="IAgentDemo"/>): each one's path names a file that isn't there, so the
     /// demo never finds the user's own and runs it, to ask whether it's signed in (DESIGN.md §11, "Demo mode").
     /// </summary>
     public IReadOnlyList<IAgentType> WithoutStandIn { get; init; } = [];
@@ -103,11 +104,11 @@ public static class DemoHome
         settings.Agents.UseLoginShellEnvironment = false;
         foreach (var (demo, path) in options.Agents)
         {
-            demo.Type.SettingsIn(settings.Agents).Path = path;
+            demo.Type.SettingsIn(settings.Agents).Path = path ?? NotInTheDemo(demo.Type);
         }
         foreach (var agent in options.WithoutStandIn)
         {
-            agent.SettingsIn(settings.Agents).Path = Path.Combine(folder, $"{agent.Kind}-not-in-the-demo", agent.Kind);
+            agent.SettingsIn(settings.Agents).Path = NotInTheDemo(agent);
         }
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;
@@ -171,6 +172,13 @@ public static class DemoHome
             // Answered, so the sidebar doesn't offer Claude Code's projects over the demo (DESIGN.md §4, "Claude Code's projects").
             ClaudeProjectsOffered = true,
         };
+        // The models Claude Code's stand-in offers, so the new tab picker's Start with bar lists them before a tab starts.
+        state.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels =
+        [
+            new ModelInfo("opus", "claude-opus-5-5", "Opus 5.5", null, true, ["low", "medium", "high", "max"]),
+            new ModelInfo("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", null, true, ["low", "medium", "high", "max"]),
+            new ModelInfo("haiku", "claude-haiku-5-5", "Haiku 5.5", null, true, ["low", "medium", "high"]),
+        ];
         // What each other agent offers, so its tabs' rows name their models before they start.
         foreach (var (kind, models) in offered)
         {
@@ -178,5 +186,8 @@ public static class DemoHome
         }
         await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(state);
         return new DemoWritten(paths, config, tabs, homes);
+
+        // A path that isn't there, so the demo never finds the user's own and runs it.
+        string NotInTheDemo(IAgentType agent) => Path.Combine(folder, $"{agent.Kind}-not-in-the-demo", agent.Kind);
     }
 }

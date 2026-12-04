@@ -81,7 +81,16 @@ public abstract partial class AgentHeaderViewModel : ViewModelBase, IDisposable
     public string? WeekText => Session is not null && Week is { } week ? $"W {Percent(week.Percent)}" : null;
 
     /// <summary>The week beside the session on the card: <i>· week 41%</i>; null without both.</summary>
-    public string? CardWeekText => Session is not null && Week is { } week ? $"· week {Percent(week.Percent)}" : null;
+    public bool HasCardWeek => Session is not null && Week is not null;
+
+    /// <summary>The week's percent, for the card's small bar under <b>Week</b>, beside the session's.</summary>
+    public double WeekPercent => Week?.Percent ?? 0;
+
+    public string WeekPercentText => Percent(WeekPercent);
+
+    public bool IsWeekWarning => Week is not null && Level(WeekPercent) == UsageLevel.Warning;
+
+    public bool IsWeekCritical => Week is not null && Level(WeekPercent) == UsageLevel.Critical;
 
     /// <summary>The higher of its limits, for its folded line.</summary>
     public double TighterPercent => Reading?.Limits.Count > 0 ? Reading.Limits.Max(l => l.Percent) : 0;

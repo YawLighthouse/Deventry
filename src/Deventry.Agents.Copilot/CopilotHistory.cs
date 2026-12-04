@@ -222,4 +222,23 @@ public sealed class CopilotAgentHistory(Func<string?> home) : IAgentHistory
             files.Distinct(StringComparer.Ordinal).ToDictionary(f => f, CopilotHistory.Read, StringComparer.Ordinal));
 
     public ReplyFormat Replies => CopilotHistory.Replies;
+
+    /// <summary>A copilot has it open: each process that does keeps an <c>inuse.&lt;…&gt;.lock</c> in its folder.</summary>
+    public bool IsInUse(string transcript)
+    {
+        try
+        {
+            return Path.GetDirectoryName(transcript) is { } folder && Directory.Exists(folder)
+                && Directory.EnumerateFiles(folder, "inuse.*.lock").Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The session's folder in <c>session-state</c>, its events and everything else Copilot keeps for it.</summary>
+    public IReadOnlyList<string> SessionFiles(string transcript) =>
+        home() is { } folder && AgentFolders.IsDirectlyIn(transcript, Path.Combine(folder, "session-state"), depth: 2)
+        && Path.GetFileName(transcript) == "events.jsonl" ? [Path.GetDirectoryName(transcript)!] : [];
 }

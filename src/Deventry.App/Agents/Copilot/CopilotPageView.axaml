@@ -48,5 +48,10 @@
         </ComboBox>
       </c:SettingRow>
     </c:SettingsSection>
+
+    <!-- Its sessions stay on this machine: Copilot doesn't sync through the session library (DESIGN.md §18, "History") -->
+    <c:SettingsSection Key="sessions">
+      <c:SettingRow Key="agents.copilot.sessions" />
+    </c:SettingsSection>
   </StackPanel>
 </UserControl>

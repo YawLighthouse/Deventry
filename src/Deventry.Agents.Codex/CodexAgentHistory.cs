@@ -24,4 +24,9 @@ public sealed class CodexAgentHistory(Func<string?> home) : IAgentHistory
             files.Distinct(StringComparer.Ordinal).ToDictionary(f => f, f => CodexHistory.Read(f), StringComparer.Ordinal));
 
     public ReplyFormat Replies => CodexHistory.Replies;
+
+    /// <summary>The session file, in <c>sessions/&lt;year&gt;/&lt;month&gt;/&lt;day&gt;</c>. Its name in <c>session_index.jsonl</c> stays: Codex lists nothing by it alone.</summary>
+    public IReadOnlyList<string> SessionFiles(string transcript) =>
+        home() is { } folder && AgentFolders.IsDirectlyIn(transcript, Path.Combine(folder, "sessions"), depth: 4)
+        && transcript.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ? [transcript] : [];
 }

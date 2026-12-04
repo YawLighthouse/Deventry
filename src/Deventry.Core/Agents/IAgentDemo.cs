@@ -21,5 +21,9 @@ public interface IAgentDemo
 /// <summary>An agent's part of the demo: its tabs, each before the demo's tab of that id (at the end for none), and its models.</summary>
 public sealed record AgentDemoPart(IReadOnlyList<(TabState Tab, string? Before)> Tabs, IReadOnlyList<ModelInfo> Offered);
 
-/// <summary>An agent in a demo, and what its tabs run as it: a fake CLI for the screenshots, Deventry itself in the app's demo.</summary>
-public sealed record AgentDemoChoice(IAgentDemo Demo, string Path);
+/// <summary>
+/// An agent in a demo, and what its tabs run as it: a fake CLI for the screenshots, Deventry itself in the app's demo. A
+/// null <paramref name="Path"/> is an agent with no stand-in (GitHub Copilot's): its folder and past sessions are the
+/// demo's, and its path names a file that isn't there, so the demo never runs the user's own.
+/// </summary>
+public sealed record AgentDemoChoice(IAgentDemo Demo, string? Path);

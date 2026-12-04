@@ -22,7 +22,7 @@
           <Grid IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="0" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgentName" />
               <ColumnDefinition Width="40" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgentPercent" />
@@ -30,7 +30,7 @@
             </Grid.ColumnDefinitions>
             <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
                      Classes.outage="{Binding Status.IsOutage}" Margin="0,0,5,0" />
-            <Path Grid.Column="1" Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" Margin="0,0,5,0" />
+            <!-- Its name alone: its icon is for the folded lines, which have no name -->
             <TextBlock Grid.Column="2" Classes="agentname" Text="{Binding ShortName}" Margin="0,0,7,0" />
             <ProgressBar Grid.Column="3" Classes="agentmeter" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
                          Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
@@ -136,7 +136,7 @@
   </UserControl.Resources>
 
   <Panel VerticalAlignment="Center">
-    <!-- One agent: its card, with its plan -->
+    <!-- One agent: its card, its name over its session's bar, and Week over the week's -->
     <ContentControl Content="{Binding Solo}" IsVisible="{Binding IsSolo}">
       <ContentControl.ContentTemplate>
         <DataTemplate x:DataType="vm:AgentHeaderViewModel">
@@ -147,27 +147,24 @@
               </Flyout>
             </Button.Flyout>
             <Panel>
-              <StackPanel Spacing="2" VerticalAlignment="Center"
-                          IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
-                           Classes.outage="{Binding Status.IsOutage}" />
-                  <Path Classes="agentlineicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
-                  <TextBlock Classes="agentname" Text="{Binding Name}" />
-                  <TextBlock Classes="muted" Text="{Binding PlanText, StringFormat='· {0}', FallbackValue=''}" VerticalAlignment="Center"
-                             IsVisible="{Binding PlanText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
-                  <ProgressBar Classes="agentmeter" Width="64" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
-                               Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
-                  <TextBlock Classes="agentnumber" Text="{Binding BarText}" Classes.warning="{Binding IsBarWarning}" Classes.critical="{Binding IsBarCritical}"
-                             Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
-                  <TextBlock Classes="muted" Text="{Binding CardWeekText, FallbackValue=''}" VerticalAlignment="Center"
-                             IsVisible="{Binding CardWeekText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <TextBlock Classes="muted" Classes.needssignin="{Binding NeedsSignIn}" Text="{Binding LineText}" VerticalAlignment="Center"
-                             IsVisible="{Binding ShowsLineText}" />
-                </StackPanel>
-              </StackPanel>
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" RowSpacing="2" VerticalAlignment="Center"
+                    IsVisible="{Binding $parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=True}">
+                <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"
+                         Classes.outage="{Binding Status.IsOutage}" Margin="0,0,5,0" />
+                <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Classes="agentname" Text="{Binding Name}" />
+                <TextBlock Grid.Column="3" Grid.ColumnSpan="2" Classes="muted" Text="Week" VerticalAlignment="Center" Margin="14,0,0,0" IsVisible="{Binding HasCardWeek}" />
+                <!-- The session's bar, and the week's beside it, smaller -->
+                <ProgressBar Grid.Row="1" Grid.Column="1" Classes="agentmeter" Width="64" Value="{Binding BarPercent}" Classes.warning="{Binding IsBarWarning}"
+                             Classes.critical="{Binding IsBarCritical}" Classes.stale="{Binding IsStale}" IsVisible="{Binding !ShowsLineText}" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Classes="agentnumber" Text="{Binding BarText}" Classes.warning="{Binding IsBarWarning}" Classes.critical="{Binding IsBarCritical}"
+                           Classes.stale="{Binding IsStale}" Margin="6,0,0,0" IsVisible="{Binding !ShowsLineText}" />
+                <ProgressBar Grid.Row="1" Grid.Column="3" Classes="agentmeter" Width="36" Value="{Binding WeekPercent}" Classes.warning="{Binding IsWeekWarning}"
+                             Classes.critical="{Binding IsWeekCritical}" Classes.stale="{Binding IsStale}" Margin="14,0,0,0" IsVisible="{Binding HasCardWeek}" />
+                <TextBlock Grid.Row="1" Grid.Column="4" Classes="agentnumber" Text="{Binding WeekPercentText}" Classes.warning="{Binding IsWeekWarning}"
+                           Classes.critical="{Binding IsWeekCritical}" Classes.stale="{Binding IsStale}" Margin="6,0,0,0" IsVisible="{Binding HasCardWeek}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Classes="muted" Classes.needssignin="{Binding NeedsSignIn}" Text="{Binding LineText}"
+                           VerticalAlignment="Center" IsVisible="{Binding ShowsLineText}" />
+              </Grid>
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
                           IsVisible="{Binding !$parent[UserControl].((vm:HeaderAgentsViewModel)DataContext).IsFull, FallbackValue=False}">
                 <Ellipse Classes="agentdot" IsVisible="{Binding Status.IsVisible}" Classes.operational="{Binding Status.IsOperational}" Classes.degraded="{Binding Status.IsDegraded}"

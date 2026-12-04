@@ -485,6 +485,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             AgentsService.Remember(_services.State, normalized, agent);
         }
         agent ??= AgentsService.ForFolder(_services.State, normalized, _services.NewTabAgent);
+        // The model the new tab picker last chose for the folder and agent, over Settings' (DESIGN.md §4, "Opening a tab").
+        if (overrides?.Model is null && AgentsService.ModelForFolder(_services.State, normalized, agent) is { } model)
+        {
+            overrides ??= new();
+            overrides.Model = model;
+        }
         var state = new TabState
         {
             Folder = normalized,

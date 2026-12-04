@@ -891,6 +891,62 @@ public partial class ShellView : UserControl
         }
     }
 
+    // ---- A group's tray of agents (DESIGN.md §4, "Opening a tab") ------------------------------------------
+
+    /// <summary>How long the pointer rests on a group's <b>+</b> before its tray of agents shows.</summary>
+    private static readonly TimeSpan TrayDelay = TimeSpan.FromMilliseconds(350);
+
+    private IDisposable? _trayWait;
+    private Flyout? _tray;
+
+    /// <summary>The tray showing, for tests: a flyout isn't in the window's visual tree.</summary>
+    internal Flyout? OpenTray => _tray;
+
+    private void OnNewTabPlusEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is not Button { DataContext: TabGroupViewModel group } plus || ViewModel is not { } shell)
+        {
+            return;
+        }
+        _trayWait?.Dispose();
+        _trayWait = Avalonia.Threading.DispatcherTimer.RunOnce(() => ShowTray(plus, group, shell), TrayDelay);
+    }
+
+    private void OnNewTabPlusExited(object? sender, PointerEventArgs e)
+    {
+        _trayWait?.Dispose();
+        _trayWait = null;
+    }
+
+    /// <summary>The + itself opens the usual agent's tab: the tray goes.</summary>
+    private void OnNewTabPlusClicked(object? sender, RoutedEventArgs e)
+    {
+        _trayWait?.Dispose();
+        _trayWait = null;
+        _tray?.Hide();
+    }
+
+    /// <summary>The agents that can start a tab, the folder's usual first, while the pointer is still on the +; none with one.</summary>
+    private void ShowTray(Button plus, TabGroupViewModel group, ShellViewModel shell)
+    {
+        _trayWait = null;
+        if (!plus.IsPointerOver || shell.NewTabTray(group) is not { Count: > 0 } items)
+        {
+            return;
+        }
+        _tray?.Hide();
+        var tray = _tray = new Flyout { Placement = PlacementMode.RightEdgeAlignedTop, ShowMode = FlyoutShowMode.TransientWithDismissOnPointerMoveAway };
+        tray.Content = new NewTabTrayView(shell, items, plus, () => tray.Hide());
+        tray.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_tray, tray))
+            {
+                _tray = null;
+            }
+        };
+        tray.ShowAt(plus);
+    }
+
     /// <summary>A click outside History closes it without opening anything.</summary>
     private void OnHistoryOverlayPressed(object? sender, PointerPressedEventArgs e)
     {

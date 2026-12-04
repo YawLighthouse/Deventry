@@ -11,7 +11,7 @@ summary: "The header's right end shows each agent you're using, with its service
 
 The header's right end shows each agent you're using: Claude Code, Codex, GitHub Copilot. Each has its provider's service status, what's left of its limits, and its details a click away. The meters at the header's left are still the selected tab's, as [the usage header](the-usage-header.md) describes.
 
-{% include shot.html name="guide/usage/header-agents" alt="The header's right end with two agents: Claude Code's line, outlined as the selected tab's, with its session's bar at 61% and W 41%, and Codex's line under it at 35% and W 12%" %}
+{% include shot.html name="guide/usage/header-agents" alt="The header's right end with two agents: Claude's line, outlined as the selected tab's, with its session's bar at 61% and W 41%, and Codex's line under it at 35% and W 12%" %}
 
 ## Which agents show
 
@@ -21,8 +21,8 @@ Deventry asks Codex and Copilot whether they're signed in once the window is up,
 
 ## One agent, or several
 
-- **One agent** is a card: its status dot, icon, name and plan (*Claude Code · Max plan*) above, and its session's bar and percent and its week below (*61% · week 41%*). An agent with no limits says who it's signed in as instead.
-- **Two or more** are a stack of lines, two to a column, so the header stays as tall. Each line has its status dot, icon and short name, its session's bar and percent, and its week (*W 41%*). An agent with no limits says who it's signed in as, and one that's signed out says **Sign in**, in amber.
+- **One agent** is a card: its status dot and name above its session's bar and percent, and **Week** above a smaller bar and percent for the week. An agent with no limits says who it's signed in as instead. Its plan is in its details.
+- **Two or more** are a stack of lines, two to a column, so the header stays as tall. Each line has its status dot and short name, its session's bar and percent, and its week (*W 41%*). An agent with no limits says who it's signed in as, and one that's signed out says **Sign in**, in amber.
 - **The selected tab's agent** is outlined: the meters at the header's left are its.
 - **Colors** are the meters': amber at the warning level and red at the alert level (Settings → Usage, 75% and 90% by default).
 - **Old numbers**, limits an agent said more than an hour ago, are dimmed, and its details say when they're from.

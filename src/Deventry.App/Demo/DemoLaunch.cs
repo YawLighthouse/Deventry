@@ -39,7 +39,7 @@ public static class DemoLaunch
     /// of driving it.
     /// </summary>
     private static readonly string[] NotPassedOn =
-        ["DEVENTRY_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "DEVENTRY_AUTOMATION_PIPE", "DEVENTRY_UNFOCUSED", StandInClaude.Variable, StandInCodex.Variable, DemoMode.Variable];
+        ["DEVENTRY_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "DEVENTRY_AUTOMATION_PIPE", "DEVENTRY_UNFOCUSED", StandInClaude.Variable, StandInCodex.Variable, DemoMode.Variable];
 
     /// <summary>Writes a demo under <paramref name="temporary"/> and starts <paramref name="app"/> on it; returns its folder.</summary>
     public static async Task<string> StartAsync(AppServices services, string app, string temporary)
@@ -47,11 +47,13 @@ public static class DemoLaunch
         RemoveLeftovers(temporary);
         var folder = Path.Combine(temporary, FolderPrefix + Guid.NewGuid().ToString("N")[..8]);
         var now = services.Time.GetLocalNow();
+        // Each other agent's part, as its App half says (DESIGN.md §13, "Agents as plugins").
+        var demos = AgentsService.AllUis.Select(ui => ui.Demo(app)).OfType<AgentDemoChoice>().ToList();
         var options = new DemoOptions
         {
             ClaudePath = app,
-            Agents = [new AgentDemoChoice(CodexDemo.Instance, app)],
-            WithoutStandIn = [.. AgentsService.AllTypes.Skip(1).Where(agent => agent.Kind != CodexDemo.Instance.Type.Kind)],
+            Agents = [.. demos],
+            WithoutStandIn = [.. AgentsService.AllUis.Skip(1).Where(ui => ui.Demo(app) is null).Select(ui => ui.Type)],
             Theme = services.Settings.Appearance.Theme,
             Style = services.Settings.Appearance.Style,
             WriteUsage = (paths, config, tabs) => DemoUsage.Write(paths.UsageDatabase, Path.Combine(config, StandInClaude.UsageFile), now.ToUniversalTime(), tabs),

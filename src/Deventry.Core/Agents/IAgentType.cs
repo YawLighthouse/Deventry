@@ -26,6 +26,13 @@ public interface IAgentType
     AgentFeatures Features { get; }
 
     /// <summary>
+    /// Its sessions sync to the user's other machines through the session library (DESIGN.md §9): its tabs can sync, and
+    /// History lists them on every machine. One that doesn't, GitHub Copilot, keeps its sessions on this machine, and its
+    /// Settings page says so.
+    /// </summary>
+    bool SupportsSessionSync => Features.HasFlag(AgentFeatures.SessionLibrary);
+
+    /// <summary>
     /// Its provider's public status page, for its status dot in the header and the banner (DESIGN.md §18, "Service
     /// status"); one whose <see cref="Status.StatusPage.SummaryUrl"/> is null has no feed Deventry can read, and its status is
     /// always unknown.

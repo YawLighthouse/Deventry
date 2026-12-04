@@ -62,6 +62,12 @@ public sealed class AppState
     public Dictionary<string, string> FolderAgents { get; set; } = [];
 
     /// <summary>
+    /// The model each folder's new tabs of an agent start with, by folder path, then by the agent's kind, as the new tab
+    /// picker's <b>Start with</b> last chose it (DESIGN.md §4, "Opening a tab"). Not here: the agent's Settings page's.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> FolderModels { get; set; } = [];
+
+    /// <summary>
     /// The time each timed message was last sent or skipped for, by its id (DESIGN.md §18, "Timed messages"), so a
     /// restart never sends one twice for the same time.
     /// </summary>

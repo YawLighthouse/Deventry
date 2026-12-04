@@ -3,9 +3,10 @@
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:views="using:Deventry.App.Views"
              xmlns:controls="using:Deventry.App.Controls"
+             xmlns:conversation="using:Deventry.App.Conversation"
              x:Class="Deventry.App.Views.HistoryView"
              x:DataType="vm:HistoryViewModel">
-  <!-- DESIGN.md §9, "History" -->
+  <!-- DESIGN.md §9, "History": the list at the left, the selected session's details at the right -->
   <UserControl.Styles>
     <!-- The project chips: outlined, the selected one tinted with the accent. -->
     <Style Selector="Button.projectchip">
@@ -28,16 +29,77 @@
       <Setter Property="MaxWidth" Value="140" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- A session's agent, before its title and in its details -->
+    <Style Selector="Path.historyagent">
+      <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="StrokeThickness" Value="1.3" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="Width" Value="11" />
+      <Setter Property="Height" Value="11" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- The selected session's row -->
+    <Style Selector="Button.historyrow.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+    </Style>
+    <!-- The details' parts -->
+    <Style Selector="Border.historypill">
+      <Setter Property="BorderBrush" Value="{DynamicResource ComposerBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="7,1" />
+    </Style>
+    <Style Selector="TextBlock.historysection">
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.historyreply">
+      <Setter Property="BorderBrush" Value="{DynamicResource ComposerBorderBrush}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="Padding" Value="9,0,0,0" />
+    </Style>
+    <Style Selector="Border.historynote">
+      <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="Border.historyquestion">
+      <Setter Property="Background" Value="{DynamicResource CautionBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CautionBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
   </UserControl.Styles>
 
-  <Border Classes="dialog" Width="760" MaxHeight="620" Padding="0">
+  <Border Classes="dialog" MaxWidth="1040" MaxHeight="640" Padding="0">
     <Grid RowDefinitions="Auto,*,Auto">
       <StackPanel Margin="16,14,16,8" Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="History" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="flat" Content="Refresh" Command="{Binding RefreshCommand}" />
         </Grid>
-        <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Search by title or prompt; Enter searches Claude's replies too" />
+        <!-- The search, and which agent's sessions, once there's more than one agent's -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Search by title, prompt or folder" />
+          <ComboBox x:Name="AgentChoice" Grid.Column="1" MinWidth="190" ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding SelectedAgent}"
+                    IsVisible="{Binding ShowsAgentChoice}" AutomationProperties.Name="Agent" VerticalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:HistoryAgent">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" AutomationProperties.Name="{Binding AccessibleName}">
+                  <Path Classes="historyagent" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding Count}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </Grid>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
         <!-- The projects: All, the most recently used, and the rest under "+N more", each with the sessions the search matches -->
         <WrapPanel ItemSpacing="4" LineSpacing="4">
           <Button Classes="flat projectchip" Classes.selected="{Binding IsAllSelected}" Command="{Binding SelectProjectCommand}" CommandParameter="{x:Null}"
@@ -98,67 +160,148 @@
         </WrapPanel>
       </StackPanel>
 
-      <Grid Grid.Row="1" RowDefinitions="Auto,*">
-        <StackPanel Spacing="12" Margin="8,0,8,4">
-          <!-- Only before the first list: a refresh keeps the list where it is until the new one replaces it. -->
-          <TextBlock Classes="muted" Margin="8" Text="Reading your sessions…" IsVisible="{Binding IsFirstLoad}" />
-          <TextBlock Classes="error" Margin="8" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="muted" Margin="8" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0">
-            <!-- Disabled rather than hidden while it searches, so the row, and the list under it, don't move. -->
-            <Button Classes="flat" Content="Search Claude's replies too" Command="{Binding SearchRepliesCommand}"
-                    ToolTip.Tip="Reads each session's transcript, so it takes a moment" />
-            <TextBlock Classes="muted small" Text="{Binding ReplySearchText}" VerticalAlignment="Center" TextWrapping="Wrap"
-                       IsVisible="{Binding HasReplySearchText}" />
+      <!-- The list, and beside it the selected session; a narrow window has the list alone -->
+      <Grid x:Name="Body" Grid.Row="1" ColumnDefinitions="440,*">
+        <Border Grid.ColumnSpan="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" />
+        <Grid RowDefinitions="Auto,*">
+          <StackPanel Spacing="12" Margin="8,4,8,4">
+            <!-- Only before the first list: a refresh keeps the list where it is until the new one replaces it. -->
+            <TextBlock Classes="muted" Margin="8" Text="Reading your sessions…" IsVisible="{Binding IsFirstLoad}" />
+            <TextBlock Classes="error" Margin="8" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="muted" Margin="8" Text="{Binding EmptyText}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0">
+              <!-- Disabled rather than hidden while it searches, so the row, and the list under it, don't move. -->
+              <Button Classes="flat" Content="Search the replies too" Command="{Binding SearchRepliesCommand}"
+                      ToolTip.Tip="Reads each session's transcript, so it takes a moment" />
+              <TextBlock Classes="muted small" Text="{Binding ReplySearchText}" VerticalAlignment="Center" TextWrapping="Wrap"
+                         IsVisible="{Binding HasReplySearchText}" />
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-        <!-- One list of folder headings and sessions, virtualized: only the rows on screen are built. -->
-        <ScrollViewer Grid.Row="1" Padding="8,0,8,8">
-          <ItemsControl x:Name="HistoryRows" ItemsSource="{Binding Rows}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <VirtualizingStackPanel />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.DataTemplates>
-              <DataTemplate DataType="vm:HistoryHeading">
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,12,8,2" ToolTip.Tip="{Binding Folder}">
-                  <TextBlock FontWeight="SemiBold" Text="{Binding Label}" />
-                  <TextBlock Classes="muted small" Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" MaxWidth="520" />
-                </StackPanel>
-              </DataTemplate>
-              <DataTemplate DataType="vm:HistoryEntry">
-                <Button Classes="flat row" Padding="8,5" Margin="0,1"
-                        Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
-                        ToolTip.Tip="{Binding OpenTip}">
-                  <StackPanel Spacing="1">
-                    <!-- The session's mark, before its title (DESIGN.md §4, "Marks") -->
-                    <DockPanel>
-                      <Border DockPanel.Dock="Left" Background="Transparent" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center"
-                              Margin="0,0,6,0" ToolTip.Tip="{Binding MarkTip}" AutomationProperties.Name="{Binding MarkTip}">
-                        <views:MarkIcon Mark="{Binding Mark}" />
-                      </Border>
-                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <TextBlock Classes="muted small" Text="{Binding FirstPrompt}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasFirstPrompt}" />
-                    <TextBlock Classes="small" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasMatchedReply}">
-                      <Run Classes="muted" Text="Claude: " />
-                      <Run Text="{Binding MatchedReply}" />
-                    </TextBlock>
-                    <TextBlock Classes="muted small" Text="{Binding Details}" />
+          <!-- One list of folder headings and sessions, virtualized: only the rows on screen are built. -->
+          <ScrollViewer Grid.Row="1" Padding="8,0,8,8">
+            <ItemsControl x:Name="HistoryRows" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="vm:HistoryHeading">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,12,8,2" ToolTip.Tip="{Binding Folder}">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Label}" />
+                    <TextBlock Classes="muted small" Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" MaxWidth="300" />
                   </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.DataTemplates>
-          </ItemsControl>
-        </ScrollViewer>
+                </DataTemplate>
+                <!-- A click selects it; a double-click or Enter opens it (DESIGN.md §9, "History") -->
+                <DataTemplate DataType="vm:HistoryEntry">
+                  <Button Classes="flat row historyrow" Classes.selected="{Binding IsSelected}" Padding="8,5" Margin="0,1" HorizontalContentAlignment="Stretch"
+                          Click="OnRowClicked" DoubleTapped="OnRowDoubleTapped" AutomationProperties.Name="{Binding Title}">
+                    <StackPanel Spacing="1">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="muted small" Text="{Binding Ago}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <Path DockPanel.Dock="Left" Classes="historyagent" Margin="0,0,6,0" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}"
+                              ToolTip.Tip="{Binding AgentType.Name}" />
+                        <!-- The session's mark, before its title (DESIGN.md §4, "Marks") -->
+                        <Border DockPanel.Dock="Left" Background="Transparent" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center"
+                                Margin="0,0,6,0" ToolTip.Tip="{Binding MarkTip}" AutomationProperties.Name="{Binding MarkTip}">
+                          <views:MarkIcon Mark="{Binding Mark}" />
+                        </Border>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <TextBlock Classes="small" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasMatchedReply}">
+                        <Run Classes="muted" Text="{Binding ReplyLabel}" />
+                        <Run Text="{Binding MatchedReply}" />
+                      </TextBlock>
+                      <TextBlock Classes="muted small" Text="{Binding Details}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- The selected session -->
+        <Border x:Name="DetailsPane" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,1,0,0">
+          <ScrollViewer>
+            <StackPanel Margin="16,14,16,14" Spacing="12" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="12" DataContext="{Binding Details}" x:DataType="vm:HistorySessionDetails">
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                  <Border Classes="historypill">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Path Classes="historyagent" Data="{Binding Agent.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}, FallbackValue={x:Null}}" />
+                      <TextBlock Classes="muted small" Text="{Binding Agent.Name, FallbackValue=''}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+                  <Border Classes="historypill" IsVisible="{Binding Entry.Branch, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                    <TextBlock Classes="muted small" Text="{Binding Entry.Branch, FallbackValue=''}" />
+                  </Border>
+                </WrapPanel>
+                <TextBlock x:Name="DetailsTitle" Text="{Binding Entry.Title, FallbackValue=''}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+                  <TextBlock Classes="muted small" Text="Folder" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="{Binding Entry.Folder, FallbackValue=''}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="1" Classes="muted small" Text="Last used" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="small" Text="{Binding LastUsedText, FallbackValue=''}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="2" Classes="muted small" Text="Messages" IsVisible="{Binding MessagesText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Classes="small" Text="{Binding MessagesText, FallbackValue=''}" />
+                </Grid>
+                <StackPanel IsVisible="{Binding HasPrompts, FallbackValue=False}">
+                  <TextBlock Classes="historysection" Text="Prompts" />
+                  <ItemsControl ItemsSource="{Binding Prompts, FallbackValue={x:Null}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="4" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted small" Margin="0,4,0,0" Text="{Binding MorePrompts, FallbackValue=''}" IsVisible="{Binding MorePrompts, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasLastReply, FallbackValue=False}">
+                  <TextBlock Classes="historysection" Text="Last reply" />
+                  <Border Classes="historyreply">
+                    <TextBlock Classes="small" Classes.muted="{Binding IsReadingReply}" Text="{Binding LastReplyText, FallbackValue=''}" TextWrapping="Wrap" MaxLines="8" TextTrimming="CharacterEllipsis" />
+                  </Border>
+                </StackPanel>
+                <Border Classes="historynote" IsVisible="{Binding KeptNote, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                  <TextBlock Classes="small" Text="{Binding KeptNote, FallbackValue=''}" TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+
+              <!-- What can be done with it -->
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button x:Name="OpenSelectedButton" Classes="accent" Content="{Binding SelectedEntry.OpenText, FallbackValue=''}" Command="{Binding OpenSelectedCommand}" />
+                <Button Content="Show its folder" Command="{Binding ShowFolderCommand}" />
+                <Button Content="Copy its ID" Command="{Binding CopyIdCommand}" />
+                <Button x:Name="DeleteButton" Content="Delete…" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding DeleteTip}" ToolTip.ShowOnDisabled="True" />
+              </WrapPanel>
+              <TextBlock Classes="small error" Text="{Binding DeleteProblem}" TextWrapping="Wrap" IsVisible="{Binding DeleteProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <!-- Deleting asks first, in place: Esc is Cancel -->
+              <Border x:Name="DeleteQuestionBox" Classes="historyquestion" IsVisible="{Binding IsAskingToDelete}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding DeleteQuestion}" TextWrapping="Wrap" />
+                  <WrapPanel ItemSpacing="6" LineSpacing="6">
+                    <Button x:Name="ConfirmDeleteButton" Classes="accent" Content="{Binding ConfirmDeleteText}" Command="{Binding ConfirmDeleteCommand}" />
+                    <Button Content="Cancel" Command="{Binding CancelDeleteCommand}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
       </Grid>
 
       <Border Grid.Row="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,8">
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
           <TextBlock Classes="muted small" VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="Sessions from Claude Code on this machine (including the terminal) and from the session library." />
-          <Button Grid.Column="1" Content="Close" Command="{Binding CloseCommand}" />
+                     Text="Sessions from your agents on this machine, the terminal's too, and from the session library." />
+          <TextBlock x:Name="KeysHint" Grid.Column="1" Classes="muted small" VerticalAlignment="Center" Text="{Binding KeysText}" />
+          <Button Grid.Column="2" Content="Close" Command="{Binding CloseCommand}" />
         </Grid>
       </Border>
     </Grid>

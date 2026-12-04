@@ -718,7 +718,9 @@
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenProjectFilesCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconFiles}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="11" Height="11" Stretch="Uniform" />
                       </Button>
+                      <!-- Its usual agent; resting the pointer on it shows the tray of every agent that can start a tab (DESIGN.md §4, "Opening a tab") -->
                       <Button Grid.Column="4" Classes="flat" Padding="6" ToolTip.Tip="New tab in this folder" AutomationProperties.Name="New tab in this folder"
+                              PointerEntered="OnNewTabPlusEntered" PointerExited="OnNewTabPlusExited" Click="OnNewTabPlusClicked"
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconPlus}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="9" Height="9" Stretch="Uniform" />
                       </Button>
@@ -1953,7 +1955,8 @@
 
     <!-- History (DESIGN.md §9) -->
     <Border Grid.ColumnSpan="2" Classes="overlay" IsVisible="{Binding IsHistoryOpen}" PointerPressed="OnHistoryOverlayPressed">
-      <ContentControl Content="{Binding History}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,20">
+      <!-- As wide as the window lets it be, up to its own width, centred (HistoryView's MaxWidth) -->
+      <ContentControl Content="{Binding History}" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="24,50,24,20">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:HistoryViewModel">
             <views:HistoryView />

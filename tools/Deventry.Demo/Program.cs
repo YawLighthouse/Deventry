@@ -16,6 +16,8 @@
 //                   for History: more in each project, one in a worktree of starfall, and four older projects
 //   codex-home/     for CODEX_HOME: the Codex tab's conversation in tidepool, which fake-codex reads back, and its
 //                   session file for History; fake-codex, as Codex, reports its usage (FAKE_CODEX_USAGE=demo)
+//   copilot-home/   for COPILOT_HOME: two past GitHub Copilot sessions for History, in tidepool and orbit-game. The
+//                   demo has no stand-in for Copilot, so its path names a file that isn't there
 //   usage.json      for FAKE_CLAUDE_USAGE: the plan usage fake-claude reports, where the history ends
 //   projects/       three git repositories, with Claude's changes in their working trees, the older projects' empty
 //                   folders, and fake-codex in .codex, as the demo's Codex. --projects puts them elsewhere: the
@@ -115,9 +117,10 @@ var usage = Path.Combine(folder, "usage.json");
 var written = await DemoHome.WriteAsync(folder, projects, now, new DemoOptions
 {
     ClaudePath = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fake-claude.exe" : "fake-claude"),
-    Agents = [new AgentDemoChoice(CodexDemo.Instance, Path.Combine(codex, OperatingSystem.IsWindows() ? "fake-codex.exe" : "fake-codex"))],
-    // No stand-in for GitHub Copilot: the demo mustn't run the copilot of whoever takes the screenshots.
-    WithoutStandIn = [Deventry.Agents.Copilot.CopilotAgent.Instance],
+    // No stand-in for GitHub Copilot, only its past sessions: the demo mustn't run the copilot of whoever takes the
+    // screenshots, nor list their sessions.
+    Agents = [new AgentDemoChoice(CodexDemo.Instance, Path.Combine(codex, OperatingSystem.IsWindows() ? "fake-codex.exe" : "fake-codex")),
+        new AgentDemoChoice(Deventry.Agents.Copilot.CopilotDemo.Instance, null)],
     Theme = theme,
     Style = style,
     Still = still,
@@ -138,6 +141,7 @@ Console.WriteLine($"""
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
       CODEX_HOME={written.Homes[CodexAgent.KindName]}
       FAKE_CODEX_USAGE=demo
+      COPILOT_HOME={written.Homes[Deventry.Agents.Copilot.CopilotAgent.KindName]}
     """);
 return 0;
 

@@ -35,6 +35,11 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
             Setting("agents.copilot.newTabs.mode", "Mode", s => s.Agents.Copilot().NewTabs.Mode, (s, v) => s.Agents.Copilot().NewTabs.Mode = v,
                 "What Copilot may do without asking. Each tab can change it.", keywords: ["agent", "plan", "autopilot", "approval"]),
         ], description: "These apply to tabs started after a change.");
+        Section("sessions", "Sessions",
+        [
+            Info("agents.copilot.sessions", "Syncing", "GitHub Copilot keeps its sessions itself, on this machine. History lists them here, but they don't sync to your other machines through the session library, and a Copilot tab has no Sync to other machines.",
+                keywords: ["sync", "session library", "other machines", "history", "session-state"]),
+        ]);
         Services.Agents.Copilot().Changed += OnRuntimeChanged;
     }
 

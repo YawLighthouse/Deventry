@@ -86,6 +86,66 @@ public static class ReplySearch
         return null;
     }
 
+    /// <summary>How much of a transcript's end <see cref="Last"/> reads first, growing four times over until it finds a reply.</summary>
+    internal const int TailWindow = 256 * 1024;
+
+    /// <summary>About how much of the last reply <see cref="Last"/> keeps.</summary>
+    public const int LastReplyLength = 2_000;
+
+    /// <summary>
+    /// The agent's last reply in a transcript, for the session's details in History (DESIGN.md §9, "History"): read from
+    /// the file's end, so a long session's isn't read whole. Its text blocks are joined, and a long one is cut short with
+    /// …. Null when there's none, or the file can't be read. Subagents' replies don't count.
+    /// </summary>
+    /// <param name="format">How the agent writes its transcript; Claude Code's when null.</param>
+    public static string? Last(string transcriptPath, ReplyFormat? format = null, CancellationToken cancellationToken = default)
+    {
+        format ??= ClaudeCode;
+        try
+        {
+            using var stream = new FileStream(transcriptPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var length = stream.Length;
+            for (var window = (long)TailWindow; ; window *= 4)
+            {
+                var start = Math.Max(0, length - window);
+                stream.Position = start;
+                using var reader = new StreamReader(stream, leaveOpen: true);
+                if (start > 0)
+                {
+                    // The window starts part-way through a line.
+                    reader.ReadLine();
+                }
+                string? last = null;
+                while (reader.ReadLine() is { } line)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (format.MightBeReply(line) && string.Join("\n\n", ReplyTexts(line, format)) is { Length: > 0 } text)
+                    {
+                        last = text;
+                    }
+                }
+                if (last is not null || start == 0)
+                {
+                    return last is null ? null : Shorten(last.Trim());
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        static string Shorten(string text)
+        {
+            if (text.Length <= LastReplyLength)
+            {
+                return text;
+            }
+            var end = char.IsLowSurrogate(text[LastReplyLength]) ? LastReplyLength - 1 : LastReplyLength;
+            return text[..end].TrimEnd() + "…";
+        }
+    }
+
     private static IEnumerable<string> ReplyTexts(string line, ReplyFormat format)
     {
         JsonObject? entry;

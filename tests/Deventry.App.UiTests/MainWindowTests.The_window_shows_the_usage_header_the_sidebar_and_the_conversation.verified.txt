@@ -13,10 +13,11 @@
 [toggle] Keep this computer awake
 [button] Claude Code: 62% used
   "Claude Code"
-  "· Max plan"
+  "Week"
   [meter 62%]
   "62%"
-  "· week 38%"
+  [meter 38%]
+  "38%"
 [button] Settings
 [button] New tab
 [button] Find a tab

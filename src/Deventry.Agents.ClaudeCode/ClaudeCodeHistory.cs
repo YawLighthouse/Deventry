@@ -18,4 +18,16 @@ public sealed class ClaudeCodeHistory(Func<HistoryIndex?> index) : IAgentHistory
             : files.Distinct(StringComparer.Ordinal).ToDictionary(f => f, HistoryIndex.ReadSummary, StringComparer.Ordinal);
 
     public ReplyFormat Replies => ReplySearch.ClaudeCode;
+
+    /// <summary>The transcript, <c>&lt;id&gt;.jsonl</c> in a project's folder, and the folder beside it of its subagents and tools' results.</summary>
+    public IReadOnlyList<string> SessionFiles(string transcript)
+    {
+        if (index() is not { } history || !AgentFolders.IsDirectlyIn(transcript, history.ProjectsDirectory, depth: 2)
+            || !transcript.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+        var beside = transcript[..^".jsonl".Length];
+        return Directory.Exists(beside) ? [transcript, beside] : [transcript];
+    }
 }

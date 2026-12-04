@@ -58,4 +58,37 @@ public static class AgentsService
         }
         state.FolderAgents[folder] = agent.Kind;
     }
+
+    /// <summary>
+    /// The model <paramref name="folder"/>'s new tabs of <paramref name="agent"/> start with, as the new tab picker last
+    /// chose it (DESIGN.md §4, "Opening a tab"); null for the one its Settings page says.
+    /// </summary>
+    public static string? ModelForFolder(AppState state, string folder, IAgentType agent) =>
+        state.FolderModels.FirstOrDefault(e => FolderHistory.SamePath(e.Key, folder)).Value?.GetValueOrDefault(agent.Kind);
+
+    /// <summary>Remembers <paramref name="model"/> for <paramref name="folder"/>'s next new tabs of <paramref name="agent"/>; null forgets it.</summary>
+    public static void RememberModel(AppState state, string folder, IAgentType agent, string? model)
+    {
+        var key = state.FolderModels.Keys.FirstOrDefault(p => FolderHistory.SamePath(p, folder)) ?? folder;
+        if (!state.FolderModels.TryGetValue(key, out var models))
+        {
+            if (model is null)
+            {
+                return;
+            }
+            state.FolderModels[key] = models = [];
+        }
+        if (model is null)
+        {
+            models.Remove(agent.Kind);
+            if (models.Count == 0)
+            {
+                state.FolderModels.Remove(key);
+            }
+        }
+        else
+        {
+            models[agent.Kind] = model;
+        }
+    }
 }

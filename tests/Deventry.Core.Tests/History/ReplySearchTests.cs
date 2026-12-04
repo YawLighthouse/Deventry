@@ -99,4 +99,36 @@ public class ReplySearchTests
         Assert.Null(ReplySearch.Find(path, ["redis"], "", TestContext.Current.CancellationToken));
         Assert.Null(ReplySearch.Find(path, ["cache"], "", TestContext.Current.CancellationToken, CodexHistory.Replies));
     }
+
+    [Fact]
+    public void The_last_reply_is_read_from_the_end_however_far_back_it_is_and_never_a_subagents()
+    {
+        using var temp = new TempFolder();
+        var filler = new string('x', 2_000);
+        // A reply, then far more than the first window of prompts and a subagent's replies after it.
+        var lines = new List<string> { Line("user", "Why does the build fail?"), Line("assistant", "Set VULKAN_SDK first."), Line("assistant", "Then rebuild.") };
+        for (var i = 0; i < 400; i++)
+        {
+            lines.Add(Line("user", filler));
+            lines.Add(Line("assistant", "A subagent's answer", sidechain: true));
+        }
+        var path = Write(temp, [.. lines]);
+        Assert.True(new FileInfo(path).Length > ReplySearch.TailWindow);
+
+        Assert.Equal("Then rebuild.", ReplySearch.Last(path, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Last(Write(temp, Line("user", "Only a prompt")), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Last(temp.Combine("gone.jsonl"), cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void A_long_last_reply_is_cut_short()
+    {
+        using var temp = new TempFolder();
+        var path = Write(temp, Line("assistant", new string('a', ReplySearch.LastReplyLength + 500)));
+
+        var reply = ReplySearch.Last(path, cancellationToken: TestContext.Current.CancellationToken)!;
+
+        Assert.Equal(ReplySearch.LastReplyLength + 1, reply.Length);
+        Assert.EndsWith("…", reply, StringComparison.Ordinal);
+    }
 }

@@ -38,6 +38,13 @@ public interface IAgentUi
     Task CheckSignInAsync(Services.AppServices services);
 
     /// <summary>
+    /// Its part of <b>Try the demo</b> (DESIGN.md §11, "Demo mode"), whose tabs run <paramref name="app"/>, Deventry
+    /// standing in for the agent: its folder, past sessions and tabs, with or without a stand-in. Null for the agent the
+    /// demo is built around (Claude Code), and for one with nothing in it, whose path the demo points where there's none.
+    /// </summary>
+    AgentDemoChoice? Demo(string app) => null;
+
+    /// <summary>
     /// Its panel on the start screen (DESIGN.md §11, "The start screen"): finding it, installing or updating it, and signing
     /// it in, until it's ready. Made as Deventry starts, and disposed with the screen.
     /// </summary>

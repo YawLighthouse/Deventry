@@ -2187,10 +2187,10 @@ items:
   - id: "projects/<project>/<session-id>.jsonl"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.Core/History/HistoryIndex.cs, src/Deventry.Core/Transcripts/TranscriptReader.cs
+    usedIn: src/Deventry.Core/History/HistoryIndex.cs, src/Deventry.Core/Transcripts/TranscriptReader.cs, src/Deventry.Core/History/ReplySearch.cs, src/Deventry.Agents.ClaudeCode/ClaudeCodeHistory.cs
     docs: https://code.claude.com/docs/en/sessions
-    test: HistoryIndexTests
-    fallback: History lists only Deventry's saved tabs and the session library; resuming by session id still works.
+    test: HistoryIndexTests, ReplySearchTests, AgentSessionFilesTests, HistorySelectionTests
+    fallback: History lists only Deventry's saved tabs and the session library; resuming by session id still works. Its details read the last reply from the file's end. Delete… moves the transcript, and the <session-id> folder beside it, to the trash, and only a file two levels inside the projects folder; Claude Code's other files for the session stay for its own cleanup.
   - id: "<session-id>/subagents/*.jsonl"
     kind: file
     status: undocumented

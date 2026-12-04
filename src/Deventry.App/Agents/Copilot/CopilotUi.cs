@@ -26,6 +26,9 @@ public sealed class CopilotUi : IAgentUi
     /// <summary>Its headless endpoint's account, once Copilot is found.</summary>
     public Task CheckSignInAsync(AppServices services) => services.Agents.Copilot().CheckSignInAsync(services.Paths.DataDirectory);
 
+    /// <summary>Its past sessions for History, with no stand-in: the demo never runs the user's copilot.</summary>
+    public AgentDemoChoice? Demo(string app) => new(CopilotDemo.Instance, null);
+
     public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CopilotSetupViewModel(window.Services);
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.CopilotSetupView();

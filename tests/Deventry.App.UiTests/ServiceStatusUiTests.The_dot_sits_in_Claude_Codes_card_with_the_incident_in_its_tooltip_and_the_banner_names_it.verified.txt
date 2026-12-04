@@ -3,7 +3,6 @@
 [toggle] Keep this computer awake
 [button] Claude Code: me@example.com
   "Claude Code"
-  "· Max plan"
   "me@example.com"
 [button] Settings
 "Claude is having problems: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)"

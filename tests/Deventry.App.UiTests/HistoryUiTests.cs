@@ -79,7 +79,7 @@ public class HistoryUiTests
         await refresh;
 
         history.Search = "nothing-matches-this";
-        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Search Claude's replies too");
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Search the replies too");
         var search = history.SearchRepliesCommand.ExecuteAsync(null);
         Assert.True(history.IsSearchingReplies);
         Assert.True(button.IsVisible);
@@ -112,7 +112,7 @@ public class HistoryUiTests
         Click(window, title.TranslatePoint(new Point(title.Bounds.Width + 40, title.Bounds.Height / 2), window)!.Value);
         Assert.True(h.Shell.IsHistoryOpen);
 
-        // History is 760 wide, centred in the 1100 window: the right edge is outside it.
+        // History is 1040 wide at most, centred in the 1100 window: the right edge is outside it.
         Click(window, new Point(1080, 400));
         Assert.False(h.Shell.IsHistoryOpen);
         Assert.Equal(tabs, h.Shell.AllTabs.Count());
@@ -169,8 +169,10 @@ public class HistoryUiTests
             chips.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("chipname")).Select(t => t.Text));
         Assert.Equal(["Prompt in project 7"], ShownTitles(view));
 
+        // The list's rows, not the selected session's details beside them.
         static IEnumerable<string?> ShownTitles(HistoryView view) =>
-            view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Prompt in", StringComparison.Ordinal) == true).Select(t => t.Text);
+            view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "HistoryRows").GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Prompt in", StringComparison.Ordinal) == true).Select(t => t.Text);
     }
 
     /// <summary>Enter on a button runs its click: the Click handlers, then its command, as a mouse click does.</summary>

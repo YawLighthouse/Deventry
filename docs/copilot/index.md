@@ -37,7 +37,7 @@ A Copilot tab picks up where it left off: when Deventry restarts, or from Histor
 
 - It can't be a thread, as Copilot has no way to send sub-threads messages; it can be a sub-thread of another agent's thread.
 - It can't go back to an earlier message, branch or open a copy: Copilot can't carry a session on from a point in it.
-- Its sessions stay on this computer: **Sync to other machines** isn't offered.
+- Its sessions stay on this computer: **Sync to other machines** isn't offered, and History on your other machines doesn't list them. Copilot keeps its sessions itself, and Settings → Agents → GitHub Copilot says so under **Sessions**. Copilot's own sync of your sessions to your GitHub account, if it's on, is Copilot's.
 - The usage header has no meters for it, as Copilot doesn't say its plan's limits.
 - What only Claude Code has, such as the Claude app's Remote Control, usage credits and Ultracode, isn't offered.
 

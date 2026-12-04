@@ -16,4 +16,17 @@ public interface IAgentHistory
 
     /// <summary>How its transcripts keep its replies, for <b>Search replies too</b> (<see cref="ReplySearch"/>).</summary>
     ReplyFormat Replies { get; }
+
+    /// <summary>
+    /// The files and folders that are the session whose transcript is <paramref name="transcript"/>, for <b>Delete…</b> in
+    /// History (DESIGN.md §9, "History"), which moves them to the trash. Only what's inside the agent's own folder: empty
+    /// for a file that isn't one of its sessions there.
+    /// </summary>
+    IReadOnlyList<string> SessionFiles(string transcript);
+
+    /// <summary>
+    /// Whether another program has the session open, as the agent marks it (GitHub Copilot's lock in its folder), so
+    /// <b>Delete…</b> leaves it. False for an agent that doesn't mark it.
+    /// </summary>
+    bool IsInUse(string transcript) => false;
 }
