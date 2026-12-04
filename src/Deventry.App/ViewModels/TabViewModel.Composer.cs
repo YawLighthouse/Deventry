@@ -154,7 +154,7 @@ public sealed partial class TabViewModel
                 break;
             case PromptSuggested suggested:
                 // Only for an empty composer, with nothing sent since the turn ended.
-                PromptSuggestion = _services.Settings.Agents.ClaudeCode().PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
+                PromptSuggestion = Offers(AgentFeatures.PromptSuggestions) && _services.Settings.Agents.ClaudeCode().PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
                     && _session?.State == SessionState.Idle
                     ? suggested.Suggestion
                     : null;

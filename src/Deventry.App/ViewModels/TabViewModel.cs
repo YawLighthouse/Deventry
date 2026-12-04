@@ -151,6 +151,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
         _conversation.AgentName = AgentShortName;
         _conversation.OffersAcceptingEdits = Agent.Modes.AcceptEdits is not null;
+        _conversation.ShowsClaudeDocs = Offers(AgentFeatures.ClaudeDocs);
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
         _conversation.IsInPlanMode = () => PermissionMode == "plan";
         TodoList.PropertyChanged += OnTodoListChanged;
@@ -2364,7 +2365,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         string? title = null;
         try
         {
-            title = _session is IWritesSessionTitles titles ? await titles.GenerateSessionTitleAsync(_firstPrompt) : null;
+            title = Offers(AgentFeatures.GeneratedTitles) && _session is IWritesSessionTitles titles ? await titles.GenerateSessionTitleAsync(_firstPrompt) : null;
         }
         catch (Exception)
         {

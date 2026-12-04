@@ -58,10 +58,11 @@ public sealed partial class TabViewModel
     /// <summary>A choice to make: more than one style, and a tab that reads the folder's settings (where the choice is kept).</summary>
     public bool HasOutputStyles => OutputStyleChoices.Count > 1;
 
+    /// <summary>The styles the session offers: none for an agent without Claude Code's output styles (<see cref="AgentFeatures.OutputStyles"/>).</summary>
     private void UpdateOutputStyles(InitializeResult? initialization, string? current = null)
     {
         current ??= initialization?.OutputStyle;
-        OutputStyleChoices = State.WithoutProjectSettings || initialization is null
+        OutputStyleChoices = !Offers(AgentFeatures.OutputStyles) || State.WithoutProjectSettings || initialization is null
             ? []
             : [.. initialization.AvailableOutputStyles.Select(s => new OutputStyleChoice(s, string.Equals(s, current, StringComparison.OrdinalIgnoreCase)))];
     }
