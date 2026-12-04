@@ -20,9 +20,12 @@ public sealed class CodexUi : IAgentUi
     /// <summary>Its tab in tidepool, which Deventry answers as Codex (<c>StandInCodexLaunch</c>).</summary>
     public AgentDemoChoice? Demo(string app) => new(CodexDemo.Instance, app);
 
-    /// <summary>Its folder, which History reads its sessions from: <c>CODEX_HOME</c>, or <c>.codex</c> in the user's profile.</summary>
+    /// <summary>
+    /// Its folder, which History reads its sessions from: <c>CODEX_HOME</c>, the login shell's on macOS and Linux as codex
+    /// gets it, or <c>.codex</c> in the user's profile.
+    /// </summary>
     public void Prepare(Services.AppServices services) =>
-        services.Agents.Codex().Home = CodexLocator.HomeFor(Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        AgentHome.Follow(services, "CODEX_HOME", home => services.Agents.Codex().Home = CodexLocator.HomeFor(home, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
 
     public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CodexSetupViewModel(window.Services);
 

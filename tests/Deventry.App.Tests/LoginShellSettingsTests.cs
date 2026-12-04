@@ -79,9 +79,28 @@ public class LoginShellSettingsTests
         }
     }
 
+    [Fact]
+    public async Task An_agents_folder_follows_the_login_shells_variable_as_its_processes_get_it()
+    {
+        // A variable Deventry's own environment hasn't got, as a Deventry started from the Dock hasn't CODEX_HOME.
+        const string Variable = "TEST_AGENT_HOME_FOR_A_TEST";
+        Assert.Null(Environment.GetEnvironmentVariable(Variable));
+        var shell = new FakeLoginShell { Extra = { [Variable] = "/Users/me/.codex-work" } };
+        await using var h = new TabTestHarness(loginShell: shell);
+        var homes = new List<string?>();
+
+        Agents.AgentHome.Follow(h.Services, Variable, home => { lock (homes) { homes.Add(home); } });
+
+        await Waiting.UntilAsync(() => { lock (homes) { return homes.Count == 2; } }, "the login shell's folder");
+        Assert.Equal([null, "/Users/me/.codex-work"], homes);
+    }
+
     private sealed class FakeLoginShell : ILoginShell
     {
         private int _reads;
+
+        /// <summary>Variables the shell sets beyond these tests' own.</summary>
+        public Dictionary<string, string> Extra { get; } = [];
 
         public string Shell => "/bin/zsh";
 
@@ -92,11 +111,12 @@ public class LoginShellSettingsTests
         public Task<LoginShellResult> ReadAsync(CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _reads);
-            return Task.FromResult(new LoginShellResult(LoginShellOutcome.Used, Shell, TimeSpan.FromMilliseconds(250), new Dictionary<string, string>
+            var variables = new Dictionary<string, string>(Extra)
             {
                 ["PATH"] = "/opt/homebrew/bin:/usr/bin",
                 ["GITHUB_TOKEN"] = Secret,
-            }));
+            };
+            return Task.FromResult(new LoginShellResult(LoginShellOutcome.Used, Shell, TimeSpan.FromMilliseconds(250), variables));
         }
     }
 }

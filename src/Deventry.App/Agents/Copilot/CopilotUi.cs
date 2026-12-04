@@ -14,9 +14,12 @@ public sealed class CopilotUi : IAgentUi
 {
     public IAgentType Type => CopilotAgent.Instance;
 
-    /// <summary>Its folder, which History reads its sessions from: <c>COPILOT_HOME</c>, or <c>.copilot</c> in the user's profile.</summary>
+    /// <summary>
+    /// Its folder, which History reads its sessions from: <c>COPILOT_HOME</c>, the login shell's on macOS and Linux as
+    /// copilot gets it, or <c>.copilot</c> in the user's profile.
+    /// </summary>
     public void Prepare(AppServices services) =>
-        services.Agents.Copilot().Home = CopilotLocator.HomeFor(Environment.GetEnvironmentVariable("COPILOT_HOME"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        AgentHome.Follow(services, "COPILOT_HOME", home => services.Agents.Copilot().Home = CopilotLocator.HomeFor(home, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
 
     public AgentHeaderViewModel CreateHeaderAgent(MainWindowViewModel window) => new CopilotHeaderViewModel(window);
 
