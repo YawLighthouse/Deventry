@@ -385,7 +385,7 @@ public sealed partial class TokenBreakdownViewModel : ObservableObject, IDisposa
             new("Estimated cost", Formats.Dollars(b.CostUsd), "at list price, not your bill"),
             LimitTile(),
             new("From the cache", b.Tokens.CacheShare is { } share ? Percent(share) : "–", $"{Formats.Tokens(b.Tokens.CacheRead)} read, {Formats.Tokens(b.Tokens.CacheWrite)} written",
-                Tip: "The share of what Claude read that came from the prompt cache."),
+                Tip: $"The share of what {_tab.AgentName} read that came from the prompt cache."),
             new("Model calls", b.CallCount.ToString("N0", CultureInfo.CurrentCulture),
                 subagentCalls > 0 ? string.Create(CultureInfo.CurrentCulture, $"{mainCalls} main · {subagentCalls} by {subagents} subagent{(subagents == 1 ? "" : "s")}") : string.Create(CultureInfo.CurrentCulture, $"{mainCalls} main")),
             new("Tool calls", b.Turns.Sum(t => t.ToolCalls).ToString("N0", CultureInfo.CurrentCulture),
@@ -394,7 +394,7 @@ public sealed partial class TokenBreakdownViewModel : ObservableObject, IDisposa
 
         TokenValues = KindValues.Of(b.Tokens);
         CostValues = KindValues.Of(b.Costs);
-        Kinds = KindRows(b.Tokens, b.Costs);
+        Kinds = KindRows(b.Tokens, b.Costs, _tab.AgentName);
 
         var prompts = PromptsOf(b.Turns);
         Columns = [.. b.Turns.Select(t => new TurnColumn(t.Number, Local(t.At).ToString("HH:mm", CultureInfo.CurrentCulture), Values(t.Tokens, t.Costs), MarkOf(t), t.ContextAfter,
@@ -436,12 +436,13 @@ public sealed partial class TokenBreakdownViewModel : ObservableObject, IDisposa
     /// What each kind of token was, its tokens and cost and their shares (DESIGN.md §18, "Kinds of token"): the window's
     /// composition, and the Usage panel's <b>Where the tokens went</b>.
     /// </summary>
-    internal static IReadOnlyList<TokenKindRow> KindRows(TokenKinds tokens, KindCosts costs) =>
+    /// <param name="agent">What the words call the agent whose tokens they are: "Claude", "Codex".</param>
+    internal static IReadOnlyList<TokenKindRow> KindRows(TokenKinds tokens, KindCosts costs, string agent = "Claude") =>
     [
         Kind("Cache read", new(1, 0, 0, 0), "Read from the prompt cache: the conversation so far, at a tenth of the input price", tokens.CacheRead, costs.CacheRead, tokens, costs),
         Kind("Cache write", new(0, 1, 0, 0), "Written to the prompt cache: what was new since the last call, at more than the input price", tokens.CacheWrite, costs.CacheWrite, tokens, costs),
         Kind("Fresh input", new(0, 0, 1, 0), "Neither read from the cache nor written to it. Claude Code caches nearly everything, so it's small", tokens.Input, costs.Input, tokens, costs),
-        Kind("Output", new(0, 0, 0, 1), "What Claude wrote, thinking included, at five times the input price", tokens.Output, costs.Output, tokens, costs),
+        Kind("Output", new(0, 0, 0, 1), $"What {agent} wrote, thinking included, at five times the input price", tokens.Output, costs.Output, tokens, costs),
     ];
 
     private static TokenKindRow Kind(string kind, KindValues swatch, string about, long count, double dollars, TokenKinds tokens, KindCosts costs) => new(kind, swatch, about,
@@ -505,8 +506,8 @@ public sealed partial class TokenBreakdownViewModel : ObservableObject, IDisposa
                 CallKind.CacheExpired => $"The cache had expired: wrote all {Formats.Tokens(call.CacheWrite)} again",
                 CallKind.Compaction => "Compacting: read the conversation, wrote its summary",
                 CallKind.ClaudeCode => "Claude Code's own calls, which it doesn't show",
-                _ when ReferenceEquals(call, last) => "Claude's answer",
-                _ => "Claude chose its next step",
+                _ when ReferenceEquals(call, last) => $"{_tab.AgentName}'s answer",
+                _ => $"{_tab.AgentName} chose its next step",
             };
             rows.Add(new TokenCallRow(call.Kind is CallKind.Call or CallKind.CacheExpired ? $"c{call.Seq}" : "", what, ModelName(call.Model),
                 cost ? KindValues.Of(KindCosts.Of(call)) : KindValues.Of(tokens), Scaled(cost ? call.CostUsd : call.Total, largest), Formats.Tokens(call.Total),

@@ -574,6 +574,6 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
                 1 => "1 expired cache",
                 var n => string.Create(CultureInfo.CurrentCulture, $"{n} expired caches"),
             },
-            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.UsesPlan));
+            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.UsesPlan, AgentsService.Find(tab.Agent).ShortName));
     }
 }

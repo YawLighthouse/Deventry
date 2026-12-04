@@ -196,6 +196,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             AllTabs.Count(t => t.Status == TabStatus.Working),
             AllTabs.Sum(t => t.RunningTaskCount),
             AllTabs.Count(t => t.IsWaitingForLimitReset && t.WillContinueAfterLimit));
+        // Whose work it is, as the cup's words say it: the tabs' agents (DESIGN.md §18, "Words").
+        var who = WorkingAgents.Of(AllTabs.Select(t => t.Agent));
+        _services.KeepAwake.Who = who;
+        _services.WhenDone.Who = who;
         _services.KeepAwake.SetWork(work);
         // And what holds off shutting down or sleeping once Claude is done (DESIGN.md §9, "When Claude is done").
         _services.WhenDone.SetWork(new WorkLeft(work, AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.ProjectTools.Runs.IsJobRunning)));

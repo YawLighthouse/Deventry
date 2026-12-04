@@ -450,7 +450,7 @@ public sealed partial class PerforceViewModel : ObservableObject
             else if (!_perforceRetryPending && ReferenceEquals(keeper, _perforceKeeper))
             {
                 _perforceRetryPending = true;
-                _host.AddNote("A p4 command failed because the Perforce login expired. Deventry will ask Claude to retry once it's logged in again.", NoteKind.Warning);
+                _host.AddNote($"A p4 command failed because the Perforce login expired. Deventry will ask {_host.AgentShortName} to retry once it's logged in again.", NoteKind.Warning);
             }
         }
         finally
@@ -467,7 +467,7 @@ public sealed partial class PerforceViewModel : ObservableObject
             return;
         }
         _perforceRetrySent = true;
-        _host.AddNote("Logged in to Perforce again, and asked Claude to retry the last p4 command.");
+        _host.AddNote($"Logged in to Perforce again, and asked {_host.AgentShortName} to retry the last p4 command.");
         await _host.SendRawAsync(RetryMessage);
     }
 

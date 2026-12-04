@@ -133,15 +133,15 @@ public sealed partial class UserMessageItem(string text, string? suffixText = nu
     /// <summary>What the queued line says: when it goes.</summary>
     public string QueuedText => IsHeldForCredits ? "Queued: sent when the usage limit resets"
         : IsHeld ? "Queued: sent when this turn ends"
-        : "Queued: sent when Claude can take it";
+        : $"Queued: sent when {AgentName} can take it";
 
     public string SendNowTip => IsHeldForCredits
         ? "Sends it now, paid for with usage credits"
-        : "Sends it now, into the turn: Claude reads it at its next step";
+        : $"Sends it now, into the turn: {AgentName} reads it at its next step";
 
     public string CancelQueuedTip => IsHeld
         ? "Takes the message back before it's sent, and puts it in the composer"
-        : "Takes the message back before Claude reads it, and puts it in the composer";
+        : $"Takes the message back before {AgentName} reads it, and puts it in the composer";
 
     /// <summary>How much of a long message the card shows until <b>Show all</b>, such as a large paste (DESIGN.md §5, "Attachments").</summary>
     public const int ShownTextLimit = 4_000;
@@ -269,10 +269,10 @@ public sealed partial class UserMessageItem(string text, string? suffixText = nu
     /// <summary>The line under a message that named sessions or agents.</summary>
     public string MentionNoteText => Mentioned.Count switch
     {
-        0 => "Told Claude how to reach who it names",
-        1 => $"Told Claude how to reach {Mentioned[0]}",
-        2 => $"Told Claude how to reach {Mentioned[0]} and {Mentioned[1]}",
-        _ => $"Told Claude how to reach {Mentioned[0]} and {Mentioned.Count - 1} others",
+        0 => $"Told {AgentName} how to reach who it names",
+        1 => $"Told {AgentName} how to reach {Mentioned[0]}",
+        2 => $"Told {AgentName} how to reach {Mentioned[0]} and {Mentioned[1]}",
+        _ => $"Told {AgentName} how to reach {Mentioned[0]} and {Mentioned.Count - 1} others",
     };
 
     /// <summary>Attached images, shown as thumbnails (DESIGN.md §5, "Attachments").</summary>

@@ -713,10 +713,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             var claudeChanges = Changes.Find(row.Path);
             row.LatestChange = ReviewedFiles.LatestChange(claudeChanges);
             row.IsReviewed = Reviewed.IsReviewed(row.Path, claudeChanges);
-            // Changed since by another tab's Claude: which one.
+            // Changed since by another tab's agent: which one.
             if (row is { Since: { } since, IsGone: false } && claudeChanges is not null && _host.ChangedSinceBy(row.Path, claudeChanges.LastChanged) is { } by)
             {
-                row.Since = $"{since}, by Claude in {by}";
+                row.Since = $"{since}, by {by}";
             }
         }
         UpdateWatches();
@@ -1143,10 +1143,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             row.DisplayPath,
             before,
             row.FromGit ? "compared with HEAD"
-                : !beforeKnown ? "what it held before Claude's first change isn't known, so there's nothing to compare it with"
+                : !beforeKnown ? $"what it held before {_host.AgentShortName}'s first change isn't known, so there's nothing to compare it with"
                 : before is null ? row.Since is null ? "new in this session" : "new in this session, against the file now, with the changes since"
-                : row.Since is null ? "compared with before Claude's first change in this session"
-                : "from before Claude's first change in this session to the file now, with the changes since",
+                : row.Since is null ? $"compared with before {_host.AgentShortName}'s first change in this session"
+                : $"from before {_host.AgentShortName}'s first change in this session to the file now, with the changes since",
             inDiffTool,
             () => OpenFromDiffAsync(row, inDiffTool),
             () => RevealFileAsync(row),

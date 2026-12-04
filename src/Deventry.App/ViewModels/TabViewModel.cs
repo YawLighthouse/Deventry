@@ -150,6 +150,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.WithdrawnOutcome = RemoteControl.WithdrawnPromptOutcome;
         // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
         _conversation.AgentName = AgentShortName;
+        TodoList.AgentName = AgentShortName;
         _conversation.OffersAcceptingEdits = Agent.Modes.AcceptEdits is not null;
         _conversation.ShowsClaudeDocs = Offers(AgentFeatures.ClaudeDocs);
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
@@ -1482,7 +1483,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         catch (Exception ex)
         {
-            _conversation.AddNote($"Couldn't stop Claude: {ex.Message}", NoteKind.Error);
+            _conversation.AddNote($"Couldn't stop {AgentShortName}: {ex.Message}", NoteKind.Error);
         }
     }
 
@@ -1709,7 +1710,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>What the bar says, counting down each second.</summary>
     public string? CheckInCountdownText => CheckInCountdown is { } countdown
-        ? $"Checking in with Claude in {Math.Max(0, (int)Math.Ceiling((countdown.SendsAt - _services.Time.GetUtcNow()).TotalSeconds))}s."
+        ? $"Checking in with {AgentShortName} in {Math.Max(0, (int)Math.Ceiling((countdown.SendsAt - _services.Time.GetUtcNow()).TotalSeconds))}s."
         : null;
 
     partial void OnCheckInCountdownChanged(CheckInCountdown? value) => CheckInTicker.Run(value is not null);
