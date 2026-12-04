@@ -70,6 +70,33 @@ public interface IAgentRuntime
 
     /// <summary>Optional: its past sessions on this machine, for History.</summary>
     IAgentHistory? History { get; }
+
+    /// <summary>
+    /// Optional: the files its sessions are on this machine, for the session library, when it finds them by their id in a
+    /// folder of its own; null for one that resumes a transcript wherever it is.
+    /// </summary>
+    IAgentSessionStore? Store { get; }
+}
+
+/// <summary>
+/// The files an agent's sessions are on this machine, for the session library (DESIGN.md §9), when it finds them by their
+/// id in a folder of its own, as Codex does: Deventry brings a session from the library into that folder, and makes a
+/// conflict copy a session of its own there. An agent that resumes a transcript wherever it is (Claude Code's
+/// <c>--resume &lt;path&gt;</c>) has none, and Deventry keeps its library sessions in a working folder of its own.
+/// </summary>
+public interface IAgentSessionStore
+{
+    /// <summary>This machine's file of the session, in the agent's folder; null when it has none.</summary>
+    string? Find(string sessionId);
+
+    /// <summary>Where a session brought from the library goes, for the agent to find it by its id.</summary>
+    string PlaceFor(string sessionId, DateTimeOffset now);
+
+    /// <summary>
+    /// <paramref name="file"/>, a copy of a session that isn't the session (a conflict copy), as a session of its own with a
+    /// new id in the agent's folder, so resuming it doesn't resume the session it was copied from. Returns its id and file.
+    /// </summary>
+    Task<(string SessionId, string File)> TakeInAsCopyAsync(string file, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 /// <summary>An agent's program, once found and usable: where it is and its version.</summary>

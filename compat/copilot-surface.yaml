@@ -114,6 +114,19 @@ items:
     docs: https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/session-data
     test: CopilotTabTests, AgentSessionFilesTests, HistorySelectionTests
     fallback: "The CLI and desktop app share the documented local store. Read the journal's session.start/journal_link sessionId, context.cwd and branch, root user.message and assistant.message content; workspace name, summary, cwd and branch are optional. Prefer the workspace name for the title, then summary, then first prompt. Reply search, and a session's last reply in History's details, read assistant.message data.content without an agentId. Skip malformed records. Never write into these files or open the account database. History's Delete… moves a whole session-state/<id> folder to the trash, nothing else; Copilot's session-store.db keeps a line for it until Copilot reindexes. The demo writes two sessions in a COPILOT_HOME of its own."
+  - id: "ACP errors: -32000 (authentication required), -32002 (resource not found) on session/new and session/load"
+    kind: control
+    status: documented
+    usedIn: src/Deventry.Agents.Copilot/CopilotSession.cs
+    docs: https://agentclientprotocol.com/protocol/schema
+    test: CopilotSessionTests, CopilotTabTests
+    fallback: "-32000, or a message saying authentication required, is a sign-in the tab asks for (AgentSignInRequiredException); -32002 on session/load is a session Copilot no longer has, which waits for Start a new session (AgentSessionMissingException). Without either code, the start fails with Copilot's message, as before."
+  - id: "COPILOT_HOME/session-state/<id>, as whether Copilot still has a session"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Agents.Copilot/CopilotSessionStarter.cs
+    test: CopilotSessionTests
+    fallback: "Asked only while session-state exists at all: a resumed session without its folder there is gone, and the tab says so before Copilot runs. If Copilot moves its sessions, session-state is missing and the check is skipped: session/load's -32002 says it instead."
   - id: "COPILOT_HOME/session-state/<id>/inuse.*.lock"
     kind: file
     status: undocumented

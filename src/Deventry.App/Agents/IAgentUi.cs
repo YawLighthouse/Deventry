@@ -53,11 +53,22 @@ public interface IAgentUi
     /// <summary>The view that draws <see cref="CreateSetup"/>'s panel (<see cref="AgentSetupTemplate"/>).</summary>
     Avalonia.Controls.Control CreateSetupView();
 
+    // ---- Its part of a tab's start, which is one for every agent (TabViewModel.Start.cs) --------------------------------
+
     /// <summary>
-    /// Starts <paramref name="tab"/>'s session: what the agent asks before it starts, the launch every tab says with what
-    /// only it reads, through its runtime's <see cref="Core.Agents.IAgentRuntime.Sessions"/>, then what it does once started.
+    /// What the agent asks before a tab of it starts, once its earlier conversation is read or brought here, such as Claude
+    /// Code's folder trust and account. False keeps the tab from starting now: it starts once that's answered.
     /// </summary>
-    Task StartAsync(TabViewModel tab);
+    Task<bool> PrepareStartAsync(TabViewModel tab, AgentStart start) => Task.FromResult(true);
+
+    /// <summary>The launch every tab says (<see cref="AgentLaunch"/>), with what only the agent sets or reads.</summary>
+    Task<AgentLaunch> ExtendLaunchAsync(TabViewModel tab, AgentLaunch launch, AgentStart start) => Task.FromResult(launch);
+
+    /// <summary>What the agent does once the tab's session started, before the tab says it's ready: <paramref name="launch"/> is what it started with.</summary>
+    Task StartedAsync(TabViewModel tab, IAgentSession session, AgentLaunch launch, AgentStart start) => Task.CompletedTask;
+
+    /// <summary>A start that failed in a way only the agent can say why: true once the tab says so.</summary>
+    bool ExplainStartFailure(TabViewModel tab, Exception exception) => false;
 
     /// <summary>The limits the agent reported itself (<see cref="Core.Sessions.AgentLimitsReported"/>), as the header shows them; null when it can't read them.</summary>
     Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now);

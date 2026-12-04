@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
@@ -136,23 +135,32 @@ internal sealed class SessionOpener
     private async Task ResumeFromLibraryAsync(HistoryEntry entry, string folder, bool fork, bool takeOver)
     {
         var library = _services.Library;
+        // An agent that finds its sessions by their id in a folder of its own, as Codex does (DESIGN.md §18, "The session
+        // library"); null for one that resumes a transcript wherever it is.
+        var store = _services.Agents.For(entry.AgentType).Store;
+        var now = _services.Time.GetUtcNow();
         string transcript;
+        string? copyId = null;
         try
         {
-            if (entry.IsConflictCopy && entry.LibraryTranscript is { } copy)
+            if (entry.IsConflictCopy && entry.LibraryTranscript is { } copy && store is not null)
+            {
+                // A session of its own in the agent's folder, with an id of its own: resuming the conflict copy by the
+                // session's id would resume the session it was copied from.
+                (copyId, transcript) = await store.TakeInAsCopyAsync(copy, now);
+            }
+            else if (entry.IsConflictCopy && entry.LibraryTranscript is { } conflictCopy)
             {
                 // A conflict copy gets its own folder, so it can't overwrite the working copy of the original.
                 var separate = Path.Combine(_services.Paths.LocalSessionsDirectory, $"copy-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(separate);
                 transcript = Path.Combine(separate, $"{entry.SessionId}.jsonl");
-                await Task.Run(() => File.Copy(copy, transcript, overwrite: true));
+                await Task.Run(() => File.Copy(conflictCopy, transcript, overwrite: true));
             }
-            else if (entry.Agent == CodexAgent.KindName)
+            else if (store is not null)
             {
-                // Into Codex's own folder, where Codex finds it by its id (DESIGN.md §18, "The session library").
-                transcript = _services.Agents.Codex().Home is { } codexHome
-                    ? await library.PickUpAsync(entry.SessionId, CodexHistory.PlaceFor(codexHome, entry.SessionId, _services.Time.GetUtcNow()))
-                    : throw new InvalidOperationException("Deventry doesn't know where Codex keeps its sessions.");
+                // Into the agent's own folder, where it finds the session by its id: over this machine's file of it, if any.
+                transcript = await library.PickUpAsync(entry.SessionId, await Task.Run(() => store.Find(entry.SessionId)) ?? store.PlaceFor(entry.SessionId, now));
             }
             else
             {
@@ -168,7 +176,14 @@ internal sealed class SessionOpener
         {
             await Task.Run(() => library.Leases.TakeOver(entry.SessionId, library.Library.GetSessionFolder(entry.SessionId)));
         }
-        _host.OpenSession(NewState(entry, folder, transcript, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp));
+        var state = NewState(entry, folder, transcript, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp);
+        if (copyId is not null)
+        {
+            // Already a session of its own: it resumes as itself, not as a copy of the one it was copied from.
+            state.SessionId = copyId;
+            state.ForkOnNextStart = false;
+        }
+        _host.OpenSession(state);
     }
 
     /// <summary>

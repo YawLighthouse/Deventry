@@ -43,6 +43,9 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
     /// <summary>Its sessions' folders, in <see cref="Home"/>.</summary>
     public IAgentHistory History { get; }
 
+    /// <summary>None: its sessions don't sync through the session library (DESIGN.md §18, "Syncing Copilot's sessions").</summary>
+    public IAgentSessionStore? Store => null;
+
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 
     /// <summary>Finds <c>copilot</c>.</summary>

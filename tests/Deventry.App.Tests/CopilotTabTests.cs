@@ -44,6 +44,45 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task A_restored_copilot_tab_whose_session_is_gone_says_so_and_waits_for_a_new_one()
+    {
+        await using var h = new TabTestHarness();
+        // ACP's "resource not found", as Copilot answers a session it no longer has.
+        h.Transport.RpcAnswers["session/load"] = _ => ScriptedTransport.RpcError("Session not found", -32002);
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = "gone", Agent = CopilotAgent.KindName }];
+        h.Shell.Restore(null);
+        var tab = h.Shell.AllTabs.Single();
+
+        await TabTestHarness.Eventually(() => tab.IsSessionMissing, "the tab to say its session is gone");
+
+        Assert.Equal(TabStatus.Error, tab.Status);
+        Assert.Equal("Its earlier conversation is gone", tab.ErrorMessage);
+        Assert.False(tab.CanRestart);
+        await InlineDispatcher.RunAsync(() => tab.StartNewSessionCommand.ExecuteAsync(null));
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle, "a new session to start");
+        Assert.Null(h.CopilotFactory.Launches[^1].Start.Resume);
+    }
+
+    [Fact]
+    public async Task A_copilot_tab_that_needs_a_sign_in_says_where_and_starts_once_restarted()
+    {
+        await using var h = new TabTestHarness();
+        var signedIn = h.Transport.RpcAnswers["session/new"];
+        h.Transport.RpcAnswers["session/new"] = _ => ScriptedTransport.RpcError("Authentication required", -32000);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        var tab = h.Shell.SelectedTab!;
+
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Error, "the start to fail");
+
+        Assert.Equal($"{CopilotAgent.Instance.Name} isn't signed in", tab.ErrorMessage);
+        Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.Text.StartsWith($"{CopilotAgent.Instance.Name} needs you to sign in", StringComparison.Ordinal));
+        Assert.True(tab.CanRestart);
+        h.Transport.RpcAnswers["session/new"] = signedIn;
+        await InlineDispatcher.RunAsync(() => tab.RestartCommand.ExecuteAsync(null));
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle, "the start once signed in");
+    }
+
+    [Fact]
     public async Task A_copilot_tab_shows_no_prompt_cache_countdown_which_follows_anthropics_lifetimes()
     {
         await using var h = new TabTestHarness();

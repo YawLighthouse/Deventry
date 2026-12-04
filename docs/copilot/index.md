@@ -31,7 +31,7 @@ A Copilot tab has Copilot's own modes:
 
 Deventry's notes for the folder, such as the project's and the Perforce workspace's, reach Copilot as custom instructions, in a folder of the tab's own under Deventry's data folder; your project's own files aren't changed. When Settings → Agents → All agents → **Subagents** says not to use them, Copilot starts without its tools for them.
 
-A Copilot tab picks up where it left off: when Deventry restarts, or from History, Copilot loads the session and hands its earlier conversation back to show.
+A Copilot tab picks up where it left off: when Deventry restarts, or from History, Copilot loads the session and hands its earlier conversation back to show. If Copilot no longer has the session, the tab says its earlier conversation is gone and offers **Start a new session**, as a Claude Code tab does. A tab that starts while Copilot isn't signed in says so: sign in from Settings → Agents → GitHub Copilot, or Copilot's line in the header, then **Restart** the tab.
 
 ## What a Copilot tab doesn't do
 

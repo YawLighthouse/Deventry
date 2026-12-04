@@ -1,155 +1,62 @@
 using Deventry.Agents.Codex;
+using Deventry.App.Agents;
 using Deventry.App.Conversation;
-using Deventry.App.Services;
 using Deventry.Core.Agents;
-using Deventry.Core.Library;
-using Deventry.Core.Sessions;
 
 namespace Deventry.App.ViewModels;
 
-/// <summary>A Codex tab's start, through <c>codex app-server</c> (DESIGN.md §18, "Codex, a second agent").</summary>
+/// <summary>
+/// Codex's part of a tab's start (DESIGN.md §18, "Codex, a second agent"), which is one for every agent
+/// (<c>TabViewModel.Start.cs</c>): Deventry's hook for Perforce, the point a rewind or branch goes back to, and once its
+/// thread has started, its account, its session file, its sandbox and trusting the hook.
+/// </summary>
 public partial class TabViewModel
 {
     public bool IsCodex => Agent.Kind == CodexAgent.KindName;
 
-    /// <summary>
-    /// Starts the tab's Codex (DESIGN.md §18, "Codex, a second agent"): its thread, resumed by its id when it has one,
-    /// with Deventry's notes for the folder as Codex's developer instructions and the folder's <c>CLAUDE.md</c> read when
-    /// it has no <c>AGENTS.md</c>.
-    /// </summary>
-    internal async Task StartCodexAsync()
+    /// <summary>Deventry's hook command this start gave Codex; null for none.</summary>
+    private string? _codexHook;
+
+    /// <summary>The launch, with Deventry's hook for Perforce and the point a copy goes back to (DESIGN.md §18, "Rewind and branch").</summary>
+    internal async Task<AgentLaunch> CodexLaunchAsync(AgentLaunch launch, AgentStart start)
     {
-        if (_services.Agents.For(Agent).Sessions is not { } sessions)
+        // Deventry's hook, which checks files out of Perforce before Codex's patches (DESIGN.md §18, "Perforce").
+        var hook = _codexHook = await PerforceHookCommandAsync();
+        return launch with
         {
-            ErrorMessage = "Codex isn't set up";
-            Status = TabStatus.Error;
-            _conversation.AddNote("Deventry hasn't found Codex. Install it, or point Deventry at it, in Settings → Agents → Codex; then restart the tab.", NoteKind.Error);
-            return;
-        }
-        _restartForExtraFolders = false;
-        _restartForAccount = false;
-        if (!Directory.Exists(Folder))
+            // Up to the point a rewind or branch goes back to.
+            ResumeAt = start.Fork ? State.ResumeAt : null,
+            // Codex starts each model at its own effort: only the tab's own choice is passed.
+            Effort = State.Overrides.Effort,
+            Extensions = hook is null ? launch.Extensions : [.. launch.Extensions, new CodexHookCommand(hook)],
+        };
+    }
+
+    /// <summary>
+    /// Once its thread has started: whose account it runs under, for the header (DESIGN.md §18), its session file, which
+    /// the library copies, whether its sandbox is ready, and trusting Deventry's hook.
+    /// </summary>
+    internal Task CodexStartedAsync(IAgentSession started)
+    {
+        var session = (CodexSession)started;
+        // The effort Codex started the model at, when the tab chose none.
+        Effort = session.Effort ?? State.Overrides.Effort;
+        if (session.Initialization?.Account is { } account)
         {
-            MarkFolderMissing();
-            return;
+            _services.Agents.Codex().ReportAccount(account);
         }
-        ErrorMessage = null;
-        Status = TabStatus.Starting;
-        var settings = _services.Settings;
-        var resume = State.SessionId;
-        var fork = State.ForkOnNextStart && resume is not null;
-        LibraryComparison? pickedUp = null;
-        if (resume is not null && !fork && State.SyncToLibrary)
+        // Its session file is what the library copies (DESIGN.md §18, "The session library").
+        State.TranscriptPath = session.ThreadPath ?? State.TranscriptPath;
+        if (!session.SandboxReady)
         {
-            (var start, pickedUp) = await SyncFromLibraryAsync(resume);
-            // Only a tab that syncs takes part in leases (DESIGN.md §9, "One machine at a time").
-            if (!start || _closing.IsCancellationRequested || !await ClaimLeaseAsync())
-            {
-                return;
-            }
+            // DESIGN.md §18, "Codex's sandbox": none of Codex's Windows sandboxes could be used.
+            _conversation.AddNote("Codex's Windows sandbox isn't ready, so Codex asks before each command and edit. Choose one in Codex's own configuration (windows.sandbox) to let it work on its own.", NoteKind.Warning);
         }
-        try
+        if (_codexHook is { } hook)
         {
-            var mode = CodexModes.Normalize(State.Overrides.PermissionMode ?? settings.Agents.Codex().NewTabs.Mode);
-            ExpectedPermissionMode = mode;
-            // Deventry's hook, which checks files out of Perforce before Codex's patches (DESIGN.md §18, "Perforce").
-            var hook = await PerforceHookCommandAsync();
-            // The same notes Claude Code's system prompt gets, as Codex's developer instructions: the project's, the
-            // Perforce workspace's and the subagents'.
-            var launch = WithTabGates(WithSubagentNote(await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new AgentLaunch
-            {
-                WorkingDirectory = Folder,
-                Resume = resume,
-                Fork = fork,
-                // Up to the point a rewind or branch goes back to (DESIGN.md §18, "Rewind and branch").
-                ResumeAt = fork ? State.ResumeAt : null,
-                Model = State.Overrides.Model ?? settings.Agents.Codex().NewTabs.Model,
-                Effort = State.Overrides.Effort,
-                Mode = mode,
-                ClientVersion = _services.AppVersion.ToString(),
-                ProtocolLogPath = _services.ProtocolLogPath(FolderName),
-                Extensions = hook is null ? [] : [new CodexHookCommand(hook)],
-            }))));
-            _closing.Token.ThrowIfCancellationRequested();
-            var session = (CodexSession)await sessions.StartAsync(launch, _closing.Token);
-            if (_closing.IsCancellationRequested)
-            {
-                await session.DisposeAsync();
-                return;
-            }
-            _session = session;
-            _services.RememberModels(Agent, session.Initialization?.Models);
-            // Whose account Codex runs under, for the header while a Codex tab is selected (DESIGN.md §18).
-            if (session.Initialization?.Account is { } account)
-            {
-                _services.Agents.Codex().ReportAccount(account);
-            }
-            _appliedState = SessionState.Starting;
-            _sentSinceStart = false;
-            State.SessionId = session.SessionId;
-            // Its session file is what the library copies (DESIGN.md §18, "The session library").
-            State.TranscriptPath = session.ThreadPath ?? State.TranscriptPath;
-            if (fork)
-            {
-                // A copy has its own thread from the start, and the original is left as it was.
-                RecordSessionOrigin(resume, session.SessionId!, isCopy: true);
-                State.ForkOnNextStart = false;
-                State.ResumeAt = null;
-                State.ResumeDropsTurn = null;
-                OnPropertyChanged(nameof(InfoRows));
-                OnSyncSizeChanged();
-            }
-            State.SessionStartedAt ??= _services.Time.GetUtcNow();
-            Tasks.Clear();
-            ProcessMonitor.AttachTree(session);
-            Effort = session.Effort ?? State.Overrides.Effort;
-            PermissionMode = session.PermissionMode;
-            _modelId = session.Model;
-            ModelName = ModelDisplayName(_modelId) ?? CurrentModelInfo?.DisplayName;
-            OnPropertyChanged(nameof(Models));
-            OnPropertyChanged(nameof(EffortLevels));
-            OnPropertyChanged(nameof(PermissionModeChoices));
-            if (!session.SandboxReady)
-            {
-                // DESIGN.md §18, "Codex's sandbox": none of Codex's Windows sandboxes could be used.
-                _conversation.AddNote("Codex's Windows sandbox isn't ready, so Codex asks before each command and edit. Choose one in Codex's own configuration (windows.sandbox) to let it work on its own.", NoteKind.Warning);
-            }
-            if (resume is not null && !_restoredTranscript)
-            {
-                // Before the session's own events, which wait for the pump.
-                _restoredTranscript = true;
-                await ReplayTurnsAsync(session, fork ? _forkNote ?? "Opened as a copy. The original session is left as it was."
-                    : pickedUp is not null ? PickedUpNote(pickedUp) : "Resumed.");
-                _forkNote = null;
-            }
-            if (hook is not null)
-            {
-                _ = AskToTrustHookAsync(session, hook);
-            }
-            Status = TabStatus.Idle;
-            _pump = PumpAsync(session);
-            _contextRefresh = Context.RefreshUsageAsync(session);
+            _ = AskToTrustHookAsync(session, hook);
         }
-        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
-        {
-            // Closed: the start's codex, if there was one, is stopped already.
-        }
-        catch (CodexThreadMissingException)
-        {
-            // The tab says so and waits: starting a new session is the user's choice, as for Claude Code (DESIGN.md §9,
-            // "Old sessions").
-            _restoredTranscript = true;
-            IsSessionMissing = true;
-            ErrorMessage = "Its earlier conversation is gone";
-            Status = TabStatus.Error;
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"Couldn't start Codex: {ex.Message}";
-            Status = TabStatus.Error;
-            _conversation.AddNote($"Couldn't start Codex: {ex.Message}", NoteKind.Error);
-            NotifyProcessError($"Couldn't start Codex: {ex.Message}");
-        }
+        return Task.CompletedTask;
     }
 
     /// <summary>The user said not to trust Deventry's hook, so the tab doesn't ask again until it's opened again.</summary>
@@ -220,44 +127,6 @@ public partial class TabViewModel
         catch (Exception ex) when (ex is CodexRequestException or TimeoutException or IOException)
         {
             _conversation.AddNote($"Couldn't trust Deventry's hook in Codex's configuration: {ex.Message}", NoteKind.Warning);
-        }
-    }
-
-    /// <summary>
-    /// Before a Codex tab that syncs resumes its thread (DESIGN.md §18, "The session library"): another machine's later
-    /// turns are brought from the library into the session's file in Codex's folder, as is the whole session when this
-    /// machine has none of it, and a session that went on in both places is kept apart (DESIGN.md §9, "One machine at a
-    /// time"). Returns whether the tab starts, and the comparison that brought turns here.
-    /// </summary>
-    private async Task<(bool Start, LibraryComparison? PickedUp)> SyncFromLibraryAsync(string sessionId)
-    {
-        var codexHome = _services.Agents.Codex().Home;
-        var here = State.TranscriptPath is { } path && File.Exists(path) ? path
-            : codexHome is null ? null
-            : await Task.Run(() => CodexHistory.Find(codexHome, sessionId));
-        State.TranscriptPath = here ?? State.TranscriptPath;
-        var comparison = here is null ? null : await CompareWithLibraryAsync();
-        if (comparison is { Standing: LibraryStanding.Diverged })
-        {
-            await KeepApartAsync(comparison.Machine);
-            return (false, null);
-        }
-        var bring = comparison is { Standing: LibraryStanding.Ahead } || here is null && _services.Library.Library.GetTranscriptPath(sessionId) is not null;
-        if (!bring || (here ?? (codexHome is null ? null : CodexHistory.PlaceFor(codexHome, sessionId, _services.Time.GetUtcNow()))) is not { } target)
-        {
-            return (true, null);
-        }
-        try
-        {
-            State.TranscriptPath = await _services.Library.PickUpAsync(sessionId, target);
-            _services.SaveState();
-            return (true, comparison ?? new LibraryComparison(LibraryStanding.Ahead, null, null));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // It goes on from this machine's; the copy after its next turn won't write over the other machine's.
-            _conversation.AddNote($"Couldn't bring this session's later turns from the session library: {ex.Message}", NoteKind.Warning);
-            return (true, null);
         }
     }
 }

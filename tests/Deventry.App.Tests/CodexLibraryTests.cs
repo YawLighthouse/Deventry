@@ -76,6 +76,37 @@ public sealed class CodexLibraryTests
     }
 
     [Fact]
+    public async Task A_codex_conflict_copy_opens_as_a_thread_of_its_own_not_the_session_it_was_copied_from()
+    {
+        await using var h = new TabTestHarness();
+        var codexHome = h.Services.Agents.Codex().Home = Path.Combine(h.Root, "codex-home");
+        await SaveToLibraryAsync(h, "DESKTOP-01", Meta(h.WorkFolder), Prompt("Fix the jump"));
+        var laptops = Path.Combine(h.Root, "laptop.jsonl");
+        await File.WriteAllLinesAsync(laptops, [Meta(h.WorkFolder), Prompt("Fix the jump"), Prompt("Here, on the laptop")], TestContext.Current.CancellationToken);
+        await h.Services.Library.Library.SaveConflictCopyAsync(Thread, laptops, "LAPTOP-02", TestContext.Current.CancellationToken);
+        h.OpenHistory();
+        var history = h.Shell.History!;
+        await TabTestHarness.Eventually(() => !history.IsLoading, "History to load");
+        var copy = history.Groups.SelectMany(g => g.Entries).Single(e => e.IsConflictCopy);
+
+        await history.OpenCommand.ExecuteAsync(copy);
+
+        var tab = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => h.CodexFactory.Launches.Count == 1 && tab.Status == TabStatus.Idle, "the copy to start");
+        // Resumed by an id of its own: Codex would resume the session it was copied from by that one's.
+        var start = h.CodexFactory.Launches[0].Start;
+        Assert.NotEqual(Thread, start.Resume);
+        Assert.False(start.Fork);
+        Assert.Equal(start.Resume, tab.State.SessionId);
+        var placed = CodexHistory.Find(codexHome, start.Resume!);
+        Assert.NotNull(placed);
+        var lines = await File.ReadAllLinesAsync(placed, TestContext.Current.CancellationToken);
+        Assert.Equal(start.Resume, JsonNode.Parse(lines[0])!["payload"]!["id"]!.GetValue<string>());
+        Assert.Equal(Prompt("Here, on the laptop"), lines[^1]);
+        Assert.Null(CodexHistory.Find(codexHome, Thread));
+    }
+
+    [Fact]
     public async Task A_codex_session_opened_from_History_isnt_connected_to_the_Claude_app()
     {
         await using var h = new TabTestHarness();

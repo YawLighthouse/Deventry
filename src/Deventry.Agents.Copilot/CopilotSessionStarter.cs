@@ -24,6 +24,12 @@ public sealed class CopilotSessionStarter(
         {
             throw new NotSupportedException("GitHub Copilot CLI can't carry a session on as a copy.");
         }
+        // A session Copilot keeps no folder for any more is gone: the tab says so rather than Copilot failing to load it.
+        if (launch.Resume is { } resume && home() is { } folder && Path.Combine(folder, "session-state") is var sessions
+            && Directory.Exists(sessions) && !Directory.Exists(Path.Combine(sessions, resume)))
+        {
+            throw new AgentSessionMissingException(resume, "GitHub Copilot no longer has this session.");
+        }
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         CopilotHost.Apply(environment, host());
         foreach (var (name, value) in launch.Environment)

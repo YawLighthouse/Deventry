@@ -21,9 +21,9 @@ public sealed class CodexSandboxNotReadyException(string status) : Exception($"C
 /// won't resume (a required MCP server that didn't start, another model provider) fails with Codex's own error instead.
 /// </summary>
 public sealed class CodexThreadMissingException(string threadId, CodexRequestException inner)
-    : Exception($"Codex couldn't resume its earlier conversation: {inner.Message}", inner)
+    : AgentSessionMissingException(threadId, $"Codex couldn't resume its earlier conversation: {inner.Message}", inner)
 {
-    public string ThreadId { get; } = threadId;
+    public string ThreadId => SessionId;
 }
 
 /// <summary>The rate limits Codex reported for the signed-in account (<c>account/rateLimits/updated</c>), for the usage header.</summary>

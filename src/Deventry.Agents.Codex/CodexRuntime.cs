@@ -18,6 +18,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         Locator = new CodexLocator(context.Launcher, context.Time, context.Environment);
         Models = new AgentModelCatalog(CodexAgent.KindName, context);
         History = new CodexAgentHistory(() => Home);
+        Store = new CodexSessionStore(() => Home);
         // A demo's Codex is Deventry standing in for it, at the path the demo gave (DESIGN.md §11, "Demo mode").
         Find = path => context.IsDemo && path is not null
             ? Task.FromResult(new CodexLocateResult(new CodexInstall(path, Version.Parse(StandInCodex.Version)), null, null))
@@ -42,6 +43,11 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     /// <summary>Its session files, in <see cref="Home"/>.</summary>
     public IAgentHistory History { get; }
+
+    /// <summary>Its session files in <see cref="Home"/>, which it finds by their id: the session library brings them there.</summary>
+    public IAgentSessionStore Store { get; }
+
+    IAgentSessionStore? IAgentRuntime.Store => Store;
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 

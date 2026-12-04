@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Deventry.Agents.Copilot;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Core.Tests.Support;
@@ -168,6 +169,50 @@ public sealed class CopilotSessionTests
             Assert.Equal("reasoning_effort", change["params"]!["configId"]!.GetValue<string>());
             Assert.Equal("high", change["params"]!["value"]!.GetValue<string>());
         }
+    }
+
+    [Fact]
+    public async Task A_session_copilot_no_longer_has_is_missing_rather_than_a_failure()
+    {
+        _transport.AutoRespondRpc["initialize"] = _ => new JsonObject { ["agentCapabilities"] = new JsonObject { ["loadSession"] = true } };
+        var session = new CopilotSession(_transport, _time);
+        await using (session)
+        {
+            var starting = session.StartAsync(new CopilotStartOptions { WorkingDirectory = @"C:\Demo\starfall", Resume = "gone", ClientVersion = "1.2.0" }, Token);
+            var load = await _transport.WaitForSentAsync(message => message.GetString("method") == "session/load");
+            // ACP's "resource not found".
+            _transport.EmitJson(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = load["id"]!.DeepClone(), ["error"] = new JsonObject { ["code"] = -32002, ["message"] = "Session not found" } });
+
+            var missing = await Assert.ThrowsAsync<AgentSessionMissingException>(() => starting);
+            Assert.Equal("gone", missing.SessionId);
+        }
+    }
+
+    [Fact]
+    public async Task A_session_whose_folder_copilot_no_longer_keeps_is_missing_before_copilot_starts()
+    {
+        var root = Directory.CreateTempSubdirectory("deventry-copilot-home").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "session-state", "still-here"));
+            var starter = new CopilotSessionStarter(new NeverStarted(), () => null, root, () => root);
+
+            var missing = await Assert.ThrowsAsync<AgentSessionMissingException>(() =>
+                starter.StartAsync(new AgentLaunch { WorkingDirectory = root, Resume = "gone" }, Token));
+
+            Assert.Equal("gone", missing.SessionId);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>A factory the test expects never to be asked: the start ends before Copilot would run.</summary>
+    private sealed class NeverStarted : ICopilotSessionFactory
+    {
+        public Task<CopilotSession> StartAsync(CopilotLaunchOptions options, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Copilot shouldn't have started.");
     }
 
     [Fact]

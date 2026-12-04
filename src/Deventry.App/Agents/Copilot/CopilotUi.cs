@@ -7,8 +7,8 @@ namespace Deventry.App.Agents.Copilot;
 
 /// <summary>
 /// GitHub Copilot's half in the App (DESIGN.md §13, "Agents as plugins"; §18, "GitHub Copilot CLI, a third agent"): its
-/// folder, its Settings page (<c>CopilotPage</c>), and nothing else of its own. Its tabs start, and its account shows in
-/// the header, as any agent's do through the contracts.
+/// folder, its Settings page (<c>CopilotPage</c>), and nothing else of its own. Its tabs start with no steps of their own,
+/// and its account shows in the header, as any agent's do through the contracts.
 /// </summary>
 public sealed class CopilotUi : IAgentUi
 {
@@ -35,8 +35,6 @@ public sealed class CopilotUi : IAgentUi
     public AgentSetupViewModel CreateSetup(MainWindowViewModel window) => new CopilotSetupViewModel(window.Services);
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.CopilotSetupView();
-
-    public Task StartAsync(TabViewModel tab) => tab.StartAgentAsync();
 
     /// <summary>None: Copilot doesn't say its plan's limits over ACP.</summary>
     public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;

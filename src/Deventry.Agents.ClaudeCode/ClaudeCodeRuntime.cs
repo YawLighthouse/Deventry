@@ -28,6 +28,9 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     /// <summary>Its transcripts, through History's index once the App has one (<see cref="UseHistory"/>).</summary>
     public IAgentHistory History => _history;
 
+    /// <summary>None: Claude Code resumes a transcript wherever it is, so the library's sessions stay in Deventry's working folder.</summary>
+    public IAgentSessionStore? Store => null;
+
     private ClaudeCodeHistory _history = new(() => null);
 
     /// <summary>History reads Claude Code's transcripts through <paramref name="index"/>, which the App keeps.</summary>

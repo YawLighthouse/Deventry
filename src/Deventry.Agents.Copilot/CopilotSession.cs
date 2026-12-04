@@ -35,7 +35,7 @@ public sealed record CopilotStartOptions
 
 /// <summary>Copilot CLI wants the user to sign in before it starts a session.</summary>
 public sealed class CopilotSignInRequiredException(Exception inner)
-    : Exception("GitHub Copilot CLI needs you to sign in. Sign in from Settings → Agents → GitHub Copilot, then restart the tab.", inner);
+    : AgentSignInRequiredException("GitHub Copilot CLI needs you to sign in.", inner);
 
 /// <summary>
 /// One tab's GitHub Copilot CLI (DESIGN.md §18, "GitHub Copilot CLI, a third agent"): its ACP endpoint's process and
@@ -45,6 +45,12 @@ public sealed class CopilotSignInRequiredException(Exception inner)
 /// </summary>
 public sealed class CopilotSession : IAgentSession, IReplaysConversation
 {
+    /// <summary>ACP's error for a request that needs the user to sign in first.</summary>
+    private const int AuthRequired = -32000;
+
+    /// <summary>ACP's error for something the request names that isn't there, such as a session to load.</summary>
+    private const int ResourceNotFound = -32002;
+
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan PromptTimeout = TimeSpan.FromMinutes(30);
@@ -196,9 +202,13 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
                 started = await RequestAsync("session/new", parameters, StartTimeout, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (CopilotRequestException ex) when (ex.Message.Contains("authentication required", StringComparison.OrdinalIgnoreCase))
+        catch (CopilotRequestException ex) when (ex.Code == AuthRequired || ex.Message.Contains("authentication required", StringComparison.OrdinalIgnoreCase))
         {
             throw new CopilotSignInRequiredException(ex);
+        }
+        catch (CopilotRequestException ex) when (options.Resume is { } gone && ex.Code == ResourceNotFound)
+        {
+            throw new AgentSessionMissingException(gone, $"GitHub Copilot couldn't find its earlier conversation: {ex.Message}", ex);
         }
 
         SessionId = started.GetString("sessionId") ?? options.Resume
