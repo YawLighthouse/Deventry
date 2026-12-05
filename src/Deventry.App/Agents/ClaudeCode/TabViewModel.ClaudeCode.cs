@@ -19,12 +19,11 @@ public partial class TabViewModel
     private string? _claudeChosenMode;
 
     /// <summary>
-    /// Claude Code runs a folder's own configuration without asking in a session like this one, so Deventry asks first, and
-    /// whether to carry a session on under another account (DESIGN.md §7, "Folder trust"; §4, "Accounts"). False until
-    /// they're answered.
+    /// Whether to carry a session on under another account (DESIGN.md §4, "Accounts"). False until it's answered. Trusting
+    /// the folder is asked for every agent, after this (DESIGN.md §7, "Folder trust").
     /// </summary>
-    internal async Task<bool> PrepareClaudeCodeStartAsync(AgentStart start) =>
-        !(start.Resume is not null && AskOtherAccount(State.SessionId)) && !await AskTrustAsync();
+    internal Task<bool> PrepareClaudeCodeStartAsync(AgentStart start) =>
+        Task.FromResult(!(start.Resume is not null && AskOtherAccount(State.SessionId)));
 
     /// <summary>
     /// The launch, with what only Claude Code reads: its starting mode from its settings files, its environment, the

@@ -1,4 +1,5 @@
 using Deventry.Core.Agents;
+using Deventry.Core.Claude;
 using Deventry.Core.Status;
 
 namespace Deventry.Agents.Copilot;
@@ -38,6 +39,9 @@ public sealed class CopilotAgent : IAgentType
     ]);
 
     public AgentFeatures Features => AgentFeatures.None;
+
+    /// <summary>Its hooks and MCP servers in the folder's repository (<see cref="CopilotFolderConfiguration"/>).</summary>
+    public IReadOnlyList<ProjectSetting> FolderConfiguration(string folder) => CopilotFolderConfiguration.WhatRuns(folder);
 
     public string IconKey => "IconAgentCopilot";
 

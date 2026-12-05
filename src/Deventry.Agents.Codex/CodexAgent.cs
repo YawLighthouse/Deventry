@@ -35,6 +35,10 @@ public sealed class CodexAgent : IAgentType
 
     public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary | AgentFeatures.PlanLimits;
 
+    // No FolderConfiguration of its own: Codex loads a project's .codex layer (its config.toml's MCP servers, hooks.json,
+    // rules) only for a project trusted in its own config.toml, and runs a hook only once it's been reviewed in Codex, by
+    // its hash (DESIGN.md §7, "Folder trust"). What it would run from a folder, the user has trusted in Codex itself.
+
     public string IconKey => "IconAgentCodex";
 
     /// <summary>OpenAI's API list prices, which price each Codex turn's tokens (DESIGN.md §6, "Each agent's usage").</summary>

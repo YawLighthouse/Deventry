@@ -213,11 +213,18 @@ public sealed class AppState
     public Dictionary<string, SessionMark> SessionMarks { get; set; } = [];
 
     /// <summary>
-    /// Folders the user said to trust, so Claude Code starts in them, and in what's inside them, without asking about
-    /// what their own configuration runs (DESIGN.md §7, "Folder trust"). Null until the first launch that knows about
-    /// trust, which trusts the folders already used here: their tabs, and the recent and favorite folders.
+    /// Folders the user said to trust, so every agent's tabs start in them, and in what's inside them, without asking
+    /// about what their own configuration runs (DESIGN.md §7, "Folder trust"). Null until the first launch that knows
+    /// about trust, which trusts the folders already used here: their tabs, and the recent and favorite folders.
     /// </summary>
     public List<string>? TrustedFolders { get; set; }
+
+    /// <summary>
+    /// What the trust card listed for a folder when it was trusted there, by folder: each thing an agent would run, as
+    /// <c>agent|kind|file|text</c>. Something not among them asks again (DESIGN.md §7, "Folder trust"). A trusted folder
+    /// without an entry, trusted before this was kept or by a folder it's in, trusts whatever is in it.
+    /// </summary>
+    public Dictionary<string, List<string>>? TrustedConfiguration { get; set; }
 
     /// <summary>Sets <see cref="TrustedFolders"/>, the first time, to the folders already used here.</summary>
     public void TrustFoldersAlreadyUsed() =>

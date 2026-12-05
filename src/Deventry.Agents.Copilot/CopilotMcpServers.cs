@@ -30,7 +30,7 @@ internal static class CopilotMcpServers
             .Distinct(StringComparer.Ordinal)];
     }
 
-    private static JsonObject? Read(string path)
+    internal static JsonObject? Read(string path)
     {
         try
         {
@@ -43,7 +43,7 @@ internal static class CopilotMcpServers
     }
 
     /// <summary>The folders from the repository's root down to <paramref name="workingDirectory"/>; outside one, just it.</summary>
-    private static IReadOnlyList<string> FoldersFromRoot(string workingDirectory)
+    internal static IReadOnlyList<string> FoldersFromRoot(string workingDirectory)
     {
         if (!Directory.Exists(workingDirectory))
         {

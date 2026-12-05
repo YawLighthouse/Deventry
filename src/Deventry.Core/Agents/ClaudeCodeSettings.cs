@@ -50,12 +50,6 @@ public sealed class ClaudeCodeSettings : AgentSettings
     /// suggestions"). Each is a model call that counts toward usage, so it's off by default.
     /// </summary>
     public bool PromptSuggestions { get; set; }
-
-    /// <summary>
-    /// Before Claude Code first starts in a folder that isn't trusted, ask about what the folder's own configuration
-    /// would run (DESIGN.md §7, "Folder trust"). On by default.
-    /// </summary>
-    public bool AskBeforeUsingFolderSettings { get; set; } = true;
 }
 
 /// <summary>Claude Code's settings among the agents'.</summary>

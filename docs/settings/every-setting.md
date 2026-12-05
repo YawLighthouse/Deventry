@@ -171,6 +171,8 @@ What every agent's tabs share, then what each agent can do. None of this page sy
 |---|---|---|---|---|
 | **Subagents** | Subagents | The agent decides | Yes (**Subagents**) | [Subagents](../conversation/subagents.md#discouraging-or-turning-off-subagents) |
 | **Offer to continue in the other agent** | At a usage limit | Off | No | [Codex's usage](../codex/codex-and-usage.md#continuing-in-the-other-agent) |
+| **Ask before using a new folder's own configuration** | A folder's own configuration | On | No | [Folder trust](../permissions/folder-trust.md) |
+| **Trusted folders**, each with **Remove** | A folder's own configuration | The folders already used here | No | [Folder trust](../permissions/folder-trust.md#settings) |
 
 ### What each agent can do
 
@@ -215,7 +217,6 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 | **Effort** | New Claude Code tabs | The model's default | Yes | Yes (**Effort**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
 | **Permission mode** | New Claude Code tabs | Claude Code's default, named with the mode it gives | Yes | Yes (**Permission mode**) | [Permission modes](../permissions/permission-modes.md) |
 | **Name each tab's session in Claude Code after the tab** | Starting a session | On | No | No | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
-| **Ask before using a new folder's own configuration** | Starting a session | On | No | No | [Folder trust](../permissions/folder-trust.md) |
 | **Use my login shell's environment** (macOS and Linux only) | Starting a session | On | No | No | [Claude can't find a program](../troubleshooting/claude-cant-find-a-program.md) |
 | **Keep copies of files Claude changes, so prompts can be rewound** | Starting a session | On | No | No | [Rewind and branch](../conversation/rewind-and-branch.md) |
 | **Give Claude a task list** | Starting a session | On | No | No | [The Tasks page](../plans/the-tasks-page.md) |

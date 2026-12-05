@@ -75,6 +75,20 @@ public interface IAgentType
 
     /// <summary>The agent on this machine: one for each running Deventry, made as it starts.</summary>
     IAgentRuntime CreateRuntime(AgentContext context);
+
+    /// <summary>
+    /// What a folder's own files would make a session of it there run or allow, which Deventry asks about before any
+    /// agent's tab starts in a folder it hasn't been told to trust (DESIGN.md §7, "Folder trust"). Empty for an agent that
+    /// runs none, or guards what it would itself, as Codex does a project it hasn't been told to trust. Read off the UI
+    /// thread; a file it can't read is skipped.
+    /// </summary>
+    IReadOnlyList<Claude.ProjectSetting> FolderConfiguration(string folder) => [];
+
+    /// <summary>
+    /// A tab of it can start without the folder's own configuration (Claude Code's <c>--setting-sources user</c>), so the
+    /// trust card offers <b>Start without it</b>. False for one that has no way, for which the card says so.
+    /// </summary>
+    bool StartsWithoutFolderConfiguration => false;
 }
 
 /// <summary>The agents' <see cref="IAgentType.Kind"/>s, as words, so a kind a later Deventry adds reads as unknown rather than failing.</summary>

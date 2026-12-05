@@ -21,6 +21,29 @@
       </c:SettingRow>
     </c:SettingsSection>
 
+    <!-- DESIGN.md §7, "Folder trust": every agent's, with the folders already trusted, each with Remove -->
+    <c:SettingsSection Key="folderTrust">
+      <c:SettingRow Key="agents.askBeforeUsingFolderSettings">
+        <ToggleSwitch IsChecked="{Binding AskBeforeUsingFolderSettings}" />
+      </c:SettingRow>
+      <c:SettingRow Key="agents.trustedFolders" IsStacked="True">
+        <ItemsControl ItemsSource="{Binding TrustedFolders}" MaxHeight="240">
+          <ItemsControl.Template>
+            <ControlTemplate><ScrollViewer><ItemsPresenter /></ScrollViewer></ControlTemplate>
+          </ItemsControl.Template>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="small mono" Text="{Binding}" TextTrimming="PathSegmentEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding}" />
+                <Button Grid.Column="1" Classes="settingslink" Content="Remove" AutomationProperties.Name="{Binding StringFormat='Remove {0}'}"
+                        Command="{Binding $parent[UserControl].((settings:AllAgentsPage)DataContext).ForgetTrustedFolderCommand}" CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </c:SettingRow>
+    </c:SettingsSection>
+
     <!-- DESIGN.md §18, "Agents side by side", I: a row per feature, each agent's icon and mark in it, where a tab's
          menu and Tab settings send people for what its agent can't do -->
     <c:SettingsSection Key="agentFeatures" ItemsSource="{Binding Features}">

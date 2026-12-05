@@ -66,11 +66,6 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
             Setting("general.renameInClaudeCode", "Name each tab's session in Claude Code after the tab", s => s.General.RenameInClaudeCode, (s, v) => s.General.RenameInClaudeCode = v,
                 "So other sessions, and claude --resume <name> in a terminal, find it by name.",
                 "Otherwise Claude Code names it after its folder, such as deventry-3f.", ["session name", "resume"]),
-            Setting("agents.claude-code.askBeforeUsingFolderSettings", "Ask before using a new folder's own configuration", s => s.Agents.ClaudeCode().AskBeforeUsingFolderSettings,
-                (s, v) => s.Agents.ClaudeCode().AskBeforeUsingFolderSettings = v,
-                "Before Claude Code first starts in a folder you haven't trusted, see what it would run.",
-                "Lists the hooks, commands and MCP servers the folder's configuration would run. Started by Deventry, Claude Code doesn't ask itself.",
-                ["folder trust", "hooks", "security"]),
             .. ShowLoginShellSetting
                 ? [Setting("agents.useLoginShellEnvironment", "Use my login shell's environment", s => s.Agents.UseLoginShellEnvironment, (s, v) => s.Agents.UseLoginShellEnvironment = v,
                     "Claude and the tools Deventry runs get the PATH your shell profile sets up, as in a terminal.",
@@ -209,13 +204,6 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
     {
         get => Settings.Agents.ClaudeCode().SubagentProgressSummaries;
         set => Set(value, v => Settings.Agents.ClaudeCode().SubagentProgressSummaries = v);
-    }
-
-    /// <summary><b>Ask before using a new folder's own configuration</b> (DESIGN.md §7, "Folder trust").</summary>
-    public bool AskBeforeUsingFolderSettings
-    {
-        get => Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings;
-        set => Set(value, v => Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings = v);
     }
 
     public string ExtraArguments

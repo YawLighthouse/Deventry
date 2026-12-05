@@ -140,31 +140,54 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <!-- What the folder's own configuration would run, before Claude Code first starts there (DESIGN.md §7, "Folder trust") -->
+    <!-- What the folder's own configuration would make each agent run, the tab's own first, before a tab first starts
+         there (DESIGN.md §7, "Folder trust"; §18, "Agents side by side") -->
     <Border Classes="codeblock" IsVisible="{Binding IsAskingTrust}">
       <StackPanel Spacing="8">
         <TextBlock FontWeight="SemiBold" Text="Trust this folder?" />
         <TextBlock TextWrapping="Wrap" Text="{Binding TrustText}" />
         <!-- A long list scrolls, so the choices under it stay on screen -->
         <ScrollViewer x:Name="TrustList" MaxHeight="320">
-          <ItemsControl ItemsSource="{Binding TrustRows}">
+          <ItemsControl ItemsSource="{Binding TrustGroups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:TrustRow">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                  <TextBlock Classes="muted small" Text="{Binding Kind}" MinWidth="110" />
-                  <StackPanel Grid.Column="1">
-                    <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Text}" />
-                    <TextBlock Classes="muted small" Text="{Binding File}" />
+              <DataTemplate DataType="vm:TrustGroup">
+                <StackPanel Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conv:ToolIcons.Geometry}}" />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding AgentName}" />
                   </StackPanel>
-                </Grid>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:TrustRow">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                          <TextBlock Classes="muted small" Text="{Binding Kind}" MinWidth="110" />
+                          <StackPanel Grid.Column="1">
+                            <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Text}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Classes="small warning" Text="New" IsVisible="{Binding IsNew}" />
+                              <TextBlock Classes="muted small" Text="{Binding File}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+        <!-- Where the tab's agent has no way to start without them, it says so rather than offering it -->
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding CantStartWithoutText}"
+                   IsVisible="{Binding CantStartWithoutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
-          <Button Classes="accent" Content="Trust this folder" Command="{Binding TrustFolderCommand}" />
-          <Button Content="Start without it" Command="{Binding StartWithoutFolderSettingsCommand}"
-                  ToolTip.Tip="Claude Code starts without this folder's own settings, MCP servers and CLAUDE.md" />
+          <Button Classes="accent" Content="Trust this folder" Command="{Binding TrustFolderCommand}"
+                  ToolTip.Tip="Every agent's tabs start here with the folder's own configuration, and ask again only if it gets something new" />
+          <Button Content="Start without it" Command="{Binding StartWithoutFolderSettingsCommand}" IsVisible="{Binding OffersStartWithout}"
+                  ToolTip.Tip="{Binding StartWithoutTip}" />
           <Button Content="{Binding CloseMissingText}" Command="{Binding UnpinAndCloseCommand}" />
         </WrapPanel>
       </StackPanel>

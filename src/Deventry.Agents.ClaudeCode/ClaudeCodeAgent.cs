@@ -30,6 +30,12 @@ public sealed class ClaudeCodeAgent : IAgentType
         | AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary | AgentFeatures.Worktrees
         | AgentFeatures.PlanLimits;
 
+    /// <summary>Its settings' hooks, helpers and environment, its skills' hooks and the servers in any <c>.mcp.json</c> (<see cref="FolderTrust"/>).</summary>
+    public IReadOnlyList<ProjectSetting> FolderConfiguration(string folder) => FolderTrust.WhatRuns(folder);
+
+    /// <summary>With <c>--setting-sources user</c>: without the folder's settings, MCP servers and CLAUDE.md.</summary>
+    public bool StartsWithoutFolderConfiguration => true;
+
     /// <summary>
     /// Claude's status page (DESIGN.md §18, "Service status"): Claude Code itself; the Claude API it calls, a name containing
     /// "Claude API" or "api.anthropic.com" (today "Claude API (api.anthropic.com)"); and claude.ai, for sign-in and Remote

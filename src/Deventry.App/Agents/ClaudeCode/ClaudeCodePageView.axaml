@@ -299,9 +299,6 @@
       <c:SettingRow Key="general.renameInClaudeCode">
         <ToggleSwitch IsChecked="{Binding RenameInClaudeCode}" />
       </c:SettingRow>
-      <c:SettingRow Key="agents.claude-code.askBeforeUsingFolderSettings">
-        <ToggleSwitch IsChecked="{Binding AskBeforeUsingFolderSettings}" />
-      </c:SettingRow>
       <!-- macOS and Linux only -->
       <c:SettingRow Key="agents.useLoginShellEnvironment" IsVisible="{x:Static settings:ClaudeCodePage.ShowLoginShellSetting}">
         <ToggleSwitch IsChecked="{Binding UseLoginShellEnvironment}" />

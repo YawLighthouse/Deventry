@@ -12,6 +12,13 @@
 "Offer to continue in the other agent"
 "A tab stopped at its plan's limit offers a tab of the other agent, which carries the work on.  "
 [toggle] Offer to continue in the other agent
+"A folder's own configuration"
+[button] Reset to defaults
+"Ask before using a new folder's own configuration"
+"Before a tab first starts in a folder you haven't trusted, see what its agents would run.  "
+[toggle on] Ask before using a new folder's own configuration
+"Trusted folders"
+"Tabs start in these, and in the folders inside them, without asking. Remove one to be asked again."
 "What each agent can do"
 "What a tab offers depends on its agent. Besides what every agent's tab has, here's what each one has."
 "Go back to an earlier message, branch and open a copy"

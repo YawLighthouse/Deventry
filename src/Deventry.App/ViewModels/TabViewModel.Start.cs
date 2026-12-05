@@ -63,8 +63,9 @@ public partial class TabViewModel
             }
         }
         var start = new AgentStart { Resume = resume, Fork = State.ForkOnNextStart && resume is not null };
-        // What the agent asks first, such as whether to trust the folder: the tab starts once that's answered.
-        if (_closing.IsCancellationRequested || !await ui.PrepareStartAsync(this, start))
+        // What the agent asks first, such as whether to go on under another account, then whether to trust the folder,
+        // for every agent: the tab starts once they're answered.
+        if (_closing.IsCancellationRequested || !await ui.PrepareStartAsync(this, start) || await AskTrustAsync())
         {
             return;
         }

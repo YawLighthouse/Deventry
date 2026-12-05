@@ -669,21 +669,44 @@ public sealed class AppServices : IAsyncDisposable
         StartingPermissionMode.SettingsFiles(ClaudeManagedSettingsDirectory, ClaudeConfigDirectory, folder);
 
     /// <summary>
-    /// Claude Code may start in <paramref name="folder"/> without asking about what the folder's own configuration runs
-    /// (DESIGN.md §7, "Folder trust"): the user trusted it or a folder it's in, or turned the question off.
+    /// The agents may start in <paramref name="folder"/> without asking about what the folder's own configuration runs
+    /// (DESIGN.md §7, "Folder trust"): the user trusted it or a folder it's in, or turned the question off. Something new
+    /// in a folder trusted on the trust card still asks (<see cref="TrustedConfigurationOf"/>).
     /// </summary>
     public bool IsFolderTrusted(string folder) =>
-        !Settings.Agents.ClaudeCode().AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
+        !Settings.Agents.AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
 
-    /// <summary>Remembers that the user trusts <paramref name="folder"/>.</summary>
-    public void TrustFolder(string folder)
+    /// <summary>
+    /// What the trust card listed when <paramref name="folder"/> was trusted there; null when it was trusted otherwise,
+    /// before Deventry kept this or by a folder it's in, which trusts whatever is in it.
+    /// </summary>
+    public IReadOnlyCollection<string>? TrustedConfigurationOf(string folder) =>
+        State.TrustedConfiguration?.GetValueOrDefault(FolderHistory.Normalize(folder));
+
+    /// <summary>
+    /// Remembers that the user trusts <paramref name="folder"/>, with what its configuration listed then, if anything
+    /// (<see cref="TrustedConfigurationOf"/>).
+    /// </summary>
+    public void TrustFolder(string folder, IReadOnlyList<string>? listed = null)
     {
         var trusted = State.TrustedFolders ??= [];
         if (!FolderTrust.IsTrusted(trusted, folder))
         {
             trusted.Add(folder);
-            SaveState();
         }
+        if (listed is { Count: > 0 })
+        {
+            (State.TrustedConfiguration ??= new(StringComparer.Ordinal))[FolderHistory.Normalize(folder)] = [.. listed];
+        }
+        SaveState();
+    }
+
+    /// <summary>Forgets <paramref name="folder"/>, from Settings' list: its tabs ask again.</summary>
+    public void ForgetTrustedFolder(string folder)
+    {
+        State.TrustedFolders?.RemoveAll(f => string.Equals(f, folder, StringComparison.Ordinal));
+        State.TrustedConfiguration?.Remove(FolderHistory.Normalize(folder));
+        SaveState();
     }
 
     private readonly Dictionary<string, WeakReference<ProjectFileIndex>> _fileIndexes = new(StringComparer.Ordinal);

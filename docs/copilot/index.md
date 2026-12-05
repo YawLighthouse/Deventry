@@ -31,12 +31,14 @@ A Copilot tab has Copilot's own modes:
 
 Deventry's notes for the folder, such as the project's and the Perforce workspace's, reach Copilot as custom instructions, in a folder of the tab's own under Deventry's data folder; your project's own files aren't changed. When Settings → Agents → All agents → **Subagents** says not to use them, Copilot starts without its tools for them.
 
+In a repository with Copilot hooks in `.github/hooks`, or MCP servers in a `.mcp.json` or `.github/mcp.json`, the first tab of any agent asks whether to trust the folder, listing them under **GitHub Copilot**. A Copilot tab can't start without them, so its card offers only **Trust this folder** and closing the tab: see [Folder trust](../permissions/folder-trust.md).
+
 A Copilot tab picks up where it left off: when Deventry restarts, or from History, Copilot loads the session and hands its earlier conversation back to show. If Copilot no longer has the session, the tab says its earlier conversation is gone and offers **Start a new session**, as a Claude Code tab does. A tab that starts while Copilot isn't signed in says so: sign in from Settings → Agents → GitHub Copilot, or Copilot's line in the header, then **Restart** the tab.
 
 ## What a Copilot tab doesn't do
 
 - It can't be a thread, as Copilot has no way to send sub-threads messages; it can be a sub-thread of another agent's thread.
-- It can't go back to an earlier message, branch or open a copy: Copilot can't carry a session on from a point in it.
+- It can't go back to an earlier message, branch or open a copy, and its menu has no **Duplicate tab**: Copilot can't carry a session on from a point in it.
 - Its sessions stay on this computer: **Sync to other machines** isn't offered, and History on your other machines doesn't list them. Copilot keeps its sessions itself, and Settings → Agents → GitHub Copilot says so under **Sessions**. Copilot's own sync of your sessions to your GitHub account, if it's on, is Copilot's.
 - The usage header has no meters for it, as Copilot doesn't say its plan's limits. [The Usage window](../usage/the-usage-window.md) counts its tokens and turns, with no cost: Copilot bills premium requests, not tokens.
 - What only Claude Code has, such as the Claude app's Remote Control, usage credits and Ultracode, isn't offered.

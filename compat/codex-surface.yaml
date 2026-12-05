@@ -311,6 +311,15 @@ items:
     test: CodexSessionTests
     fallback: "Without it the echo carries the item's own id, and a message's rewind point is that instead of Deventry's."
 
+  # --- Behavior Deventry counts on -----------------------------------------------------------------------
+  - id: "A project's .codex layer (config.toml, hooks.json, rules) loads only for a project trusted in its own config.toml (projects.<path>.trust_level); a non-managed hook runs only once reviewed"
+    kind: behavior
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexAgent.cs
+    docs: https://learn.chatgpt.com/docs/config-file/config-advanced, https://learn.chatgpt.com/docs/hooks
+    test: FolderTrustTests
+    fallback: "So a Codex tab adds nothing to the trust card (DESIGN.md §7, \"Folder trust\"): what Codex would run from a folder, the user trusted in Codex itself. The app-server page doesn't say otherwise for app-server; if a later Codex loads a project's layer without its own trust, Codex needs a FolderConfiguration that lists its .codex/config.toml's MCP servers and its hooks."
+
   # --- Files Codex keeps (read for History) -------------------------------------------------------------
   - id: "sessions/<year>/<month>/<day>/rollout-<time>-<thread id>.jsonl"
     kind: file

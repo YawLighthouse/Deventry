@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Services;
 using Deventry.Core.Agents;
@@ -20,10 +21,10 @@ public sealed record SubagentUseChoice(SubagentUse Use)
 
 /// <summary>
 /// Settings → Agents → All agents (DESIGN.md §18, "Codex, a second agent"): what applies to every agent's tabs alike:
-/// whether they use subagents, and offering another agent at a usage limit; then what each agent can do (DESIGN.md §18,
-/// "Agents side by side"). Each agent has a page of its own after it (<see cref="ClaudeCodePage"/>, <see cref="CodexPage"/>).
+/// whether they use subagents, offering another agent at a usage limit, and asking about a folder's own configuration
+/// (DESIGN.md §7, "Folder trust"); then what each agent can do (DESIGN.md §18, "Agents side by side"). Each agent has a page of its own after it (<see cref="ClaudeCodePage"/>, <see cref="CodexPage"/>).
 /// </summary>
-public sealed class AllAgentsPage : SettingsPage
+public sealed partial class AllAgentsPage : SettingsPage
 {
     public AllAgentsPage(SettingsContext context) : base(context, SettingsCategory.AllAgents)
     {
@@ -42,11 +43,42 @@ public sealed class AllAgentsPage : SettingsPage
                 "Its first message, a draft for you to send, says what you asked, the to-do list, the files changed so far and the last reply.",
                 ["limit", "continue", "hand off", "claude code", "codex"]),
         ]);
+        Section("folderTrust", "A folder's own configuration",
+        [
+            Setting("agents.askBeforeUsingFolderSettings", "Ask before using a new folder's own configuration", s => s.Agents.AskBeforeUsingFolderSettings,
+                (s, v) => s.Agents.AskBeforeUsingFolderSettings = v,
+                "Before a tab first starts in a folder you haven't trusted, see what its agents would run.",
+                "Lists the hooks, commands and MCP servers the folder's configuration would make each agent run. A tab never shows an agent's own question about a folder. A trusted folder asks again when it gets something new.",
+                ["folder trust", "hooks", "mcp servers", "security"]),
+            Info("agents.trustedFolders", "Trusted folders", "Tabs start in these, and in the folders inside them, without asking. Remove one to be asked again.",
+                keywords: ["folder trust", "trusted", "forget"]),
+        ]);
+        TrustedFolders = [.. (Services.State.TrustedFolders ?? []).Order(StringComparer.OrdinalIgnoreCase)];
         Features = [.. AgentFeatureList.All.Select(e => new AgentFeatureRow(e, AgentsService.AllTypes, Services.Platform.OpenUrlAsync))];
         // Its rows describe the agents rather than set anything, so search finds the section, not a feature's name before
         // the settings it shares words with ("branch", "worktree").
         Section(FeaturesKey, "What each agent can do", [],
             "What a tab offers depends on its agent. Besides what every agent's tab has, here's what each one has.");
+    }
+
+    /// <summary><b>Ask before using a new folder's own configuration</b> (DESIGN.md §7, "Folder trust").</summary>
+    public bool AskBeforeUsingFolderSettings
+    {
+        get => Settings.Agents.AskBeforeUsingFolderSettings;
+        set => Set(value, v => Settings.Agents.AskBeforeUsingFolderSettings = v);
+    }
+
+    /// <summary><b>Trusted folders</b>: those the trust card, or a folder that was open before it, trusted.</summary>
+    public ObservableCollection<string> TrustedFolders { get; }
+
+    /// <summary>A folder's <b>Remove</b>: its next tab asks again, for every agent.</summary>
+    [RelayCommand]
+    private void ForgetTrustedFolder(string? folder)
+    {
+        if (folder is not null && TrustedFolders.Remove(folder))
+        {
+            Services.ForgetTrustedFolder(folder);
+        }
     }
 
     /// <summary>The section a tab's menu and Tab settings link to.</summary>

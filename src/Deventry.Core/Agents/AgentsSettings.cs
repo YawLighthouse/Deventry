@@ -30,6 +30,12 @@ public sealed class AgentsSettings : IJsonOnSerializing
     public bool OfferOtherAgentAtLimit { get; set; }
 
     /// <summary>
+    /// Before any agent's tab first starts in a folder that isn't trusted, ask about what the folder's own configuration
+    /// would make the agents run (DESIGN.md §7, "Folder trust"). On by default.
+    /// </summary>
+    public bool AskBeforeUsingFolderSettings { get; set; } = true;
+
+    /// <summary>
     /// On macOS and Linux, give the agents and the tools Deventry runs the login shell's environment when Deventry wasn't
     /// started from a terminal (DESIGN.md §13, "Login shell environment").
     /// </summary>
