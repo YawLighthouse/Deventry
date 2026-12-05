@@ -34,6 +34,11 @@
   <ItemGroup Label="Usage">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.14" />
   </ItemGroup>
+  <ItemGroup Label="Platform">
+    <!-- The launcher entry on Linux's session bus (DESIGN.md §10). Keep it at the version Avalonia.FreeDesktop takes, which
+         ships it already: a lower one fails the App's restore as a downgrade. -->
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+  </ItemGroup>
   <ItemGroup Label="Tests">
     <!-- xunit.v3 stays on 3.2.x: Avalonia.Headless.XUnit 12.1.3 is built against xunit.v3.extensibility.core 3.2.2. -->
     <PackageVersion Include="xunit.v3" Version="3.2.2" />

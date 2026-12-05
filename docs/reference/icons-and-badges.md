@@ -117,7 +117,7 @@ A banner under the header says what's wrong while Claude has an incident. A line
 
 ## The Dock and taskbar icon
 
-On Windows, the taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work, and an hourglass while a tab waits for a usage limit. On macOS, the Dock icon shows the number as a badge, and its sign lights its chevrons, shows a **?** and a **!** by turns, or shows an hourglass. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
+On Windows, the taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work, and an hourglass while a tab waits for a usage limit. On macOS, the Dock icon shows the number as a badge, and its sign lights its chevrons, shows a **?** and a **!** by turns, or shows an hourglass. With Settings → Notifications → **Show what tabs are doing with** → **The system's own**, Windows' progress bar on the taskbar button and the Dock icon bouncing show it instead, as they do on Linux in a dock that follows the launcher API. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
 
 ## Accounts, Project files and the conversation
 

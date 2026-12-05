@@ -100,7 +100,7 @@ The page starts with a preview that shows your choices as you make them.
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Show how many tabs need you** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
-| **Animate it while tabs work or wait** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
+| **Show what tabs are doing with** | The Dock or taskbar icon | Deventry's animations | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
 
 The notification for a check-in is **Notify me when a check-in is sent**, on the Tabs page.
 

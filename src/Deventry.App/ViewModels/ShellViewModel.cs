@@ -170,11 +170,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>
     /// A tab's status changed, or it started or stopped waiting for a usage limit to reset: the Dock/taskbar badge
-    /// counts tabs needing input, and the icon animates while tabs wait or work (DESIGN.md §10).
+    /// counts tabs needing input, and the icon shows when tabs wait or work (DESIGN.md §10), the system's bar filling up
+    /// to the reset that comes first.
     /// </summary>
     internal void OnTabStatusChanged()
     {
-        _services.Notifications.SetTabActivity(AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.IsWaitingForLimitReset),
+        _services.Notifications.SetTabActivity(AllTabs.Count(t => t.NeedsInput),
+            AllTabs.Where(t => t.IsWaitingForLimitReset).Select(t => t.LimitWait).OfType<Core.Sessions.LimitWait>().MinBy(w => w.ResetsAt),
             AllTabs.Count(t => t.Status == TabStatus.Working));
         OnTabWorkChanged();
         // A closed tab's processes leave the header's total.

@@ -49,9 +49,9 @@ The project menu's **Show in Explorer** is **Show in Finder** on macOS and **Sho
 
 ## Notifications and the icon
 
-- **Windows** shows toasts. The taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work and an hourglass while a tab waits for a usage limit, and the button flashes when a tab starts needing you while Deventry isn't in front.
-- **macOS** uses its notification center, which needs `Deventry.app`: a build run with `dotnet run` has no notifications, and Settings says so. The Dock icon has the number as a badge, and the sign on it lights its chevrons, asks with a **?** and a **!** by turns, or shows an hourglass.
-- **Linux** uses `notify-send`. Without it there are no notifications, and Settings says so. The badge and the icon's animation are for the Windows taskbar and the macOS Dock.
+- **Windows** shows toasts. The taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work and an hourglass while a tab waits for a usage limit, and the button flashes when a tab starts needing you while Deventry isn't in front. With the system's own way, its progress bar shows them instead, and an installed Deventry's number is Windows' own badge.
+- **macOS** uses its notification center, which needs `Deventry.app`: a build run with `dotnet run` has no notifications, and Settings says so. The Dock icon has the number as a badge, and the sign on it lights its chevrons, asks with a **?** and a **!** by turns, or shows an hourglass. With the system's own way, it stays still and bounces when a tab needs you.
+- **Linux** uses `notify-send`. Without it there are no notifications, and Settings says so. A dock or panel that follows the launcher API, such as KDE Plasma's, Ubuntu's dock or Dash to Dock, shows the number of tabs needing input, a bar filling up to a usage limit's reset, and asks for your attention when a tab needs you; Deventry's animations have nowhere to show there.
 
 See [Notifications](../away/notifications.md) and [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
 
@@ -89,7 +89,7 @@ Windows apps get your full environment. On macOS and Linux, an app started from 
 
 Some parts have so far been checked only by automatic tests, not on a real machine of each kind. If one misbehaves, tell us with [Reporting an issue](../troubleshooting/reporting-an-issue.md).
 
-- Notifications and the Dock or taskbar badge, on Windows and macOS.
+- Notifications and the Dock or taskbar badge, on Windows and macOS, and the system's own way of showing what tabs are doing: Windows' progress bar and badge, the Dock's bounce, and Linux's launcher in each dock.
 - Starting at login: the MSIX's startup task and the macOS LaunchAgent.
 - Installing Deventry's updates on Windows and macOS.
 - The login shell's environment in a Deventry started from the Dock or a desktop launcher.

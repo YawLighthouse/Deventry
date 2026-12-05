@@ -104,6 +104,27 @@ public sealed class SettingsAndStateTests : IDisposable
         Assert.Null(settings.Sessions.LibraryRetention());
     }
 
+    [Theory]
+    [InlineData(null, AppIconStyle.Deventry, "deventry")]
+    [InlineData("true", AppIconStyle.Deventry, "deventry")]
+    [InlineData("false", AppIconStyle.None, "none")]
+    public async Task The_icons_style_carries_on_from_the_switch_it_replaced(string? animateIcon, AppIconStyle style, string written)
+    {
+        var path = Path.Combine(_root, "settings.json");
+        var formerJson = animateIcon is null ? "" : $"\"animateIcon\": {animateIcon}, ";
+        File.WriteAllText(path, $"{{ \"notifications\": {{ {formerJson}\"badge\": false }} }}");
+        var store = new JsonFileStore<AppSettings>(path);
+
+        var settings = store.Load();
+
+        Assert.Equal(style, settings.Notifications.IconStyle);
+        Assert.False(settings.Notifications.Badge);
+        await store.SaveAsync(settings, TestContext.Current.CancellationToken);
+        var saved = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("animateIcon", saved, StringComparison.Ordinal);
+        Assert.Contains($"\"iconStyle\": \"{written}\"", saved, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_corrupt_file_is_kept_aside_and_defaults_load()
     {

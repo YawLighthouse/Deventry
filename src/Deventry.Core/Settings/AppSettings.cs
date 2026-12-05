@@ -154,12 +154,45 @@ public sealed class NotificationSettings
     /// <summary>The number of tabs needing input on the Dock icon or taskbar button.</summary>
     public bool Badge { get; set; } = true;
 
+    /// <summary>What the Dock icon or taskbar button shows of what tabs are doing (DESIGN.md §10).</summary>
+    public AppIconStyle IconStyle { get; set; } = AppIconStyle.Deventry;
+
     /// <summary>
-    /// The Dock icon or taskbar button moves while tabs work or wait (DESIGN.md §10): the taskbar overlay's spark, and an
-    /// hourglass while a tab waits for a usage limit to reset (Windows); or Deventry typing, waving while a tab needs
-    /// input, and waiting by an hourglass (macOS).
+    /// Reads <c>animateIcon</c>, the switch <see cref="IconStyle"/> replaced: off carries on as
+    /// <see cref="AppIconStyle.None"/>. Never written.
     /// </summary>
-    public bool AnimateIcon { get; set; } = true;
+    [JsonPropertyName("animateIcon")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FormerAnimateIcon
+    {
+        get => null;
+        set
+        {
+            if (value == false)
+            {
+                IconStyle = AppIconStyle.None;
+            }
+        }
+    }
+}
+
+/// <summary>Settings → Notifications → <b>Show what tabs are doing with</b> (DESIGN.md §10, "The icon while tabs work or wait").</summary>
+public enum AppIconStyle
+{
+    /// <summary>
+    /// Deventry's animations: the taskbar overlay's chevrons and hourglass (Windows), or the whole Dock icon (macOS). Linux
+    /// has nowhere to show them, so it shows the system's.
+    /// </summary>
+    Deventry,
+
+    /// <summary>
+    /// The system's own: the taskbar button's progress bar and Windows' own number (Windows), the Dock icon bouncing
+    /// (macOS), or the launcher's number, bar and urgency (Linux).
+    /// </summary>
+    System,
+
+    /// <summary>Nothing: the icon stays as it is, with the number when <see cref="NotificationSettings.Badge"/> is on.</summary>
+    None,
 }
 
 /// <summary>How long to keep usage history (DESIGN.md §6), and what library sessions were kept for before that was in days (§9).</summary>

@@ -1,3 +1,4 @@
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Platform.Notifications;
 
@@ -32,10 +33,10 @@ public enum NotificationKind
 public sealed record NotificationTarget(NotificationKind Kind, string? TabId);
 
 /// <summary>
-/// Decides which OS notifications to send and routes clicks back (DESIGN.md §10), and keeps the Dock icon or taskbar
-/// button: its badge, its animation and its flash. A notification is skipped when its type is off, or when Deventry is
-/// in front and already showing what it's about: the tab it's about is selected, or, for app-wide ones, the header or
-/// screen that already says it. Use on the UI thread.
+/// Decides which OS notifications to send and routes clicks back (DESIGN.md §10), and keeps the Dock icon, taskbar
+/// button or launcher entry: its badge, Deventry's animation or the system's bar, and its request for attention. A
+/// notification is skipped when its type is off, or when Deventry is in front and already showing what it's about: the
+/// tab it's about is selected, or, for app-wide ones, the header or screen that already says it. Use on the UI thread.
 /// </summary>
 public sealed class NotificationService : IDisposable
 {
@@ -44,14 +45,17 @@ public sealed class NotificationService : IDisposable
     private readonly Dictionary<string, NotificationTarget> _shown = new(StringComparer.Ordinal);
     private IAppBadge _badge = NullNotifier.Instance;
     private int _tabsNeedingInput;
-    private int _tabsLimited;
+    private LimitWait? _limitWait;
+    private DateTimeOffset _limitWaitSeen;
     private int _tabsWorking;
-    private int _badgeShown = -1;
-    private bool _flashing;
+    private (int Count, bool System)? _badgeShown;
+    private bool _askingForAttention;
     private AppIconAnimation? _animation;
     private bool _still;
     private int _frame;
     private ITimer? _frameTimer;
+    private (AppIconBar Bar, double Value)? _barShown;
+    private ITimer? _barTimer;
 
     public NotificationService(AppServices services, INotifier notifier)
     {
@@ -145,7 +149,7 @@ public sealed class NotificationService : IDisposable
         _services.RemoteClients.SetAppActive(active);
         if (active)
         {
-            SetFlashing(false);
+            AskForAttention(false);
             foreach (var shown in ShownTabIds())
             {
                 ClearTab(shown);
@@ -153,68 +157,128 @@ public sealed class NotificationService : IDisposable
         }
     }
 
-    /// <summary>The Dock icon or taskbar button to badge and animate. Set once the main window exists.</summary>
+    /// <summary>The Dock icon, taskbar button or launcher entry to badge and animate. Set once the main window exists.</summary>
     public void UseBadge(IAppBadge badge)
     {
         Animate(null);
         _badge = badge;
-        _badgeShown = -1;
+        _badgeShown = null;
+        _barShown = null;
         UpdateBadge();
     }
 
     /// <summary>
-    /// The number of tabs with a waiting prompt, question or plan, of tabs a usage limit stopped that wait for it to
-    /// reset, and of tabs working. When more tabs need input while Deventry isn't in front, the taskbar button flashes,
-    /// if that notification is on.
+    /// The number of tabs with a waiting prompt, question or plan, the wait for a usage limit that resets first of the
+    /// tabs a limit stopped, and the number of tabs working. When more tabs need input while Deventry isn't in front, the
+    /// icon asks for attention, if that notification is on.
     /// </summary>
-    public void SetTabActivity(int needingInput, int limited, int working)
+    public void SetTabActivity(int needingInput, LimitWait? limitWait, int working)
     {
         if (needingInput > _tabsNeedingInput && !IsAppActive && IsEnabled(NotificationKind.NeedsInput))
         {
-            SetFlashing(true);
+            AskForAttention(true);
         }
         else if (needingInput == 0)
         {
-            SetFlashing(false);
+            AskForAttention(false);
         }
         _tabsNeedingInput = needingInput;
-        _tabsLimited = limited;
+        if (limitWait?.ResetsAt != _limitWait?.ResetsAt)
+        {
+            // Where a wait saved before it kept its start fills from.
+            _limitWaitSeen = _services.Time.GetUtcNow();
+        }
+        _limitWait = limitWait;
         _tabsWorking = working;
         UpdateBadge();
     }
 
-    /// <summary>Settings changed: the badge or the animation may have been turned on or off.</summary>
+    /// <summary>Settings changed: the badge may have been turned on or off, or the icon's style changed.</summary>
     public void OnSettingsChanged() => UpdateBadge();
+
+    /// <summary>
+    /// <b>Show what tabs are doing with</b>, as this OS can show it: Linux has nowhere for Deventry's animation, and shows
+    /// the system's instead.
+    /// </summary>
+    private AppIconStyle Style => _services.Settings.Notifications.IconStyle is AppIconStyle.Deventry && _badge.Surface == AppIconSurface.None
+        ? AppIconStyle.System
+        : _services.Settings.Notifications.IconStyle;
 
     private void UpdateBadge()
     {
-        var settings = _services.Settings.Notifications;
-        var count = settings.Badge ? _tabsNeedingInput : 0;
-        if (count != _badgeShown)
+        var style = Style;
+        var count = _services.Settings.Notifications.Badge ? _tabsNeedingInput : 0;
+        var system = style == AppIconStyle.System;
+        if (_badgeShown != (count, system))
         {
-            _badgeShown = count;
-            _badge.SetCount(count);
+            _badgeShown = (count, system);
+            _badge.SetCount(count, system);
         }
         // A tab needing input comes first. Then a usage limit, over other tabs working: it stopped a task, and the
         // rest are likely to run into it too.
-        Animate(!settings.AnimateIcon ? null : _badge.Surface switch
+        Animate(style != AppIconStyle.Deventry ? null : _badge.Surface switch
         {
             AppIconSurface.Overlay when count > 0 => null,
-            AppIconSurface.Overlay => _tabsLimited > 0 ? AppIconAnimations.Hourglass : _tabsWorking > 0 ? AppIconAnimations.Chevrons : null,
+            AppIconSurface.Overlay => _limitWait is not null ? AppIconAnimations.Hourglass : _tabsWorking > 0 ? AppIconAnimations.Chevrons : null,
             AppIconSurface.Icon => _tabsNeedingInput > 0 ? AppIconAnimations.Asking
-                : _tabsLimited > 0 ? AppIconAnimations.Waiting
+                : _limitWait is not null ? AppIconAnimations.Waiting
                 : _tabsWorking > 0 ? AppIconAnimations.Working : null,
             _ => null,
         });
+        ShowBar(style != AppIconStyle.System ? AppIconBar.None
+            : _tabsNeedingInput > 0 ? AppIconBar.NeedsInput
+            : _limitWait is not null ? AppIconBar.Waiting
+            : _tabsWorking > 0 ? AppIconBar.Working
+            : AppIconBar.None);
     }
 
-    private void SetFlashing(bool on)
+    private void AskForAttention(bool on)
     {
-        // Flashing again restarts it, for another tab needing input.
-        if (on || _flashing)
+        // The Dock icon's own animation asks while a tab needs input, so it doesn't bounce as well.
+        if (on && Style == AppIconStyle.Deventry && _badge.Surface == AppIconSurface.Icon)
         {
-            _flashing = on;
-            _badge.Flash(on);
+            return;
+        }
+        // Asking again restarts it, for another tab needing input.
+        if (on || _askingForAttention)
+        {
+            _askingForAttention = on;
+            _badge.RequestAttention(on);
+        }
+    }
+
+    // ---- The system's bar ----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Shows the system's bar. While a tab waits for a usage limit, it fills up to the reset, looked at again every
+    /// hundredth of the wait, but not more often than every second nor less than every minute.
+    /// </summary>
+    private void ShowBar(AppIconBar bar)
+    {
+        var value = 0d;
+        if (bar == AppIconBar.Waiting && _limitWait is { } wait)
+        {
+            var since = wait.Since ?? _limitWaitSeen;
+            var length = wait.ResetsAt - since;
+            value = length <= TimeSpan.Zero ? 1 : Math.Round(Math.Clamp((_services.Time.GetUtcNow() - since) / length, 0, 1), 3);
+            _barTimer ??= _services.Time.CreateTimer(_ => _services.Dispatcher.Post(() =>
+            {
+                if (_barTimer is not null)
+                {
+                    UpdateBadge();
+                }
+            }), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _barTimer.Change(TimeSpan.FromTicks(Math.Clamp(length.Ticks / 100, TimeSpan.TicksPerSecond, TimeSpan.TicksPerMinute)), Timeout.InfiniteTimeSpan);
+        }
+        else
+        {
+            _barTimer?.Dispose();
+            _barTimer = null;
+        }
+        if (_barShown != (bar, value))
+        {
+            _barShown = (bar, value);
+            _badge.ShowBar(bar, value);
         }
     }
 
@@ -286,6 +350,13 @@ public sealed class NotificationService : IDisposable
     {
         _frameTimer?.Dispose();
         _frameTimer = null;
+        _barTimer?.Dispose();
+        _barTimer = null;
+        // Windows keeps its own badge after Deventry quits, and a dock may keep the launcher entry's.
+        if (_badge is IDisposable badge && !ReferenceEquals(_badge, _notifier))
+        {
+            badge.Dispose();
+        }
         _notifier.Activated -= OnNotifierActivated;
         _notifier.Dispose();
     }
