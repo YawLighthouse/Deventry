@@ -62,6 +62,18 @@ public sealed partial class TabGroupViewModel : ObservableObject
     /// <summary>The user's name for the group, else <see cref="FolderLabel"/>.</summary>
     public string Label => Name ?? FolderLabel;
 
+    /// <summary>
+    /// The folder's usual agent, which its <b>+</b> opens, on its label while more than one agent is set up (DESIGN.md
+    /// §18, "Agents side by side", D); null hides it. A tab's row shows its own agent only when it isn't this one.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUsualAgent), nameof(UsualAgentTip))]
+    public partial Core.Agents.IAgentType? UsualAgent { get; set; }
+
+    public bool HasUsualAgent => UsualAgent is not null;
+
+    public string? UsualAgentTip => UsualAgent is { } agent ? $"New tabs here start {agent.Name}" : null;
+
     /// <summary>The account the group's new tabs use (DESIGN.md §4, "Accounts"); null for Default.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LabelAccountTag), nameof(HasLabelAccountTag))]

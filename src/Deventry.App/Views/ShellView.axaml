@@ -622,6 +622,10 @@
                                   ToolTip.Tip="{Binding LabelAccountTag.Name, StringFormat='New tabs here run under {0}', FallbackValue={x:Null}}">
                             <TextBlock Text="{Binding LabelAccountTag.Name, FallbackValue=''}" />
                           </Border>
+                          <!-- The folder's usual agent, which its + opens, while more than one agent is set up (DESIGN.md §18, "Agents side by side") -->
+                          <Path x:Name="GroupAgentIcon" DockPanel.Dock="Left" Classes="agenticon" Margin="0,0,5,0" VerticalAlignment="Center"
+                                IsVisible="{Binding HasUsualAgent}" ToolTip.Tip="{Binding UsualAgentTip}"
+                                Data="{Binding UsualAgent.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}, FallbackValue={x:Null}}" />
                           <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </DockPanel>
                         <Button.ContextMenu>
@@ -853,7 +857,7 @@
                                               ToolTip.Tip="{Binding RowAccountTag.Tip, FallbackValue={x:Null}}">
                                         <TextBlock Text="{Binding RowAccountTag.Name, FallbackValue=''}" />
                                       </Border>
-                                      <!-- Its agent, while tabs of more than one are open (DESIGN.md §18, "Its icon") -->
+                                      <!-- Its agent, when it isn't its group's usual (DESIGN.md §18, "Its icon", "Agents side by side") -->
                                       <Path x:Name="TabAgentIcon" DockPanel.Dock="Left" Classes="agenticon" Margin="0,0,5,0" VerticalAlignment="Center"
                                             IsVisible="{Binding ShowsAgentIcon}" Data="{Binding AgentIconKey, Converter={x:Static conversation:ToolIcons.Geometry}}"
                                             ToolTip.Tip="{Binding Agent.Name}" />

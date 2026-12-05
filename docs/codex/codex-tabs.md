@@ -21,7 +21,7 @@ Once Codex is [added](adding-codex.md), right-click a folder group's header and 
 
 A folder remembers the agent its last new tab used: after a Codex tab, the group's next **New tab** opens Codex too, until you open a Claude Code tab there. Claude Code is the default for a folder that has neither.
 
-While tabs of both agents are open, each tab's row shows its agent's icon before its name. With one agent, rows look as they always have.
+Once more than one agent is set up, a folder group's label shows the agent its **+** opens, and a tab's row shows its agent's icon only when it isn't that one: see [Agent icons](../tabs/the-sidebar.md#agent-icons).
 
 ## Modes
 

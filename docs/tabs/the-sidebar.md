@@ -9,7 +9,7 @@ summary: "The sidebar lists your tabs down the left of the window, grouped by wo
 
 The sidebar lists your tabs down the left of the window, grouped by working folder, so long session names, a status line and many tabs all fit. Each tab is one row with two lines.
 
-{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each with its agent's icon, one of them Codex's, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
+{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each group with its usual agent's icon and a tab of another agent with its own, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
 
 ## A tab's row
 
@@ -84,6 +84,10 @@ Small icons before the name and bordered badges at the right of the second line 
 | Ring | How full the tab's context window is. It turns amber near auto-compact and red from 95%. Click it to see what fills the context, without selecting the tab. | [Context and compacting](../usage/context-and-compacting.md) |
 
 The ring is hidden until the tab has context data, so a tab that hasn't started has none.
+
+## Agent icons
+
+Once more than one agent is set up, such as Claude Code and Codex, a folder group's label shows its usual agent's icon before its name: the agent its **+** opens, which is the one its last new tab used. A tab's row shows its agent's icon before its name only when it isn't its group's usual, so a Claude Code tab in a folder that now opens Codex stands out, and the rest stay plain. Hover an icon for its agent's name. With one agent, rows have no agent icons. See [Opening tabs](opening-tabs.md#choosing-the-agent-account-and-model).
 
 ## Account tags
 

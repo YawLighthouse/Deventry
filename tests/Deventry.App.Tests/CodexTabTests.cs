@@ -275,7 +275,7 @@ public sealed class CodexTabTests
     }
 
     [Fact]
-    public async Task The_header_shows_the_selected_tabs_agents_plan_and_its_rows_their_agents_icons_while_both_are_open()
+    public async Task The_header_shows_the_selected_tabs_agents_plan_and_a_row_its_agents_icon_when_it_isnt_its_folders_usual()
     {
         await using var h = new TabTestHarness();
         var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
@@ -302,7 +302,11 @@ public sealed class CodexTabTests
         InlineDispatcher.Run(() => header.ShowAgent(h.Shell.SelectedAgent));
 
         Assert.True(h.Shell.HasSeveralAgents);
-        Assert.True(codex.ShowsAgentIcon && claude.ShowsAgentIcon);
+        // The folder's new tabs start Codex now: its label says so, and the Claude Code tab is the one that differs.
+        var group = Assert.Single(h.Shell.Groups);
+        Assert.Equal(CodexAgent.Instance.Kind, group.UsualAgent?.Kind);
+        Assert.Equal("New tabs here start Codex", group.UsualAgentTip);
+        Assert.Equal((true, false), (claude.ShowsAgentIcon, codex.ShowsAgentIcon));
         Assert.Equal("Codex", header.AgentName);
         Assert.Equal(42, header.Session.Percent);
         // Codex has no model's own limit; its week is on its card at the header's right end.

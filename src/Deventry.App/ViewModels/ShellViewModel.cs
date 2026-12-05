@@ -503,11 +503,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         if (agent is not null && remember)
         {
             AgentsService.Remember(_services.State, normalized, agent);
-            // The folder's new tabs start another agent now, which may not make worktrees.
+            // The folder's new tabs start another agent now, which may not make worktrees, and its rows' icons follow.
             if (Groups.FirstOrDefault(g => FolderHistory.SamePath(g.Folder, normalized)) is { } group)
             {
                 RefreshWorktreeOffer(group);
             }
+            RefreshAgentIcons();
         }
         agent ??= AgentsService.ForFolder(_services.State, normalized, _services.NewTabAgent);
         // The model the new tab picker last chose for the folder and agent, over Settings' (DESIGN.md §4, "Opening a tab").
@@ -592,6 +593,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             RefreshWorktreeOffer(group);
         }
+        RefreshAgentIcons();
     }
 
     /// <summary>
@@ -643,18 +645,26 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Tabs of more than one agent are open: each row shows its agent's icon (DESIGN.md §18, "Its icon"). With one agent,
-    /// rows look as they always have.
-    /// </summary>
+    /// <summary>Tabs of more than one agent are open: the Usage window lists each agent (DESIGN.md §18, "Its icon").</summary>
     public bool HasSeveralAgents { get; private set; }
 
+    /// <summary>
+    /// The agents' icons on the sidebar's rows (DESIGN.md §18, "Agents side by side", D): a group's label shows its
+    /// folder's usual agent while more than one agent is set up, and a tab's row its own agent only when it isn't its
+    /// group's usual. With one agent, rows look as they always have. Again as tabs come and go, a folder's usual changes
+    /// and an agent is set up or lost.
+    /// </summary>
     private void RefreshAgentIcons()
     {
         var several = AllTabs.Select(t => t.Agent.Kind).Distinct().Skip(1).Any();
+        var labels = ReadyAgents().Count > 1;
+        foreach (var group in Groups)
+        {
+            group.UsualAgent = labels ? UsualAgentFor(group.Folder) : null;
+        }
         foreach (var tab in AllTabs)
         {
-            tab.ShowsAgentIcon = several;
+            tab.ShowsAgentIcon = tab.Agent.Kind != UsualAgentFor(tab.GroupFolder).Kind;
         }
         if (several != HasSeveralAgents)
         {

@@ -9,7 +9,7 @@ summary: "Every status icon, badge and dot in Deventry's window, what it means, 
 
 Every status icon, badge and dot in Deventry's window, what it means, and the page that explains it. Hovering an icon shows a tooltip that says the same.
 
-{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each with its agent's icon, one of them Codex's, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
+{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each group with its usual agent's icon and a tab of another agent with its own, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
 
 ## What a tab is doing
 
@@ -47,6 +47,7 @@ A collapsed group shows only the most urgent status of its tabs.
 | A pin | The tab is pinned, so it comes back every launch | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
 | A sync icon | *Synced to the session library*, with how much the session takes there (*· 312 MB*) | [Syncing a tab](../history/syncing-a-tab.md) |
 | A thread icon before the name | A thread, or a sub-thread indented under it | [Making a thread](../threads/making-a-thread.md) |
+| An agent's icon before the name | The tab's agent, when it isn't its folder group's usual. On a group's label, the agent its **+** opens, while more than one agent is set up | [The sidebar](../tabs/the-sidebar.md#agent-icons) |
 | A branch icon with a name | The tab works in a worktree of that name | [Worktree tabs](../tabs/worktree-tabs.md) |
 | A phone | *Connected to the Claude app*. It's dimmed while connecting or reconnecting | [The Claude app](../away/the-claude-app.md) |
 | A gear | A process the tab started is using CPU | [Processes](../tabs/processes.md) |
