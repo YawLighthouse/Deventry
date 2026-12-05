@@ -170,4 +170,25 @@ public sealed class CopilotTabTests
         Assert.Equal("Fixed it.", tab.Items.OfType<AssistantTextItem>().Single().Text);
         Assert.Contains(h.Transport.SentRpcMethods, m => m == "session/load");
     }
+
+    /// <summary>
+    /// Copilot bills premium requests, not tokens (DESIGN.md §18, "Agents side by side"): its Tokens window counts tokens
+    /// alone and says so, with no cost anywhere.
+    /// </summary>
+    [Fact]
+    public async Task A_copilot_tabs_tokens_window_counts_tokens_alone_and_says_it_bills_premium_requests()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+
+        var tokens = tab.Tokens;
+
+        Assert.False(tokens.ShowsCosts);
+        Assert.Equal("GitHub Copilot bills premium requests, not tokens: these are its tokens alone, with no cost.", tokens.NoCostNote);
+        Assert.DoesNotContain("$", tokens.InfoText, StringComparison.Ordinal);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.ClaudeCode.ClaudeCodeAgent.Instance));
+        var claude = h.Shell.SelectedTab!;
+        Assert.True(claude.Tokens.ShowsCosts);
+        Assert.Null(claude.Tokens.NoCostNote);
+    }
 }

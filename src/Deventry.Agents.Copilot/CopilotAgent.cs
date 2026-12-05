@@ -40,6 +40,9 @@ public sealed class CopilotAgent : IAgentType
 
     public AgentFeatures Features => AgentFeatures.None;
 
+    /// <summary>Copilot's plans bill premium requests, not tokens: it has no <see cref="IAgentType.Pricing"/>.</summary>
+    public string? BillsBy => "premium requests";
+
     /// <summary>Its hooks and MCP servers in the folder's repository (<see cref="CopilotFolderConfiguration"/>).</summary>
     public IReadOnlyList<ProjectSetting> FolderConfiguration(string folder) => CopilotFolderConfiguration.WhatRuns(folder);
 

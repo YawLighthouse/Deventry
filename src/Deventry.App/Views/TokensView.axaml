@@ -70,6 +70,10 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="12,0,12,12" Spacing="16">
 
+      <!-- An agent that doesn't bill by tokens, GitHub Copilot: its tokens alone, saying so (DESIGN.md §18, "Agents side by side") -->
+      <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding NoCostNote}"
+                 IsVisible="{Binding NoCostNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
       <!-- Your next message: its first call, before the cache expires and after -->
       <StackPanel Spacing="6" IsVisible="{Binding ShowsNextMessage}">
         <TextBlock Classes="tokenhead" Text="Your next message" />
@@ -152,8 +156,8 @@
         <Grid ColumnDefinitions="48,*" RowDefinitions="Auto,Auto" RowSpacing="6">
           <TextBlock Classes="muted small" Text="Tokens" VerticalAlignment="Center" />
           <controls:KindsBar Grid.Column="1" Values="{Binding TokenValues}" />
-          <TextBlock Grid.Row="1" Classes="muted small" Text="Cost" VerticalAlignment="Center" />
-          <controls:KindsBar Grid.Row="1" Grid.Column="1" Values="{Binding CostValues}" />
+          <TextBlock Grid.Row="1" Classes="muted small" Text="Cost" VerticalAlignment="Center" IsVisible="{Binding ShowsCosts}" />
+          <controls:KindsBar Grid.Row="1" Grid.Column="1" Values="{Binding CostValues}" IsVisible="{Binding ShowsCosts}" />
         </Grid>
       </StackPanel>
 

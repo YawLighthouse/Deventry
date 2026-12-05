@@ -95,6 +95,8 @@ The **Tokens** tool window keeps the parts of the breakdown that help while you 
 - **Latest turns**: the last six, newest first, each with its prompt, a bar of its cost by kind and the cost, a dot when it was sent after the cache had expired. Click one to open the breakdown on it.
 - **Findings**: the costliest two, each with **Go to turn ›**, and **Open breakdown** for the rest.
 
+A GitHub Copilot tab's window counts its tokens alone, with no cost: Copilot bills premium requests, not tokens, and its first line says so. Its **Cost** tile says *billed in premium requests*, and its latest turns' bars are of their tokens.
+
 ## On each turn's card
 
 The **Turn** card at the end of each turn says its number and what it cost, with a thin bar of its kinds of token on its line. When the turn was sent after the prompt cache had expired, a warning says what reading the conversation again cost. **Breakdown ›** opens the breakdown on that turn. See [The end of a turn](../conversation/the-end-of-a-turn.md).

@@ -5,6 +5,7 @@ using Deventry.App.Controls;
 using Deventry.App.Services;
 using Deventry.Core;
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using Deventry.Usage;
@@ -64,6 +65,22 @@ public sealed partial class TabTokensViewModel : ObservableObject
 
     /// <summary>The tab, for what its views bind to beside this: the prompt cache's chip and the context.</summary>
     public TabViewModel Tab => _tab;
+
+    /// <summary>
+    /// The tab's agent prices its tokens (<see cref="IAgentType.Pricing"/>), so the window says what they cost. One that
+    /// doesn't, GitHub Copilot, which bills premium requests, has its tokens counted alone (DESIGN.md §18, "Agents side by
+    /// side": its quota isn't read yet).
+    /// </summary>
+    public bool ShowsCosts => _tab.Agent.Pricing is not null;
+
+    /// <summary>"GitHub Copilot bills premium requests, not tokens: these are its tokens alone."</summary>
+    public string? NoCostNote => ShowsCosts ? null
+        : $"{_tab.Agent.Name} bills {_tab.Agent.BillsBy ?? "otherwise"}, not tokens: these are its tokens alone, with no cost.";
+
+    private string Money(double usd) => ShowsCosts ? Formats.Dollars(usd) : "";
+
+    /// <summary>" · $0.42", or nothing for an agent without prices.</summary>
+    private string AndMoney(double usd) => ShowsCosts ? $" · {Formats.Dollars(usd)}" : "";
 
     // ---- The turn running ------------------------------------------------------------------------------------------
 
@@ -193,7 +210,7 @@ public sealed partial class TabTokensViewModel : ObservableObject
         foreach (var call in main)
         {
             rows.Add(new RunningCallRow($"c{call.Seq}", call.Kind == CallKind.CacheExpired ? "cache expired" : "", Kinds(call.Tokens),
-                largest > 0 ? call.Tokens.Total / largest : 0, Formats.Tokens(call.Tokens.Total), Cost(call) is { } cost ? Formats.Dollars(cost) : "", IsStep: false));
+                largest > 0 ? call.Tokens.Total / largest : 0, Formats.Tokens(call.Tokens.Total), Cost(call) is { } cost ? Money(cost) : "", IsStep: false));
             foreach (var step in steps[call.Seq])
             {
                 rows.Add(new RunningCallRow("", $"↳ {step.Tool} · +{Formats.Tokens(step.Tokens)}", null, 0, "", "", IsStep: true));
@@ -204,12 +221,12 @@ public sealed partial class TabTokensViewModel : ObservableObject
             var tokens = agent.Aggregate(CallTokens.Zero, (sum, c) => sum.Plus(c.Tokens));
             var cost = agent.Select(Cost).ToList();
             rows.Add(new RunningCallRow("◇", $"{agent.First().AgentType ?? "Subagent"}: {agent.Count()} call{(agent.Count() == 1 ? "" : "s")}", Kinds(tokens),
-                largest > 0 ? tokens.Total / largest : 0, Formats.Tokens(tokens.Total), cost.All(c => c is not null) ? Formats.Dollars(cost.Sum(c => c!.Value)) : "", IsStep: false));
+                largest > 0 ? tokens.Total / largest : 0, Formats.Tokens(tokens.Total), cost.All(c => c is not null) ? Money(cost.Sum(c => c!.Value)) : "", IsStep: false));
         }
         RunningCalls = rows;
         var total = calls.Sum(c => c.Tokens.Total);
         var costs = calls.Select(Cost).ToList();
-        RunningSummary = calls.Count > 0 && costs.All(c => c is not null)
+        RunningSummary = calls.Count > 0 && costs.All(c => c is not null) && ShowsCosts
             ? $"{Formats.Tokens(total)} tokens · {Formats.Dollars(costs.Sum(c => c!.Value))} so far"
             : $"{Formats.Tokens(total)} tokens";
         BuildContext(main.LastOrDefault() is { } last ? last.Tokens.Total : null);
@@ -303,8 +320,8 @@ public sealed partial class TabTokensViewModel : ObservableObject
         var expired = expiry.ExpiresAt <= _services.Time.GetUtcNow();
         var until = TimeZoneInfo.ConvertTime(expiry.ExpiresAt, _services.Time.LocalTimeZone).ToString("HH:mm", CultureInfo.CurrentCulture);
         IsCacheExpired = expired;
-        NextWarmCost = Formats.Dollars(warm);
-        NextColdCost = Formats.Dollars(cold);
+        NextWarmCost = Money(warm);
+        NextColdCost = Money(cold);
         NextWarmValues = new KindValues(tokens, 0, 0, 0);
         NextColdValues = new KindValues(0, tokens, 0, 0);
         NextWarmScale = cold > 0 ? Math.Max(0.03, warm / cold) : 0;
@@ -358,7 +375,9 @@ public sealed partial class TabTokensViewModel : ObservableObject
         get
         {
             var totals = _tab.State.Tokens;
-            var text = $"{_tab.Context.TokensShort} · about {Formats.Dollars(totals.EstimatedCostUsd)} · {TabBurnRow.TurnsText(totals.Turns)}";
+            var text = ShowsCosts
+                ? $"{_tab.Context.TokensShort} · about {Formats.Dollars(totals.EstimatedCostUsd)} · {TabBurnRow.TurnsText(totals.Turns)}"
+                : $"{_tab.Context.TokensShort} · {TabBurnRow.TurnsText(totals.Turns)}";
             return _limit is { Points: > 0 } limit && _tab.Account is null
                 ? text + string.Create(CultureInfo.CurrentCulture, $" · ≈ {limit.Points:0}% of the session limit")
                 : text;
@@ -457,7 +476,8 @@ public sealed partial class TabTokensViewModel : ObservableObject
         Tiles =
         [
             new("Tokens", Formats.Tokens(totals.Total + liveTokens.Total), IsRunning ? "with the turn so far" : "this tab's"),
-            new("Cost", Formats.Dollars(totals.EstimatedCostUsd + liveCost), "estimated"),
+            ShowsCosts ? new("Cost", Formats.Dollars(totals.EstimatedCostUsd + liveCost), "estimated")
+                : new("Cost", "–", _tab.Agent.BillsBy is { } bills ? $"billed in {bills}" : "not reported"),
             _tab.Account is { } account ? new("Session limit", "–", account.IsCloudProvider ? $"{account.KindName}'s" : "an API key's")
                 : _limit is { } limit ? new("Session limit", string.Create(CultureInfo.CurrentCulture, $"≈ {limit.Points:0}%"), "this window", IsEstimate: true)
                 : new("Session limit", "–", "not read yet", IsEstimate: true),
@@ -474,15 +494,17 @@ public sealed partial class TabTokensViewModel : ObservableObject
         }
         var prompts = TokenBreakdownViewModel.PromptsOf(_tab.Items, b.Turns);
         var recent = b.Turns.TakeLast(Latest).Reverse().ToList();
-        var largest = recent.Select(t => t.CostUsd).DefaultIfEmpty(0).Max();
-        LatestTurns = [.. recent.Select(t => new LatestTurnRow(t.Number, t.Turn, prompts.GetValueOrDefault(t) ?? $"Turn {t.Number}", MarkOf(t), KindValues.Of(t.Costs),
-            largest > 0 ? t.CostUsd / largest : 0, Formats.Dollars(t.CostUsd), IsRunning: false))];
+        // By cost, or for an agent that doesn't price its tokens, by tokens
+        double Size(TurnBreakdown t) => ShowsCosts ? t.CostUsd : t.Tokens.Total;
+        var largest = recent.Select(Size).DefaultIfEmpty(0).Max();
+        LatestTurns = [.. recent.Select(t => new LatestTurnRow(t.Number, t.Turn, prompts.GetValueOrDefault(t) ?? $"Turn {t.Number}", MarkOf(t),
+            ShowsCosts ? KindValues.Of(t.Costs) : KindValues.Of(t.Tokens), largest > 0 ? Size(t) / largest : 0, ShowsCosts ? Money(t.CostUsd) : Formats.Tokens(t.Tokens.Total), IsRunning: false))];
         Columns = [.. b.Turns.TakeLast(ChartTurns).Select(t => new TurnColumn(t.Number, "", KindValues.Of(t.Tokens), MarkOf(t), null,
-            string.Create(CultureInfo.CurrentCulture, $"Turn {t.Number}: {Formats.Tokens(t.Tokens.Total)} tokens · {Formats.Dollars(t.CostUsd)}")))];
+            string.Create(CultureInfo.CurrentCulture, $"Turn {t.Number}: {Formats.Tokens(t.Tokens.Total)} tokens{AndMoney(t.CostUsd)}")))];
         Findings = [.. TokenBreakdownViewModel.Named(b.Findings.Take(2), _tab.Items).Select(f => new TokenFindingRow(f.Kind, f.Describe(_tab.ModelNameFor), f.Turn, ShowTurnCommand))];
         AllTurnsText = string.Create(CultureInfo.CurrentCulture, $"All {b.Turns.Count} turn{(b.Turns.Count == 1 ? "" : "s")} in the breakdown ›");
         LastTurnText = b.Turns.LastOrDefault() is { } lastTurn
-            ? string.Create(CultureInfo.CurrentCulture, $"Last turn: {Formats.Tokens(lastTurn.Tokens.Total)} · {Formats.Dollars(lastTurn.CostUsd)}")
+            ? string.Create(CultureInfo.CurrentCulture, $"Last turn: {Formats.Tokens(lastTurn.Tokens.Total)}{AndMoney(lastTurn.CostUsd)}")
             : "";
     }
 

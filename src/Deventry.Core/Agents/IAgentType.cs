@@ -40,6 +40,12 @@ public interface IAgentType
     IAgentPricing? Pricing => null;
 
     /// <summary>
+    /// What one that bills its own way bills in, as the Tokens window says it: "premium requests". Null for one with
+    /// <see cref="Pricing"/>, or that doesn't say.
+    /// </summary>
+    string? BillsBy => null;
+
+    /// <summary>
     /// Its provider's public status page, for its status dot in the header and the banner (DESIGN.md §18, "Service
     /// status"); one whose <see cref="Status.StatusPage.SummaryUrl"/> is null has no feed Deventry can read, and its status is
     /// always unknown.
