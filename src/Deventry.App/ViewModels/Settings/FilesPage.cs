@@ -14,7 +14,7 @@ public sealed partial class FilesPage : SettingsPage
         Section("opening", "Opening files",
         [
             Setting("editor.openFilesIn", "Open files in", s => s.Editor.OpenFilesIn, (s, v) => s.Editor.OpenFilesIn = v,
-                "A file named in Claude's replies, Changed files' Open, and the files on Claude's tool cards.",
+                "A file named in the agent's replies, Changed files' Open, and the files on its tool cards.",
                 "Programs and binary files still go to the app the OS uses for them.", ["editor", "external editor"]),
             Setting("editor.filesFromConversation", "Show a file clicked in a conversation", s => s.Editor.FilesFromConversation, (s, v) => s.Editor.FilesFromConversation = v,
                 keywords: ["beside", "split", "pane"]),
@@ -51,7 +51,7 @@ public sealed partial class FilesPage : SettingsPage
                 ["beyond compare", "meld", "kdiff3", "winmerge", "compare"]),
             Setting("diffTool.customCommand", "Command", s => s.DiffTool.CustomCommand, (s, v) => s.DiffTool.CustomCommand = v,
                 "A program and its arguments, with {left} and {right}.",
-                "{left} is the file before Claude's changes (a read-only copy), {right} is the file now; {leftTitle} and {rightTitle} are their titles.",
+                "{left} is the file before the agent's changes (a read-only copy), {right} is the file now; {leftTitle} and {rightTitle} are their titles.",
                 ["custom diff command"]),
             Setting("editor.diffWindowOpen", "Open in the diff window", s => s.Editor.DiffWindowOpen, (s, v) => s.Editor.DiffWindowOpen = v,
                 "The diff window closes when the file opens in Deventry's editor, so the editor isn't hidden behind it.", keywords: ["diff window"]),

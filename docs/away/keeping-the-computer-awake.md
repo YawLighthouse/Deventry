@@ -25,6 +25,8 @@ Then choose when it applies:
 
 Right-click the cup to choose between them, under **Keep awake** in its menu. Choosing turns the setting on too. The same menu's **Keep-awake settings…** opens Settings → General. The menu's first section is your [timed messages](timed-messages.md), and under **Keep awake** is [When Claude is done](#when-claude-is-done).
 
+The menu and the cup's tooltip say who has the work: *Claude* while every tab is Claude Code's, another agent by its name while every tab is that agent's, and *the agents* while tabs of more than one are open, as in **Only while the agents have work to finish** and **When the agents are done**.
+
 ## The cup
 
 The cup sits in the usage header, after the processes' total. It takes the accent color while the setting is on, and steams while sleep is being held off, for any reason. Its tooltip says what's happening and why, for example *Keeping this computer awake. The screen can still turn off.* and *While Claude has work to finish: 2 tabs working, 1 tab waiting for a usage limit to reset.*

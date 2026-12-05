@@ -28,7 +28,7 @@ public sealed class AllClientsPage : SettingsPage, IDisposable
             Setting("remoteClients.needsInput", "A tab needs permission or an answer", s => s.RemoteClients.NeedsInput, (s, v) => s.RemoteClients.NeedsInput = v,
                 keywords: ["prompt", "question"]),
             Setting("remoteClients.turnFinished", "A tab finishes its turn", s => s.RemoteClients.TurnFinished, (s, v) => s.RemoteClients.TurnFinished = v),
-            Setting("remoteClients.processErrors", "A tab's Claude Code stops with an error", s => s.RemoteClients.ProcessErrors, (s, v) => s.RemoteClients.ProcessErrors = v),
+            Setting("remoteClients.processErrors", "A tab's agent stops with an error", s => s.RemoteClients.ProcessErrors, (s, v) => s.RemoteClients.ProcessErrors = v),
             Setting("remoteClients.usageAlerts", "Usage alerts and accounts' spend warnings", s => s.RemoteClients.UsageAlerts, (s, v) => s.RemoteClients.UsageAlerts = v),
             Setting("remoteClients.projectActions", "A project action finishes", s => s.RemoteClients.ProjectActions, (s, v) => s.RemoteClients.ProjectActions = v),
             Setting("remoteClients.when", "When", s => s.RemoteClients.When, (s, v) => s.RemoteClients.When = v, keywords: ["away", "idle", "locked"]),

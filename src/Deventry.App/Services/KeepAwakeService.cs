@@ -125,7 +125,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
         }
         yield return IsOn
             ? "Click to let it sleep."
-            : WhileClaudeHasWork ? "Click to keep it awake while Claude has work to finish." : "Click to keep it awake while Deventry runs.";
+            : WhileClaudeHasWork ? $"Click to keep it awake while {Who.Has} work to finish." : "Click to keep it awake while Deventry runs.";
         yield return "Right-click to choose when.";
         if (_nextTimedMessage is { } next)
         {
@@ -143,9 +143,17 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
             {
                 field = value;
                 OnPropertyChanged(nameof(Tooltip));
+                OnPropertyChanged(nameof(WhileWorkText));
+                OnPropertyChanged(nameof(WhenDoneText));
             }
         }
     } = WorkingAgents.Default;
+
+    /// <summary>The cup's menu's first choice: "Only while Claude has work to finish", "Only while the agents have…".</summary>
+    public string WhileWorkText => $"Only while {Who.Has} work to finish";
+
+    /// <summary>The title of the cup's menu's section for shutting down or sleeping: "When Claude is done", "When the agents are done".</summary>
+    public string WhenDoneText => $"When {Who.IsDone}";
 
     /// <summary>The next timed message, for the end of the tip (DESIGN.md §18, "Timed messages", "The header's cup").</summary>
     public void SetNextTimedMessage(string? line)

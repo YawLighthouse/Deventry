@@ -86,6 +86,25 @@ public class KeepAwakeTests
 
         Assert.StartsWith("This computer can sleep: the agents have no work to finish.", h.Services.KeepAwake.Tooltip, StringComparison.Ordinal);
         Assert.Equal("The agents are done", WorkingAgents.Capitalize(h.Services.WhenDone.Who.IsDone));
+        // The cup's menu says it too
+        Assert.Equal(("Only while the agents have work to finish", "When the agents are done"), (h.Services.KeepAwake.WhileWorkText, h.Services.KeepAwake.WhenDoneText));
+    }
+
+    /// <summary>Restored tabs count before any of them works: who has the work follows the tabs as they come and go.</summary>
+    [Fact]
+    public async Task Its_words_follow_restored_tabs_before_they_work()
+    {
+        await using var h = While(KeepAwakeWhen.ClaudeHasWork);
+        h.Services.State.Tabs =
+        [
+            new TabState { Id = "claude", Folder = h.WorkFolder },
+            new TabState { Id = "codex", Folder = h.WorkFolder, SessionId = "codex-thread-1", Agent = Deventry.Agents.Codex.CodexAgent.KindName },
+        ];
+        h.Services.State.SelectedTabId = "claude";
+
+        InlineDispatcher.Run(() => h.Shell.Restore(null));
+
+        Assert.Equal("When the agents are done", h.Services.KeepAwake.WhenDoneText);
     }
 
     [Fact]

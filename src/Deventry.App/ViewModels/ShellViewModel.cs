@@ -198,15 +198,23 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             AllTabs.Count(t => t.Status == TabStatus.Working),
             AllTabs.Sum(t => t.RunningTaskCount),
             AllTabs.Count(t => t.IsWaitingForLimitReset && t.WillContinueAfterLimit));
-        // Whose work it is, as the cup's words say it: the tabs' agents (DESIGN.md §18, "Words").
-        var who = WorkingAgents.Of(AllTabs.Select(t => t.Agent));
-        _services.KeepAwake.Who = who;
-        _services.WhenDone.Who = who;
+        RefreshWho();
         _services.KeepAwake.SetWork(work);
         // And what holds off shutting down or sleeping once Claude is done (DESIGN.md §9, "When Claude is done").
         _services.WhenDone.SetWork(new WorkLeft(work, AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.ProjectTools.Runs.IsJobRunning)));
         // A timed message's tab holds sleep off through its first turn (DESIGN.md §18, "Timed messages").
         _services.TimedMessages.OnTabWork(AllTabs);
+    }
+
+    /// <summary>
+    /// Whose work it is, as the cup's tip and menu say it: the tabs' agents (DESIGN.md §18, "Words"). Again as tabs come
+    /// and go, not only as their work changes, so restored tabs that haven't worked yet count.
+    /// </summary>
+    private void RefreshWho()
+    {
+        var who = WorkingAgents.Of(AllTabs.Select(t => t.Agent));
+        _services.KeepAwake.Who = who;
+        _services.WhenDone.Who = who;
     }
 
     // ---- Every tab's processes, in the header (DESIGN.md §4, "Process monitor") -------------------------------------
@@ -666,6 +674,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             tab.ShowsAgentIcon = tab.Agent.Kind != UsualAgentFor(tab.GroupFolder).Kind;
         }
+        RefreshWho();
         if (several != HasSeveralAgents)
         {
             HasSeveralAgents = several;

@@ -53,8 +53,8 @@ public sealed partial class TabsPage : SettingsPage
         Section("usageLimits", "At a usage limit",
         [
             Setting("usage.continueAfterLimitReset", "Continue tasks when a usage limit resets", s => s.Usage.ContinueAfterLimitReset, (s, v) => s.Usage.ContinueAfterLimitReset = v,
-                "The tab waits for the limit to reset, then asks Claude to carry on.",
-                "When a usage limit stops Claude mid-task, the tab waits for the limit to reset, then asks Claude to continue from where it left off.",
+                "The tab waits for the limit to reset, then asks its agent to carry on.",
+                "When a usage limit stops the agent mid-task, the tab waits for the limit to reset, then asks it to continue from where it left off.",
                 ["auto-continue", "resume", "limit"], TabOverrideKeys.ContinueAfterLimitReset),
             Setting("usage.useUsageCredits", "Use usage credits once a limit is used up", s => s.Usage.UseUsageCredits, (s, v) => s.Usage.UseUsageCredits = v,
                 "Off, tabs stop at the limit instead, and wait for it to reset.",
@@ -64,7 +64,7 @@ public sealed partial class TabsPage : SettingsPage
         Section("checkIns", "Check-ins on long turns",
         [
             Setting("checkIns.enabled", "Check in on long turns", s => s.CheckIns.Enabled, (s, v) => s.CheckIns.Enabled = v,
-                "Deventry asks Claude how it's going, so a stuck tab doesn't burn usage unnoticed.", keywords: ["stuck", "long turn"],
+                "Deventry asks the agent how it's going, so a stuck tab doesn't burn usage unnoticed.", keywords: ["stuck", "long turn"],
                 overrideKey: TabOverrideKeys.CheckIns),
             Setting("checkIns.runTimeMinutes", "After the turn has run (minutes)", s => s.CheckIns.RunTimeMinutes, (s, v) => s.CheckIns.RunTimeMinutes = v,
                 "0 turns this off.", keywords: ["check-in"]),

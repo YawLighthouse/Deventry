@@ -22,8 +22,8 @@
 [toggle on] A tab needs permission or an answer
 "A tab finishes its turn"
 [toggle on] A tab finishes its turn
-"A tab's Claude Code stops with an error"
-[toggle on] A tab's Claude Code stops with an error
+"A tab's agent stops with an error"
+[toggle on] A tab's agent stops with an error
 "Usage alerts and accounts' spend warnings"
 [toggle on] Usage alerts and accounts' spend warnings
 "A project action finishes"

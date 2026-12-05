@@ -3,7 +3,7 @@
 "At a usage limit"
 [button] Reset to defaults
 "Continue tasks when a usage limit resets"
-"The tab waits for the limit to reset, then asks Claude to carry on.  "
+"The tab waits for the limit to reset, then asks its agent to carry on.  "
 [toggle on] Continue tasks when a usage limit resets
 "Use usage credits once a limit is used up"
 "Off, tabs stop at the limit instead, and wait for it to reset.  "
@@ -11,7 +11,7 @@
 "Check-ins on long turns"
 [button] Reset to defaults
 "Check in on long turns"
-"Deventry asks Claude how it's going, so a stuck tab doesn't burn usage unnoticed."
+"Deventry asks the agent how it's going, so a stuck tab doesn't burn usage unnoticed."
 [toggle on] Check in on long turns
 "After the turn has run (minutes)"
 "0 turns this off."

@@ -22,9 +22,9 @@ public sealed class ProjectTypePage : SettingsPage
         [
             new ProjectTypeSwitchRow(this, Declare(Key("enabled"), $"Recognize {type.Name} projects",
                     () => settings.IsEnabled(kind), () => settings.Type(kind).Enabled = true,
-                    "Off, a folder with one is just a folder: no engine actions, editor logs or note to Claude.", null, ["turn off", type.Name]),
+                    "Off, a folder with one is just a folder: no engine actions, editor logs or note to the agents.", null, ["turn off", type.Name]),
                 () => settings.IsEnabled(kind), on => settings.Type(kind).Enabled = on) { NeedsType = false },
-            new ProjectTypeSwitchRow(this, Declare(Key("tellClaude"), $"Tell Claude about {type.Name} projects",
+            new ProjectTypeSwitchRow(this, Declare(Key("tellClaude"), $"Tell the agents about {type.Name} projects",
                     () => settings.TellsClaude(kind), () => settings.Type(kind).TellClaude = true,
                     type.NoteDescription, "Added to the session as a short note. Applies to tabs started after the change.", ["system prompt", type.Name]),
                 () => settings.TellsClaude(kind), on => settings.Type(kind).TellClaude = on),
@@ -49,7 +49,7 @@ public sealed class ProjectTypePage : SettingsPage
     /// <summary><i>Off</i> beside its name in the sidebar while its projects aren't recognized; the page can still be picked.</summary>
     public override string? NavTag => IsEnabled ? null : "Off";
 
-    /// <summary><b>Recognize … projects</b>, then <b>Tell Claude about … projects</b>.</summary>
+    /// <summary><b>Recognize … projects</b>, then <b>Tell the agents about … projects</b>.</summary>
     public IReadOnlyList<ProjectTypeSwitchRow> Switches { get; }
 
     /// <summary>The type's own settings, in the order it declares them; none for a type without.</summary>
@@ -138,7 +138,7 @@ public abstract class ProjectTypeRow(ProjectTypePage page, SettingItem item) : O
     internal virtual void Refresh() => OnPropertyChanged(string.Empty);
 }
 
-/// <summary>A switch: the type's own, or <b>Tell Claude about …</b>.</summary>
+/// <summary>A switch: the type's own, or <b>Tell the agents about …</b>.</summary>
 public sealed class ProjectTypeSwitchRow(ProjectTypePage page, SettingItem item, Func<bool> read, Action<bool> write) : ProjectTypeRow(page, item)
 {
     public bool IsOn

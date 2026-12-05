@@ -27,7 +27,7 @@ None of this page syncs, and a tab can't change it for itself.
 | **Also restore unpinned tabs when Deventry starts** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Unload idle tabs to save memory** | Starting and closing | Off | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **After being idle for (minutes)** | Starting and closing | 60 | [Closing and restoring](../tabs/closing-and-restoring.md) |
-| **Confirm before closing a tab where Claude is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
+| **Confirm before closing a tab where its agent is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Keep this computer awake** | Keeping the computer awake | Off | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **When**: **Only while Claude has work to finish** or **Whenever Deventry is running** | Keeping the computer awake | Only while Claude has work to finish | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **Also while tabs are connected to the Claude app** | Keeping the computer awake | On | [The Claude app](../away/the-claude-app.md) |
@@ -69,7 +69,7 @@ The page starts with a preview that shows your choices as you make them.
 |---|---|---|---|---|---|
 | **Quieter in-between steps** | Steps and replies | On | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md) |
 | **Indent your messages** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
-| **Indent Claude's steps** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
+| **Indent the agent's steps** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
 | **Fold each chain of steps** | Steps and replies | Off | Yes | **Steps** | [Tool calls](../conversation/tool-calls.md#folding-a-chain-of-steps) |
 | **Show tool calls collapsed** | Steps and replies | Off | Yes | No | [Tool calls](../conversation/tool-calls.md#folding-the-calls) |
 | **Show modified files collapsed** | Steps and replies | Off | Yes | No | [The end of a turn](../conversation/the-end-of-a-turn.md#folding-the-files) |
@@ -93,9 +93,9 @@ The page starts with a preview that shows your choices as you make them.
 |---|---|---|---|---|
 | **A tab finishes its turn** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A tab needs permission or an answer** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **A tab's Claude Code stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **A tab's agent stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Usage crosses a warning level, is on pace to run out, or resets** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **Claude Code needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **An agent needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A Claude Code update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
@@ -291,12 +291,12 @@ The first page under **Project tools**: what every kind of project shares. None 
 
 ## Unreal Engine
 
-Each kind of project Deventry knows has a page, which starts with two switches under **Projects**: **Recognize … projects** (off, Deventry treats its projects as plain folders, and their own actions and links still work; the sidebar says *Off* beside the page) and **Tell Claude about … projects**. Its own settings are under **Defaults**. None of them syncs.
+Each kind of project Deventry knows has a page, which starts with two switches under **Projects**: **Recognize … projects** (off, Deventry treats its projects as plain folders, and their own actions and links still work; the sidebar says *Off* beside the page) and **Tell the agents about … projects**. Its own settings are under **Defaults**. None of them syncs.
 
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
-| **Tell Claude about Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
+| **Tell the agents about Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
 | **Default editor configuration** | Defaults | Development (or DebugGame) | [Unreal Engine](../project-tools/unreal-engine.md) |
 | **Project files for** | Defaults | The OS's own: Visual Studio on Windows, Xcode on macOS, VS Code on Linux | [Unreal Engine](../project-tools/unreal-engine.md) |
 
@@ -305,7 +305,7 @@ Each kind of project Deventry knows has a page, which starts with two switches u
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
-| **Tell Claude about Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
+| **Tell the agents about Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
 | **Default code optimization** | Defaults | Release (or Debug) | [Unity](../project-tools/unity.md) |
 | **Prefer JSON logging** | Defaults | On | [Editor logs](../project-tools/editor-logs.md#unitys-json-log) |
 
@@ -314,7 +314,7 @@ Each kind of project Deventry knows has a page, which starts with two switches u
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
-| **Tell Claude about Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
+| **Tell the agents about Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
 | **Godot executable**, with **Browse…** and **Detect** | Defaults | Found automatically | [Godot](../project-tools/godot.md) |
 
 ## Git
@@ -388,7 +388,7 @@ None of this group syncs, and a tab can't change it for itself. A client's secre
 | **Keep files sent to tabs** | What they can do | 1 month | [Remote clients](../away/remote-clients.md#sending-images-and-files) |
 | **A tab needs permission or an answer** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A tab finishes its turn** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
-| **A tab's Claude Code stops with an error** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
+| **A tab's agent stops with an error** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **Usage alerts and accounts' spend warnings** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A project action finishes** | Messages | Off | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **When**: **While I'm away** or **Always, silently while I'm at the desk** | Messages | While I'm away | [Remote clients](../away/remote-clients.md#when-messages-come) |

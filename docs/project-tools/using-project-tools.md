@@ -87,7 +87,7 @@ The page's tab shows a busy dot while a job runs. It's there when the tab has pr
 
 ## Telling Claude about the project
 
-For Unreal, Unity and Godot projects, Deventry adds a short note to the session when a tab starts: the engine's version and folder, how to build or check the project without the editor, and not to open the editor unless asked. Each engine has its own switch on its page in Settings → Project tools, such as **Tell Claude about Unreal Engine projects**. The tab's [info card](../tabs/the-tab-info-card.md) has a **Project** row that says whether Claude was told.
+For Unreal, Unity and Godot projects, Deventry adds a short note to the session when a tab starts: the engine's version and folder, how to build or check the project without the editor, and not to open the editor unless asked. Each engine has its own switch on its page in Settings → Project tools, such as **Tell the agents about Unreal Engine projects**. The tab's [info card](../tabs/the-tab-info-card.md) has a **Project** row that says whether Claude was told.
 
 ## A project action finishes
 
@@ -103,9 +103,9 @@ When a job finishes or fails while Deventry isn't in front, a notification says 
   - **Solutions** → **Open solutions with**: the IDE a solution opens in. See [Unreal Engine](unreal-engine.md#open-solution-and-open-in-rider).
   - **Editor logs** → **Show editor logs under the tab**: the rows for the logs the editor writes. See [Editor logs](editor-logs.md).
 - **Unreal Engine**, **Unity** and **Godot** have a page each, with the engine's icon. Each starts with **Recognize Unreal Engine projects** (or Unity, or Godot), on by default. Turn it off and Deventry treats that engine's projects as plain folders: the project row shows the folder, with no engine actions, editor logs or note to Claude, though the folder's own actions and links still work. The sidebar then says *Off* beside the engine's page, which you can still open to switch it back on. The rest of each page is explained on its engine's page in this guide:
-  - **Unreal Engine**: **Tell Claude about Unreal Engine projects**, then under **Defaults**, **Default editor configuration** and **Project files for**. See [Unreal Engine](unreal-engine.md).
-  - **Unity**: **Tell Claude about Unity projects**, then **Default code optimization**. See [Unity](unity.md).
-  - **Godot**: **Tell Claude about Godot projects**, then **Godot executable**. See [Godot](godot.md).
+  - **Unreal Engine**: **Tell the agents about Unreal Engine projects**, then under **Defaults**, **Default editor configuration** and **Project files for**. See [Unreal Engine](unreal-engine.md).
+  - **Unity**: **Tell the agents about Unity projects**, then **Default code optimization**. See [Unity](unity.md).
+  - **Godot**: **Tell the agents about Godot projects**, then **Godot executable**. See [Godot](godot.md).
 - **Perforce** is the last page in the group. See [Perforce](perforce.md).
 
 After the pages in the Settings window, a group headed by the selected tab's project has four pages: **Links**, **Actions**, **Tools** and **Group**. The group follows the tab selected in the main window, even while Settings stays open, and each page says which tab in a line at the top.
