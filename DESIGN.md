@@ -3147,6 +3147,7 @@ Deventry has to keep working when Claude Code adds things it doesn't know about 
       8. Claude Code in `Deventry.Agents.ClaudeCode`: its session and control channel, its launch, its sign-in, finding, installing and updating it, and its stand-in. Its App half is partly in `Agents/ClaudeCode/` (its Settings page, its updates, its stand-in's launch); the rest is still spread through the App.
     - **The system's own icon ([§10](#10-notifications)).** ✅ Built 2026-12-04. Settings → Notifications → **Show what tabs are doing with** replaced **Animate it while tabs work or wait**: Deventry's animations, the system's own, or nothing. The system's own is Windows' progress bar and, installed, its own badge, and the Dock icon bouncing; Linux, which had nothing on its icon, gets the launcher API's number, bar and urgency, whichever is chosen. A usage limit's wait keeps when it began, for the bar's fill.
       - **Still to verify** on real machines: Windows' bar in each state, at 100%, 150% and 200%, and its badge in the MSIX, cleared when Deventry quits; the Dock bouncing until Deventry comes to the front; the launcher entry in KDE Plasma, Ubuntu's dock and Dash to Dock, with the guide's `deventry.desktop`.
+    - **Agents side by side ([§18](#agents-side-by-side)).** Decided 2026-12-05 from eight mockups: choosing the agent wherever a tab starts, continuing at a limit in another agent, what a tab says about what its agent can't do, folder trust for every agent, the agent's icon on rows, Copilot's premium requests, accounts for Codex, and settings' words. In eight steps.
 
 ## 18. Future Features
 
@@ -5305,6 +5306,42 @@ Looked into on 2026-12-03, at the user's request, from `@github/copilot` 1.0.120
 - **Copilot's own sync**: on by default, a session's history goes read-only to the user's GitHub account (`remoteExport`, `--sync-session`), subject to an organisation's policy; on another machine it opens as a new session handed off from it, not the same one, through the terminal UI or the headless SDK's experimental `sessions.open {kind: "handoff"}`, not ACP.
 - **What Deventry would do**: declare `AgentFeatures.SessionLibrary` for Copilot and give Core an agent-neutral contract for a session's files and where to put them here (Codex's `Find` and `PlaceFor` are its own); copy the log as the library copies transcripts, the side files beside it and `session.db` as a SQLite backup, between turns, leaving out the lock, the rewind snapshots and the index; on another machine, write the folder into `session-state` before `session/load`, without the `mc_*` ids; stop the tab's copilot before bringing another machine's turns in. **Open a copy** and conflict copies would mean doing Copilot's fork by hand.
 - **Against it**: the format is undocumented and has changed often; a log that starts again would read as a conflict; the side files and SQLite make it heavier than Codex's; logs reach hundreds of MB with secrets in them, in a synced folder, which also gets around an organisation's turning off Copilot's own cloud storage; and it writes into Copilot's folder, which `compat/copilot-surface.yaml` has said Deventry never does.
+
+### Agents side by side
+
+Decided with the user on 2026-12-05, from mockups made that day (`Deventry-mockups/agents-review.html`, eight pages, each naming its options by letter), once Codex and GitHub Copilot had joined Claude Code: the places the earlier mockups (the header, History, the new tab, the start screen, usage by agent) didn't cover. Each part says the board chosen. Built in the steps below, each its own change.
+
+#### What people see
+
+- **Choosing the agent wherever else a tab starts** (`agent-starts`). The new tab picker and a group's `+` choose the agent ([Opening a tab](#opening-a-tab)); so do these, with the folder's usual, or the thread's, one step away as before:
+  - **New sub-thread ▸** (A), in a thread's menu: the agents that are ready, the one the thread's last sub-thread used ticked, and **In a worktree** last, for an agent that makes worktrees. **New sub-thread** itself opens the ticked one. A thread remembers its sub-threads' agent apart from its folder's usual, so a Claude Code thread can keep Codex workers while the folder's new tabs stay Claude Code. The palette has an entry for each agent, *New Codex sub-thread*.
+  - **Work on it ▾** on a ticket (D): its arrow's menu has a section for each kind of tab, **A new tab** with every agent that's ready and **A new tab in a worktree** with those that make worktrees, the folder's usual ticked. The button opens the folder's usual, in the kind Settings → Tickets says.
+  - **`/new`** from Telegram or Discord (G): after the folder, while more than one agent is ready, the bot asks *With which agent?*, a button for each, the folder's usual first and marked. With one ready, it doesn't ask. Its answer names the agent the tab opened with.
+- **Continuing at a limit in another agent** (`limit-handoff`), with **Offer to continue in the other agent** on ([Codex, a second agent](#codex-a-second-agent)):
+  - **The bar** (A) has a split button, **Continue in Codex ▾**: the button is the agent offered first, and its arrow lists every agent that could take the work, each with what's known of its room (its session limit and reset; *limits not known*; *API key, no plan limits*), and those that can't, greyed, with why.
+  - **Which is offered first** (E): the one with the most room, by each agent's known limits; one whose limits aren't known goes after those with room and before those nearly out, and ties go in the App's order. The menu says *most room* beside it.
+  - **What the work carries** (H): choosing either opens a small window, *Continue in Codex*, listing what the new tab's draft would carry, each with its size: what you asked (the first message and the last two), the to-do list, the files changed with their line counts, and the last reply, ticked; the approved plan and the changes themselves as diffs, unticked. **Open Codex tab** opens it with a draft of what's ticked, still the user's to trim and send.
+- **What a tab shows for what its agent can't do** (`agent-features`), the features in `AgentFeatures`:
+  - **A tab's menu** (C) leaves out what its agent can't do, as now, and ends with a line naming it, *GitHub Copilot can't go back to an earlier message, open a copy, sync to other machines or be a thread.*, with **What each agent can do**.
+  - **The composer bar** (F): what every agent has keeps its place, the mode and the model at the left and Files, the context ring and Send at the right; what only some agents have (Ultracode, the output style, the prompt cache's countdown) comes after a divider beside the model, and isn't there on the others.
+  - **Tab settings** (G) names the tab's agent in its title, shows only what applies to it, and ends with a line for the rest, and the same link.
+  - **What each agent can do** (I): a section in Settings → Agents → All agents, a row for each feature and a column for each agent that's found, where the menus' and Tab settings' links go.
+- **Trusting a folder, for every agent** (`agent-trust`, A): one question for a folder, for every agent. The card lists what any agent would run from the folder's own configuration, the tab's own agent first, each under its name, and **Trust this folder** covers them all, so a Codex tab after a Claude Code tab doesn't ask again. Something new for any agent asks again at the next tab of any agent. **Start without it** leaves the folder's configuration out in each agent's own way, where it has one; where it hasn't, the card says so and doesn't offer it. **Ask before using a new folder's own configuration** moves to Settings → Agents → All agents.
+- **The agent's icon on the sidebar's rows** (`agent-row-icons`, D and F): a group's row shows its folder's usual agent beside its name while more than one agent is ready; a tab's row shows its agent's icon only when it isn't its folder's usual. The icons stay Deventry's own drawings. This settles [Codex, a second agent](#still-to-decide)'s first and second questions.
+- **Tokens on a Copilot tab** (`copilot-tokens`, D): GitHub Copilot's premium requests this month, from Copilot's own quota, as a meter on the header's left while a Copilot tab is selected and a tile in its Tokens window. Where the quota can't be read, the header keeps its line of who Copilot is signed in as, and the Tokens window counts tokens alone, saying that Copilot bills premium requests.
+- **Accounts for Codex** (`codex-accounts`): an **Accounts** section on Codex's page (A), shaped like Claude Code's: **Default**, the ChatGPT sign-in, then **OpenAI API key** and **Another ChatGPT sign-in**, each in a Codex home of Deventry's own, since Codex keeps one sign-in a home. A folder group's **Account ▸** (C) has a section for each agent with tabs in the folder, the folder's usual agent first.
+- **Words** (`agent-wording`, A): a setting about every agent's tabs says *the agent*, and Claude Code is named only where only it applies.
+
+#### Steps
+
+1. Choosing the agent wherever else a tab starts.
+2. Continuing at a limit in another agent.
+3. What a tab shows for what its agent can't do.
+4. Trusting a folder for every agent, once what Codex and Copilot run from a folder, and how each starts without it, is checked.
+5. The agent's icon on the sidebar's rows.
+6. Words.
+7. Copilot's premium requests, once it's checked whether its headless endpoint says them.
+8. Accounts for Codex.
 
 ### Ollama and llama.cpp accounts
 
