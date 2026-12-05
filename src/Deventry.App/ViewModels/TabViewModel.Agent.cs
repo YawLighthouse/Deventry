@@ -29,9 +29,21 @@ public partial class TabViewModel
     /// <summary>The Claude app reaches the tab's session: Claude Code's alone (DESIGN.md §18, "Remote Control").</summary>
     public bool OffersRemoteControl => Offers(AgentFeatures.RemoteControl);
 
-    /// <summary>Ultracode, in the effort menu: Claude Code's alone.</summary>
+    /// <summary>Ultracode, on the composer bar after the divider: Claude Code's alone.</summary>
     public bool OffersUltracode => Offers(AgentFeatures.Ultracode);
+
+    /// <summary><b>Duplicate tab</b>, and going back to an earlier message: an agent that carries a session on as a copy.</summary>
+    public bool OffersCopies => Offers(AgentFeatures.Copies);
 
     /// <summary>What only some agents have, which this tab offers.</summary>
     public bool Offers(AgentFeatures feature) => Agent.Features.HasFlag(feature);
+
+    /// <summary>
+    /// The line a tab's menu ends with for what its agent can't do (DESIGN.md §18, "Agents side by side", C): "Codex can't
+    /// connect to the Claude app or use usage credits."; null for an agent that
+    /// can do everything the menu has.
+    /// </summary>
+    public string? MissingFeaturesLine => AgentFeatureList.MissingFromMenu(Agent);
+
+    public bool HasMissingFeatures => MissingFeaturesLine is not null;
 }

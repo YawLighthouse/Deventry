@@ -31,17 +31,21 @@ Signed in with a token from `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`
 
 Click the effort, such as **High ▾**, and pick a level. The menu offers the levels the current model supports, and **Default**, which leaves the choice to Claude Code. It applies from the next turn, with no question.
 
+## Claude Code's own
+
+Ultracode and the output style are Claude Code's alone, so on a Claude Code tab they come after a short line on the bar, past the permission mode, with the [prompt cache](../usage/the-prompt-cache.md)'s countdown. Another agent's tab doesn't have them, and its bar simply ends at the permission mode: what every agent has, the model, the effort and the mode, stays in the same place on every tab ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)).
+
 ## Ultracode
 
-At the foot of the effort menu, **Ultracode** is a switch. With it on, Claude can run workflows of subagents on its own for big tasks, at the tab's effort. It uses more of your plan, as the switch's description says. See [Claude Code's workflows](https://code.claude.com/docs/en/workflows).
+**Ultracode** on the bar is a switch: click it to turn it on or off. With it on, its name is in the accent color, and Claude can run workflows of subagents on its own for big tasks, at the tab's effort. It uses more of your plan, as its tooltip says. See [Claude Code's workflows](https://code.claude.com/docs/en/workflows).
 
-It applies from the next turn, is kept with the tab and is switched on again whenever the tab's Claude Code starts. The effort button says so: *High · Ultracode*.
+It applies from the next turn, is kept with the tab and is switched on again whenever the tab's Claude Code starts. The tab's info card says so beside the effort: *High · Ultracode*.
 
 ## Output style
 
-Under **Ultracode**, **Output style, for this folder** lists the styles the session offers, with the current one in bold: **Default**, **Explanatory**, **Learning** and any you've made. Pick one and it applies from Claude's next reply. [Claude Code's output styles](https://code.claude.com/docs/en/output-styles) says what each does.
+The output style, such as **Default ▾**, comes after **Ultracode**. Click it for **Output style, for this folder**: the styles the session offers, with the current one in bold: **Default**, **Explanatory**, **Learning** and any you've made. Pick one and it applies from Claude's next reply. [Claude Code's output styles](https://code.claude.com/docs/en/output-styles) says what each does.
 
-The choice is kept in the folder's own Claude Code settings, where `/output-style` keeps it, so a terminal session in the same folder uses it too. A tab started without the folder's own settings, through **Start without it** on the folder trust question, doesn't offer styles, because that's where the choice is kept ([Folder trust](../permissions/folder-trust.md)).
+The choice is kept in the folder's own Claude Code settings, where `/output-style` keeps it, so a terminal session in the same folder uses it too. A tab started without the folder's own settings, through **Start without it** on the folder trust question, has no output style on its bar, because that's where the choice is kept ([Folder trust](../permissions/folder-trust.md)).
 
 ## A fallback model
 

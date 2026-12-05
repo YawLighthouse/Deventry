@@ -34,8 +34,10 @@
             </c:SettingRow>
           </c:SettingsSection>
 
-          <c:SettingsSection Key="limits" ResetText="Use defaults" ResetTip="Puts this section back to what Settings → Tabs says">
-            <c:SettingRow Key="tab.continueAfterLimitReset">
+          <!-- Only what applies to the tab's agent (DESIGN.md §18, "Agents side by side", G), the rest said once at the foot -->
+          <c:SettingsSection Key="limits" ResetText="Use defaults" ResetTip="Puts this section back to what Settings → Tabs says"
+                             IsVisible="{Binding ShowsLimits}">
+            <c:SettingRow Key="tab.continueAfterLimitReset" IsVisible="{Binding ShowsContinueAfterLimitReset}">
               <ComboBox ItemsSource="{Binding AutoContinueChoices}" SelectedItem="{Binding SelectedAutoContinue}" />
             </c:SettingRow>
             <c:SettingRow Key="tab.useUsageCredits" IsVisible="{Binding ShowsUsageCredits}">
@@ -84,7 +86,7 @@
           <!-- The tab's own: not overrides, so this section has no Use defaults -->
           <c:SettingsSection Key="thisTab">
             <!-- The session library (DESIGN.md §9) -->
-            <c:SettingRow Key="tab.syncToLibrary">
+            <c:SettingRow Key="tab.syncToLibrary" IsVisible="{Binding ShowsSyncToLibrary}">
               <ToggleSwitch IsChecked="{Binding SyncToLibrary}" />
               <c:SettingRow.Details>
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding SyncSizeText}"
@@ -92,7 +94,7 @@
               </c:SettingRow.Details>
             </c:SettingRow>
             <!-- Remote Control (DESIGN.md §18) -->
-            <c:SettingRow Key="tab.remoteControl">
+            <c:SettingRow Key="tab.remoteControl" IsVisible="{Binding ShowsRemoteControl}">
               <ToggleSwitch IsChecked="{Binding RemoteControl}" IsEnabled="{Binding CanChangeRemoteControl}" />
               <c:SettingRow.Details>
                 <TextBlock Classes="small warning" TextWrapping="Wrap" Text="{Binding RemoteControlUnavailableText}"
@@ -124,6 +126,12 @@
                       ToolTip.Tip="Open Settings on this folder's actions, from its deventry.json files" />
             </c:SettingRow>
           </c:SettingsSection>
+
+          <!-- What doesn't apply to the tab's agent, and where each agent's is said -->
+          <StackPanel Spacing="4" IsVisible="{Binding HasMissingFeatures}">
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding MissingFeaturesLine}" />
+            <Button Classes="settingslink" Content="What each agent can do" Command="{Binding ShowAgentFeaturesCommand}" />
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

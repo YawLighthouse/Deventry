@@ -12,3 +12,84 @@
 "Offer to continue in the other agent"
 "A tab stopped at its plan's limit offers a tab of the other agent, which carries the work on.  "
 [toggle] Offer to continue in the other agent
+"What each agent can do"
+"What a tab offers depends on its agent. Besides what every agent's tab has, here's what each one has."
+"Go back to an earlier message, branch and open a copy"
+"✓"
+"✓"
+"—"
+[button] Guide
+"Sync its sessions to your other machines"
+"✓"
+"✓"
+"—"
+[button] Guide
+"Be a thread (any agent's tab can be a sub-thread)"
+"✓"
+"✓"
+"—"
+[button] Guide
+"Start in a worktree of its own"
+"✓"
+"—"
+"—"
+[button] Guide
+"Run under an API key, a cloud provider or a local model"
+"✓"
+"—"
+"—"
+[button] Guide
+"Show its plan's limits, and wait for one to reset"
+"✓"
+"✓"
+"—"
+[button] Guide
+"Message other sessions on this computer with @"
+"✓"
+"—"
+"—"
+[button] Guide
+"Name its tab after the first prompt"
+"✓"
+"—"
+"—"
+[button] Guide
+"Suggest your next prompt"
+"✓"
+"—"
+"—"
+[button] Guide
+"Ultracode"
+"✓"
+"—"
+"—"
+[button] Guide
+"Output styles"
+"✓"
+"—"
+"—"
+[button] Guide
+"The prompt cache's countdown"
+"✓"
+"—"
+"—"
+[button] Guide
+"Connect to the Claude app"
+"✓"
+"—"
+"—"
+[button] Guide
+"Use usage credits past a limit"
+"✓"
+"—"
+"—"
+[button] Guide
+"Claude Docs"
+"✓"
+"—"
+"—"
+[button] Guide
+[button] Line up
+[button] Page up
+[button] Page down
+[button] Line down

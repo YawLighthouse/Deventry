@@ -33,7 +33,7 @@ public sealed class CodexAgent : IAgentType
     /// </summary>
     public StatusPage StatusPage { get; } = new("Codex", "https://status.openai.com", null, []);
 
-    public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary;
+    public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary | AgentFeatures.PlanLimits;
 
     public string IconKey => "IconAgentCodex";
 

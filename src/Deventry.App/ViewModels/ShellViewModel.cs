@@ -750,7 +750,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     [RelayCommand]
     private Task DuplicateTabAsync(TabViewModel? tab) =>
-        tab is null ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
+        tab is not { OffersCopies: true } ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
 
     /// <summary>Opens a tab copying another (<see cref="TabViewModel.CopyState"/>), with a message in its composer.</summary>
     internal Task OpenCopyAsync(TabState state, string? text, IReadOnlyList<MessageImage> images)
@@ -1439,6 +1439,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var parts = where.Split('#', 2);
         return OpenSettingsAtAsync(parts[0], parts.Length > 1 ? parts[1] : null);
     }
+
+    /// <summary>
+    /// <b>What each agent can do</b>, from a tab's menu or Tab settings (DESIGN.md §18, "Agents side by side"): its table in
+    /// Settings → Agents → All agents.
+    /// </summary>
+    [RelayCommand]
+    private Task ShowAgentFeaturesAsync() => OpenSettingsAtAsync(SettingsCategory.AllAgents, ViewModels.Settings.AllAgentsPage.FeaturesKey);
 
     private Task ShowSettingsAsync(string? category, string? key = null) =>
         ShowSettingsWindow is { } show ? show(new SettingsOpening(category, key)) : Task.CompletedTask;

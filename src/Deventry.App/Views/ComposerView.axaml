@@ -422,8 +422,8 @@
                 </Button.Flyout>
               </Button>
   
-              <Button Classes="flat" ToolTip.Tip="Effort, Ultracode and output style">
-                <TextBlock Classes="muted small" Text="{Binding EffortName, StringFormat='{}{0} ▾'}" />
+              <Button Classes="flat" ToolTip.Tip="Effort">
+                <TextBlock Classes="muted small" Text="{Binding EffortLevelName, StringFormat='{}{0} ▾'}" />
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <StackPanel MinWidth="160" MaxWidth="340">
@@ -436,29 +436,6 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <!-- DESIGN.md §5, "Model and effort": ultracode and the output style -->
-                      <Separator Margin="0,4" />
-                      <ToggleButton Classes="flat row" IsChecked="{Binding IsUltracode, Mode=OneWay}" Command="{Binding ToggleUltracodeCommand}" IsVisible="{Binding OffersUltracode}">
-                        <StackPanel>
-                          <TextBlock Text="Ultracode" />
-                          <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                     Text="Claude can run workflows of subagents on its own for big tasks. Uses more of your plan." />
-                        </StackPanel>
-                      </ToggleButton>
-                      <StackPanel IsVisible="{Binding HasOutputStyles}">
-                        <Separator Margin="0,4" />
-                        <TextBlock Classes="muted small" Margin="8,2" Text="Output style, for this folder" />
-                        <ItemsControl ItemsSource="{Binding OutputStyleChoices}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:OutputStyleChoice">
-                              <Button Classes="flat row" Click="OnFlyoutItemPicked"
-                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseOutputStyleCommand}" CommandParameter="{Binding}">
-                                <TextBlock Text="{Binding Label}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:Converters.BoldIfTrue}}" />
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
@@ -485,6 +462,40 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+
+              <!-- What only some agents have, after a divider beside the model and the mode, and not there on the others
+                   (DESIGN.md §18, "Agents side by side", F): Ultracode and the output style (DESIGN.md §5, "Model and
+                   effort"), and the prompt cache's countdown (DESIGN.md §6, "Prompt cache") -->
+              <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding HasAgentOwnControls}">
+                <Border Classes="composerdivider" />
+                <Button Classes="flat" Command="{Binding ToggleUltracodeCommand}" IsVisible="{Binding OffersUltracode}"
+                        ToolTip.Tip="{Binding UltracodeTip}" AutomationProperties.Name="Ultracode">
+                  <TextBlock Classes="muted small ultracode" Classes.on="{Binding IsUltracode}" Text="Ultracode" />
+                </Button>
+                <Button Classes="flat" IsVisible="{Binding HasOutputStyles}" ToolTip.Tip="Output style, for this folder">
+                  <TextBlock Classes="muted small" Text="{Binding OutputStyleName, StringFormat='{}{0} ▾'}" />
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                      <StackPanel MinWidth="160" MaxWidth="340">
+                        <TextBlock Classes="muted small" Margin="8,2" Text="Output style, for this folder" />
+                        <ItemsControl ItemsSource="{Binding OutputStyleChoices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OutputStyleChoice">
+                              <Button Classes="flat row" Click="OnFlyoutItemPicked"
+                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseOutputStyleCommand}" CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Label}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:Converters.BoldIfTrue}}" />
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <!-- How long the next message reads the conversation from the prompt cache -->
+                <TextBlock x:Name="PromptCacheChip" Classes="muted small infochip" Classes.warning="{Binding IsPromptCacheEnding}"
+                           Text="{Binding PromptCacheText}" ToolTip.Tip="{Binding PromptCacheTip}" IsVisible="{Binding IsPromptCacheShown}" />
+              </StackPanel>
             </WrapPanel>
 
             <!-- In a pane too narrow even for these on their own line, they wrap onto another, Send still last at the right -->
@@ -566,10 +577,6 @@
                 </Button.Flyout>
               </Button>
 
-              <!-- The prompt cache (DESIGN.md §6, "Prompt cache"): how long the next message reads the conversation from it -->
-              <TextBlock x:Name="PromptCacheChip" Classes="muted small infochip" Classes.warning="{Binding IsPromptCacheEnding}"
-                         Text="{Binding PromptCacheText}" ToolTip.Tip="{Binding PromptCacheTip}" IsVisible="{Binding IsPromptCacheShown}" />
-  
               <Button Classes="flat" ToolTip.Tip="Tokens used by this tab">
                 <TextBlock Classes="muted small" Text="{Binding Context.TokensShort}" />
                 <Button.Flyout>

@@ -11,7 +11,7 @@ Some settings can be different for one tab. They replace the defaults from Setti
 
 ## Opening the dialog
 
-Right-click the tab and choose **Tab settings…**, or use **Tab settings…** in the [command palette](the-command-palette.md) for the selected tab. The dialog is titled *Settings for "‹the tab's name›"*.
+Right-click the tab and choose **Tab settings…**, or use **Tab settings…** in the [command palette](the-command-palette.md) for the selected tab. The dialog is titled with the tab's name and its agent, such as *Settings for "Lore notes" · GitHub Copilot*.
 
 Each change applies as you make it. **Done**, or `Esc`, closes the dialog.
 
@@ -20,6 +20,8 @@ Each change applies as you make it. **Done**, or `Esc`, closes the dialog.
 ## The overrides
 
 Each one starts at **Default**, which says what the default is, such as *Default (Opus)*. Pick something else to give the tab its own.
+
+The dialog shows only what applies to the tab's agent. **Continue tasks when a usage limit resets** is for an agent whose limits Deventry knows, Claude Code or Codex; **Use usage credits** and **Connect to the Claude app** are Claude Code's; and **Sync to other machines** is Claude Code's and Codex's. For the rest, a line under the last section says what isn't the agent's, such as *Usage credits and the Claude app aren't Codex's.*, with **What each agent can do**, which closes the dialog and opens Settings at that table ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)).
 
 | Section | Setting | Choices | The default comes from |
 |---|---|---|---|

@@ -614,10 +614,14 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>The effort level in use. Null means the model's default; Claude Code doesn't report it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffortName), nameof(ModelBadge), nameof(InfoRows), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(EffortName), nameof(EffortLevelName), nameof(ModelBadge), nameof(InfoRows), nameof(RowDetail))]
     public partial string? Effort { get; set; }
 
-    public string EffortName => (Effort is null ? "Default effort" : Formats.Capitalize(Effort)) + (IsUltracode ? " · Ultracode" : "");
+    /// <summary>The effort, and Ultracode when it's on: the info card's.</summary>
+    public string EffortName => EffortLevelName + (IsUltracode ? " · Ultracode" : "");
+
+    /// <summary>The composer bar's effort button, whose Ultracode is a chip of its own after it.</summary>
+    public string EffortLevelName => Effort is null ? "Default effort" : Formats.Capitalize(Effort);
 
     public string ModelBadge => IsOnLocalModel ? ShortModel(ModelName) : $"{ShortModel(ModelName)} · {(Effort is null ? "Default" : Formats.Capitalize(Effort))}";
 

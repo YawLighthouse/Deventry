@@ -64,6 +64,10 @@ Under a line at the foot of the menu.
 | **Close** | Closes the tab, asking first when something would be lost. | [Closing and restoring](closing-and-restoring.md) |
 | **Close other tabs** | Closes every other tab except pinned ones. | [Closing and restoring](closing-and-restoring.md) |
 
+### What its agent can't do
+
+The menu leaves out what the tab's agent can't do: a Codex tab has no **Connect to the Claude app** or **Use usage credits**, and a GitHub Copilot tab, besides those, no **Duplicate tab**, **Sync to other machines** or **Thread ▸ Make this tab a thread**, and its messages have no **Edit and resend…** or **Branch from here**. Below another line, the menu ends by saying so, such as *Codex can't connect to the Claude app or use usage credits.*, then **What each agent can do**, which opens Settings → Agents → All agents at its table ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)). A Claude Code tab's menu has neither.
+
 The **Thread ▸** submenu offers whichever of these apply to the tab:
 
 - **Make this tab a thread**

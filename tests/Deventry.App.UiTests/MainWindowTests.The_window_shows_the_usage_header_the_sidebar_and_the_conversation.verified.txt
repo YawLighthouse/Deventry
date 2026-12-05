@@ -44,9 +44,11 @@
 [button] Opus ▾
 [button] Default effort ▾
 [button] Manual ▾
+[button] Ultracode
+[button] Default ▾
+"Cache 60m"
 [button] Files (0)
 [button] Context 1%
-"Cache 60m"
 [button] 120 tok
 [button] Enter sends: ⏎ sends
 [button] Send

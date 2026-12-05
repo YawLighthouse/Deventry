@@ -160,4 +160,11 @@ public enum AgentFeatures
     /// tabs").
     /// </summary>
     Worktrees = 1 << 15,
+
+    /// <summary>
+    /// Its plan has limits Deventry knows of, read or reported (<see cref="PolledUsage"/>, <see cref="Sessions.AgentLimitsReported"/>):
+    /// a tab of it waits at one and can carry on when it resets (DESIGN.md §6, "When a limit stops a task"). Without it,
+    /// Tab settings has no <b>Continue when a limit resets</b> (DESIGN.md §18, "Agents side by side").
+    /// </summary>
+    PlanLimits = 1 << 16,
 }

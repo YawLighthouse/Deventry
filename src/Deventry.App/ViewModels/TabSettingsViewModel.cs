@@ -151,7 +151,67 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         RefreshItems();
     }
 
-    public string Title => $"Settings for \"{_tab.DisplayName}\"";
+    /// <summary>"Settings for "Lore notes" · GitHub Copilot": what applies depends on the tab's agent.</summary>
+    public string Title => $"Settings for \"{_tab.DisplayName}\" · {_tab.Agent.Name}";
+
+    // ---- What applies to the tab's agent (DESIGN.md §18, "Agents side by side", G) ---------------------------------
+
+    /// <summary><b>Continue when a limit resets</b>: for an agent whose plan has limits Deventry knows of.</summary>
+    public bool ShowsContinueAfterLimitReset => _tab.Offers(AgentFeatures.PlanLimits);
+
+    /// <summary>The section of limits, while either of its rows applies.</summary>
+    public bool ShowsLimits => ShowsContinueAfterLimitReset || ShowsUsageCredits;
+
+    public bool ShowsSyncToLibrary => _tab.Offers(AgentFeatures.SessionLibrary);
+
+    public bool ShowsRemoteControl => _tab.Offers(AgentFeatures.RemoteControl);
+
+    /// <summary>
+    /// The line under the rows for those that don't apply to the tab's agent, as a tab's menu has: "Limits, usage credits,
+    /// syncing and the Claude app aren't GitHub Copilot's."; null for an agent that has them all.
+    /// </summary>
+    public string? MissingFeaturesLine
+    {
+        get
+        {
+            var missing = new List<string>();
+            if (!ShowsContinueAfterLimitReset)
+            {
+                missing.Add("limits");
+            }
+            if (!_tab.Offers(AgentFeatures.UsageCredits))
+            {
+                missing.Add("usage credits");
+            }
+            if (!ShowsSyncToLibrary)
+            {
+                missing.Add("syncing");
+            }
+            if (!ShowsRemoteControl)
+            {
+                missing.Add("the Claude app");
+            }
+            if (missing.Count == 0)
+            {
+                return null;
+            }
+            var list = AgentFeatureList.Join(missing, "and");
+            return $"{char.ToUpperInvariant(list[0])}{list[1..]} {(missing.Count == 1 ? "isn't" : "aren't")} {_tab.Agent.Name}'s.";
+        }
+    }
+
+    public bool HasMissingFeatures => MissingFeaturesLine is not null;
+
+    /// <summary><b>What each agent can do</b>: closes this, then shows the table in Settings → Agents → All agents.</summary>
+    [RelayCommand]
+    private async Task ShowAgentFeaturesAsync()
+    {
+        await DoneAsync();
+        if (_shell is { } shell)
+        {
+            await shell.ShowAgentFeaturesCommand.ExecuteAsync(null);
+        }
+    }
 
     /// <summary>A choice's label inside a sentence, "Default (discourage them)": lowercase, but Claude keeps its capital.</summary>
     private static string InSentence(string label) =>

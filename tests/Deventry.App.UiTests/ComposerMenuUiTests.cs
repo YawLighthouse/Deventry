@@ -22,7 +22,7 @@ public class ComposerMenuUiTests
         var tab = await h.OpenTabAsync();
         var window = UiText.Show(new ShellView { DataContext = h.Shell });
 
-        var (flyout, item) = await OpenAndFindAsync(window, "Effort, Ultracode and output style", b => b.Content as string == "High");
+        var (flyout, item) = await OpenAndFindAsync(window, "Effort", b => b.Content as string == "High");
         Pick(item);
         await UiText.SettleUntilAsync(window, () => tab.Effort == "high", "the effort to change");
 

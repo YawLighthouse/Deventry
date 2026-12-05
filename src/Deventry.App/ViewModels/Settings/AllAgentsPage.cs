@@ -1,3 +1,6 @@
+using CommunityToolkit.Mvvm.Input;
+using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -16,9 +19,9 @@ public sealed record SubagentUseChoice(SubagentUse Use)
 }
 
 /// <summary>
-/// Settings → Agents → All agents (DESIGN.md §18, "Codex, a second agent"): what applies to Claude Code's and Codex's
-/// tabs alike: whether they use subagents, and offering the other agent at a usage limit. Each agent has a page of its
-/// own after it (<see cref="ClaudeCodePage"/>, <see cref="CodexPage"/>).
+/// Settings → Agents → All agents (DESIGN.md §18, "Codex, a second agent"): what applies to every agent's tabs alike:
+/// whether they use subagents, and offering another agent at a usage limit; then what each agent can do (DESIGN.md §18,
+/// "Agents side by side"). Each agent has a page of its own after it (<see cref="ClaudeCodePage"/>, <see cref="CodexPage"/>).
 /// </summary>
 public sealed class AllAgentsPage : SettingsPage
 {
@@ -39,7 +42,18 @@ public sealed class AllAgentsPage : SettingsPage
                 "Its first message, a draft for you to send, says what you asked, the to-do list, the files changed so far and the last reply.",
                 ["limit", "continue", "hand off", "claude code", "codex"]),
         ]);
+        Features = [.. AgentFeatureList.All.Select(e => new AgentFeatureRow(e, AgentsService.AllTypes, Services.Platform.OpenUrlAsync))];
+        // Its rows describe the agents rather than set anything, so search finds the section, not a feature's name before
+        // the settings it shares words with ("branch", "worktree").
+        Section(FeaturesKey, "What each agent can do", [],
+            "What a tab offers depends on its agent. Besides what every agent's tab has, here's what each one has.");
     }
+
+    /// <summary>The section a tab's menu and Tab settings link to.</summary>
+    public const string FeaturesKey = "agentFeatures";
+
+    /// <summary><b>What each agent can do</b>: a row per feature, each agent's mark in it.</summary>
+    public IReadOnlyList<AgentFeatureRow> Features { get; }
 
     public override string IconKey => "IconToolAgent";
 
@@ -64,4 +78,32 @@ public sealed class AllAgentsPage : SettingsPage
         get => Settings.Agents.OfferOtherAgentAtLimit;
         set => Set(value, v => Settings.Agents.OfferOtherAgentAtLimit = v);
     }
+}
+
+/// <summary>
+/// A row of All agents' <b>What each agent can do</b> (DESIGN.md §18, "Agents side by side", I): a feature, whether each
+/// agent has it, and its page in the guide.
+/// </summary>
+public sealed partial class AgentFeatureRow(AgentFeatureList.Entry entry, IReadOnlyList<IAgentType> agents, Func<string, Task> openUrl)
+{
+    /// <summary>"Go back to an earlier message, branch and open a copy".</summary>
+    public string Name => entry.Name;
+
+    public string GuideUrl => entry.Url;
+
+    /// <summary>Each agent in the App's order, with its icon, so a row reads without a header.</summary>
+    public IReadOnlyList<AgentFeatureCell> Cells { get; } = [.. agents.Select(a => new AgentFeatureCell(a, a.Features.HasFlag(entry.Feature)))];
+
+    [RelayCommand]
+    private Task OpenGuideAsync() => openUrl(entry.Url);
+}
+
+/// <summary>One agent's mark in a row: its icon, then ✓ or —, with its name and the answer as the tip.</summary>
+public sealed record AgentFeatureCell(IAgentType Agent, bool Has)
+{
+    public string IconKey => Agent.IconKey;
+
+    public string Mark => Has ? "✓" : "—";
+
+    public string Tip => Has ? $"{Agent.Name} can" : $"{Agent.Name} can't";
 }

@@ -165,12 +165,34 @@ None of this page syncs.
 
 ## All agents
 
-What Claude Code's and Codex's tabs share. None of this page syncs.
+What every agent's tabs share, then what each agent can do. None of this page syncs.
 
 | Setting | Section | Default | Per tab | Explained in |
 |---|---|---|---|---|
 | **Subagents** | Subagents | The agent decides | Yes (**Subagents**) | [Subagents](../conversation/subagents.md#discouraging-or-turning-off-subagents) |
 | **Offer to continue in the other agent** | At a usage limit | Off | No | [Codex's usage](../codex/codex-and-usage.md#continuing-in-the-other-agent) |
+
+### What each agent can do
+
+The page ends with **What each agent can do**: what a tab offers depends on its agent. Every agent's tab has the conversation, Changed files, permission prompts, its modes and models, History, subagents and being a sub-thread; besides those, a row for each feature, with each agent's icon and ✓ or — beside it, and **Guide**, which opens its page here. A tab's menu and its **Tab settings…** leave out what its agent can't do and end with a line that says so, with **What each agent can do**, which opens Settings here.
+
+| Feature | Claude Code | Codex | GitHub Copilot |
+|---|---|---|---|
+| [Go back to an earlier message, branch and open a copy](../conversation/rewind-and-branch.md) | ✓ | ✓ | — |
+| [Sync its sessions to your other machines](../history/syncing-a-tab.md) | ✓ | ✓ | — |
+| [Be a thread (any agent's tab can be a sub-thread)](../threads/what-threads-are.md) | ✓ | ✓ | — |
+| [Start in a worktree of its own](../tabs/worktree-tabs.md) | ✓ | — | — |
+| [Run under an API key, a cloud provider or a local model](../accounts/index.md) | ✓ | — | — |
+| [Show its plan's limits, and wait for one to reset](../usage/when-a-limit-stops-a-task.md) | ✓ | ✓ | — |
+| [Message other sessions on this computer with @](../threads/reaching-other-sessions.md) | ✓ | — | — |
+| [Name its tab after the first prompt](../tabs/names-marks-and-pins.md) | ✓ | — | — |
+| [Suggest your next prompt](../composer/prompt-suggestions.md) | ✓ | — | — |
+| [Ultracode](../composer/model-effort-and-output-style.md#ultracode) | ✓ | — | — |
+| [Output styles](../composer/model-effort-and-output-style.md#output-style) | ✓ | — | — |
+| [The prompt cache's countdown](../usage/the-prompt-cache.md) | ✓ | — | — |
+| [Connect to the Claude app](../away/the-claude-app.md) | ✓ | — | — |
+| [Use usage credits past a limit](../usage/tabs-that-dont-use-usage-credits.md) | ✓ | — | — |
+| [Claude Docs](../plans/claude-docs.md) | ✓ | — | — |
 
 ## Claude Code
 

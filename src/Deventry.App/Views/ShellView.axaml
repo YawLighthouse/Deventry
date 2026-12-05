@@ -967,7 +967,7 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconMarkFlag}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
-                                    <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                                    <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersCopies}"
                                               ToolTip.Tip="A new tab that carries this session on as a copy">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -1097,6 +1097,15 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Close other tabs" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseOtherTabsCommand}" CommandParameter="{Binding}" />
+                                    <!-- What the tab's agent can't do, said once rather than by missing entries (DESIGN.md §18, "Agents side by side", C) -->
+                                    <Separator IsVisible="{Binding HasMissingFeatures}" />
+                                    <MenuItem Classes="menunote" IsEnabled="False" IsVisible="{Binding HasMissingFeatures}">
+                                      <MenuItem.Header><TextBlock Text="{Binding MissingFeaturesLine}" /></MenuItem.Header>
+                                    </MenuItem>
+                                    <MenuItem Header="What each agent can do" IsVisible="{Binding HasMissingFeatures}"
+                                              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowAgentFeaturesCommand}">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolAgent}" /></MenuItem.Icon>
+                                    </MenuItem>
                                   </ContextMenu>
                                 </Button.ContextMenu>
                               </Button>
@@ -1491,7 +1500,7 @@
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconMarkFlag}" /></MenuItem.Icon>
                               </MenuItem>
                               <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
-                              <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                              <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersCopies}"
                                         ToolTip.Tip="A new tab that carries this session on as a copy">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                               </MenuItem>
@@ -1608,6 +1617,15 @@
                               <Separator />
                               <MenuItem Header="Close" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
+                              </MenuItem>
+                              <!-- What the tab's agent can't do, said once rather than by missing entries (DESIGN.md §18, "Agents side by side", C) -->
+                              <Separator IsVisible="{Binding HasMissingFeatures}" />
+                              <MenuItem Classes="menunote" IsEnabled="False" IsVisible="{Binding HasMissingFeatures}">
+                                <MenuItem.Header><TextBlock Text="{Binding MissingFeaturesLine}" /></MenuItem.Header>
+                              </MenuItem>
+                              <MenuItem Header="What each agent can do" IsVisible="{Binding HasMissingFeatures}"
+                                        Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowAgentFeaturesCommand}">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolAgent}" /></MenuItem.Icon>
                               </MenuItem>
                             </ContextMenu>
                           </Button.ContextMenu>

@@ -9,7 +9,7 @@ summary: "The bar under the message box holds your choices on its left and the c
 
 The bar under the message box holds your choices on its left and the counts for the tab on its right, with the key that sends and **Send** last. The status line under the whole composer says where the tab is working and what it's doing.
 
-{% include shot.html name="guide/composer/composer" alt="The composer's bar: the paper clip, Suffixes, the model, effort and permission mode on the left, and the counts and Send on the right, with the status line under the box." %}
+{% include shot.html name="guide/composer/composer" alt="The composer's bar: the paper clip, Suffixes, the model, effort and permission mode on the left, then after a short line Ultracode and the prompt cache, and the counts and Send on the right, with the status line under the box." %}
 
 When the bar doesn't fit on one line, as in a narrow window, the counts and **Send** move to a second line under your choices, still at the right. **Send** stays in view, with the send key chip before it.
 
@@ -23,8 +23,16 @@ Everything here is a button that opens a menu, or acts at once.
 | **Suffixes ▾** | Adds a saved snippet to the message. | [Quick suffixes](quick-suffixes.md) |
 | **Stashed (2) ▾** | Messages you put aside. It shows only while the stash has something. | [Earlier prompts, drafts and the stash](earlier-prompts-drafts-and-the-stash.md) |
 | The model, shown by its name and ▾ | Switches the model. | [Model, effort and output style](model-effort-and-output-style.md) |
-| The effort, such as **High ▾** | Sets the effort, **Ultracode** and the **Output style**. | [Model, effort and output style](model-effort-and-output-style.md) |
+| The effort, such as **High ▾** | Sets the effort. | [Model, effort and output style](model-effort-and-output-style.md) |
 | The permission mode, such as **Manual ▾** | Picks what Claude may do without asking. | [Permission modes](../permissions/permission-modes.md) |
+
+What only some agents have comes after a short line, and isn't there on the others' tabs, so everything before it, and the counts and **Send** on the right, stay in the same place on every tab. On a Claude Code tab:
+
+| Button | What it does | More |
+|---|---|---|
+| **Ultracode** | Turns Ultracode on or off. Its name is in the accent color while it's on. | [Model, effort and output style](model-effort-and-output-style.md#ultracode) |
+| The output style, such as **Default ▾** | Picks the output style, for this folder. | [Model, effort and output style](model-effort-and-output-style.md#output-style) |
+| *Cache 52m* | How long the prompt cache keeps the conversation. | [The prompt cache](#the-prompt-cache), below |
 
 ## On the right
 
@@ -51,7 +59,7 @@ It's the same choice as Settings → Keyboard → **Send with**, so it applies t
 
 ## The prompt cache
 
-After the context, a chip such as *Cache 52m* says how long your next message can read the conversation from the prompt cache, which costs much less than Claude reading it all again. In its last three minutes it turns the caution color, then reads *Cache <1m* and *Cache expired*. It shows only between turns, once the conversation has made its first request.
+After the output style, a chip such as *Cache 52m* says how long your next message can read the conversation from the prompt cache, which costs much less than Claude reading it all again. In its last three minutes it turns the caution color, then reads *Cache <1m* and *Cache expired*. It shows only between turns, once the conversation has made its first request.
 
 Settings → Conversation → **Show when the prompt cache expires** turns it off. [The prompt cache](../usage/the-prompt-cache.md) explains it.
 

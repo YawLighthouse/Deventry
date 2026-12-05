@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
-/// <summary>An output style the tab can switch to, in the effort dropdown.</summary>
+/// <summary>An output style the tab can switch to, in the output style chip's dropdown.</summary>
 public sealed record OutputStyleChoice(string Name, bool IsCurrent)
 {
     /// <summary>"Default" for Claude Code's own name, <c>default</c>.</summary>
@@ -20,7 +20,21 @@ public sealed partial class TabViewModel
     /// <summary>Ultracode is on: Claude may run workflows of subagents on its own for big tasks.</summary>
     public bool IsUltracode => State.Ultracode;
 
-    /// <summary>The effort dropdown's switch: on or off from the next turn, kept with the tab.</summary>
+    /// <summary>
+    /// The composer bar's Ultracode chip, after the divider with what only some agents have (DESIGN.md §18, "Agents side by
+    /// side", F): what a click does.
+    /// </summary>
+    public string UltracodeTip => IsUltracode
+        ? "Ultracode is on: Claude can run workflows of subagents on its own for big tasks, which uses more of your plan. Click to turn it off."
+        : "Ultracode: Claude can run workflows of subagents on its own for big tasks. Uses more of your plan. Click to turn it on.";
+
+    /// <summary>
+    /// The composer bar has a divider and controls after it: the tab's agent has Ultracode, output styles or the prompt
+    /// cache's countdown. A tab keeps its agent, so this doesn't change.
+    /// </summary>
+    public bool HasAgentOwnControls => Offers(AgentFeatures.Ultracode) || Offers(AgentFeatures.OutputStyles) || Offers(AgentFeatures.PromptCacheTimer);
+
+    /// <summary>The chip's switch: on or off from the next turn, kept with the tab.</summary>
     [RelayCommand]
     private async Task ToggleUltracodeAsync()
     {
@@ -32,6 +46,7 @@ public sealed partial class TabViewModel
         State.Ultracode = on;
         _services.SaveState();
         OnPropertyChanged(nameof(IsUltracode));
+        OnPropertyChanged(nameof(UltracodeTip));
         OnPropertyChanged(nameof(EffortName));
         OnPropertyChanged(nameof(InfoRows));
     }
@@ -52,8 +67,11 @@ public sealed partial class TabViewModel
 
     /// <summary>The output styles the session offers, with the current one marked; empty before it starts.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOutputStyles))]
+    [NotifyPropertyChangedFor(nameof(HasOutputStyles), nameof(OutputStyleName))]
     public partial IReadOnlyList<OutputStyleChoice> OutputStyleChoices { get; private set; } = [];
+
+    /// <summary>The style in use, on its chip: "Explanatory", "Default".</summary>
+    public string OutputStyleName => OutputStyleChoices.FirstOrDefault(c => c.IsCurrent)?.Label ?? "Default";
 
     /// <summary>A choice to make: more than one style, and a tab that reads the folder's settings (where the choice is kept).</summary>
     public bool HasOutputStyles => OutputStyleChoices.Count > 1;
