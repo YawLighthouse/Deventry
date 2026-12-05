@@ -469,6 +469,12 @@ public sealed partial class MediaGallery : ObservableObject
         AddNamed(MediaSource.Agent, named, "Named in a reply", reply, reply.SentAt, Reserve(named.Count), live);
 
     /// <summary>
+    /// The place of the latest entry so far: what a message, call or reply after now puts in goes after it, however long
+    /// its file takes to find, so a turn's entries are those between where it started and where it ended.
+    /// </summary>
+    internal long LastPlace => _order;
+
+    /// <summary>
     /// Places for <paramref name="count"/> entries from one message, call or reply, after everything before it: the first
     /// is the one returned, and the rest count down from it, so they show in the order they came, above what's older.
     /// </summary>

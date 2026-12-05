@@ -473,24 +473,41 @@ public sealed partial class TabViewModel
         var took = result.DurationMs is { } ms ? TimeSpan.FromMilliseconds(ms) : (TimeSpan?)null;
         var tasks = _conversation.TurnTasksSummary?.Text;
         var reply = result.Result?.Trim() is { Length: > 0 } text ? text : LastRemoteReply()?.Markdown;
+        // Which images are this turn's, now: the next turn can start before they're gathered.
+        var turn = new TurnImagesSpan(_turnStartPlace, Media.LastPlace, _turnStartedAt);
+        var before = _remoteTurnTold;
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _remoteTurnTold = told.Task;
         // After this turn's handler has put the files on its footer.
         _services.Dispatcher.Post(async () =>
         {
-            var rows = Items.LastOrDefault() as TurnSummaryItem is { } summary ? summary.Files : [];
-            IReadOnlyList<RemoteFileChange> files;
             try
             {
-                files = await ChangedFiles.CountForRemoteAsync(rows);
+                var rows = Items.LastOrDefault() as TurnSummaryItem is { } summary ? summary.Files : [];
+                IReadOnlyList<RemoteFileChange> files;
+                try
+                {
+                    files = await ChangedFiles.CountForRemoteAsync(rows);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The files went, or can't be read: they're named without their lines.
+                    files = [.. rows.Select(r => new RemoteFileChange(r.DisplayPath, 0, 0, r.Change.IsNew))];
+                }
+                var (images, leftOut) = Remote.WantsImages ? await TurnImagesAsync(turn) : ([], 0);
+                // The turn before is told first, though gathering its images took longer than this one's.
+                await before;
+                Remote.OnTurnFinished(this, took, tasks, reply, files, images, leftOut);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            finally
             {
-                // The files went, or can't be read: they're named without their lines.
-                files = [.. rows.Select(r => new RemoteFileChange(r.DisplayPath, 0, 0, r.Change.IsNew))];
+                told.TrySetResult();
             }
-            var (images, leftOut) = Remote.WantsImages ? await TurnImagesAsync() : ([], 0);
-            Remote.OnTurnFinished(this, took, tasks, reply, files, images, leftOut);
         });
     }
+
+    /// <summary>The clients hearing of the turn before: a turn's end waits for it, so they hear of a tab's turns in order.</summary>
+    private Task _remoteTurnTold = Task.CompletedTask;
 
     /// <summary>A block of the agent's thinking is done: the clients that send thinking hear of it (DESIGN.md §18, "Remote clients", "Thinking").</summary>
     private void TellRemoteThinking(string text, TimeSpan? took) => Remote.OnThinking(this, text, took);
@@ -506,37 +523,48 @@ public sealed partial class TabViewModel
     /// <summary>When this turn started: an image file written since was made by it.</summary>
     private DateTimeOffset _turnStartedAt;
 
-    /// <summary>The agent's images the gallery has had since this turn started, each once.</summary>
-    private readonly List<MediaEntry> _turnImages = [];
+    /// <summary>The gallery's last place when this turn started: its images are placed after it.</summary>
+    private long _turnStartPlace;
 
-    /// <summary>A turn started: the images it makes are counted from now.</summary>
+    /// <summary>
+    /// The agent's images the gallery has had live, each once, since the turn before this one started: that turn may still
+    /// be gathering its own, as the next starts straight after it.
+    /// </summary>
+    private readonly List<MediaEntry> _seenImages = [];
+
+    /// <summary>A turn's images: those the gallery placed after <paramref name="After"/>, up to <paramref name="UpTo"/>.</summary>
+    private readonly record struct TurnImagesSpan(long After, long UpTo, DateTimeOffset StartedAt);
+
+    /// <summary>A turn started: the images it makes are counted from now, and those from before the turn before go.</summary>
     private void StartTurnImages()
     {
+        _seenImages.RemoveAll(e => e.Order <= _turnStartPlace);
         _turnStartedAt = _services.Time.GetUtcNow();
-        _turnImages.Clear();
+        _turnStartPlace = Media.LastPlace;
     }
 
-    /// <summary>The gallery has an image of the agent's, seen live: one this turn may have made.</summary>
+    /// <summary>The gallery has an image of the agent's, seen live: one a turn may have made.</summary>
     private void OnAgentImageSeen(MediaEntry entry)
     {
-        _turnImages.RemoveAll(e => e.Key == entry.Key);
-        _turnImages.Add(entry);
+        _seenImages.RemoveAll(e => e.Key == entry.Key);
+        _seenImages.Add(entry);
     }
 
     /// <summary>
-    /// The images the turn made, once what its reply names has been looked for (but not past
+    /// The images <paramref name="turn"/> made, once what its reply names has been looked for (but not past
     /// <see cref="TurnImagesWait"/>): read and drawn for sending off the UI thread.
     /// </summary>
-    private async Task<(IReadOnlyList<RemoteImage> Images, int LeftOut)> TurnImagesAsync()
+    private async Task<(IReadOnlyList<RemoteImage> Images, int LeftOut)> TurnImagesAsync(TurnImagesSpan turn)
     {
         using (var waited = new CancellationTokenSource())
         {
             await Task.WhenAny(Media.SettledAsync(), Task.Delay(TurnImagesWait, _services.Time, waited.Token));
             await waited.CancelAsync();
         }
-        // In the order the conversation last showed them, as the Media window has them, however long finding a file took.
-        var seen = _turnImages.OrderBy(e => e.Order).ToArray();
-        var since = _turnStartedAt - WriteTimeSlack;
+        // In the order the conversation last showed them, as the Media window has them, however long finding a file took;
+        // a file the reply named is the turn's by its place, even if the next turn started before it was found.
+        var seen = _seenImages.Where(e => e.Order > turn.After && e.Order <= turn.UpTo).OrderBy(e => e.Order).ToArray();
+        var since = turn.StartedAt - WriteTimeSlack;
         var withRead = Remote.WantsReadImages;
         return seen.Length == 0 ? ([], 0) : await Task.Run(() => Services.RemoteImageFiles.Made(seen, since, withRead));
     }
