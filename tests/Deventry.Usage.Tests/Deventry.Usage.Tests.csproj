@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Deventry.Usage\Deventry.Usage.csproj" />
+    <ProjectReference Include="..\..\src\Deventry.Agents.ClaudeCode\Deventry.Agents.ClaudeCode.csproj" />
+    <ProjectReference Include="..\..\src\Deventry.Agents.Codex\Deventry.Agents.Codex.csproj" />
   </ItemGroup>
 
   <ItemGroup>

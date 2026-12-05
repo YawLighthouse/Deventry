@@ -1,3 +1,5 @@
+using Deventry.Core.Agents;
+
 namespace Deventry.Core.Sessions;
 
 /// <summary>The shorter ways to send a message, on any agent's session.</summary>

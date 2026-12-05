@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Deventry.Agents.Codex;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Settings;
 
@@ -24,9 +26,9 @@ public sealed class DemoHomeTests : IDisposable
         var written = await DemoHome.WriteAsync(_root, projects, now, new DemoOptions { ClaudePath = "deventry-itself", Style = AppStyle.Claude }, DemoContent.EmptyFolder);
 
         var settings = new JsonFileStore<AppSettings>(written.Paths.SettingsFile).Load();
-        Assert.Equal(("deventry-itself", AppStyle.Claude), (settings.ClaudeCode.ClaudePath, settings.Appearance.Style));
+        Assert.Equal(("deventry-itself", AppStyle.Claude), (settings.Agents.ClaudeCode().Path, settings.Appearance.Style));
         // Nothing that would reach the network.
-        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.ClaudeCode.CheckForUpdates);
+        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.Agents.ClaudeCode().CheckForUpdates);
         var state = new JsonFileStore<AppState>(written.Paths.StateFile).Load();
         Assert.Equal(7, state.Tabs.Count);
         Assert.Equal("tab-grapple", state.SelectedTabId);
@@ -47,18 +49,19 @@ public sealed class DemoHomeTests : IDisposable
     {
         var now = new DateTimeOffset(2026, 10, 30, 15, 0, 0, TimeSpan.FromHours(-4));
 
-        var written = await DemoHome.WriteAsync(_root, Path.Combine(_root, "projects"), now, new DemoOptions { ClaudePath = "deventry-itself", CodexPath = "deventry-itself" }, DemoContent.EmptyFolder);
+        var written = await DemoHome.WriteAsync(_root, Path.Combine(_root, "projects"), now, new DemoOptions { ClaudePath = "deventry-itself", Agents = [new AgentDemoChoice(CodexDemo.Instance, "deventry-itself")] }, DemoContent.EmptyFolder);
 
         var settings = new JsonFileStore<AppSettings>(written.Paths.SettingsFile).Load();
-        Assert.Equal("deventry-itself", settings.Codex.CodexPath);
+        Assert.Equal("deventry-itself", settings.Agents.Codex().Path);
         var state = new JsonFileStore<AppState>(written.Paths.StateFile).Load();
         Assert.Equal(8, state.Tabs.Count);
-        var codex = state.Tabs.Single(t => t.Agent == Core.Agents.AgentKinds.Codex);
+        var codex = state.Tabs.Single(t => t.Agent == CodexAgent.KindName);
         Assert.Equal(("tab-codex", state.Tabs.Single(t => t.Id == "tab-inventory").Folder), (codex.Id, codex.Folder));
         Assert.Equal("tab-pool", state.Tabs[state.Tabs.IndexOf(codex) + 1].Id);
-        Assert.Equal(Path.Combine(_root, "codex-home"), written.CodexHome);
-        Assert.True(File.Exists(DemoCodex.TurnsFile(written.CodexHome, codex.SessionId!)));
-        var listed = Assert.Single(Core.History.CodexHistory.Scan(written.CodexHome, TestContext.Current.CancellationToken));
+        var home = written.Homes[CodexAgent.KindName];
+        Assert.Equal(Path.Combine(_root, "codex-home"), home);
+        Assert.True(File.Exists(DemoCodex.TurnsFile(home, codex.SessionId!)));
+        var listed = Assert.Single(CodexHistory.Scan(home, TestContext.Current.CancellationToken));
         Assert.Equal((DemoCodex.Thread, DemoCodex.Name), (listed.SessionId, listed.Title));
     }
 

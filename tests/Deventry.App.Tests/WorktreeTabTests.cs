@@ -61,6 +61,35 @@ public class WorktreeTabTests
     }
 
     [Fact]
+    public async Task A_tab_in_a_worktree_is_offered_only_where_claude_code_is_the_agent()
+    {
+        Assert.SkipWhen(!GitInstalled, "git isn't on PATH.");
+        await using var h = new TabTestHarness();
+        await InitRepositoryAsync(h);
+        var claude = await h.OpenTabAsync();
+        var group = h.Shell.Groups.Single();
+        Assert.True(group.OffersWorktreeTabs);
+
+        // Codex can't start in a worktree of its own: the folder's new tabs are Codex's now, so the group doesn't offer one.
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
+        var codex = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => codex.Status == TabStatus.Idle && codex.IsSettled, "the Codex tab to start");
+        Assert.False(group.OffersWorktreeTabs);
+        await InlineDispatcher.RunAsync(() => h.Shell.NewWorktreeTabCommand.ExecuteAsync(group));
+        Assert.Equal(2, h.Shell.AllTabs.Count());
+        Assert.DoesNotContain(h.Shell.AllTabs, t => t.State.NewWorktree is not null);
+
+        // A thread of Codex's offers no sub-thread in one either; Claude Code's does.
+        h.Shell.MakeThreadCommand.Execute(codex);
+        h.Shell.MakeThreadCommand.Execute(claude);
+        Assert.False(codex.OffersSubThreadsInWorktrees);
+        Assert.True(claude.OffersSubThreadsInWorktrees);
+
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.ClaudeCode.ClaudeCodeAgent.Instance));
+        Assert.True(group.OffersWorktreeTabs);
+    }
+
+    [Fact]
     public async Task A_worktree_tab_starts_in_a_named_worktree_and_carries_on_there_in_its_folders_group()
     {
         Assert.SkipWhen(!GitInstalled, "git isn't on PATH.");

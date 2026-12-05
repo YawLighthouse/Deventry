@@ -1,6 +1,5 @@
 using Deventry.App.Services;
 using Deventry.Core;
-using Deventry.Core.Agents;
 using Deventry.Core.Git;
 using Deventry.Core.History;
 using Deventry.Core.Library;
@@ -23,12 +22,12 @@ internal static class HistorySessions
     public static async Task<IReadOnlyList<HistoryEntry>> ReadAsync(AppServices services, HashSet<string> open, Action<HistoryEntry>? found = null)
     {
         var library = services.Library;
-        var index = library.History;
         var context = new EntryContext(library.MachineName, services.Time.GetUtcNow(), open,
             // A copy: the list is built off the UI thread, which owns the state.
             new Dictionary<string, SessionMark>(services.State.SessionMarks));
         var sessionLibrary = library.Library;
-        var codexHome = services.CodexHome;
+        // Every agent that keeps sessions on this machine (DESIGN.md §13, "Agents as plugins").
+        var agents = services.Agents.All.Where(a => a.History is not null).ToList();
         return await Task.Run(async () =>
         {
             // Before the scan: the records name the sessions it finds, and say when another machine used one since.
@@ -37,26 +36,25 @@ internal static class HistorySessions
             Action<SessionSummary>? each = found is null
                 ? null
                 : summary => found(LocalEntry(summary, records.GetValueOrDefault(summary.SessionId), context));
-            var claude = index is null ? [] : await index.ScanAsync(each).ConfigureAwait(false);
-            // Codex's sessions too, from its own folder (DESIGN.md §18, "Codex, a second agent").
-            var codex = codexHome is null ? [] : CodexHistory.Scan(codexHome);
-            foreach (var summary in codex)
+            var local = new List<SessionSummary>();
+            foreach (var agent in agents)
             {
-                each?.Invoke(summary);
+                local.AddRange(await agent.History!.ScanAsync(each).ConfigureAwait(false));
             }
-            IReadOnlyList<SessionSummary> local = [.. claude, .. codex];
-            // Sessions only in the library are summarized from its copies, cached as Claude Code's own are.
+            // Sessions only in the library are summarized from its copies, as each agent reads its own.
             var localIds = local.Select(s => s.SessionId).ToHashSet(StringComparer.Ordinal);
             var libraryOnly = stored.Where(e => e.IsConflictCopy || !localIds.Contains(e.Record.SessionId)).ToArray();
-            var claudeOnly = libraryOnly.Where(e => e.Record.Agent is null).Select(e => e.TranscriptPath).ToArray();
-            IReadOnlyDictionary<string, SessionSummary?> claudeSummaries = index is null
-                ? claudeOnly.ToDictionary(p => p, HistoryIndex.ReadSummary, StringComparer.Ordinal)
-                : await index.SummarizeAsync(claudeOnly).ConfigureAwait(false);
-            // A Codex session's copy is its session file, read as Codex's own are.
-            var summaries = new Dictionary<string, SessionSummary?>(claudeSummaries, StringComparer.Ordinal);
-            foreach (var entry in libraryOnly.Where(e => e.Record.Agent == AgentKinds.Codex))
+            var summaries = new Dictionary<string, SessionSummary?>(StringComparer.Ordinal);
+            foreach (var agent in agents)
             {
-                summaries[entry.TranscriptPath] = CodexHistory.Read(entry.TranscriptPath);
+                var copies = libraryOnly.Where(e => AgentsService.Find(e.Record.Agent).Kind == agent.Type.Kind).Select(e => e.TranscriptPath).ToList();
+                if (copies.Count > 0)
+                {
+                    foreach (var (file, summary) in await agent.History!.SummarizeAsync(copies).ConfigureAwait(false))
+                    {
+                        summaries[file] = summary;
+                    }
+                }
             }
             return (IReadOnlyList<HistoryEntry>)Merge(local, stored, records, summaries, context);
         });
@@ -159,12 +157,8 @@ internal static class HistorySessions
         bool continuedElsewhere = false, string? prompts = null, long? librarySize = null, string? agent = null)
     {
         var who = lastMachine == context.Machine ? "This machine" : lastMachine;
-        var details = new List<string> { who, Formats.Ago(context.Now - last) };
-        // Codex's sessions say so; Claude Code's, as ever, say nothing (DESIGN.md §18, "Codex, a second agent").
-        if (Services.AgentsService.Find(agent) is { Kind: not Core.Agents.AgentKinds.ClaudeCode } other)
-        {
-            details.Insert(0, other.Name);
-        }
+        // Its agent is its row's icon, and when it was used is at the row's end (DESIGN.md §9, "History").
+        var details = new List<string> { who };
         if (messages > 0)
         {
             details.Add($"{messages} message{(messages == 1 ? "" : "s")}");
@@ -209,6 +203,8 @@ internal static class HistorySessions
             ConflictLabel = label,
             IsOpen = context.Open.Contains(id),
             MarkKey = TabMarks.ForSession(record, context.Marks.GetValueOrDefault(id)),
+            LibrarySize = librarySize,
+            Ago = Formats.Ago(context.Now - last),
             Details = string.Join(" · ", details),
         };
     }

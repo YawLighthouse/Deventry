@@ -1,4 +1,5 @@
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Power;
 using Deventry.Core.RemoteControl;
 using Deventry.Core.Settings;
@@ -120,7 +121,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
         }
         else
         {
-            yield return IsOn ? "This computer can sleep: Claude has no work to finish." : "This computer can sleep.";
+            yield return IsOn ? $"This computer can sleep: {Who.Has} no work to finish." : "This computer can sleep.";
         }
         yield return IsOn
             ? "Click to let it sleep."
@@ -131,6 +132,20 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
             yield return next;
         }
     }
+
+    /// <summary>Who has the work, as the tip says it: the tabs' agents (<see cref="WorkingAgents"/>), which the shell keeps current.</summary>
+    public WorkingAgents Who
+    {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                OnPropertyChanged(nameof(Tooltip));
+            }
+        }
+    } = WorkingAgents.Default;
 
     /// <summary>The next timed message, for the end of the tip (DESIGN.md §18, "Timed messages", "The header's cup").</summary>
     public void SetNextTimedMessage(string? line)
@@ -151,13 +166,13 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
         }
         else if (IsOn && _work.Any)
         {
-            yield return $"While Claude has work to finish: {DescribeWork(_work)}.";
+            yield return $"While {Who.Has} work to finish: {DescribeWork(_work)}.";
         }
         else if (IsOn && _grace.IsPending)
         {
-            yield return "Claude's work just finished: it can sleep again in a couple of minutes.";
+            yield return $"{Who.Capitalized} just finished: it can sleep again in a couple of minutes.";
         }
-        if (_connectedTabs > 0 && _services.Settings.ClaudeCode.KeepAwakeWhileConnected)
+        if (_connectedTabs > 0 && _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected)
         {
             yield return _connectedTabs == 1 ? "1 tab is connected to the Claude app." : $"{_connectedTabs} tabs are connected to the Claude app.";
         }
@@ -303,7 +318,7 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
 
     private bool Wanted => !_lettingSleep.IsPending && (
         (IsOn && (WhileDeventryRuns || _work.Any || _grace.IsPending))
-        || (_connectedTabs > 0 && _services.Settings.ClaudeCode.KeepAwakeWhileConnected)
+        || (_connectedTabs > 0 && _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected)
         || WhileRemoteClient
         || ForTimedMessages
         || _whenDone != WhenDone.Nothing);
@@ -320,16 +335,16 @@ public sealed partial class KeepAwakeService : ObservableObject, IDisposable
     {
         var setting = !IsOn ? "Keep this computer awake is off."
             : WhileDeventryRuns ? "Keep this computer awake is on, while Deventry runs."
-            : _work.Any ? $"Keep this computer awake is on, while Claude has work to finish: {DescribeWork(_work)}."
-            : _grace.IsPending ? "Keep this computer awake is on, while Claude has work to finish: it just finished."
-            : "Keep this computer awake is on, while Claude has work to finish: it has none.";
+            : _work.Any ? $"Keep this computer awake is on, while {Who.Has} work to finish: {DescribeWork(_work)}."
+            : _grace.IsPending ? $"Keep this computer awake is on, while {Who.Has} work to finish: it just finished."
+            : $"Keep this computer awake is on, while {Who.Has} work to finish: none now.";
         var tabs = _connectedTabs switch
         {
             0 => "No tab is connected to the Claude app.",
             1 => "1 tab is connected to the Claude app.",
             var n => $"{n} tabs are connected to the Claude app.",
         };
-        var connected = _services.Settings.ClaudeCode.KeepAwakeWhileConnected ? "" : " Keeping the computer awake for them is turned off in Settings → General.";
+        var connected = _services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected ? "" : " Keeping the computer awake for them is turned off in Settings → General.";
         var remote = !_remoteClientOn ? "" : _services.Settings.RemoteClients.KeepAwake
             ? " A remote client is on."
             : " A remote client is on; keeping the computer awake for it is turned off in Settings → General.";

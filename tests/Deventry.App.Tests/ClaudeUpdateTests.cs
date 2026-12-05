@@ -1,7 +1,8 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
-using Deventry.Core.Installation;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Tests;
 
@@ -234,7 +235,7 @@ public class ClaudeUpdateTests
         await TabTestHarness.Eventually(() => updater.Checks == 2, "the next check");
         await service.LastCheck!;
 
-        h.Services.Settings.ClaudeCode.CheckForUpdates = false;
+        h.Services.Settings.Agents.ClaudeCode().CheckForUpdates = false;
         h.Services.SaveSettings();
         h.Time.Advance(ClaudeUpdateService.CheckInterval * 2);
         // A tick starts its check at once, so a check it started is the last one.
@@ -255,10 +256,10 @@ public class ClaudeUpdateTests
     }
 
     [Fact]
-    public async Task The_setup_screen_updates_a_version_that_is_too_old()
+    public async Task Claude_Codes_panel_updates_a_version_that_is_too_old()
     {
         var rechecked = false;
-        var setup = new SetupViewModel(
+        var setup = new ClaudeInstallViewModel(
             new ClaudeLocateResult(new ClaudeInstall("claude", new Version(2, 1, 100)), ClaudeInstallProblem.TooOld, "Too old", "claude"),
             new NoPlatform(),
             _ => Task.CompletedTask,
@@ -282,9 +283,9 @@ public class ClaudeUpdateTests
     }
 
     [Fact]
-    public void The_setup_screen_offers_no_update_when_claude_is_missing()
+    public void Claude_Codes_panel_offers_no_update_when_claude_is_missing()
     {
-        var setup = new SetupViewModel(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "Not found"), new NoPlatform(), _ => Task.CompletedTask);
+        var setup = new ClaudeInstallViewModel(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "Not found"), new NoPlatform(), _ => Task.CompletedTask);
 
         Assert.False(setup.CanUpdate);
     }

@@ -1,7 +1,7 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using Deventry.Core.ProjectTools;
 using Deventry.Core.Remote;
 using Deventry.Core.Tickets;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Deventry.App.ViewModels;
 
@@ -34,6 +34,8 @@ public static class SettingsCategory
     public const string ClaudeCode = "Claude Code";
 
     public const string Codex = "Codex";
+
+    public const string Copilot = "GitHub Copilot";
 
     public const string Sessions = "Sessions";
 
@@ -80,7 +82,7 @@ public static class SettingsSidebar
     [
         ("Deventry", [SettingsCategory.General, SettingsCategory.Appearance, SettingsCategory.Conversation, SettingsCategory.Notifications, SettingsCategory.Keyboard,
             SettingsCategory.Tabs, SettingsCategory.Usage, SettingsCategory.Advanced]),
-        (Agents, [SettingsCategory.AllAgents, SettingsCategory.ClaudeCode, SettingsCategory.Codex]),
+        (Agents, [SettingsCategory.AllAgents, SettingsCategory.ClaudeCode, SettingsCategory.Codex, SettingsCategory.Copilot]),
         ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.TimedMessages]),
         (ProjectTools, [SettingsCategory.AllTools, .. types.Select(t => t.Name)]),
         (SourceControl, [SettingsCategory.Git, SettingsCategory.Perforce]),

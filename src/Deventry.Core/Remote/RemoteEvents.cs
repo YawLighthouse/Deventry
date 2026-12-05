@@ -101,7 +101,8 @@ public sealed record RemoteDeskClosing : RemoteEvent;
 /// Claude is done, and the computer shuts down or goes to sleep at <paramref name="At"/> unless the user cancels it,
 /// at the desk or with a client's <b>Cancel</b> (DESIGN.md §9, "When Claude is done"). Always sent: silently at the desk.
 /// </summary>
-public sealed record RemoteWhenDoneCounting(WhenDone Action, DateTimeOffset At) : RemoteEvent;
+/// <param name="Done">Who is done, at a sentence's start, as the tabs' agents are: "Claude is done", "The agents are done".</param>
+public sealed record RemoteWhenDoneCounting(WhenDone Action, DateTimeOffset At, string Done = "Claude is done") : RemoteEvent;
 
 /// <summary>How the minute before shutting down or sleeping ended.</summary>
 public enum RemoteWhenDoneEnd
@@ -118,4 +119,5 @@ public enum RemoteWhenDoneEnd
 
 /// <summary>The minute before shutting down or sleeping ended.</summary>
 /// <param name="Client">The client it was cancelled from, by name ("Discord"), when one was.</param>
-public sealed record RemoteWhenDoneEnded(WhenDone Action, RemoteWhenDoneEnd How, string? Client, DateTimeOffset At) : RemoteEvent;
+/// <param name="Has">Who has work again, as the tabs' agents are: "Claude has", "the agents have".</param>
+public sealed record RemoteWhenDoneEnded(WhenDone Action, RemoteWhenDoneEnd How, string? Client, DateTimeOffset At, string Has = "Claude has") : RemoteEvent;

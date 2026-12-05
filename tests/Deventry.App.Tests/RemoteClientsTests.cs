@@ -511,6 +511,69 @@ public class RemoteClientsTests
     }
 
     [Fact]
+    public async Task An_image_Claude_reads_with_its_picture_in_the_result_comes_marked_as_read()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendReadImages("telegram", true));
+        var h = remote.H;
+        var before = WriteFile(h, "shots/before.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(before, h.Time.GetUtcNow().UtcDateTime.AddDays(-1));
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Tool(null, "t1", "Read", new JsonObject { ["file_path"] = before }));
+        // As Claude Code sends a Read of an image: the picture in the result, and what it read in tool_use_result.
+        h.Transport.Emit(new JsonObject
+        {
+            ["type"] = "user",
+            ["message"] = new JsonObject
+            {
+                ["role"] = "user",
+                ["content"] = new JsonArray(new JsonObject
+                {
+                    ["type"] = "tool_result",
+                    ["tool_use_id"] = "t1",
+                    ["content"] = new JsonArray(new JsonObject
+                    {
+                        ["type"] = "image",
+                        ["source"] = new JsonObject { ["type"] = "base64", ["data"] = Convert.ToBase64String(TestImages.Png), ["media_type"] = "image/png" },
+                    }),
+                }),
+            },
+            ["parent_tool_use_id"] = null,
+            ["tool_use_result"] = new JsonObject
+            {
+                ["type"] = "image",
+                ["file"] = new JsonObject { ["base64"] = Convert.ToBase64String(TestImages.Png), ["type"] = "image/png", ["originalSize"] = TestImages.Png.Length },
+            },
+        }.ToJsonString());
+        h.Transport.Emit(Wire.Text(null, "It's the title screen."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "It's the title screen.", ["session_id"] = "s1" });
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
+        Assert.Equal([("before.png", true)], remote.Client.Of<RemoteTurnFinished>()[0].Images.Select(i => (i.Name, i.WasRead)));
+    }
+
+    [Fact]
+    public async Task A_turns_images_still_go_when_the_next_turn_starts_straight_after_it()
+    {
+        await using var remote = await StartAsync(s =>
+        {
+            s.RemoteClients.SetSendImages("telegram", true);
+            s.RemoteClients.SetSendReadImages("telegram", true);
+        });
+
+        EmitTurnWithImages(remote);
+        // A message held until the turn ended, or a thread's, starts the next one at once: it has no images of its own.
+        remote.H.Transport.Emit(Wire.Init());
+        remote.H.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Noted.", ["session_id"] = "s1" });
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 2, "both turns' ends");
+        var turns = remote.Client.Of<RemoteTurnFinished>();
+        // In order, though the first's images took longer to gather.
+        Assert.Equal(["The chart is drawn.", "Noted."], turns.Select(t => t.Reply));
+        Assert.Equal([("Image.png", false), ("before.png", true), ("chart.png", false)], turns[0].Images.Select(i => (i.Name, i.WasRead)));
+        Assert.Empty(turns[1].Images);
+    }
+
+    [Fact]
     public async Task No_images_are_read_while_no_client_sends_them_or_the_messages_say_just_what_happened()
     {
         await using var remote = await StartAsync(s =>

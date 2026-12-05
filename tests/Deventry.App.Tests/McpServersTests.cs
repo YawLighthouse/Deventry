@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
-using Deventry.Core.Sessions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Deventry.App.Tests;

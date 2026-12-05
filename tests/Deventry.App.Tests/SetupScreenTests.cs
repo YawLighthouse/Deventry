@@ -1,12 +1,13 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
-using Deventry.Core.Installation;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Tests;
 
 /// <summary>
-/// The setup screen's Install Claude Code, and what it says about the Claude desktop app (DESIGN.md §12, "Installing
-/// Claude Code"). The installer is always a fake.
+/// Claude Code's panel on the start screen while it's missing: Install Claude Code, and what it says about the Claude
+/// desktop app (DESIGN.md §12, "Installing Claude Code"). The installer is always a fake.
 /// </summary>
 public class SetupScreenTests
 {
@@ -50,7 +51,7 @@ public class SetupScreenTests
     public async Task While_it_installs_the_screen_says_so_and_nothing_else_can_run()
     {
         var finish = new TaskCompletionSource<ClaudeInstallResult>();
-        var setup = new SetupViewModel(Missing, new NoPlatform(), _ => Task.CompletedTask,
+        var setup = new ClaudeInstallViewModel(Missing, new NoPlatform(), _ => Task.CompletedTask,
             install: new SetupInstall(ClaudeInstaller.UnixCommand, _ => finish.Task));
 
         var installing = setup.InstallCommand.ExecuteAsync(null);
@@ -79,12 +80,15 @@ public class SetupScreenTests
     {
         await using var h = new TabTestHarness();
         var copy = DesktopCopy(h);
-        h.Services.Settings.ClaudeCode.ClaudePath = copy;
+        h.Services.Settings.Agents.ClaudeCode().Path = copy;
         var main = new MainWindowViewModel(h.Services);
 
         await main.StartAsync();
 
-        var setup = Assert.IsType<SetupViewModel>(main.CurrentPage);
+        var start = Assert.IsType<StartViewModel>(main.CurrentPage);
+        var claude = Assert.IsType<ClaudeCodeSetupViewModel>(start.Selected);
+        Assert.Equal(AgentSetupState.NotInstalled, claude.State);
+        var setup = claude.Install!;
         Assert.Equal("Claude Code isn't installed", setup.Title);
         Assert.StartsWith("That's the copy of Claude Code the Claude desktop app keeps for its own use.", setup.Detail);
         Assert.Equal(copy, setup.FoundPath);
@@ -99,13 +103,13 @@ public class SetupScreenTests
     public void Install_isnt_offered_for_a_version_that_is_too_old_or_one_that_doesnt_answer()
     {
         // Update now is, for too old (ClaudeUpdateTests); Check again is the main action otherwise.
-        var setup = new SetupViewModel(new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "No version"), new NoPlatform(), _ => Task.CompletedTask);
+        var setup = new ClaudeInstallViewModel(new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "No version"), new NoPlatform(), _ => Task.CompletedTask);
 
         Assert.False(setup.CanInstall);
         Assert.True(setup.ChecksFirst);
     }
 
-    private static SetupViewModel Setup(ClaudeLocateResult result, FakeClaudeInstaller installer, List<string?>? checks = null) =>
+    private static ClaudeInstallViewModel Setup(ClaudeLocateResult result, FakeClaudeInstaller installer, List<string?>? checks = null) =>
         new(result, new NoPlatform(), path =>
         {
             checks?.Add(path);

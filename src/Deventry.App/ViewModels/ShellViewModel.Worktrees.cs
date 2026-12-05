@@ -1,3 +1,5 @@
+using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.Settings;
@@ -18,7 +20,17 @@ public sealed partial class ShellViewModel
     /// </summary>
     [RelayCommand]
     private Task NewWorktreeTabAsync(TabGroupViewModel? group) =>
-        group is null ? Task.CompletedTask : OpenWorktreeTabAsync(group.Folder);
+        group is { OffersWorktreeTabs: true } ? OpenWorktreeTabAsync(group.Folder) : Task.CompletedTask;
+
+    /// <summary>
+    /// A tab of <paramref name="agent"/> can start in a worktree of its own: the agent makes it, which only Claude Code
+    /// does (<see cref="AgentFeatures.Worktrees"/>), and it can start (DESIGN.md §4, "Worktree tabs").
+    /// </summary>
+    private bool StartsInWorktrees(IAgentType agent) => agent.Features.HasFlag(AgentFeatures.Worktrees) && AgentsService.CanStart(_services, agent);
+
+    /// <summary>A group's <b>New tab in a worktree</b>: offered while its folder's new tabs start an agent that makes worktrees.</summary>
+    private void RefreshWorktreeOffer(TabGroupViewModel group) =>
+        group.OffersWorktreeTabs = group.CanMakeWorktrees && StartsInWorktrees(AgentsService.ForFolder(_services.State, group.Folder, _services.NewTabAgent));
 
     /// <summary>Opens a new tab that works in a new worktree of <paramref name="folder"/>'s repository, and selects it.</summary>
     /// <param name="opened">Runs on the new tab before it's selected and started, such as making it a sub-thread.</param>
@@ -29,6 +41,12 @@ public sealed partial class ShellViewModel
     {
         if (!Directory.Exists(folder))
         {
+            return;
+        }
+        // Claude Code makes the worktree as it starts: no other agent can (DESIGN.md §4, "Worktree tabs").
+        if (!StartsInWorktrees(AgentsService.Default))
+        {
+            Notify($"{AgentsService.Default.Name} isn't set up", $"A tab in a worktree is {AgentsService.Default.Name}'s, which makes the worktree as it starts. Set it up in Settings → Agents → {AgentsService.Default.Name}.");
             return;
         }
         var main = FolderHistory.Normalize(folder);
@@ -52,7 +70,7 @@ public sealed partial class ShellViewModel
             WorktreeOf = main,
             NewWorktree = name,
             SyncToLibrary = _services.Settings.Sessions.SyncNewTabs,
-            RemoteControl = _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
+            RemoteControl = _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
             Overrides = overrides ?? new(),
         };
         var tab = new TabViewModel(_services, this, state, isRestored: false);
@@ -78,8 +96,11 @@ public sealed partial class ShellViewModel
 
     private ILogger WorktreesLog => field ??= _services.Loggers.CreateLogger("Worktrees");
 
-    /// <summary>The selected tab's group folder can have worktrees: the palette offers one.</summary>
-    private bool CanOpenWorktreeTab(TabViewModel tab) => Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { CanMakeWorktrees: true };
+    /// <summary>
+    /// The palette offers a tab, or a sub-thread, in a worktree for the selected tab: its folder is in git, and the tab runs
+    /// an agent that makes worktrees, Claude Code.
+    /// </summary>
+    private bool CanOpenWorktreeTab(TabViewModel tab) => StartsInWorktrees(tab.Agent) && Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { CanMakeWorktrees: true };
 
     /// <summary>
     /// Tabs closed: for each worktree no open tab still works in, asks whether to remove it. One with nothing of its

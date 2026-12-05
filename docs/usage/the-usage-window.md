@@ -1,7 +1,7 @@
 ---
 title: The Usage window
 parent: Usage and limits
-nav_order: 3
+nav_order: 4
 summary: "The Usage window is the header's detail: a larger chart of the session, where the tokens went and which tab, project, model and tool used the most, the week, and how past sessions and weeks went."
 ---
 
@@ -9,15 +9,30 @@ summary: "The Usage window is the header's detail: a larger chart of the session
 
 The Usage window is the header's detail: a larger chart of the session, where the tokens went and which tab, project, model and tool used the most, the week, and how past sessions and weeks went. It's a window of its own, so it can sit beside your work.
 
-{% include shot.html name="guide/usage/usage-window" alt="The Usage window: the session chart with its projection, Tokens over This session window, where the tokens went as bars of tokens and cost with each kind's share, and the tabs, the costliest first, each with a bar of its cost" %}
+{% include shot.html name="guide/usage/usage-window" alt="The Usage window on Claude Code, with the Agent list at its top right: its session chart with the projection, Tokens over This session window, where the tokens went as bars of tokens and cost with each kind's share, and the tabs, the costliest first, each with a bar of its cost" %}
 
 ## Opening it
 
-Click the usage header, or its charts when [the detailed header](the-detailed-header.md) is on. A usage alert's notification opens it too. While a tab on an API-key account is selected, clicking the header's spend opens it.
+Click the usage header, or its charts when [the detailed header](the-detailed-header.md) is on. A usage alert's notification opens it too. While a tab on an API-key account is selected, clicking the header's spend opens it. An agent's details in [the header](your-agents-in-the-header.md) have **Usage window** too, which opens it on that agent.
+
+## Each agent
+
+{% include unreleased.html %}
+
+The window opens on the agent the selected tab runs. Once you use more than one agent, such as Claude Code and [Codex](../codex/index.md), an **Agent** list at the window's top right chooses whose usage it shows: **All agents**, then each agent you're signed in to, have a tab of, or have used in the last 30 days. With one agent there's no list, and the window is that agent's.
+
+- **One agent**: its own session, week and past windows, and only its turns in every section from **Tokens over** on. Each agent's limits reset on a 5-hour window of its own, so *Codex: this session (5-hour window)* is Codex's window, not Claude's. An agent that doesn't report limits, such as [GitHub Copilot](../copilot/index.md), says so in their place.
+- **All agents**: a card for each agent, with its plan, its session and week as bars, and a small chart of its session. Click a card to show that agent. Every section adds up all your agents' turns, each from the start of its own window, and **By agent**, under **Where the tokens went**, has a row for each agent with its share of the tokens, its turns and its cost. Each tab's row has its agent's icon.
+
+{% include shot.html name="guide/usage/usage-window-agents" alt="The Usage window on All agents: Every agent's limits, with a card for Claude Code on a Max plan and one for Codex on a Pro plan, each with its session and week as bars, then Where the tokens went for both, and By agent with each agent's tokens, turns and cost" %}
+
+Costs are each agent's tokens at its maker's list price: Anthropic's for Claude Code, OpenAI's for Codex. On a plan they're what the same tokens would cost through the API, not what you pay, so **By agent** says *in your Max plan · about $0.42 at list price*. Copilot bills premium requests rather than tokens, so its cost says *not reported*. A note under the sections says whose prices they are.
+
+Readings of the token mix, such as turns that began after the cache expired, come from each model call, which only Claude Code records. While other agents' turns are in the period, a note says these are Claude Code's alone.
 
 ## This session (5-hour window)
 
-The session's percent and reset, the line that says where it's heading, and a chart of the window with the projection and faint dashed lines at the warning and alert levels. These are the header's own numbers: see [The usage header](the-usage-header.md).
+The session's percent and reset, the line that says where it's heading, and a chart of the window with the projection and faint dashed lines at the warning and alert levels. These are the header's own numbers for the agent the window shows: see [The usage header](the-usage-header.md).
 
 ## Tokens over
 
@@ -45,7 +60,7 @@ When turns were sent after the [prompt cache](the-prompt-cache.md) had expired, 
 
 Each tab's tokens over the period, the costliest first: its name, its project, a bar of its cost by kind, its tokens, estimated cost and turns, and how many of its turns found the cache expired. It answers which session is burning your limit fastest. Click a tab, or its **›**, for its [token breakdown](token-breakdown.md).
 
-- Costs are Claude Code's estimates at list price, not your bill. On a plan, the limits are what count.
+- Costs are estimates at list price, not your bill. On a plan, the limits are what count.
 - A tab you've closed says *closed* and keeps the last name it had, even after a restart. If Deventry doesn't know one, it's *A closed tab*. Its breakdown still opens, from the usage history: its turns go by their numbers, as its conversation isn't open.
 - A tab on an [API-key account](../accounts/index.md) says the account's name.
 - With [usage sharing](sharing-usage-across-machines.md) on, tabs from your other machines show too, with the machine's name, such as *starfall · Laptop*.
@@ -80,11 +95,11 @@ Each tool's calls over the period, with what their results added to the conversa
 
 ## This week
 
-The weekly meters, each with its percent and reset, and a chart of the week's usage up to its reset.
+The weekly meters of the agent the window shows, each with its percent and reset, and a chart of the week's usage up to its reset.
 
 ## Past sessions and past weeks
 
-Two lists of how earlier windows went, newest first, as far back as the [usage history](usage-history.md) goes: *Session ending Mon Oct 12, 3:45 PM*, with a bar and *peaked at 82%*. Each shows the highest usage that window reached. The lists show the latest 30 sessions and 12 weeks, and a button under each, such as **Show 30 more (45 left)**, adds the next page.
+Two lists of how the agent's earlier windows went, newest first, as far back as the [usage history](usage-history.md) goes: *Session ending Mon Oct 12, 3:45 PM*, with a bar and *peaked at 82%*. Each shows the highest usage that window reached. The lists show the latest 30 sessions and 12 weeks, and a button under each, such as **Show 30 more (45 left)**, adds the next page.
 
 A note at the foot says how long the history is kept.
 

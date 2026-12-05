@@ -604,20 +604,22 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
     /// The computer shuts down or sleeps at <paramref name="at"/>, Claude being done (DESIGN.md §9, "When Claude is done"):
     /// always said, as closing is, silently at the desk, so it can be cancelled from the phone.
     /// </summary>
-    internal void OnWhenDoneCounting(WhenDone action, DateTimeOffset at)
+    /// <param name="done">Who is done, at a sentence's start: "Claude is done", "The agents are done".</param>
+    internal void OnWhenDoneCounting(WhenDone action, DateTimeOffset at, string done)
     {
         if (IsActive)
         {
-            Raise(new RemoteWhenDoneCounting(action, at) { Notice = _away ? RemoteNotice.Sound : RemoteNotice.Silent });
+            Raise(new RemoteWhenDoneCounting(action, at, done) { Notice = _away ? RemoteNotice.Sound : RemoteNotice.Silent });
         }
     }
 
     /// <summary>The countdown ended: its messages say how.</summary>
-    internal void OnWhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client)
+    /// <param name="has">Who has the work again: "Claude has", "the agents have".</param>
+    internal void OnWhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client, string has)
     {
         if (IsActive)
         {
-            Raise(new RemoteWhenDoneEnded(action, how, client, _services.Time.GetUtcNow()));
+            Raise(new RemoteWhenDoneEnded(action, how, client, _services.Time.GetUtcNow(), has));
         }
     }
 

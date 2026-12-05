@@ -1,6 +1,6 @@
 using System.Collections;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Claude;
-using Deventry.Core.Sessions;
 
 namespace Deventry.Core.Tests.Claude;
 

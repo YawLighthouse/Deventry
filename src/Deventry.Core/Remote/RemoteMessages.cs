@@ -139,21 +139,23 @@ public static class RemoteMessages
     // ---- When Claude is done (DESIGN.md §9, "When Claude is done") ------------------------------------------------------
 
     /// <summary>"Claude is done, so DESK shuts down at 14:10."</summary>
-    public static string WhenDoneCounting(string machine, WhenDone action, DateTimeOffset at, TimeZoneInfo zone)
+    /// <param name="done">Who is done, at a sentence's start: "Claude is done", "The agents are done".</param>
+    public static string WhenDoneCounting(string machine, WhenDone action, DateTimeOffset at, TimeZoneInfo zone, string done = "Claude is done")
     {
         var time = TimeZoneInfo.ConvertTime(at, zone).ToString("t", CultureInfo.CurrentCulture);
-        return action == WhenDone.Sleep ? $"Claude is done, so {machine} goes to sleep at {time}." : $"Claude is done, so {machine} shuts down at {time}.";
+        return action == WhenDone.Sleep ? $"{done}, so {machine} goes to sleep at {time}." : $"{done}, so {machine} shuts down at {time}.";
     }
 
     /// <summary>The line the countdown's message ends with: "Cancelled from Discord at 14:09", "Shutting down now."</summary>
-    public static string WhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client, DateTimeOffset at, TimeZoneInfo zone)
+    /// <param name="has">Who has work again: "Claude has", "the agents have".</param>
+    public static string WhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client, DateTimeOffset at, TimeZoneInfo zone, string has = "Claude has")
     {
         var time = TimeZoneInfo.ConvertTime(at, zone).ToString("t", CultureInfo.CurrentCulture);
         return how switch
         {
             RemoteWhenDoneEnd.CancelledFromClient => $"Cancelled from {client ?? "a remote client"} at {time}",
             RemoteWhenDoneEnd.CancelledAtDesk => $"Cancelled at the desk at {time}",
-            RemoteWhenDoneEnd.WorkStarted => action == WhenDone.Sleep ? "Not yet: Claude has work again, so it sleeps once that's done." : "Not yet: Claude has work again, so it shuts down once that's done.",
+            RemoteWhenDoneEnd.WorkStarted => action == WhenDone.Sleep ? $"Not yet: {has} work again, so it sleeps once that's done." : $"Not yet: {has} work again, so it shuts down once that's done.",
             _ => action == WhenDone.Sleep ? "Going to sleep now." : "Shutting down now.",
         };
     }

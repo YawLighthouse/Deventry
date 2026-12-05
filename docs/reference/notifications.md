@@ -23,12 +23,12 @@ The switches are in Settings → Notifications, except check-ins, which are in S
 | A timed message | **A timed message is sent or skipped** | *"Timed message sent: Morning triage in starfall"*; *"Timed message waiting: Morning triage"*, *"Waiting for you to trust starfall."*; *"Timed message not sent"* with why; or *"Timed message skipped: Morning triage"*, *"Its time, today at 7:00 AM, went by while the computer was asleep."* | The message's tab, if it has one |
 | A check-in | **Notify me when a check-in is sent**, in Settings → Tabs, off by default | *"Claude has been at this a while, so Deventry asked how it's going."* A tab can override the switch. | The tab |
 
-Two more switches in Settings → Notifications, under **The Dock or taskbar icon**, are about the icon, not notifications: **Show how many tabs need you** and **Animate it while tabs work or wait**. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
+Two more settings in Settings → Notifications, under **The Dock or taskbar icon**, are about the icon, not notifications: **Show how many tabs need you** and **Show what tabs are doing with**. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
 
 ## Skipped notifications
 
 - A notification about a tab is skipped when Deventry is in front and that tab is on screen, selected or beside the one you're in.
-- App-wide ones (usage, sign-in, updates) are skipped while Deventry is in front, because the header, the banner or the sign-in screen already says it.
+- App-wide ones (usage, sign-in, updates) are skipped while Deventry is in front, because the header, the banner or the start screen already says it.
 - A newer notification replaces an older one of the same kind for the same tab. A tab's notifications go away once you look at it, and a waiting prompt's goes once it's answered.
 - A screen reader hears what a notification would say, shown or not. See [Accessibility](../settings/accessibility.md).
 

@@ -26,7 +26,7 @@ public sealed partial class TabViewModel
     {
         var body = RemoteMessages.TurnLine(_conversation.TurnTasksSummary?.Text, result.Result, AgentShortName);
         _services.Notifications.Notify(NotificationKind.TurnFinished, DisplayName, body, Id);
-        _shell.Announce($"{DisplayName}: Claude finished.");
+        _shell.Announce($"{DisplayName}: {AgentShortName} finished.");
         TellRemoteTurnFinished(result);
     }
 
@@ -35,7 +35,7 @@ public sealed partial class TabViewModel
     {
         var prompt = Items.OfType<PromptItem>().LastOrDefault(p => ReferenceEquals(p.Request, request));
         var remote = prompt is null ? null : ToRemotePrompt(prompt);
-        var body = prompt is null ? "Claude is waiting for you." : PromptText(prompt);
+        var body = prompt is null ? $"{AgentShortName} is waiting for you." : PromptText(prompt);
         _services.Notifications.Notify(NotificationKind.NeedsInput, DisplayName, body, Id);
         _shell.Announce($"{DisplayName}: {body}");
         if (remote is not null)
@@ -48,7 +48,7 @@ public sealed partial class TabViewModel
     private string PromptText(PromptItem prompt) =>
         ToRemotePrompt(prompt) is { } remote ? RemoteMessages.PromptLine(remote, AgentShortName) : $"{AgentShortName} is waiting for you.";
 
-    /// <summary>Claude Code stopped with an error, or couldn't start.</summary>
+    /// <summary>The tab's agent stopped with an error, or couldn't start.</summary>
     private void NotifyProcessError(string body)
     {
         _services.Notifications.Notify(NotificationKind.ProcessError, DisplayName, body, Id);
@@ -59,5 +59,5 @@ public sealed partial class TabViewModel
     /// <summary>"Notify me when a check-in is sent" (DESIGN.md §5).</summary>
     private void NotifyCheckIn() =>
         _services.Notifications.Notify(NotificationKind.CheckIn, DisplayName,
-            "Claude has been at this a while, so Deventry asked how it's going.", Id, checkIns: CheckInSettings);
+            $"{AgentShortName} has been at this a while, so Deventry asked how it's going.", Id, checkIns: CheckInSettings);
 }

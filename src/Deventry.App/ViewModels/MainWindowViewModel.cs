@@ -1,15 +1,16 @@
-using Deventry.App.Mascot;
-using Deventry.App.Services;
-using Deventry.Core.Auth;
-using Deventry.Core.Development;
-using Deventry.Core.Installation;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.App.Mascot;
+using Deventry.App.Services;
+using Deventry.Core.Agents;
+using Deventry.Core.Auth;
+using Deventry.Core.Development;
 
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// Runs the startup checks (Claude Code installed, then signed in) and shows the matching page (DESIGN.md §2, §11).
+/// Runs the startup checks, each agent found and signed in, and opens the tabs once one is ready, or shows the start
+/// screen (DESIGN.md §2, §11).
 /// </summary>
 public sealed partial class MainWindowViewModel(AppServices services, string? initialFolder = null) : ViewModelBase, IAsyncDisposable, IRestartHost
 {
@@ -18,28 +19,86 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     [ObservableProperty]
     public partial ViewModelBase CurrentPage { get; set; } = new BusyViewModel("Starting…");
 
-    /// <summary>A screen that offered Codex stops following it once it's gone.</summary>
+    /// <summary>The start screen's agents stop following theirs once it's gone, and the header shows the tabs' agents.</summary>
     partial void OnCurrentPageChanged(ViewModelBase oldValue, ViewModelBase newValue)
     {
-        (oldValue switch { SetupViewModel setup => setup.Codex, SignInViewModel signIn => signIn.Codex, _ => null })?.Dispose();
+        (oldValue as StartViewModel)?.Dispose();
+        OnHeaderUsageChanged();
     }
 
     /// <summary>The account menu, the sign-in banner and its dialog, and signing out (DESIGN.md §11).</summary>
     public AccountViewModel Account { get; } = new(services);
 
-    /// <summary>Codex's account, which the header shows in place of Claude Code's while a Codex tab is selected (DESIGN.md §18).</summary>
-    public CodexAccountViewModel CodexAccount { get; } = new(services);
-
-    /// <summary>The selected tab is a Codex tab: the header names Codex's account rather than Claude Code's.</summary>
+    /// <summary>
+    /// The header's right end (DESIGN.md §6, "The header's agents"): the agents in use, with their status and usage, and
+    /// each one's details. Null until the tabs are up.
+    /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsClaudeAccount))]
-    public partial bool ShowsCodexAccount { get; private set; }
+    public partial HeaderAgentsViewModel? HeaderAgents { get; private set; }
 
-    /// <summary>The header names Claude Code's account: it's known, and the selected tab isn't a Codex tab.</summary>
-    public bool ShowsClaudeAccount => Account.Status is not null && !ShowsCodexAccount;
+    /// <summary>
+    /// The header's left side for the selected tab (DESIGN.md §6, "The header's agents"), its agent's to say
+    /// (<see cref="Agents.IAgentUi.HeaderUsage"/>): the shared meters, an account's spend, or the agent's line.
+    /// </summary>
+    public ViewModelBase? HeaderUsage => CurrentPage is ShellViewModel ? AgentsService.Ui(_headerAgent).HeaderUsage(this, _shell?.SelectedTab) : null;
+
+    /// <summary>The selected tab's agent's line at the header's left, for an agent with no limits to meter; null otherwise.</summary>
+    public AgentHeaderViewModel? HeaderLine => HeaderUsage as AgentHeaderViewModel;
+
+    public bool ShowsHeaderLine => HeaderLine is not null;
+
+    // The agent whose part of the header shows: the selected tab's.
+    private IAgentType _headerAgent = AgentsService.AllTypes[0];
+
+    private void ShowHeaderAgent(IAgentType agent)
+    {
+        _headerAgent = agent;
+        HeaderAgents?.ShowSelected(agent);
+        OnHeaderUsageChanged();
+    }
+
+    private void OnHeaderUsageChanged()
+    {
+        OnPropertyChanged(nameof(HeaderUsage));
+        OnPropertyChanged(nameof(HeaderLine));
+        OnPropertyChanged(nameof(ShowsHeaderLine));
+        OnPropertyChanged(nameof(HasUsage));
+        OnPropertyChanged(nameof(ShowsSpend));
+        OnPropertyChanged(nameof(ShowsTitle));
+        OnPropertyChanged(nameof(ShowsUsageDetails));
+    }
+
+    /// <summary>
+    /// Looks for every agent after the first, which the launch has found already, in the background, then asks each whether
+    /// it's signed in, for the header's agents.
+    /// </summary>
+    private static void LocateOtherAgents(AppServices services)
+    {
+        foreach (var runtime in services.Agents.All.Skip(1))
+        {
+            _ = LocateAndCheckAsync(services, runtime);
+        }
+    }
+
+    private static async Task LocateAndCheckAsync(AppServices services, IAgentRuntime runtime)
+    {
+        try
+        {
+            await runtime.Installation.LocateAsync();
+            // The runtime takes what it found in a step posted to the UI thread: the sign-in is asked of that, after it.
+            var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            services.Dispatcher.Post(() => taken.TrySetResult());
+            await taken.Task;
+            await AgentsService.Ui(runtime.Type).CheckSignInAsync(services);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Not found, or it couldn't say: the header leaves it out until it does.
+        }
+    }
 
     /// <summary>Claude's service status: the header's dot and the banner (DESIGN.md §18, "Service status").</summary>
-    public ServiceStatusViewModel ServiceStatus { get; } = new(services);
+    public ServiceStatusesViewModel ServiceStatus { get; } = new(services);
 
     /// <summary>The header's remote clients icon, beside the cup (DESIGN.md §18, "Remote clients").</summary>
     public RemoteClientsIndicatorViewModel RemoteClients { get; } = new(services);
@@ -82,8 +141,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     {
         if (e.PropertyName == nameof(UsageViewModel.HasData))
         {
-            OnPropertyChanged(nameof(HasUsage));
-            OnPropertyChanged(nameof(ShowsTitle));
+            OnHeaderUsageChanged();
         }
         if (e.PropertyName is nameof(UsageViewModel.ShowDetails) or nameof(UsageViewModel.HasData))
         {
@@ -92,23 +150,24 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     }
 
     /// <summary>
-    /// True once plan usage has arrived, and the selected tab runs under the Default account, whose plan it is. API-key
-    /// accounts have no plan limits: the header shows their spend instead (<see cref="Spend"/>), or stays plain.
+    /// True once the selected tab's agent has said its usage, and its part of the header is the shared meters
+    /// (<see cref="HeaderUsage"/>). An API-key account has no plan limits: the header shows its spend instead
+    /// (<see cref="Spend"/>), or stays plain.
     /// </summary>
-    public bool HasUsage => Usage is { HasData: true } && Spend is not { IsShown: true };
+    public bool HasUsage => HeaderUsage is UsageViewModel { HasData: true };
 
     /// <summary>The header while the selected tab runs under an API key: its estimated spend (DESIGN.md §4, "Accounts").</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUsage), nameof(ShowsSpend), nameof(ShowsTitle), nameof(ShowsUsageDetails))]
     public partial AccountSpendViewModel? Spend { get; set; }
 
-    public bool ShowsSpend => Spend is { IsShown: true };
+    public bool ShowsSpend => HeaderUsage is AccountSpendViewModel { IsShown: true };
 
     /// <summary>The detailed header's charts, which are the Default plan's: not while an API key's spend shows.</summary>
-    public bool ShowsUsageDetails => Usage is { ShowDetails: true } && !ShowsSpend;
+    public bool ShowsUsageDetails => HeaderUsage is UsageViewModel { ShowDetails: true };
 
-    /// <summary>The header just says Deventry: no plan usage to show, and no API key's spend.</summary>
-    public bool ShowsTitle => !HasUsage && !ShowsSpend;
+    /// <summary>The header just says Deventry: no plan usage to show, no API key's spend, and no agent's line.</summary>
+    public bool ShowsTitle => !HasUsage && !ShowsSpend && !ShowsHeaderLine;
 
     /// <summary>This is a demo (DESIGN.md §11, "Demo mode").</summary>
     public bool IsDemo => Services.Demo is not null;
@@ -130,11 +189,35 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     }
 
     /// <summary>
-    /// Set by the window: it's too narrow for the session's meter beside everything else in the header, so the plan and
-    /// the processes' totals make room, and the account is its icon (DESIGN.md §6, "Header meters").
+    /// Set by the window: it's too narrow for the session's meter beside everything else in the header, so the processes'
+    /// totals make room, and the agents' lines fold to their dots, icons and tighter limits (DESIGN.md §6, "Header meters").
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHeaderAgentsCompact))]
     public partial bool IsHeaderNarrow { get; set; }
+
+    /// <summary>Set by the window: narrower still, so the agents are their dots and icons alone.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHeaderAgentsCompact))]
+    public partial bool IsHeaderNarrower { get; set; }
+
+    /// <summary>The agents' lines folded to dots, icons and tighter limits: narrow, not narrower.</summary>
+    public bool IsHeaderAgentsCompact => IsHeaderNarrow && !IsHeaderNarrower;
+
+    partial void OnIsHeaderNarrowChanged(bool value) => FoldHeaderAgents();
+
+    partial void OnIsHeaderNarrowerChanged(bool value) => FoldHeaderAgents();
+
+    partial void OnHeaderAgentsChanged(HeaderAgentsViewModel? value) => FoldHeaderAgents();
+
+    private void FoldHeaderAgents()
+    {
+        if (HeaderAgents is { } agents)
+        {
+            agents.IsCompact = IsHeaderAgentsCompact;
+            agents.IsIconsOnly = IsHeaderNarrower;
+        }
+    }
 
     /// <summary>
     /// The header is the window's title bar, as in JetBrains Rider (DESIGN.md §3, "Window frame"), with Deventry's logo
@@ -162,17 +245,33 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     [ObservableProperty]
     public partial ClaudeUpdateViewModel? Updates { get; set; }
 
-    private ClaudeUpdateResult? _launchUpdate;
-
-    /// <summary>The main UI, once Claude Code is installed and signed in.</summary>
+    /// <summary>The main UI, once an agent is ready.</summary>
     public ShellViewModel? Shell => _shell;
 
-    /// <summary>For tests: <paramref name="shell"/> is the main UI, as after signing in.</summary>
+    /// <summary>For tests: <paramref name="shell"/> is the main UI, as after signing in, with the header's agents.</summary>
     internal void UseShell(ShellViewModel shell)
     {
         _shell = shell;
         CurrentPage = shell;
         OnPropertyChanged(nameof(Shell));
+        StartHeaderAgents(shell);
+    }
+
+    /// <summary>The agents in use at the header's right, each with its status and usage (DESIGN.md §6, "The header's agents").</summary>
+    private void StartHeaderAgents(ShellViewModel shell)
+    {
+        HeaderAgents?.Dispose();
+        var agents = HeaderAgents = new HeaderAgentsViewModel(services, [.. AgentsService.AllUis.Select(ui => ui.CreateHeaderAgent(this))]);
+        shell.TabStatusChanged += agents.RefreshAll;
+        // The selected tab's agent: its part of the header, and its marked line (DESIGN.md §6, "The header's agents").
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.SelectedAccount) && HeaderAgents == agents)
+            {
+                ShowHeaderAgent(shell.SelectedAgent);
+            }
+        };
+        ShowHeaderAgent(shell.SelectedAgent);
     }
 
     public AppServices Services => services;
@@ -198,159 +297,60 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             if (e.PropertyName == nameof(AccountViewModel.Status))
             {
                 OnPropertyChanged(nameof(AccountText));
-                OnPropertyChanged(nameof(ShowsClaudeAccount));
+                OnHeaderUsageChanged();
             }
         };
-        return CheckInstallAsync(services.Settings.ClaudeCode.ClaudePath);
-    }
-
-    private async Task CheckInstallAsync(string? path)
-    {
-        CurrentPage = new BusyViewModel("Looking for Claude Code…");
-        var result = await services.Locator.LocateAsync(path);
-        if (result.Install is { } found && services.State.UpdateClaudeOnNextLaunch)
-        {
-            // Update on next launch (DESIGN.md §12): before any tab or the utility session starts a claude process.
-            services.State.UpdateClaudeOnNextLaunch = false;
-            services.SaveState();
-            CurrentPage = new BusyViewModel("Updating Claude Code…");
-            _launchUpdate = await UpdateClaudeAsync(found.Path, null);
-            result = await services.Locator.LocateAsync(path);
-        }
-        if (!result.IsUsable)
-        {
-            // Too old: the setup screen offers the same Update now as the header (DESIGN.md §12, "Minimum version").
-            var update = result is { Problem: ClaudeInstallProblem.TooOld, Install: { } old }
-                ? output => UpdateClaudeAsync(old.Path, output)
-                : (Func<Action<string>, Task<ClaudeUpdateResult>>?)null;
-            // Missing, or only the desktop app's or npm's: Install Claude Code (DESIGN.md §12, "Installing Claude Code").
-            var install = result.Problem is ClaudeInstallProblem.NotFound or ClaudeInstallProblem.DesktopApp or ClaudeInstallProblem.UnsupportedLauncher
-                ? new SetupInstall(services.CreateInstaller().CommandText, InstallClaudeAsync)
-                : null;
-            // Codex, the second agent, is offered beside it (DESIGN.md §18, "Installing and signing in").
-            _ = services.LocateCodexAsync();
-            CurrentPage = new SetupViewModel(result, services.Platform, CheckInstallAsync, update, () => CheckInstallAsync(path), install, new Demo.DemoStarter(services),
-                new CodexSetupViewModel(services));
-            return;
-        }
-        if (path != services.Settings.ClaudeCode.ClaudePath)
-        {
-            // The user pointed Deventry at claude from the setup screen: remember it. Or it was found by looking, from
-            // the setup screen after the path in Settings didn't work: forget that path, so the next launch looks too.
-            services.Settings.ClaudeCode.ClaudePath = path;
-            services.SaveSettings();
-        }
-        services.UseInstall(result.Install!);
-        // Codex, the second agent, is looked for alongside, without holding up the window (DESIGN.md §18).
-        _ = services.LocateCodexAsync();
-        if (_launchUpdate is { } launchUpdate)
-        {
-            services.ClaudeUpdates!.RecordLaunchUpdate(launchUpdate);
-            _launchUpdate = null;
-        }
-        await CheckSignInAsync();
+        return CheckAgentsAsync();
     }
 
     /// <summary>
-    /// Runs Claude Code's installer, then makes sure Deventry can find what it installed, so the setup screen can say
-    /// why not before looking again.
+    /// Asks each agent where it stands (DESIGN.md §11, "The start screen"): the first in the list that's ready opens the
+    /// tabs, and with none ready, the start screen shows them all. The first, Claude Code, is asked alone, so a launch that
+    /// opens on it runs none of the others' programs before the window is up: they're looked for in the background.
     /// </summary>
-    private async Task<ClaudeInstallResult> InstallClaudeAsync(Action<string> onOutput)
+    private async Task CheckAgentsAsync()
     {
-        try
+        CurrentPage = new BusyViewModel("Looking for your agents…");
+        var agents = AgentsService.AllUis.Select(ui => ui.CreateSetup(this)).ToList();
+        await agents[0].CheckAsync();
+        var ready = agents[0].IsReady ? agents[0] : null;
+        if (ready is null)
         {
-            var installer = services.CreateInstaller();
-            var result = await Task.Run(() => installer.InstallAsync(line => services.Dispatcher.Post(() => onOutput(line))));
-            if (!result.Succeeded)
-            {
-                return result;
-            }
-            var located = await services.Locator.LocateAsync(null);
-            return located.IsUsable
-                ? result
-                : new ClaudeInstallResult(false, $"The installer finished, but Deventry still can't use Claude Code: {located.Detail} Restart Deventry, or use Choose claude… to point Deventry at the new claude.");
+            await Task.WhenAll(agents.Skip(1).Select(a => a.CheckAsync()));
+            ready = agents.FirstOrDefault(a => a.IsReady);
         }
-        catch (Exception ex)
+        else
         {
-            return new ClaudeInstallResult(false, $"The install failed: {ex.Message}");
+            LocateOtherAgents(services);
         }
+        if (ready is null)
+        {
+            CurrentPage = new StartViewModel(services, agents, OpenAsync);
+            return;
+        }
+        foreach (var agent in agents)
+        {
+            agent.Dispose();
+        }
+        await OpenAsync(ready);
     }
 
-    /// <summary>Checks how <paramref name="claudePath"/> was installed, then runs its update command.</summary>
-    private async Task<ClaudeUpdateResult> UpdateClaudeAsync(string claudePath, Action<string>? onOutput)
+    /// <summary>Says what the launch is doing, while its card is all there is: an update before any agent starts.</summary>
+    internal void ShowStarting(string text)
     {
-        try
+        if (CurrentPage is BusyViewModel)
         {
-            var updater = services.CreateUpdater(claudePath);
-            var check = await Task.Run(() => updater.CheckAsync());
-            if (!check.Plan.CanRun)
-            {
-                return new ClaudeUpdateResult(false, check.InstalledVersion,
-                    check.Plan.ManualCommand is { } manual ? $"Run this to update Claude Code: {manual}" : check.Plan.Note ?? "Deventry can't update this installation.");
-            }
-            return await Task.Run(() => updater.UpdateAsync(check.Plan, onOutput is null ? null : line => services.Dispatcher.Post(() => onOutput(line))));
-        }
-        catch (Exception ex)
-        {
-            return new ClaudeUpdateResult(false, null, $"The update failed: {ex.Message}");
+            CurrentPage = new BusyViewModel(text);
         }
     }
 
     /// <summary>
-    /// Runs <c>claude auth status</c> (DESIGN.md §11, "Detecting"). At launch, signed out shows the sign-in screen
-    /// instead of the tabs; later, it keeps the banner and the dialog that's open.
+    /// What <c>claude auth status</c> said (DESIGN.md §11, "Detecting"): the account menu's sign-in, and where Claude Code
+    /// keeps its transcripts and settings, for History and the tabs.
     /// </summary>
-    private async Task CheckSignInAsync()
+    internal void UseClaudeStatus(AuthStatus status)
     {
-        var midSession = _shell is not null;
-        if (!midSession && CurrentPage is not SignInViewModel)
-        {
-            CurrentPage = new BusyViewModel("Checking your sign-in…");
-        }
-        AuthStatus status;
-        try
-        {
-            status = await services.Auth!.GetStatusAsync();
-        }
-        catch (Exception ex)
-        {
-            var message = $"Couldn't check your sign-in: {ex.Message}";
-            if (midSession)
-            {
-                Account.SignIn?.ShowCheckFailed(message);
-            }
-            else if (CurrentPage is SignInViewModel page)
-            {
-                page.ShowCheckFailed(message);
-            }
-            else
-            {
-                CurrentPage = new SignInViewModel(services, CheckSignInAsync) { Error = message, Codex = new CodexSetupViewModel(services), LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync) };
-            }
-            return;
-        }
-
         Account.Status = status;
-        // An Ollama or llama.cpp account's tabs need no sign-in, so Deventry opens with one (DESIGN.md §18, "Without a
-        // Claude account"): Default's tabs find Claude Code signed out as they would anyway.
-        var withoutSignIn = !status.LoggedIn && !midSession && services.Accounts.HasLocalAccounts;
-        if (!status.LoggedIn && !withoutSignIn)
-        {
-            if (midSession)
-            {
-                Account.SignIn?.ShowStillSignedOut();
-            }
-            else if (CurrentPage is SignInViewModel page)
-            {
-                page.ShowStillSignedOut();
-            }
-            else
-            {
-                CurrentPage = new SignInViewModel(services, CheckSignInAsync) { Codex = new CodexSetupViewModel(services), LocalAccount = new LocalAccountOfferViewModel(services, CheckSignInAsync) };
-            }
-            return;
-        }
-
         if (status.LoggedIn)
         {
             Account.OnSignedIn(status);
@@ -361,56 +361,92 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             ?? (status.ProjectsDirectory is { } projects ? Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(projects)) : null);
         // Claude Code's prefersReducedMotion is in its config folder, now known (DESIGN.md §3, "Accessibility").
         _ = services.ReadMotionPreferencesAsync();
-        if (_shell is null)
+    }
+
+    /// <summary>
+    /// Opens the tabs, with <paramref name="ready"/> ready: where a folder remembers no agent, a new tab starts it, so
+    /// Deventry opened on Codex alone starts Codex tabs (DESIGN.md §11, "The start screen").
+    /// </summary>
+    private Task OpenAsync(AgentSetupViewModel ready)
+    {
+        if (_shell is not null)
         {
-            _shell = new ShellViewModel(services, ShowSignIn);
-            _shell.TabStatusChanged += () => _tabsChanged?.Invoke();
-            // The header follows the selected tab's account (DESIGN.md §4, "Accounts").
-            _shell.PropertyChanged += (_, e) =>
+            return Task.CompletedTask;
+        }
+        services.NewTabAgent = ready.Agent;
+        _shell = new ShellViewModel(services, ShowSignIn);
+        _shell.TabStatusChanged += () => _tabsChanged?.Invoke();
+        // The header follows the selected tab's account (DESIGN.md §4, "Accounts").
+        _shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellViewModel.SelectedAccount))
             {
-                if (e.PropertyName == nameof(ShellViewModel.SelectedAccount))
-                {
-                    Spend?.Show(_shell.SelectedAccount);
-                }
-                // And the selected tab's agent: its plan and its account (DESIGN.md §18).
-                if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents))
-                {
-                    Usage?.ShowAgent(_shell.SelectedAgent);
-                    Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
-                    ShowsCodexAccount = _shell.SelectedAgent.Kind == Core.Agents.AgentKinds.Codex;
-                }
-            };
-            OnPropertyChanged(nameof(Shell));
-            CurrentPage = _shell;
-            var restored = _restore;
-            _restore = null;
-            if (restored is not null)
-            {
-                // Restarted into this build or release: the tabs the last one had (DESIGN.md §9, "Working on
-                // Deventry"). The window deletes the snapshot once this build is up.
-                _shell.Restore(null, restored);
+                Spend?.Show(_shell.SelectedAccount);
             }
-            else
+            // And the selected tab's agent: its plan (DESIGN.md §18).
+            if (e.PropertyName is nameof(ShellViewModel.SelectedAgent) or nameof(ShellViewModel.HasSeveralAgents))
             {
-                _shell.Restore(initialFolder);
+                Usage?.ShowAgent(_shell.SelectedAgent);
+                Usage?.HasSeveralAgents = _shell.HasSeveralAgents;
             }
-            // Plan usage is asked for once Claude Code is signed in.
-            StartUsage(poll: status.LoggedIn);
-            // The tabs are up: a remote client Settings turns on can reach them (DESIGN.md §18, "Remote clients").
-            services.RemoteClients.Start(_shell);
-            StartUpdateChecks(_shell);
-            StartRestarts(_shell);
-            StartAppUpdates(_shell, restored?.Update);
+        };
+        OnPropertyChanged(nameof(Shell));
+        CurrentPage = _shell;
+        var restored = _restore;
+        _restore = null;
+        if (restored is not null)
+        {
+            // Restarted into this build or release: the tabs the last one had (DESIGN.md §9, "Working on
+            // Deventry"). The window deletes the snapshot once this build is up.
+            _shell.Restore(null, restored);
         }
         else
         {
-            CurrentPage = _shell;
-            // Like the tabs, the utility session (plan usage) starts again, with the new sign-in, and plan usage is
-            // asked for if Deventry opened without one.
-            await services.StopUtilitySessionAsync();
-            services.Usage?.Start();
-            await _shell.OnSignedInAgainAsync();
+            _shell.Restore(initialFolder);
         }
+        // Plan usage is asked for once Claude Code is signed in.
+        StartUsage(poll: Account.IsSignedIn);
+        StartHeaderAgents(_shell);
+        // The tabs are up: a remote client Settings turns on can reach them (DESIGN.md §18, "Remote clients").
+        services.RemoteClients.Start(_shell);
+        StartUpdateChecks(_shell);
+        StartRestarts(_shell);
+        StartAppUpdates(_shell, restored?.Update);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Runs <c>claude auth status</c> again once the tabs are up (DESIGN.md §11, "Signing in"): after the sign-in dialog,
+    /// or <b>I've already signed in</b>. Signed in, the tabs waiting on it start again; signed out, the dialog says so.
+    /// </summary>
+    private async Task CheckSignInAsync()
+    {
+        if (services.Auth is not { } auth || _shell is null)
+        {
+            return;
+        }
+        AuthStatus status;
+        try
+        {
+            status = await auth.GetStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            Account.SignIn?.ShowCheckFailed($"Couldn't check your sign-in: {ex.Message}");
+            return;
+        }
+        UseClaudeStatus(status);
+        if (!status.LoggedIn)
+        {
+            Account.SignIn?.ShowStillSignedOut();
+            return;
+        }
+        CurrentPage = _shell;
+        // Like the tabs, the utility session (plan usage) starts again, with the new sign-in, and plan usage is
+        // asked for if Deventry opened without one.
+        await services.StopUtilitySessionAsync();
+        services.Usage?.Start();
+        await _shell.OnSignedInAgainAsync();
     }
 
     /// <summary>Starts plan usage tracking and the header. A failure here never stops the tabs from working.</summary>
@@ -438,10 +474,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
             {
                 if (e.PropertyName == nameof(AccountSpendViewModel.IsShown))
                 {
-                    OnPropertyChanged(nameof(HasUsage));
-                    OnPropertyChanged(nameof(ShowsSpend));
-                    OnPropertyChanged(nameof(ShowsTitle));
-                    OnPropertyChanged(nameof(ShowsUsageDetails));
+                    OnHeaderUsageChanged();
                 }
             };
             Spend.Show(_shell?.SelectedAccount);
@@ -690,6 +723,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
 
     public async ValueTask DisposeAsync()
     {
+        HeaderAgents?.Dispose();
         var closing = Closing;
         // The remote clients say Deventry is closing, while the tabs are still there to name.
         var bots = services.RemoteClients.ConnectedNames;

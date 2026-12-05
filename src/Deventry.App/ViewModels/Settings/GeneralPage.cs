@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Settings;
 using Deventry.Core.Updates;
@@ -40,8 +41,8 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
                 ["sleep", "caffeinate", "cup", "insomnia"]),
             Setting("general.keepAwakeWhen", "When", s => s.General.KeepAwakeWhen, (s, v) => s.General.KeepAwakeWhen = v,
                 more: "Claude has work to finish while a turn runs, while Claude Code keeps tasks running in the background, or while a task waits for a usage limit to reset so it can carry on. Once there's none, the computer can sleep again a couple of minutes later."),
-            Setting("claudeCode.keepAwakeWhileConnected", "Also while tabs are connected to the Claude app",
-                s => s.ClaudeCode.KeepAwakeWhileConnected, (s, v) => s.ClaudeCode.KeepAwakeWhileConnected = v,
+            Setting("agents.claude-code.keepAwakeWhileConnected", "Also while tabs are connected to the Claude app",
+                s => s.Agents.ClaudeCode().KeepAwakeWhileConnected, (s, v) => s.Agents.ClaudeCode().KeepAwakeWhileConnected = v,
                 "So the Claude app can still reach them. The screen can still turn off.", keywords: ["remote control", "phone"]),
             Setting("remoteClients.keepAwake", "Also while a remote client is on",
                 s => s.RemoteClients.KeepAwake, (s, v) => s.RemoteClients.KeepAwake = v,
@@ -49,10 +50,10 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
         ]);
         Section("updates", "Updates and status",
         [
-            Setting("general.showServiceStatus", "Show Claude's service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
-                "A dot in the header, and a banner while Claude has an incident.",
-                "Read from status.claude.com every 5 minutes: Claude Code, the Claude API and claude.ai. Off, it isn't checked at all.",
-                ["outage", "incident", "status page"]),
+            Setting("general.showServiceStatus", "Show the agents' service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
+                "A dot on each agent in the header, and a banner while its provider has an incident.",
+                "Read from each agent's status page every 5 minutes once it's in use: status.claude.com for Claude Code, the Claude API and claude.ai, and githubstatus.com for Copilot. OpenAI's has no feed Deventry can read yet. Off, none is checked at all.",
+                ["outage", "incident", "status page", "claude", "github", "copilot"]),
             Setting("general.checkForAppUpdates", "Check for Deventry updates automatically", s => s.General.CheckForAppUpdates, (s, v) => s.General.CheckForAppUpdates = v,
                 "From Deventry's releases on GitHub, at launch and every few hours.", keywords: ["version", "upgrade"]),
             Setting("general.includePrereleases", "Include pre-releases", s => s.General.IncludePrereleases, (s, v) => s.General.IncludePrereleases = v,
@@ -232,8 +233,8 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
 
     public bool KeepAwakeWhileConnected
     {
-        get => Settings.ClaudeCode.KeepAwakeWhileConnected;
-        set => Set(value, v => Settings.ClaudeCode.KeepAwakeWhileConnected = v);
+        get => Settings.Agents.ClaudeCode().KeepAwakeWhileConnected;
+        set => Set(value, v => Settings.Agents.ClaudeCode().KeepAwakeWhileConnected = v);
     }
 
     /// <summary>Why this computer can't be kept awake, or null when it can.</summary>

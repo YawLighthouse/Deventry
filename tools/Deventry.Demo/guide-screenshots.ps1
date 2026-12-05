@@ -9,7 +9,7 @@ to crop to, from the control's UI Automation bounds with a margin; it's saved as
 Each shot is taken in every theme at the same moment: Deventry's theme is switched between them (the command channel's
 appearance), so the steps to it run once. It starts Deventry on the demo (fake-claude as Claude Code, so no account and
 no tokens) four times:
-- signed out (FAKE_CLAUDE_LOGGED_IN=0), for the sign-in screen;
+- with no agent ready (Claude Code and Codex signed out, no Ollama account, no Copilot), for the start screen;
 - as the demo is, after visiting every tab so each shows its model and any reviewed icon, for the shots that leave it
   alone: the new tab picker, the sidebar, a tab's info card, the command palette, a Tool calls card, the composer, the
   Changed files, Scratch pad, Media and Project tool windows, a Files tab, the Usage window, the Settings window on General,
@@ -168,20 +168,30 @@ function Show-SidePage([string] $tab, [string] $kind, [string] $title) {
 
 Write-Host "standard $($Themes -join ', ')"
 
-# Signed out.
+# No agent ready: the start screen, with Claude Code's sign-in (DESIGN.md §11, "The start screen"). Claude Code and Codex
+# start signed out, and the demo's Ollama account would open the tabs without a sign-in, so it goes. The demo has no
+# Copilot (DemoOptions.WithoutStandIn), so a copilot on this machine doesn't count.
+function Remove-ReadyAgents {
+    $statePath = Join-Path $Work 'home\data\state.json'
+    $state = Get-Content $statePath -Raw | ConvertFrom-Json
+    $state.accounts = @($state.accounts | Where-Object { $_.kind -notin 'ollama', 'llamaCpp' })
+    $state | ConvertTo-Json -Depth 64 | Set-Content $statePath -Encoding utf8
+}
+
 if (Test-Wanted 'getting-started/sign-in') {
-    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0' } {
+    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0'; FAKE_CODEX_LOGGED_IN = '0' } {
         Shot 'getting-started/sign-in' {
             param($path)
-            Wait-Until { Find-ByText $window 'Sign in' -Optional } 'the sign-in screen' 30
+            Wait-Until { Find-ByText $window 'Choose an agent to start with' -Optional } 'the start screen' 30
+            Wait-Until { Find-ByText $window 'Sign in' -Optional } "Claude Code's sign-in" 30
             Save-Window $window $path
         }
-    }
+    } { Remove-ReadyAgents }
 }
 
 # As the demo is.
 if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'tabs/command-palette', 'conversation/tool-calls',
-    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/token-breakdown',
+    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/usage-window-agents', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
     'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
     'tabs/tab-settings', 'project-files/files-tab', 'project-files/markdown-preview') {
     Use-Deventry @{} {
@@ -244,10 +254,42 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             Save-Elements $window $path @((Find-ByText $window 'Tool window at the right'), (Find-ByText $window 'Tool window at the right, below'), (Find-ByText $window 'Tool windows')) @(8, 8, 0, 8)
         }
 
+        # The header's agents (DESIGN.md §6, "The header's agents"): Claude Code's line, marked as the selected tab's agent,
+        # and Codex's under it.
+        Shot 'usage/header-agents' {
+            param($path)
+            Invoke-ByText $window 'Grappling hook'
+            Save-Element $window $path (Find-ById $window 'HeaderAgents') @(14, 10, 14, 10)
+        }
+
+        # Claude Code's details, from its line: its plan, limits, other accounts, tabs and version.
+        Shot 'usage/agent-details' {
+            param($path)
+            Invoke-Element (Find-ByPrefix $window 'Claude Code:') "Claude Code's line"
+            $details = Get-OtherWindow $deventry $window "Claude Code's details"
+            Wait-Settled $details
+            Save-Window $details $path
+            Send-WindowKey $details 'Escape'
+        }
+
         Shot 'usage/usage-window' {
             param($path)
             Invoke-ByText $window 'Usage details'
             $usage = Get-OtherWindow $deventry $window 'the Usage window'
+            Save-Window $usage $path
+            Close-Other $usage
+        }
+
+        # All agents (DESIGN.md §6, "Each agent's usage"): a card for each agent and By agent. The list is above the
+        # window's agent, so Up chooses it, without the list's popup, which would be a window of its own.
+        Shot 'usage/usage-window-agents' {
+            param($path)
+            Invoke-ByText $window 'Usage details'
+            $usage = Get-OtherWindow $deventry $window 'the Usage window'
+            Send-ElementCommand 'focus' (Find-ById $usage 'AgentChoice') | Out-Null
+            Send-Keys $usage 'Up'
+            Wait-Until { Find-ByText $usage "Every agent's limits" -Optional } 'All agents' 20
+            Wait-Settled $usage
             Save-Window $usage $path
             Close-Other $usage
         }
@@ -653,6 +695,9 @@ if (Test-Wanted 'away/timed-messages', 'away/timed-messages-cup') {
             Set-ElementText (Find-ByType $settings 'Edit' 'Message') 'Triage the issues filed overnight: label each, and say which need me first.'
             Wait-Settled $settings
             Save-Window $settings $path
+            # In view first: the editor is taller than the window, and a click on a button at its bottom edge can miss.
+            Show-Element $settings (Find-ByText $settings 'Add')
+            Wait-Settled $settings
             Invoke-ByText $settings 'Add'
             Wait-Until { -not (Find-ByText $settings 'New timed message' -Optional) } 'the message added' 20
             Close-Other $settings

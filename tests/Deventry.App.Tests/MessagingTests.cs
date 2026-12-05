@@ -189,6 +189,38 @@ public class MessagingTests
     }
 
     [Fact]
+    public async Task An_at_names_only_what_the_tabs_agent_can_message()
+    {
+        await using var h = new TabTestHarness();
+        var (plan, _) = await TwoTabsAsync(h);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
+        var codex = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => codex.Status == TabStatus.Idle && codex.IsSettled, "the Codex tab to start");
+        await RenameAsync(codex, "Codex work");
+        await TabTestHarness.Eventually(() => h.Transport.SentRpcMethods.Contains("thread/name/set"), "Codex to have the tab's name");
+
+        // Claude Code's SendMessage can't reach a Codex session, and Codex has no SendMessage to reach Claude Code's.
+        Assert.DoesNotContain(plan.MentionTargets(), t => t.Name == "Codex work");
+        Assert.Empty(codex.MentionTargets());
+    }
+
+    [Fact]
+    public async Task A_codex_threads_mention_of_a_sub_thread_names_its_own_tool()
+    {
+        await using var h = new TabTestHarness();
+        var art = await ThreadScript.OpenAsync(h, "Art page");
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
+        var codex = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => codex.Status == TabStatus.Idle && codex.IsSettled, "the Codex tab to start");
+        h.Shell.MakeThreadCommand.Execute(codex);
+        art.AssignToThreadCommand.Execute(codex);
+
+        var target = Assert.Single(codex.MentionTargets());
+        Assert.Equal(MentionKind.SubThread, target.Kind);
+        Assert.Contains("call deventry_send_message with to: \"Art page\"", SessionMentions.Note([target], tool: codex.Agent.ThreadTool), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_message_without_mentions_goes_as_typed()
     {
         await using var h = new TabTestHarness();

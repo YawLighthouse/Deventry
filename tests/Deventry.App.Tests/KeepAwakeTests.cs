@@ -71,6 +71,32 @@ public class KeepAwakeTests
     }
 
     [Fact]
+    public async Task Its_words_name_the_tabs_agents()
+    {
+        await using var h = While(KeepAwakeWhen.ClaudeHasWork);
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
+        var codex = h.Shell.SelectedTab!;
+        await TabTestHarness.Eventually(() => codex.Status == TabStatus.Idle && codex.IsSettled, "the Codex tab to start");
+
+        Assert.StartsWith("This computer can sleep: Codex has no work to finish.", h.Services.KeepAwake.Tooltip, StringComparison.Ordinal);
+        Assert.Equal("Codex is done", h.Services.WhenDone.Who.IsDone);
+
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.ClaudeCode.ClaudeCodeAgent.Instance));
+        await TabTestHarness.Eventually(() => h.Shell.SelectedTab is { Status: TabStatus.Idle, IsSettled: true } claude && claude != codex, "the Claude Code tab to start");
+
+        Assert.StartsWith("This computer can sleep: the agents have no work to finish.", h.Services.KeepAwake.Tooltip, StringComparison.Ordinal);
+        Assert.Equal("The agents are done", WorkingAgents.Capitalize(h.Services.WhenDone.Who.IsDone));
+    }
+
+    [Fact]
+    public void With_no_tab_or_only_claude_codes_the_words_say_claude()
+    {
+        Assert.Equal("Claude is done", WorkingAgents.Of([]).IsDone);
+        Assert.Equal("Claude has", WorkingAgents.Of([AgentsService.Default, AgentsService.Default]).Has);
+        Assert.Equal("the agents need", WorkingAgents.Of(AgentsService.AllTypes).Needs);
+    }
+
+    [Fact]
     public async Task Only_while_Claude_has_work_it_holds_through_a_turn_and_lets_go_a_little_after()
     {
         await using var h = While(KeepAwakeWhen.ClaudeHasWork);
@@ -88,7 +114,7 @@ public class KeepAwakeTests
         await TabTestHarness.Eventually(() => !tab.IsWorking, "the turn to end");
         // The next turn often starts straight after: it holds on a little longer.
         Assert.True(h.SleepBlocker.IsBlocking);
-        Assert.Contains("Claude's work just finished", keepAwake.Tooltip, StringComparison.Ordinal);
+        Assert.Contains("Claude just finished", keepAwake.Tooltip, StringComparison.Ordinal);
 
         h.Time.Advance(KeepAwakeService.Grace - TimeSpan.FromSeconds(1));
         Assert.True(h.SleepBlocker.IsBlocking);

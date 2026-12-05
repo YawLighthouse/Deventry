@@ -33,7 +33,7 @@ A tab's notification carries the tab's name as its title.
 ## When they're skipped
 
 - While Deventry is in front and the tab is on screen, selected or beside the one that is, a notification about that tab doesn't come. You're looking at it.
-- Notifications that aren't about one tab, such as usage alerts, sign-in and updates, are skipped while Deventry is in front, because the header, the sign-in banner or the sign-in screen already shows them.
+- Notifications that aren't about one tab, such as usage alerts, sign-in and updates, are skipped while Deventry is in front, because the header, the sign-in banner or the start screen already shows them.
 - A finished project action comes whichever tab is showing, and is skipped only while Deventry is in front, since the sidebar already shows the job.
 - A kind whose switch is off never comes.
 

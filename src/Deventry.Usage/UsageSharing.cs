@@ -12,7 +12,9 @@ namespace Deventry.Usage;
 /// <param name="WrittenBy">The version of Deventry that wrote it, for the log. Null in a file written before it was kept.</param>
 /// <param name="Account">Which account it was signed in to: an <see cref="UsageSharing.AccountKey"/>.</param>
 /// <param name="Samples">Empty when the file's format is newer than this Deventry reads.</param>
-public sealed record SharedUsage(int Version, string MachineName, string? WrittenBy, string Account, DateTimeOffset Published, IReadOnlyList<UsageSample> Samples)
+/// <param name="Agents">Other agents' readings, each with the account it's signed in to (DESIGN.md §6, "Each agent's usage").</param>
+public sealed record SharedUsage(int Version, string MachineName, string? WrittenBy, string Account, DateTimeOffset Published, IReadOnlyList<UsageSample> Samples,
+    IReadOnlyList<SharedAgentUsage>? Agents = null)
 {
     /// <summary>A later Deventry wrote the file in a format this one can't read, so its samples were left out.</summary>
     public bool IsNewerFormat => Version > UsageSharing.FileVersion;
@@ -27,10 +29,18 @@ public sealed record SharedUsage(int Version, string MachineName, string? Writte
 public sealed record UsageCleared(DateTimeOffset At, string MachineName, bool ResetTabTotals);
 
 /// <summary>
+/// Another agent's readings in a machine's shared file: the agent's kind, the account it's signed in to as
+/// <see cref="UsageSharing.AccountKey"/> keys it, and its samples. A later file's agent this version doesn't know is kept by
+/// its kind, as samples of it would be.
+/// </summary>
+public sealed record SharedAgentUsage(string Agent, string Account, IReadOnlyList<UsageSample> Samples);
+
+/// <summary>
 /// Plan usage shared between machines through the session library (DESIGN.md §6, "Sharing across machines"). Each
 /// machine that shares writes its own samples of the last <see cref="SharedPeriod"/> to a file of its own, and imports
-/// the others', from machines signed in to the same account. Only plan usage readings: synced tabs' turns are shared in
-/// their sessions' folders instead (<see cref="SessionUsageFile"/>).
+/// the others', from machines signed in to the same account: Claude Code's plan's, and beside them each other agent's
+/// that reports its limits, by the account it's signed in to. Only usage readings: synced tabs' turns are shared in their
+/// sessions' folders instead (<see cref="SessionUsageFile"/>).
 /// </summary>
 public static class UsageSharing
 {
@@ -60,7 +70,33 @@ public static class UsageSharing
 
     /// <summary>The file this machine shares.</summary>
     /// <param name="writtenBy">This Deventry's version.</param>
-    public static string Write(string machineName, string writtenBy, string account, DateTimeOffset published, IEnumerable<UsageSample> samples)
+    /// <param name="account">Claude Code's plan's account, as <see cref="AccountKey"/> keys it; empty while it isn't signed in, which no machine matches.</param>
+    /// <param name="agents">Other agents' readings, beside the plan's, which a Deventry before them skips.</param>
+    public static string Write(string machineName, string writtenBy, string account, DateTimeOffset published, IEnumerable<UsageSample> samples,
+        IEnumerable<SharedAgentUsage>? agents = null)
+    {
+        var file = new JsonObject
+        {
+            ["version"] = FileVersion,
+            ["machine"] = machineName,
+            ["claudette"] = writtenBy,
+            ["account"] = account,
+            ["published"] = published.ToUnixTimeMilliseconds(),
+            ["samples"] = SamplesJson(samples),
+        };
+        if (agents?.ToList() is { Count: > 0 } others)
+        {
+            file["agents"] = new JsonArray([.. others.Select(a => (JsonNode)new JsonObject
+            {
+                ["agent"] = a.Agent,
+                ["account"] = a.Account,
+                ["samples"] = SamplesJson(a.Samples),
+            })]);
+        }
+        return file.ToJsonString();
+    }
+
+    private static JsonArray SamplesJson(IEnumerable<UsageSample> samples)
     {
         var array = new JsonArray();
         foreach (var sample in samples)
@@ -87,15 +123,7 @@ public static class UsageSharing
             }
             array.Add(entry);
         }
-        return new JsonObject
-        {
-            ["version"] = FileVersion,
-            ["machine"] = machineName,
-            ["claudette"] = writtenBy,
-            ["account"] = account,
-            ["published"] = published.ToUnixTimeMilliseconds(),
-            ["samples"] = array,
-        }.ToJsonString();
+        return array;
     }
 
     /// <summary>
@@ -126,6 +154,15 @@ public static class UsageSharing
         {
             return new SharedUsage(version, machine, writtenBy, account, published, []);
         }
+        var agents = (file.GetArray("agents") ?? []).OfType<JsonObject>()
+            .Where(a => a.GetString("agent") is { Length: > 0 } && a.GetString("account") is not null && a.GetArray("samples") is not null)
+            .Select(a => new SharedAgentUsage(a.GetString("agent")!, a.GetString("account")!, SamplesFrom(a.GetArray("samples")!)))
+            .ToList();
+        return new SharedUsage(version, machine, writtenBy, account, published, SamplesFrom(array), agents);
+    }
+
+    private static List<UsageSample> SamplesFrom(JsonArray array)
+    {
         var samples = new List<UsageSample>();
         foreach (var entry in array.OfType<JsonObject>())
         {
@@ -140,7 +177,7 @@ public static class UsageSharing
             samples.Add(new UsageSample(at, entry.GetDouble("session"), Time(entry, "sessionResetsAt"), entry.GetDouble("weekly"),
                 Time(entry, "weeklyResetsAt"), models));
         }
-        return new SharedUsage(version, machine, writtenBy, account, published, samples);
+        return samples;
     }
 
     /// <summary>The note <b>Clear on every machine</b> leaves in the library.</summary>

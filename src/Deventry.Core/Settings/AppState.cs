@@ -1,4 +1,5 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Sessions;
@@ -59,6 +60,12 @@ public sealed class AppState
     /// (DESIGN.md §18, "A tab's agent"). A folder that isn't here starts Claude Code.
     /// </summary>
     public Dictionary<string, string> FolderAgents { get; set; } = [];
+
+    /// <summary>
+    /// The model each folder's new tabs of an agent start with, by folder path, then by the agent's kind, as the new tab
+    /// picker's <b>Start with</b> last chose it (DESIGN.md §4, "Opening a tab"). Not here: the agent's Settings page's.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> FolderModels { get; set; } = [];
 
     /// <summary>
     /// The time each timed message was last sent or skipped for, by its id (DESIGN.md §18, "Timed messages"), so a
@@ -233,16 +240,11 @@ public sealed class AppState
     public bool RestartOnNewBuild { get; set; }
 
     /// <summary>
-    /// The models the installed Claude Code last offered, with their effort levels, so Settings lists what Claude Code
-    /// has rather than a fixed list (DESIGN.md §14). Kept per machine, since Claude Code's version differs between them.
+    /// What Deventry keeps for each agent between runs, under its kind (DESIGN.md §13, "Agents as plugins"): the models it
+    /// last offered, with their effort levels, so Settings lists what it has rather than a fixed list (DESIGN.md §14), and
+    /// a tab that hasn't started names its model. Kept per machine, since the agents' versions differ between them.
     /// </summary>
-    public List<ModelInfo> KnownModels { get; set; } = [];
-
-    /// <summary>
-    /// The models the installed Codex last offered (<c>model/list</c>), as <see cref="KnownModels"/> are Claude Code's: a
-    /// Codex tab that hasn't started yet names its model with them (DESIGN.md §18, "Codex, a second agent").
-    /// </summary>
-    public List<ModelInfo> KnownCodexModels { get; set; } = [];
+    public AgentsState Agents { get; set; } = new();
 
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
@@ -273,6 +275,12 @@ public sealed class AppState
     /// (DESIGN.md §18, "Service status"). Forgotten once everything is back to operational.
     /// </summary>
     public ServiceStatusDismissal? DismissedServiceStatus { get; set; }
+
+    /// <summary>
+    /// The other agents' providers' banners the user dismissed, by the agent's kind, as <see cref="DismissedServiceStatus"/>
+    /// is Claude's.
+    /// </summary>
+    public Dictionary<string, ServiceStatusDismissal>? DismissedServiceStatuses { get; set; }
 
     /// <summary>
     /// Which copy of Deventry the login entry starts, and the installed release a source build prefers to it (DESIGN.md

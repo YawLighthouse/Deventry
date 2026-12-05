@@ -9,19 +9,19 @@ summary: "The strip across the top of the window shows how much of your plan's l
 
 The strip across the top of the window shows how much of your plan's limits you've used, how fast you're using them, and when you'll hit the limit at that rate. It's there whichever tab is selected, and it keeps up even when no tab is working.
 
-{% include shot.html name="standard" alt="Deventry's window with the usage header across the top: the session meter and its countdown, a small chart, the weekly meters and the line that says where the session is heading" %}
+{% include shot.html name="standard" alt="Deventry's window with the usage header across the top: the session meter and its countdown, a small chart, Fable's meter and the line that says where the session is heading, and the agents' lines at the right end" %}
 
 ## What's in it
 
 - **Session** is the most prominent meter: a bar, the percent used, and a countdown such as *resets in 2h 14m*. A session is a 5-hour window. Hover over it for the clock time it resets.
 - **The trendline** is a small chart beside it of this window's usage so far. A dotted line carries the current rate forward to show where the window is heading, and faint dashed lines mark the warning and alert levels.
 - **The line under the session meter** says in words where that's heading. See below.
-- **Weekly** meters are smaller and stacked, with the limit across all models on top. Each shows its percent and when it resets (*resets Thu 9:00 AM*). Hover over one for the full reset time.
-- **Model meters** sit under **Weekly**: one for each weekly limit your plan has for a particular model, named for the model.
+- **Fable** is the weekly limit your plan has for Fable on its own: its name and percent level with the session's, and its bar under them. Hover over it for when it resets. **Show model-specific weekly limits** (Settings → Usage) turns it off.
+- The week across all models isn't here: it's on [Claude Code's card or line](your-agents-in-the-header.md) at the header's right end, as every agent's week is. A Codex tab's meters here are its session and trendline.
 
 ## Compact
 
-Turn on **Compact usage header** (Settings → Usage) and the meters take one line at the left of the header, each a short name, a small bar and its percent: *S 61%  W 41%  F 13%*. **S** is the session, **W** the weekly limit across all models, and a model's meter has its first letter, or as many as it takes to tell it from the others (*So* for Sonnet). Hover over a meter for its full name and when it resets.
+Turn on **Compact usage header** (Settings → Usage) and the meters take one line at the left of the header, each a short name, a small bar and its percent: *S 61%  F 13%*. **S** is the session and **F** Fable's limit. Hover over a meter for its full name and when it resets.
 
 The countdown, the trendline and the line under the session meter are left out. Clicking the meters still opens [the Usage window](the-usage-window.md), and the chevron after them still opens [the detailed header](the-detailed-header.md).
 
@@ -30,13 +30,13 @@ The countdown, the trendline and the line under the session meter are left out. 
 When the window is too narrow for everything, the header makes room for the session's meter rather than cut it off, in this order:
 
 1. The trendline goes, then the session's countdown.
-2. At the header's right, your plan and the processes' totals go, and your email becomes an icon, which opens the same account menu. The menu still has your plan's usage, and the Processes window the totals.
-3. The weekly meters go.
+2. At the header's right, the processes' totals go, and [your agents](your-agents-in-the-header.md) fold to their status dots, icons and tighter limits, then to their dots and icons. Each still opens its details, and the Processes window has the totals.
+3. Fable's meter goes.
 4. The session's bar gets shorter, and in the narrowest window the word *Session* goes too, its bar and percent staying.
 
 The line under the session's meter is shortened to fit, with the whole of it in its tooltip. Widen the window and everything comes back in the same order. Hover over the session's meter for when it resets, or click the meters for [the Usage window](the-usage-window.md).
 
-The compact header leaves out its weekly meters first in the same way, keeping **S**.
+The compact header leaves out **F** first in the same way, keeping **S**.
 
 ## Colors and warning levels
 
@@ -82,7 +82,7 @@ Within one window a meter only goes up. A reading lower than the one shown, for 
 
 ## When there are no meters
 
-A sign-in with no plan limits, such as an API key, has no meters, and the header just says **Deventry**. If Deventry can't start tracking usage, the header says **Usage unavailable** and why, and your tabs keep working.
+A sign-in with no plan limits, such as an API key, has no meters, and the header just says **Deventry**. An agent with no limits to show, such as GitHub Copilot, has a line there instead: its name, who it's signed in as, and a link to where its usage is. If Deventry can't start tracking usage, the header says **Usage unavailable** and why, and your tabs keep working.
 
 ## Opening the details
 
@@ -103,5 +103,6 @@ All in Settings → Usage.
 
 ## See also
 
+- [Your agents in the header](your-agents-in-the-header.md), for each agent's status and limits at the header's right.
 - [The detailed header](the-detailed-header.md) for the charts.
-- [Your Claude sign-in](../accounts/your-claude-sign-in.md) for the plan beside your email, which opens your plan's usage on claude.ai.
+- [Your Claude sign-in](../accounts/your-claude-sign-in.md) for Claude Code's plan, which opens your plan's usage on claude.ai.

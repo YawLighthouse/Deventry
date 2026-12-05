@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Remote;
-using Deventry.Core.Sessions;
 using Deventry.Core.Threads;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -93,8 +93,17 @@ public sealed partial class TabViewModel
     /// <summary>A thread with sub-threads, which <b>Show with its sub-threads</b> puts beside it (DESIGN.md §18, "Split panes").</summary>
     public bool HasSubThreads => IsThread && SubThreads.Count > 0;
 
-    /// <summary>Neither a thread nor a sub-thread: it can become a thread. Threads don't nest.</summary>
-    public bool CanMakeThread => !IsThread && !IsSubThread;
+    /// <summary>
+    /// Neither a thread nor a sub-thread, and its agent has a tool to send sub-threads messages with: it can become a
+    /// thread. Threads don't nest.
+    /// </summary>
+    public bool CanMakeThread => !IsThread && !IsSubThread && Offers(AgentFeatures.Threads);
+
+    /// <summary>
+    /// <b>New sub-thread in a worktree</b>: a thread of an agent that makes worktrees, Claude Code, whose sub-thread starts
+    /// Claude Code in one (DESIGN.md §4, "Worktree tabs").
+    /// </summary>
+    public bool OffersSubThreadsInWorktrees => IsThread && Offers(AgentFeatures.Worktrees);
 
     /// <summary>The thread asks the user before its Claude's message goes to a sub-thread.</summary>
     public bool AskBeforeSendingToSubThreads => State.AskBeforeSendingToSubThreads;
@@ -146,6 +155,7 @@ public sealed partial class TabViewModel
     private void ThreadRoleChanged()
     {
         OnPropertyChanged(nameof(IsThread));
+        OnPropertyChanged(nameof(OffersSubThreadsInWorktrees));
         OnPropertyChanged(nameof(ThreadHead));
         OnPropertyChanged(nameof(IsSubThread));
         OnPropertyChanged(nameof(IsFoldedAway));
@@ -238,30 +248,29 @@ public sealed partial class TabViewModel
     /// <summary>What the sub-threads it waited on said, for the report.</summary>
     private readonly List<SubThreadReport> _subThreadReports = [];
 
-    /// <summary>The PreToolUse hook every tab registers on <c>SendMessage</c>, with a timeout past the approval window.</summary>
-    private HookRegistration ThreadHook() => new("PreToolUse", SendMessageCall.ToolName, OnSendMessageAsync, ThreadHookTimeout);
+    /// <summary>The gate every tab's launch has on the agent's own <c>SendMessage</c>, with a timeout past the approval window.</summary>
+    private ToolGate ThreadGate() => new(ToolGateKind.ThreadMessage, OnSendMessageAsync, ThreadHookTimeout);
 
     /// <summary>
-    /// Claude calls <c>SendMessage</c>. For one of this thread's sub-threads, Deventry delivers the message itself,
-    /// after asking when it should, and stops Claude Code's own delivery; anything else goes on as it would. Called off
-    /// the UI thread.
+    /// The agent calls its own <c>SendMessage</c> (Claude Code's). For one of this thread's sub-threads, Deventry delivers
+    /// the message itself, after asking when it should, and stops the agent's own delivery; anything else goes on as it
+    /// would. Called off the UI thread.
     /// </summary>
-    private async Task<JsonObject> OnSendMessageAsync(HookInput input, CancellationToken cancellationToken) =>
-        SendMessageCall.From(input) is { } call && await SendToSubThreadAsync(call, readsAsError: true, cancellationToken) is { } answer
-            ? HookOutputs.Deny(answer)
-            : HookOutputs.Continue();
+    private async Task<GateDecision> OnSendMessageAsync(PendingToolCall pending, CancellationToken cancellationToken) =>
+        SendMessageCall.From(pending) is { } call && await SendToSubThreadAsync(call, readsAsError: true, cancellationToken) is { } answer
+            ? GateDecision.Deny(answer)
+            : GateDecision.Allow;
 
     /// <summary>
-    /// Codex calls Deventry's own tool for a thread's messages (DESIGN.md §18, "Threads"), which goes as Claude Code's
-    /// <c>SendMessage</c> does through the hook. Called off the UI thread.
+    /// Deventry's own tool for a thread's messages (DESIGN.md §18, "Threads"), for an agent without one of its own, such as
+    /// Codex: it goes as Claude Code's <c>SendMessage</c> does at its gate.
     /// </summary>
-    private async Task<Core.Codex.CodexToolAnswer> OnCodexToolCallAsync(Core.Codex.CodexToolCall call, CancellationToken cancellationToken)
+    private ClientTool ThreadClientTool() => new(ThreadMessages.ToolName, ThreadMessages.ToolDescription, ThreadMessages.ToolParameters(), OnThreadToolCallAsync);
+
+    /// <summary>The agent calls Deventry's own tool for a thread's messages. Called off the UI thread.</summary>
+    private async Task<ClientToolAnswer> OnThreadToolCallAsync(JsonObject arguments, CancellationToken cancellationToken)
     {
-        if (call.Tool != Core.Codex.CodexTools.SendMessage)
-        {
-            return new($"Deventry has no tool named {call.Tool}.", false);
-        }
-        if (SendMessageCall.FromArguments(call.Arguments) is not { } send)
+        if (SendMessageCall.FromArguments(arguments) is not { } send)
         {
             return new("Not sent: say which sub-thread it's for, as `to`.", false);
         }
@@ -313,7 +322,7 @@ public sealed partial class TabViewModel
     }
 
     /// <summary>The tool that sends to a sub-thread, as the tab's agent knows it.</summary>
-    private string ThreadTool => IsCodex ? Core.Codex.CodexTools.SendMessage : SendMessageCall.ToolName;
+    private string ThreadTool => Agent.ThreadTool;
 
     /// <summary>The sub-thread <paramref name="recipient"/> names, and its name; null when this isn't a thread or none does.</summary>
     private (TabViewModel SubThread, string Name)? FindSubThread(string recipient)
@@ -471,9 +480,9 @@ public sealed partial class TabViewModel
         }
         _threadMessagesSent = 0;
         var name = ThreadHead?.NameOf(this) ?? DisplayName;
-        _threadReply = result.TerminalReason == "aborted_streaming"
+        _threadReply = result.Outcome == TurnOutcome.Stopped
             ? new SubThreadReport(name, SubThreadOutcome.Stopped, LastReplyForThread())
-            : result.IsError
+            : result.Outcome == TurnOutcome.Failed
                 ? new SubThreadReport(name, SubThreadOutcome.Failed, null, result.Result?.Trim())
                 : new SubThreadReport(name, SubThreadOutcome.Finished, result.Result?.Trim());
         if (!HoldsThreadMessages)

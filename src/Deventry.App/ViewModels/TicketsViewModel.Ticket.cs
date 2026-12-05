@@ -163,8 +163,11 @@ public sealed partial class TicketsViewModel
     /// <summary>The ticket is read, so a tab can start on it.</summary>
     public bool CanWorkOnIt => Detail is not null;
 
-    /// <summary>The group's folder is in git: <b>A new tab in a worktree</b> is offered.</summary>
-    public bool CanUseWorktree => Group.CanMakeWorktrees;
+    /// <summary>
+    /// The group's folder is in git and its new tabs are Claude Code's, which makes worktrees: <b>A new tab in a worktree</b>
+    /// is offered. Otherwise the tab starts in the folder.
+    /// </summary>
+    public bool CanUseWorktree => Group.OffersWorktreeTabs;
 
     /// <summary>The button's tip: what a click does, as Settings → Tickets says.</summary>
     public string WorkOnItTip => _services.Settings.Tickets.WorkIn == TicketWorkIn.Worktree && CanUseWorktree

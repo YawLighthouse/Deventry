@@ -12,7 +12,9 @@ namespace Deventry.Usage;
 /// <summary>
 /// The local usage history: a SQLite file in the app data folder (DESIGN.md §6, "Usage history").
 /// <list type="bullet">
-/// <item>Plan usage samples, app-wide. One is saved only when a value changed, and at most once a minute.</item>
+/// <item>Plan usage samples, app-wide, each agent's apart: Claude Code's plan, asked for, and another agent's limits, as
+/// its tabs reported them (DESIGN.md §6, "Each agent's usage"). One is saved only when a value changed, and at most once
+/// a minute.</item>
 /// <item>Samples other machines shared through the session library, imported with the name of the machine they came
 /// from (DESIGN.md §6, "Sharing across machines").</item>
 /// <item>Per-turn token records, per tab, and each tab's last known name.</item>
@@ -38,8 +40,8 @@ public sealed class UsageStore : IDisposable
     private readonly ILogger _logger;
     private readonly Lock _lock = new();
     private SqliteConnection _connection;
-    private SampleValues? _lastSaved;
-    private DateTimeOffset? _lastWrite;
+    /// <summary>Each agent's last sample written here, by its kind (<c>""</c> for Claude Code's), and when.</summary>
+    private readonly Dictionary<string, (SampleValues Values, DateTimeOffset At)> _lastSaved = new(StringComparer.Ordinal);
     private bool _disposed;
 
     /// <summary>How far ahead of this machine's clock another machine's sample may be and still be imported.</summary>
@@ -58,21 +60,36 @@ public sealed class UsageStore : IDisposable
         }
         _connection = OpenOrReplace();
 
-        if (ReadLatestSample(ownOnly: true) is { } latest)
-        {
-            _lastSaved = SampleValues.From(latest);
-            _lastWrite = latest.Timestamp;
-        }
     }
 
     public string Path { get; }
+
+    private static string KeyOf(string? agent) => agent ?? "";
+
+    /// <summary>The agent's last sample written here, read once from the file.</summary>
+    private (SampleValues Values, DateTimeOffset At)? LastSaved(string? agent)
+    {
+        if (_lastSaved.TryGetValue(KeyOf(agent), out var last))
+        {
+            return last;
+        }
+        if (ReadLatestSample(ownOnly: true, agent) is { } latest)
+        {
+            return _lastSaved[KeyOf(agent)] = (SampleValues.From(latest), latest.Timestamp);
+        }
+        return null;
+    }
 
     /// <summary>
     /// Saves the snapshot's session, weekly and model-specific readings if any of them changed since the last saved
     /// sample and a minute has passed since then. A change inside the minute is held: the next call after the minute
     /// writes it, if the values still differ. Returns whether a sample was written.
     /// </summary>
-    public bool AddSample(UsageSnapshot snapshot)
+    /// <param name="agent">
+    /// The agent whose limits they are, by its kind: null for Claude Code's plan; another's as its tabs reported them
+    /// (DESIGN.md §6, "Each agent's usage"). Each agent's minute is its own.
+    /// </param>
+    public bool AddSample(UsageSnapshot snapshot, string? agent = null)
     {
         if (snapshot.Limits.Count == 0)
         {
@@ -81,21 +98,22 @@ public sealed class UsageStore : IDisposable
         var values = SampleValues.From(snapshot);
         return Locked(() =>
         {
-            if (values == _lastSaved)
+            var saved = LastSaved(agent);
+            if (values == saved?.Values)
             {
                 return false;
             }
             var now = _time.GetUtcNow();
             // A last write in the future means the clock was set back since: don't wait for it to catch up.
-            if (_lastWrite is { } last && now >= last && now - last < MinimumSampleInterval)
+            if (saved?.At is { } last && now >= last && now - last < MinimumSampleInterval)
             {
                 return false;
             }
 
             using var command = _connection.CreateCommand();
             command.CommandText = """
-                INSERT INTO samples (timestamp, session_percent, session_resets_at, weekly_percent, weekly_resets_at, models)
-                VALUES ($timestamp, $sessionPercent, $sessionResetsAt, $weeklyPercent, $weeklyResetsAt, $models)
+                INSERT INTO samples (timestamp, session_percent, session_resets_at, weekly_percent, weekly_resets_at, models, agent)
+                VALUES ($timestamp, $sessionPercent, $sessionResetsAt, $weeklyPercent, $weeklyResetsAt, $models, $agent)
                 """;
             Add(command, "$timestamp", now.ToUnixTimeMilliseconds());
             Add(command, "$sessionPercent", values.SessionPercent);
@@ -103,22 +121,29 @@ public sealed class UsageStore : IDisposable
             Add(command, "$weeklyPercent", values.WeeklyPercent);
             Add(command, "$weeklyResetsAt", values.WeeklyResetsAt);
             Add(command, "$models", values.Models);
+            Add(command, "$agent", agent);
             command.ExecuteNonQuery();
-            _lastSaved = values;
-            _lastWrite = now;
+            _lastSaved[KeyOf(agent)] = (values, now);
             return true;
         });
     }
 
-    /// <summary>The newest sample, from this machine or another, so the header can show something after a restart.</summary>
-    public UsageSample? GetLatestSample() => Locked(() => ReadLatestSample(ownOnly: false));
+    /// <summary>
+    /// The agent's newest sample (Claude Code's plan's for none), from this machine or another, so the header can show
+    /// something after a restart.
+    /// </summary>
+    public UsageSample? GetLatestSample(string? agent = null) => Locked(() => ReadLatestSample(ownOnly: false, agent));
 
-    /// <summary>This machine's own samples since <paramref name="from"/>, oldest first: what it shares, never another's.</summary>
-    public IReadOnlyList<UsageSample> GetOwnSamples(DateTimeOffset from) => Locked(() =>
+    /// <summary>
+    /// This machine's own samples of the agent (Claude Code's plan's for none) since <paramref name="from"/>, oldest first:
+    /// what it shares, never another's.
+    /// </summary>
+    public IReadOnlyList<UsageSample> GetOwnSamples(DateTimeOffset from, string? agent = null) => Locked(() =>
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = $"{SelectSamples} WHERE machine IS NULL AND timestamp >= $from ORDER BY timestamp, id";
+        command.CommandText = $"{SelectSamples} WHERE machine IS NULL AND agent IS $agent AND timestamp >= $from ORDER BY timestamp, id";
         Add(command, "$from", from.ToUnixTimeMilliseconds());
+        Add(command, "$agent", agent);
         return ReadSamples(command);
     });
 
@@ -126,7 +151,8 @@ public sealed class UsageStore : IDisposable
     /// Adds the samples another machine shared that are newer than any imported from it before, and newer than the last
     /// Clear, so each is imported once and cleared history doesn't come back. Returns how many were added.
     /// </summary>
-    public int ImportSamples(string machine, IEnumerable<UsageSample> samples)
+    /// <param name="agent">Whose limits they are, by the agent's kind; null for Claude Code's plan. Each agent's are imported apart.</param>
+    public int ImportSamples(string machine, IEnumerable<UsageSample> samples, string? agent = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(machine);
         return Locked(() =>
@@ -135,15 +161,17 @@ public sealed class UsageStore : IDisposable
             using var watermark = _connection.CreateCommand();
             watermark.Transaction = transaction;
             watermark.CommandText = "SELECT MAX(through) FROM imports WHERE machine IN ($machine, $every)";
-            Add(watermark, "$machine", machine);
+            // Another agent's samples from the machine have a mark of their own, as they're shared beside the plan's.
+            var mark = agent is null ? machine : $"{machine}/{agent}";
+            Add(watermark, "$machine", mark);
             Add(watermark, "$every", EveryMachine);
             var through = watermark.ExecuteScalar() is long stored ? stored : long.MinValue;
 
             using var insert = _connection.CreateCommand();
             insert.Transaction = transaction;
             insert.CommandText = """
-                INSERT INTO samples (timestamp, session_percent, session_resets_at, weekly_percent, weekly_resets_at, models, machine)
-                VALUES ($timestamp, $sessionPercent, $sessionResetsAt, $weeklyPercent, $weeklyResetsAt, $models, $machine)
+                INSERT INTO samples (timestamp, session_percent, session_resets_at, weekly_percent, weekly_resets_at, models, machine, agent)
+                VALUES ($timestamp, $sessionPercent, $sessionResetsAt, $weeklyPercent, $weeklyResetsAt, $models, $machine, $agent)
                 """;
             var added = 0;
             var newest = through;
@@ -166,31 +194,36 @@ public sealed class UsageStore : IDisposable
                 Add(insert, "$weeklyResetsAt", values.WeeklyResetsAt);
                 Add(insert, "$models", values.Models);
                 Add(insert, "$machine", machine);
+                Add(insert, "$agent", agent);
                 insert.ExecuteNonQuery();
                 added++;
                 newest = Math.Max(newest, timestamp);
             }
             if (newest > through)
             {
-                using var mark = _connection.CreateCommand();
-                mark.Transaction = transaction;
-                mark.CommandText = "INSERT INTO imports (machine, through) VALUES ($machine, $through) ON CONFLICT (machine) DO UPDATE SET through = excluded.through";
-                Add(mark, "$machine", machine);
-                Add(mark, "$through", newest);
-                mark.ExecuteNonQuery();
+                using var update = _connection.CreateCommand();
+                update.Transaction = transaction;
+                update.CommandText = "INSERT INTO imports (machine, through) VALUES ($machine, $through) ON CONFLICT (machine) DO UPDATE SET through = excluded.through";
+                Add(update, "$machine", mark);
+                Add(update, "$through", newest);
+                update.ExecuteNonQuery();
             }
             transaction.Commit();
             return added;
         });
     }
 
-    /// <summary>Samples from <paramref name="from"/> to <paramref name="to"/> (both inclusive), oldest first.</summary>
-    public IReadOnlyList<UsageSample> GetSamples(DateTimeOffset from, DateTimeOffset to) => Locked(() =>
+    /// <summary>
+    /// The agent's samples (Claude Code's plan's for none) from <paramref name="from"/> to <paramref name="to"/> (both
+    /// inclusive), oldest first.
+    /// </summary>
+    public IReadOnlyList<UsageSample> GetSamples(DateTimeOffset from, DateTimeOffset to, string? agent = null) => Locked(() =>
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = $"{SelectSamples} WHERE timestamp >= $from AND timestamp <= $to ORDER BY timestamp, id";
+        command.CommandText = $"{SelectSamples} WHERE agent IS $agent AND timestamp >= $from AND timestamp <= $to ORDER BY timestamp, id";
         Add(command, "$from", from.ToUnixTimeMilliseconds());
         Add(command, "$to", to.ToUnixTimeMilliseconds());
+        Add(command, "$agent", agent);
         return ReadSamples(command);
     });
 
@@ -199,7 +232,8 @@ public sealed class UsageStore : IDisposable
     /// first (the Usage panel's past sessions and weeks, DESIGN.md §6). Reset times are compared to the second, since the
     /// two usage sources differ by fractions of one, so they are rounded to it.
     /// </summary>
-    public IReadOnlyList<WindowPeak> GetPastWindows(UsageWindow window, DateTimeOffset now)
+    /// <param name="agent">Whose windows, by the agent's kind; null for Claude Code's plan.</param>
+    public IReadOnlyList<WindowPeak> GetPastWindows(UsageWindow window, DateTimeOffset now, string? agent = null)
     {
         var (percent, resetsAt) = window == UsageWindow.Session ? ("session_percent", "session_resets_at") : ("weekly_percent", "weekly_resets_at");
         return Locked(() =>
@@ -207,11 +241,12 @@ public sealed class UsageStore : IDisposable
             using var command = _connection.CreateCommand();
             command.CommandText = $"""
                 SELECT ({resetsAt} + 500) / 1000, MAX({percent}) FROM samples
-                WHERE {resetsAt} IS NOT NULL AND {percent} IS NOT NULL AND {resetsAt} <= $now
+                WHERE agent IS $agent AND {resetsAt} IS NOT NULL AND {percent} IS NOT NULL AND {resetsAt} <= $now
                 GROUP BY ({resetsAt} + 500) / 1000
                 ORDER BY 1 DESC
                 """;
             Add(command, "$now", now.ToUnixTimeMilliseconds());
+            Add(command, "$agent", agent);
             using var reader = command.ExecuteReader();
             var peaks = new List<WindowPeak>();
             while (reader.Read())
@@ -323,9 +358,9 @@ public sealed class UsageStore : IDisposable
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO turns (timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account,
-                               uid, project_key, project_name, account_name, plan, turn, idle_ms, turn_index)
+                               uid, project_key, project_name, account_name, plan, turn, idle_ms, turn_index, agent)
             VALUES ($timestamp, $tabId, $sessionId, $model, $input, $output, $cacheWrite, $cacheRead, $costUsd, $project, $account,
-                    $uid, $projectKey, $projectName, $accountName, $plan, $turn, $idleMs, $turnIndex)
+                    $uid, $projectKey, $projectName, $accountName, $plan, $turn, $idleMs, $turnIndex, $agent)
             """;
         foreach (var turn in turns)
         {
@@ -349,6 +384,7 @@ public sealed class UsageStore : IDisposable
             Add(command, "$turn", turn.Turn);
             Add(command, "$idleMs", turn.IdleBefore is { } idle ? (long)idle.TotalMilliseconds : null);
             Add(command, "$turnIndex", turn.Index);
+            Add(command, "$agent", turn.Agent);
             command.ExecuteNonQuery();
         }
     }
@@ -567,7 +603,7 @@ public sealed class UsageStore : IDisposable
         using var command = _connection.CreateCommand();
         command.CommandText = """
             SELECT uid, timestamp, COALESCE(machine, $thisMachine), tab_id, model, input, output, cache_write, cache_read, cost_usd,
-                   project_key, project_name, plan, account, account_name, turn, turn_index
+                   project_key, project_name, plan, account, account_name, turn, turn_index, agent
             FROM turns WHERE session_id = $sessionId AND uid IS NOT NULL
             ORDER BY timestamp, id
             """;
@@ -597,6 +633,7 @@ public sealed class UsageStore : IDisposable
                 {
                     Turn = NullableString(reader, 15),
                     Index = reader.IsDBNull(16) ? null : reader.GetInt32(16),
+                    Agent = NullableString(reader, 17),
                 });
             }
         }
@@ -684,9 +721,9 @@ public sealed class UsageStore : IDisposable
         insert.Transaction = transaction;
         insert.CommandText = """
             INSERT OR IGNORE INTO turns (timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, account,
-                                         uid, machine, project_key, project_name, account_name, plan, turn, turn_index)
+                                         uid, machine, project_key, project_name, account_name, plan, turn, turn_index, agent)
             VALUES ($timestamp, $tabId, $sessionId, $model, $input, $output, $cacheWrite, $cacheRead, $costUsd, $account,
-                    $uid, $machine, $projectKey, $projectName, $accountName, $plan, $turn, $turnIndex)
+                    $uid, $machine, $projectKey, $projectName, $accountName, $plan, $turn, $turnIndex, $agent)
             """;
         var added = new List<SharedTurn>();
         foreach (var turn in turns)
@@ -716,6 +753,7 @@ public sealed class UsageStore : IDisposable
             Add(insert, "$plan", turn.Plan);
             Add(insert, "$turn", turn.Turn);
             Add(insert, "$turnIndex", turn.Index);
+            Add(insert, "$agent", turn.Agent);
             if (insert.ExecuteNonQuery() > 0)
             {
                 added.Add(turn);
@@ -752,6 +790,24 @@ public sealed class UsageStore : IDisposable
 
     /// <summary>The names of the machines that shared turns, by their ids.</summary>
     public IReadOnlyDictionary<string, string> GetMachineNames() => Locked(() => ReadNames("SELECT id, name FROM machines", null));
+
+    /// <summary>
+    /// The agents with turns since <paramref name="from"/>, as the history keeps them (<see cref="UsageAgents.Stored"/>):
+    /// null for Claude Code. The Usage window lists them, so one whose tabs are gone still has its choice.
+    /// </summary>
+    public IReadOnlyList<string?> GetAgents(DateTimeOffset from) => Locked(() =>
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT agent FROM turns WHERE timestamp >= $from";
+        Add(command, "$from", from.ToUnixTimeMilliseconds());
+        using var reader = command.ExecuteReader();
+        var agents = new List<string?>();
+        while (reader.Read())
+        {
+            agents.Add(reader.IsDBNull(0) ? null : reader.GetString(0));
+        }
+        return agents;
+    });
 
     /// <summary>The last name each tab with turns had (<see cref="SetTabName"/>), by its id, closed tabs' and other machines' too.</summary>
     public IReadOnlyDictionary<string, string> GetTabNames() => Locked(() => ReadNames("SELECT tab_id, name FROM tabs", null));
@@ -810,13 +866,13 @@ public sealed class UsageStore : IDisposable
         command.CommandText = tabId is null
             ? """
               SELECT timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account, turn, idle_ms, turn_index,
-                  machine, project_name, account_name, project_key, plan FROM turns
+                  machine, project_name, account_name, project_key, plan, agent FROM turns
               WHERE timestamp >= $from AND timestamp <= $to
               ORDER BY timestamp, id
               """
             : """
               SELECT timestamp, tab_id, session_id, model, input, output, cache_write, cache_read, cost_usd, project, account, turn, idle_ms, turn_index,
-                  machine, project_name, account_name, project_key, plan FROM turns
+                  machine, project_name, account_name, project_key, plan, agent FROM turns
               WHERE tab_id = $tabId AND timestamp >= $from AND timestamp <= $to
               ORDER BY timestamp, id
               """;
@@ -851,6 +907,7 @@ public sealed class UsageStore : IDisposable
                 AccountName = NullableString(reader, 16),
                 ProjectKey = NullableString(reader, 17),
                 Plan = NullableString(reader, 18),
+                Agent = NullableString(reader, 19),
             });
         }
         return turns;
@@ -876,7 +933,8 @@ public sealed class UsageStore : IDisposable
     /// Tokens per project and machine since <paramref name="from"/>, the heaviest first; turns without a project together.
     /// A project's turns go together by its key, whichever of its folders (a worktree, another clone) they were in.
     /// </summary>
-    public IReadOnlyList<ProjectTokenSum> GetTokensByProject(DateTimeOffset from) => Locked(() =>
+    /// <param name="agent">Only one agent's turns (DESIGN.md §6, "Each agent's usage"); every agent's when not given.</param>
+    public IReadOnlyList<ProjectTokenSum> GetTokensByProject(DateTimeOffset from, AgentFilter? agent = null) => Locked(() =>
     {
         using var command = _connection.CreateCommand();
         // A turn's records (one per model) share its timestamp and tab. Of a project's folders, the first by name is a
@@ -885,11 +943,13 @@ public sealed class UsageStore : IDisposable
             SELECT MIN(project), project_key, MAX(project_name), machine,
                    SUM(input), SUM(output), SUM(cache_write), SUM(cache_read), SUM(cost_usd), COUNT(DISTINCT tab_id || '|' || timestamp)
             FROM turns
-            WHERE timestamp >= $from
+            WHERE timestamp >= $from AND ($any OR agent IS $agent)
             GROUP BY COALESCE(project_key, project), machine
             ORDER BY SUM(input + output + cache_write + cache_read) DESC, COALESCE(project_key, project), machine
             """;
         Add(command, "$from", from.ToUnixTimeMilliseconds());
+        Add(command, "$any", agent is null ? 1 : 0);
+        Add(command, "$agent", agent?.Stored);
         using var reader = command.ExecuteReader();
         var sums = new List<ProjectTokenSum>();
         while (reader.Read())
@@ -937,7 +997,8 @@ public sealed class UsageStore : IDisposable
     /// Tokens per account and machine since <paramref name="from"/>, the heaviest first; the Default account's as null.
     /// Another machine's API-key account comes with its name, which matches it to this machine's.
     /// </summary>
-    public IReadOnlyList<AccountTokenSum> GetTokensByAccount(DateTimeOffset from) => Locked(() =>
+    /// <param name="agent">Only one agent's turns; every agent's when not given.</param>
+    public IReadOnlyList<AccountTokenSum> GetTokensByAccount(DateTimeOffset from, AgentFilter? agent = null) => Locked(() =>
     {
         using var command = _connection.CreateCommand();
         // A turn's records (one per model) share its timestamp and tab.
@@ -945,11 +1006,13 @@ public sealed class UsageStore : IDisposable
             SELECT account, CASE WHEN machine IS NULL THEN NULL ELSE MAX(account_name) END, machine,
                    SUM(input), SUM(output), SUM(cache_write), SUM(cache_read), SUM(cost_usd), COUNT(DISTINCT tab_id || '|' || timestamp)
             FROM turns
-            WHERE timestamp >= $from
+            WHERE timestamp >= $from AND ($any OR agent IS $agent)
             GROUP BY account, machine
             ORDER BY SUM(input + output + cache_write + cache_read) DESC, account, machine
             """;
         Add(command, "$from", from.ToUnixTimeMilliseconds());
+        Add(command, "$any", agent is null ? 1 : 0);
+        Add(command, "$agent", agent?.Stored);
         using var reader = command.ExecuteReader();
         var sums = new List<AccountTokenSum>();
         while (reader.Read())
@@ -982,7 +1045,7 @@ public sealed class UsageStore : IDisposable
         command.CommandText = $"""
             SELECT turns.tab_id, SUM(input), SUM(output), SUM(cache_write), SUM(cache_read), SUM(cost_usd), COUNT(DISTINCT timestamp), tabs.name, turns.machine
             FROM turns LEFT JOIN tabs ON tabs.tab_id = turns.tab_id
-            WHERE timestamp >= $from{(planOnly ? " AND account IS NULL" : "")}
+            WHERE timestamp >= $from{(planOnly ? " AND account IS NULL AND agent IS NULL" : "")}
             GROUP BY turns.tab_id, turns.machine
             ORDER BY SUM(input + output + cache_write + cache_read) DESC, turns.tab_id
             """;
@@ -1053,8 +1116,7 @@ public sealed class UsageStore : IDisposable
         }
         // Give the space back and leave nothing of the old rows in the file.
         Execute(null, "VACUUM", null);
-        _lastSaved = null;
-        _lastWrite = null;
+        _lastSaved.Clear();
         return DateTimeOffset.FromUnixTimeMilliseconds(now);
     });
 
@@ -1083,16 +1145,8 @@ public sealed class UsageStore : IDisposable
         Execute(transaction, "DELETE FROM machines WHERE id NOT IN (SELECT machine FROM turns WHERE machine IS NOT NULL)", null);
         SetFloor(transaction, through);
         transaction.Commit();
-        if (ReadLatestSample(ownOnly: true) is { } latest)
-        {
-            _lastSaved = SampleValues.From(latest);
-            _lastWrite = latest.Timestamp;
-        }
-        else
-        {
-            _lastSaved = null;
-            _lastWrite = null;
-        }
+        // Each agent's last sample is read again from what's left.
+        _lastSaved.Clear();
         return deleted;
     });
 
@@ -1178,8 +1232,7 @@ public sealed class UsageStore : IDisposable
         _connection.Dispose();
         SetAside(ex);
         _connection = UsageSchema.Open(Path);
-        _lastSaved = default;
-        _lastWrite = null;
+        _lastSaved.Clear();
     }
 
     /// <summary>Keeps a damaged file as <c>*.bad</c>, with its journal and write-ahead log, so none of them is rolled into the new one.</summary>
@@ -1197,10 +1250,11 @@ public sealed class UsageStore : IDisposable
         }
     }
 
-    private UsageSample? ReadLatestSample(bool ownOnly)
+    private UsageSample? ReadLatestSample(bool ownOnly, string? agent)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = $"{SelectSamples} {(ownOnly ? "WHERE machine IS NULL " : "")}ORDER BY timestamp DESC, id DESC LIMIT 1";
+        command.CommandText = $"{SelectSamples} WHERE agent IS $agent {(ownOnly ? "AND machine IS NULL " : "")}ORDER BY timestamp DESC, id DESC LIMIT 1";
+        Add(command, "$agent", agent);
         return ReadSamples(command) is [var latest] ? latest : null;
     }
 

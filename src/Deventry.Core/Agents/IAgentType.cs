@@ -19,21 +19,74 @@ public interface IAgentType
     /// </summary>
     string ShortName { get; }
 
+    /// <summary>Who makes it: "Anthropic", under its name in the start screen's list of agents (DESIGN.md §11, "The start screen").</summary>
+    string Maker { get; }
+
     /// <summary>What only some agents have, which a tab of this agent shows (<see cref="AgentFeatures"/>).</summary>
     AgentFeatures Features { get; }
+
+    /// <summary>
+    /// Its sessions sync to the user's other machines through the session library (DESIGN.md §9): its tabs can sync, and
+    /// History lists them on every machine. One that doesn't, GitHub Copilot, keeps its sessions on this machine, and its
+    /// Settings page says so.
+    /// </summary>
+    bool SupportsSessionSync => Features.HasFlag(AgentFeatures.SessionLibrary);
+
+    /// <summary>
+    /// What its models' tokens cost at their maker's list price (DESIGN.md §6, "Each agent's usage"), which prices its turns
+    /// in dollars as every agent's are; null for one that bills its own way (GitHub Copilot's premium requests), whose turns
+    /// go unpriced.
+    /// </summary>
+    IAgentPricing? Pricing => null;
+
+    /// <summary>
+    /// Its provider's public status page, for its status dot in the header and the banner (DESIGN.md §18, "Service
+    /// status"); one whose <see cref="Status.StatusPage.SummaryUrl"/> is null has no feed Deventry can read, and its status is
+    /// always unknown.
+    /// </summary>
+    Status.StatusPage StatusPage { get; }
+
+    /// <summary>Its icon, by its key in the App's resources: the tab's row, menus and the header.</summary>
+    string IconKey { get; }
+
+    /// <summary>The icon on its replies in the conversation: its own, or Claude's card icon for Claude Code.</summary>
+    string ReplyIconKey { get; }
+
+    /// <summary>The modes its tabs work in, in its own words (DESIGN.md §7).</summary>
+    AgentModes Modes { get; }
+
+    /// <summary>The tool it starts a subagent with, as Deventry's notes to it name it: "the Agent tool", <c>spawn_agent</c>.</summary>
+    string SubagentTool { get; }
+
+    /// <summary>
+    /// The tool a thread sends its sub-threads messages with (DESIGN.md §18, "Threads"): Claude Code's own
+    /// <c>SendMessage</c>, or one Deventry gives it. Empty for an agent without <see cref="AgentFeatures.Threads"/>.
+    /// </summary>
+    string ThreadTool { get; }
+
+    /// <summary>
+    /// The variables its CLI sets for the processes it starts, which make another agent Deventry starts behave as its
+    /// child: removed from every agent's environment (DESIGN.md §13, "Clean environment"). Not its user configuration.
+    /// </summary>
+    IReadOnlyList<string> SessionVariables { get; }
+
+    /// <summary>Its own settings among the agents' (<c>agents.&lt;kind&gt;</c>), as its own type.</summary>
+    AgentSettings SettingsIn(AgentsSettings settings);
+
+    /// <summary>The agent on this machine: one for each running Deventry, made as it starts.</summary>
+    IAgentRuntime CreateRuntime(AgentContext context);
 }
 
 /// <summary>The agents' <see cref="IAgentType.Kind"/>s, as words, so a kind a later Deventry adds reads as unknown rather than failing.</summary>
 public static class AgentKinds
 {
+    /// <summary>Claude Code's: the agent a tab runs when its state names none, as every tab saved before agents does.</summary>
     public const string ClaudeCode = "claude-code";
-
-    public const string Codex = "codex";
 }
 
 /// <summary>
 /// What a tab shows only when its agent has it (DESIGN.md §18, "Codex, a second agent", "Hidden on a Codex tab"). The
-/// session's own interfaces (<see cref="Sessions.IRewindsFiles"/> and the rest) say what it can do; these say what the
+/// session's own interfaces (<see cref="IRewindsFiles"/> and the rest) say what it can do; these say what the
 /// tab offers before a session has started.
 /// </summary>
 [Flags]
@@ -67,4 +120,44 @@ public enum AgentFeatures
 
     /// <summary>A session title the agent writes after the first prompt (DESIGN.md §13, "Session naming").</summary>
     GeneratedTitles = 1 << 8,
+
+    /// <summary>Accounts besides Default that a tab runs under: API keys, cloud providers, local models (DESIGN.md §4, "Accounts").</summary>
+    Accounts = 1 << 9,
+
+    /// <summary>
+    /// Deventry reads the session's transcript: for its earlier conversation, and for the point a rewind resumes at (DESIGN.md
+    /// §9). Without it, the agent hands its conversation back itself.
+    /// </summary>
+    Transcripts = 1 << 10,
+
+    /// <summary>
+    /// Deventry asks for its plan's usage (Claude Code's <c>get_usage</c>, polled; DESIGN.md §6). Without it, the agent says
+    /// its limits itself as its sessions run (<see cref="Sessions.AgentLimitsReported"/>), or has none to say.
+    /// </summary>
+    PolledUsage = 1 << 11,
+
+    /// <summary>
+    /// A tab of it can be a thread (DESIGN.md §18, "Threads"): it has a tool to send its sub-threads messages with
+    /// (<see cref="IAgentType.ThreadTool"/>). Any agent's tab can be a sub-thread.
+    /// </summary>
+    Threads = 1 << 12,
+
+    /// <summary>
+    /// It carries a session on as a copy, from its end or an earlier point in it: <b>Open a copy</b>, rewind and branch
+    /// (DESIGN.md §5, "Rewind and branch").
+    /// </summary>
+    Copies = 1 << 13,
+
+    /// <summary>
+    /// Its sessions sync to other machines through the session library (DESIGN.md §9): Deventry copies its session's file
+    /// there, and brings another machine's later turns back into it.
+    /// </summary>
+    SessionLibrary = 1 << 14,
+
+    /// <summary>
+    /// A tab of it can start in a new git worktree of its own, which its agent makes (Claude Code's <c>--worktree</c>):
+    /// <b>New tab in a worktree</b>, and a ticket's, a timed message's or a sub-thread's in one (DESIGN.md §4, "Worktree
+    /// tabs").
+    /// </summary>
+    Worktrees = 1 << 15,
 }

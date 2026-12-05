@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.Development;
 using Deventry.Core.RemoteControl;
@@ -27,7 +28,7 @@ public class RemoteControlTests
     [Fact]
     public async Task A_new_tab_with_the_switch_on_connects_as_it_starts_before_any_prompt()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         // Named after its folder until Claude Code names it after the first prompt.
@@ -78,7 +79,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Claude_Codes_reason_shows_when_it_cant_connect()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         const string reason = "Remote Control is only available when using Claude via api.anthropic.com.";
         h.Transport.Answers["remote_control"] = _ => throw new InvalidOperationException(reason);
         var tab = await h.OpenTabAsync();
@@ -99,7 +100,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Bridge_states_move_the_connection_and_one_it_doesnt_know_changes_nothing()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -138,7 +139,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Worker_shutting_down_disconnects_but_not_a_tab_that_isnt_connected()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -162,7 +163,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Turned_off_by_a_policy_no_tab_tries_again_until_another_account_signs_in()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         h.Services.RemoteControl.UseAccount(new AuthStatus(true, "claude.ai", "firstParty", "me@example.com", "Example", "max", null, null));
         var tab = await h.OpenTabAsync();
@@ -201,7 +202,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Disconnecting_from_here_isnt_taken_for_a_policy()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         // Connecting is answered; disconnecting is left waiting, to be answered below.
         h.Transport.Answers["remote_control"] = request => request["enabled"]!.GetValue<bool>() ? new JsonObject { ["session_url"] = SessionUrl } : null;
         var tab = await h.OpenTabAsync();
@@ -283,7 +284,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Switched_off_while_Claude_works_it_says_when_it_disconnects_and_dims_the_icon_until_it_has()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -326,7 +327,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Switched_back_on_while_Claude_Code_disconnects_it_connects_again_once_it_has()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -362,7 +363,7 @@ public class RemoteControlTests
     [Fact]
     public async Task When_Claude_Code_cant_disconnect_it_restarts_on_the_same_session_without_connecting()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         h.Transport.Answers["remote_control"] = request => request["enabled"]!.GetValue<bool>()
             ? new JsonObject { ["session_url"] = SessionUrl }
             : throw new InvalidOperationException("Remote Control teardown failed");
@@ -437,7 +438,7 @@ public class RemoteControlTests
 
         settings.ClaudeCode.ConnectNewTabsToClaudeApp = true;
 
-        Assert.True(h.Services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp);
+        Assert.True(h.Services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp);
         Assert.False(first.RemoteControl.IsOn);
         Assert.Empty(RemoteRequests(h));
 
@@ -525,7 +526,7 @@ public class RemoteControlTests
     [Fact]
     public async Task A_tab_with_the_switch_on_that_the_account_cant_connect_says_why_and_sends_nothing()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         h.Services.RemoteControl.EnvironmentVariable = name => name == "ANTHROPIC_BASE_URL" ? "http://127.0.0.1:8787" : null;
         var tab = await h.OpenTabAsync();
 
@@ -542,7 +543,7 @@ public class RemoteControlTests
     {
         await using var h = new TabTestHarness(s =>
         {
-            s.ClaudeCode.ConnectNewTabsToClaudeApp = true;
+            s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true;
             s.General.RenameInClaudeCode = true;
         });
         AnswerConnected(h);
@@ -563,7 +564,7 @@ public class RemoteControlTests
     [Fact]
     public async Task Without_the_request_the_hidden_slash_command_is_sent_and_its_reply_is_a_note()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         var tab = await OpenRejectingTheRequestAsync(h);
 
         Assert.Equal([$"/remote-control {tab.DisplayName}"], h.Transport.SentUserTexts);
@@ -601,7 +602,7 @@ public class RemoteControlTests
     [Fact]
     public async Task A_fallback_reply_with_a_session_address_connects()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         var tab = await OpenRejectingTheRequestAsync(h);
 
         h.Transport.EmitTurn($"Remote Control connected. Continue at {SessionUrl}.");
@@ -619,7 +620,7 @@ public class RemoteControlTests
     [Fact]
     public async Task A_prompt_withdrawn_while_connected_reads_Answered_in_the_Claude_app()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -639,7 +640,7 @@ public class RemoteControlTests
     [Fact]
     public async Task A_prompt_withdrawn_after_Stop_here_keeps_the_usual_words()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -681,7 +682,7 @@ public class RemoteControlTests
     [Fact]
     public async Task The_computer_is_kept_awake_while_a_tab_is_connected_if_Settings_allow()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         AnswerConnected(h);
         var tab = await h.OpenTabAsync();
         await TabTestHarness.Eventually(() => tab.RemoteControl.Status.IsConnected, "the connection");
@@ -715,8 +716,8 @@ public class RemoteControlTests
     {
         await using var h = new TabTestHarness(s =>
         {
-            s.ClaudeCode.ConnectNewTabsToClaudeApp = true;
-            s.ClaudeCode.KeepAwakeWhileConnected = false;
+            s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true;
+            s.Agents.ClaudeCode().KeepAwakeWhileConnected = false;
         });
         using var settings = new SettingsViewModel(h.Services, null);
         Assert.True(settings.ClaudeCode.CanUseRemoteControl);
@@ -724,12 +725,12 @@ public class RemoteControlTests
         settings.ClaudeCode.ResetAllSections();
         settings.General.ResetAllSections();
 
-        Assert.False(h.Services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp);
-        Assert.True(h.Services.Settings.ClaudeCode.KeepAwakeWhileConnected);
+        Assert.False(h.Services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp);
+        Assert.True(h.Services.Settings.Agents.ClaudeCode().KeepAwakeWhileConnected);
         Assert.False(settings.ClaudeCode.ConnectNewTabsToClaudeApp);
         Assert.True(settings.General.KeepAwakeWhileConnected);
-        Assert.Contains(settings.SearchResultsFor("claude app"), r => r is { Category: "Claude Code", Key: "claudeCode.connectNewTabsToClaudeApp" });
-        Assert.Contains(settings.SearchResultsFor("keep awake"), r => r is { Category: "General", Key: "claudeCode.keepAwakeWhileConnected" });
+        Assert.Contains(settings.SearchResultsFor("claude app"), r => r is { Category: "Claude Code", Key: "agents.claude-code.connectNewTabsToClaudeApp" });
+        Assert.Contains(settings.SearchResultsFor("keep awake"), r => r is { Category: "General", Key: "agents.claude-code.keepAwakeWhileConnected" });
         Assert.Single(settings.SearchResultsFor("push notifications"));
 
         await settings.ClaudeCode.OpenPushNotificationsDocsCommand.ExecuteAsync(null);

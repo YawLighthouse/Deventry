@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;

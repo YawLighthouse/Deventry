@@ -8,23 +8,30 @@ using CommunityToolkit.Mvvm.Input;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// Claude's service status in the main window (DESIGN.md §18, "Service status"): the dot at the header's right, with
-/// each watched service in its tooltip, and the banner across the top while Claude has an incident or maintenance.
+/// An agent's provider's service status in the main window (DESIGN.md §18, "Service status"): its dot in the header's
+/// agents, with each watched part in its tooltip, and the banner across the top while the provider has an incident or
+/// maintenance (<see cref="ServiceStatusesViewModel"/> chooses whose).
 /// </summary>
 public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposable
 {
     private readonly AppServices _services;
     private readonly ServiceStatusService _status;
 
-    public ServiceStatusViewModel(AppServices services)
+    public ServiceStatusViewModel(AppServices services, ServiceStatusService status)
     {
         _services = services;
-        _status = services.ServiceStatus;
+        _status = status;
         _status.Changed += Refresh;
     }
 
-    /// <summary>The dot shows while Settings → General → Show Claude's service status is on.</summary>
+    /// <summary>Who it's about, in its words: "Claude", "GitHub Copilot".</summary>
+    public string Provider => _status.Page.Provider;
+
+    /// <summary>The dot shows while Settings → General → Show the agents' service status is on, once its agent is in use.</summary>
     public bool IsVisible => _status.IsActive;
+
+    /// <summary>Its page can't be read at all, so its status is always unknown.</summary>
+    public bool IsUnreadable => _status.Page.SummaryUrl is null;
 
     private ServiceStatusReport? Report => _status.Report;
 
@@ -40,17 +47,40 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
     public bool IsOutage => Level == ServiceLevel.Outage;
 
     public string LevelText => Report is null
-        ? "Checking Claude's status…"
+        ? $"Checking {Provider}'s status…"
         : Level switch
         {
-            ServiceLevel.Operational => "Claude is operational",
-            ServiceLevel.Maintenance => "Claude is under maintenance",
-            ServiceLevel.Degraded => "Claude is having problems",
-            ServiceLevel.Outage => "Claude has an outage",
+            ServiceLevel.Operational => $"{Provider} is operational",
+            ServiceLevel.Maintenance => $"{Provider} is under maintenance",
+            ServiceLevel.Degraded => $"{Provider} is having problems",
+            ServiceLevel.Outage => $"{Provider} has an outage",
             _ => "Status unknown",
         };
 
-    public string AccessibleName => $"Claude's service status: {LevelText}";
+    /// <summary>The level in a few words, for an agent's details: "All systems operational".</summary>
+    public string ShortText => Report is null
+        ? "Checking…"
+        : Level switch
+        {
+            ServiceLevel.Operational => "All systems operational",
+            ServiceLevel.Maintenance => "Maintenance in progress",
+            ServiceLevel.Degraded => "Degraded performance",
+            ServiceLevel.Outage => "Outage",
+            _ => IsUnreadable ? "Status unknown: no feed Deventry can read" : "Status unknown",
+        };
+
+    /// <summary>When the page was last read: "as of 10:41".</summary>
+    public string? AsOfText => Report is { } report && !IsUnreadable ? $"as of {LocalTime(report.AsOf)}" : null;
+
+    /// <summary>The page's host, for its link: status.claude.com.</summary>
+    public string PageHost => _status.Page.Host;
+
+    /// <summary>The newest incident, for an agent's details; null without one.</summary>
+    public string? Incident => Report?.LatestIncident is { } incident ? IncidentText(incident) : null;
+
+    public bool HasIncident => Incident is not null;
+
+    public string AccessibleName => $"{Provider}'s service status: {LevelText}";
 
     /// <summary>The level, each watched service, the latest incident, when it was read, and where a click goes.</summary>
     public string Tooltip
@@ -81,7 +111,7 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
                 }
                 text.Append("\nas of ").Append(LocalTime(report.AsOf));
             }
-            return text.Append("\nClick to open status.claude.com").ToString();
+            return text.Append("\nClick to open ").Append(_status.Page.Host).ToString();
         }
     }
 
@@ -93,7 +123,7 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
     /// <summary>Only maintenance under way: the quieter banner.</summary>
     public bool IsInfoBanner => Report is { IsMaintenance: true };
 
-    public string BannerTitle => IsInfoBanner ? "Claude maintenance in progress:" : "Claude is having problems:";
+    public string BannerTitle => IsInfoBanner ? $"{Provider} maintenance in progress:" : $"{Provider} is having problems:";
 
     /// <summary>The latest incident and where it's at, else the services that aren't operational.</summary>
     public string BannerText
@@ -120,7 +150,7 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
-    private Task OpenStatusPageAsync() => _services.Platform.OpenUrlAsync(StatusFeed.StatusPage);
+    private Task OpenStatusPageAsync() => _services.Platform.OpenUrlAsync(_status.Page.PageUrl);
 
     /// <summary><b>Status page</b> on the banner: the incident's own page, else the status page.</summary>
     [RelayCommand]
@@ -129,7 +159,7 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
         var link = Report is { IsMaintenance: true } maintenance
             ? maintenance.Maintenances.FirstOrDefault()?.Shortlink
             : Report?.LatestIncident?.Shortlink;
-        return _services.Platform.OpenUrlAsync(link is { Length: > 0 } ? link : StatusFeed.StatusPage);
+        return _services.Platform.OpenUrlAsync(link is { Length: > 0 } ? link : _status.Page.PageUrl);
     }
 
     [RelayCommand]
@@ -151,7 +181,14 @@ public sealed partial class ServiceStatusViewModel : ObservableObject, IDisposab
     private string LocalTime(DateTimeOffset time) =>
         TimeZoneInfo.ConvertTime(time, _services.Time.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private void Refresh() => OnPropertyChanged(string.Empty);
+    private void Refresh()
+    {
+        OnPropertyChanged(string.Empty);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Anything above changed (on the UI thread).</summary>
+    public event Action? Changed;
 
     public void Dispose() => _status.Changed -= Refresh;
 }

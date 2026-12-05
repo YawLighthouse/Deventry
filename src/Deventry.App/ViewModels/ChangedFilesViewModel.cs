@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Diffs;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Git;
 using Deventry.Core.ProjectFiles;
@@ -713,10 +713,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             var claudeChanges = Changes.Find(row.Path);
             row.LatestChange = ReviewedFiles.LatestChange(claudeChanges);
             row.IsReviewed = Reviewed.IsReviewed(row.Path, claudeChanges);
-            // Changed since by another tab's Claude: which one.
+            // Changed since by another tab's agent: which one.
             if (row is { Since: { } since, IsGone: false } && claudeChanges is not null && _host.ChangedSinceBy(row.Path, claudeChanges.LastChanged) is { } by)
             {
-                row.Since = $"{since}, by Claude in {by}";
+                row.Since = $"{since}, by {by}";
             }
         }
         UpdateWatches();
@@ -787,7 +787,7 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
     /// The PreToolUse hook every tab registers on the file tools: a subagent's Edit or Write comes without what the file
     /// held before, live and in its transcript (checked with 2.1.302 and 2.1.308), so the hook reads it first.
     /// </summary>
-    internal HookRegistration BeforeHook() => new("PreToolUse", FileToolMatcher, OnFileToolCallAsync);
+    internal ToolGate BeforeGate() => new(ToolGateKind.FileChange, OnFileToolCallAsync);
 
     /// <summary>
     /// A file tool's call, before it runs: Claude Code waits for the answer, so the file is as the call found it. A
@@ -795,14 +795,12 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
     /// a file with Windows line endings with <c>\n</c>, so the hook reads its line endings (DESIGN.md §8, "What the
     /// lines don't show"). Called off the UI thread.
     /// </summary>
-    private Task<JsonObject> OnFileToolCallAsync(HookInput input, CancellationToken cancellationToken)
+    private Task<GateDecision> OnFileToolCallAsync(PendingToolCall call, CancellationToken cancellationToken)
     {
-        if (input.ToolUseId is { } id
-            && (input.ToolInput?.GetString("file_path") ?? input.ToolInput?.GetString("notebook_path")) is { Length: > 0 } path
-            && Path.IsPathFullyQualified(path))
+        if (call.ToolUseId is { } id && call.Files is [var path] && Path.IsPathFullyQualified(path))
         {
             // Posted before the answer goes, so before the tool's result comes.
-            if (input.Raw["agent_id"] is not null)
+            if (call.FromSubagent)
             {
                 var (before, known) = ChangedFiles.ReadFromDisk(path);
                 _services.Dispatcher.Post(() => Changes.NoteBefore(id, path, before, known));
@@ -812,7 +810,7 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
                 _services.Dispatcher.Post(() => Changes.NoteLineEndings(id, lineEndings));
             }
         }
-        return Task.FromResult(HookOutputs.Continue());
+        return Task.FromResult(GateDecision.Allow);
     }
 
     // ---- Following the disk (DESIGN.md §8) ---------------------------------------------------------------------------
@@ -1145,10 +1143,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             row.DisplayPath,
             before,
             row.FromGit ? "compared with HEAD"
-                : !beforeKnown ? "what it held before Claude's first change isn't known, so there's nothing to compare it with"
+                : !beforeKnown ? $"what it held before {_host.AgentShortName}'s first change isn't known, so there's nothing to compare it with"
                 : before is null ? row.Since is null ? "new in this session" : "new in this session, against the file now, with the changes since"
-                : row.Since is null ? "compared with before Claude's first change in this session"
-                : "from before Claude's first change in this session to the file now, with the changes since",
+                : row.Since is null ? $"compared with before {_host.AgentShortName}'s first change in this session"
+                : $"from before {_host.AgentShortName}'s first change in this session to the file now, with the changes since",
             inDiffTool,
             () => OpenFromDiffAsync(row, inDiffTool),
             () => RevealFileAsync(row),

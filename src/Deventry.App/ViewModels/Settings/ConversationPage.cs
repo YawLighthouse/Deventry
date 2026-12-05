@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -46,7 +47,7 @@ public sealed class ConversationPage : SettingsPage
                 "Where each subagent's work shows.",
                 "Under the tab: each has a row of its own under its tab in the sidebar, and selecting it shows its work in the tab, read-only: Claude Code doesn't let you write to a subagent. In the conversation, each is a card that opens to show what it did. The Agents page lists them either way.",
                 ["agents", "sidebar"]),
-            Setting("claudeCode.showAllHookRuns", "Show every hook run", s => s.ClaudeCode.ShowAllHookRuns, (s, v) => s.ClaudeCode.ShowAllHookRuns = v,
+            Setting("agents.claude-code.showAllHookRuns", "Show every hook run", s => s.Agents.ClaudeCode().ShowAllHookRuns, (s, v) => s.Agents.ClaudeCode().ShowAllHookRuns = v,
                 "Off, only hooks that fail, or print something while they run, get a row.", keywords: ["hooks"]),
         ]);
         Section("scrollMarks", "Marks in the scroll bar",
@@ -76,7 +77,7 @@ public sealed class ConversationPage : SettingsPage
                 "A count in the message box's bar, such as “Cache 52m”.",
                 "How long your next message can read the conversation from the prompt cache, for much less than reading it all again. It turns amber in the last 3 minutes.",
                 ["cache", "cost"]),
-            Setting("claudeCode.promptSuggestions", "Suggest my next prompt", s => s.ClaudeCode.PromptSuggestions, (s, v) => s.ClaudeCode.PromptSuggestions = v,
+            Setting("agents.claude-code.promptSuggestions", "Suggest my next prompt", s => s.Agents.ClaudeCode().PromptSuggestions, (s, v) => s.Agents.ClaudeCode().PromptSuggestions = v,
                 "After Claude replies, the empty message box shows a guess at what you'll send next.",
                 "Tab or → puts it in the box. Each guess is a small extra model call, which counts toward your usage. Prompt suggestions turned off in Claude Code's /config stay off. Applies to tabs started after the change.",
                 ["autocomplete", "suggestion"]),
@@ -180,8 +181,8 @@ public sealed class ConversationPage : SettingsPage
     /// <summary><b>Show every hook run</b> in the conversation.</summary>
     public bool ShowAllHookRuns
     {
-        get => Settings.ClaudeCode.ShowAllHookRuns;
-        set => Set(value, v => Settings.ClaudeCode.ShowAllHookRuns = v);
+        get => Settings.Agents.ClaudeCode().ShowAllHookRuns;
+        set => Set(value, v => Settings.Agents.ClaudeCode().ShowAllHookRuns = v);
     }
 
     // ---- While Claude works (DESIGN.md §5, "Working line", "Queued messages") ----------------------------------
@@ -250,8 +251,8 @@ public sealed class ConversationPage : SettingsPage
     /// <summary><b>Suggest my next prompt</b> (DESIGN.md §5, "Prompt suggestions").</summary>
     public bool PromptSuggestions
     {
-        get => Settings.ClaudeCode.PromptSuggestions;
-        set => Set(value, v => Settings.ClaudeCode.PromptSuggestions = v);
+        get => Settings.Agents.ClaudeCode().PromptSuggestions;
+        set => Set(value, v => Settings.Agents.ClaudeCode().PromptSuggestions = v);
     }
 
     // ---- Tab rows (DESIGN.md §4, "Sidebar") ---------------------------------------------------------------------------

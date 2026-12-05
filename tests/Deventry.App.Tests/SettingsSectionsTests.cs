@@ -100,10 +100,10 @@ public class SettingsSectionsTests
         tab.State.Overrides = new TabOverrides { Model = "opus" };
         using var settings = new SettingsViewModel(h.Services, null, host: h.Shell);
 
-        var model = settings.ClaudeCode.FindSetting("newTabs.defaultModel")!;
+        var model = settings.ClaudeCode.FindSetting("agents.claude-code.newTabs.model")!;
         Assert.Equal("1 tab has its own", model.TabsNote);
         Assert.Contains(tab.DisplayName, model.TabsTip, StringComparison.Ordinal);
-        Assert.Null(settings.ClaudeCode.FindSetting("newTabs.defaultEffort")!.TabsNote);
+        Assert.Null(settings.ClaudeCode.FindSetting("agents.claude-code.newTabs.effort")!.TabsNote);
     }
 
     [Fact]

@@ -461,7 +461,7 @@ public sealed partial class TabTokensViewModel : ObservableObject
             _tab.Account is { } account ? new("Session limit", "–", account.IsCloudProvider ? $"{account.KindName}'s" : "an API key's")
                 : _limit is { } limit ? new("Session limit", string.Create(CultureInfo.CurrentCulture, $"≈ {limit.Points:0}%"), "this window", IsEstimate: true)
                 : new("Session limit", "–", "not read yet", IsEstimate: true),
-            new("From the cache", kinds.CacheShare is { } share ? string.Create(CultureInfo.CurrentCulture, $"{share * 100:0}%") : "–", "of what Claude read"),
+            new("From the cache", kinds.CacheShare is { } share ? string.Create(CultureInfo.CurrentCulture, $"{share * 100:0}%") : "–", $"of what {_tab.AgentShortName} read"),
         ];
     }
 

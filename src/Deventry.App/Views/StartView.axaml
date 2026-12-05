@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:demo="using:Deventry.App.Demo"
+             xmlns:agents="using:Deventry.App.Agents"
+             xmlns:controls="using:Deventry.App.Controls"
+             xmlns:conversation="using:Deventry.App.Conversation"
+             x:Class="Deventry.App.Views.StartView"
+             x:DataType="vm:StartViewModel">
+  <!-- The start screen, while no agent is ready (DESIGN.md §11, "The start screen"): the agents in a list that says where
+       each stands, and the chosen one's panel, which its App half draws. Its look is Themes/StartStyles.axaml. -->
+  <controls:AppearanceScope Classes.rounded="{Binding IsRoundedStyle}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Border Classes="startcard" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+        <StackPanel Spacing="14">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Image Source="/Assets/deventry.ico" Width="26" Height="26" VerticalAlignment="Center" AutomationProperties.Name="Deventry" />
+            <TextBlock Classes="title" Text="Choose an agent to start with" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Deventry runs coding agents in tabs of their own. Set one up to start; you can add the others any time in Settings → Agents." />
+
+          <StackPanel Spacing="6">
+            <TextBlock Name="AgentLabel" Classes="muted small" Text="Agent" />
+            <!-- Every agent, in the App's order, with where it stands. Held while the chosen one installs or signs in. -->
+            <ComboBox Name="Agents" Classes="agents" ItemsSource="{Binding Agents}" SelectedItem="{Binding Selected}"
+                      IsEnabled="{Binding !Selected.IsBusy}" AutomationProperties.LabeledBy="{Binding #AgentLabel}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentSetupViewModel">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="12,0,4,0" Classes="agentstate"
+                                Classes.ready="{Binding IsReady}" Classes.needsuser="{Binding NeedsUser}" Classes.missing="{Binding IsMissing}">
+                      <Ellipse />
+                      <TextBlock Text="{Binding StateText}" />
+                    </StackPanel>
+                    <Border Classes="agenttile" Margin="0,0,10,0">
+                      <Path Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted small" Text="{Binding Byline}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <!-- The chosen agent's own part: installing it, signing it in -->
+          <Border Classes="agentpanel">
+            <ContentControl Content="{Binding Selected}" ContentTemplate="{x:Static agents:AgentSetupTemplate.Instance}" />
+          </Border>
+
+          <!-- Try the demo (DESIGN.md §11, "Demo mode"): Deventry on made-up projects, in a window of its own -->
+          <StackPanel Spacing="6" IsVisible="{Binding Demo.IsOffered}">
+            <DockPanel>
+              <Button Name="TryDemo" DockPanel.Dock="Right" Content="{Binding Demo.ButtonText}" Command="{Binding Demo.TryCommand}"
+                      ToolTip.Tip="{x:Static demo:DemoStarter.Tip}" />
+              <TextBlock Classes="muted small" Text="Not sure yet? Look around first, with made-up projects." TextWrapping="Wrap"
+                         VerticalAlignment="Center" Margin="0,0,12,0" />
+            </DockPanel>
+            <TextBlock Classes="muted small" Classes.error="{Binding Demo.IsProblem}" Text="{Binding Demo.Note}" TextWrapping="Wrap"
+                       IsVisible="{Binding Demo.HasNote}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </controls:AppearanceScope>
+</UserControl>

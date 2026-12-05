@@ -1,5 +1,7 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
 namespace Deventry.Core.Demo;
@@ -14,10 +16,17 @@ public sealed record DemoOptions
     public required string ClaudePath { get; init; }
 
     /// <summary>
-    /// The demo's Codex, for its Codex tab (DESIGN.md §18, "Codex, a second agent"): <c>fake-codex</c> for the
-    /// screenshots, Deventry itself in the app's demo; null for a demo without one.
+    /// The other agents in the demo, each with its own folder and tabs (<see cref="IAgentDemo"/>): Codex's, with
+    /// <c>fake-codex</c> for the screenshots and Deventry itself in the app's demo, and GitHub Copilot's past sessions, with
+    /// no stand-in. None for a demo of Claude Code alone.
     /// </summary>
-    public string? CodexPath { get; init; }
+    public IReadOnlyList<AgentDemoChoice> Agents { get; init; } = [];
+
+    /// <summary>
+    /// The agents the demo has nothing of (<see cref="IAgentDemo"/>): each one's path names a file that isn't there, so the
+    /// demo never finds the user's own and runs it, to ask whether it's signed in (DESIGN.md §11, "Demo mode").
+    /// </summary>
+    public IReadOnlyList<IAgentType> WithoutStandIn { get; init; } = [];
 
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
@@ -40,8 +49,8 @@ public sealed record DemoOptions
     public WindowPlacement? Window { get; init; }
 }
 
-/// <summary>What a demo was written as: Deventry's folders, Claude Code's, Codex's (as <c>CODEX_HOME</c>), and the tabs.</summary>
-public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyList<TabState> Tabs, string CodexHome);
+/// <summary>What a demo was written as: Deventry's folders, Claude Code's, each other agent's by its kind, and the tabs.</summary>
+public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyList<TabState> Tabs, IReadOnlyDictionary<string, string> Homes);
 
 /// <summary>
 /// A demo's folder, but for its usage history, which <c>Deventry.Usage</c>'s <c>DemoUsage</c> writes through
@@ -53,6 +62,9 @@ public sealed record DemoWritten(AppPaths Paths, string ClaudeConfig, IReadOnlyL
 /// </summary>
 public static class DemoHome
 {
+    /// <summary>The demo's account, which every agent standing in for itself says it's signed in to.</summary>
+    public const string Email = "demo@example.com";
+
     /// <summary>
     /// Writes the demo into <paramref name="folder"/>, with its projects under <paramref name="projects"/>, made by
     /// <paramref name="make"/>, as of <paramref name="now"/>.
@@ -68,23 +80,36 @@ public static class DemoHome
 
         var tabs = DemoContent.Write(projects, transcripts, now, make);
         var sessionMarks = DemoHistory.Write(projects, transcripts, now);
-        // Codex's own folder, the demo's: its tab's conversation and session file, never the user's ~/.codex.
-        var codexHome = Path.Combine(folder, "codex-home");
-        Directory.CreateDirectory(codexHome);
-        if (options.CodexPath is not null)
+        // Each other agent's own folder, the demo's (its tabs' conversations, never the user's own), and its tabs.
+        var homes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var offered = new Dictionary<string, IReadOnlyList<ModelInfo>>(StringComparer.Ordinal);
+        foreach (var (demo, _) in options.Agents)
         {
-            // With tidepool's tabs, after its thread.
-            var tidepool = tabs.Single(t => t.Id == "tab-inventory").Folder;
-            tabs.Insert(tabs.FindIndex(t => t.Id == "tab-pool"), DemoCodex.Write(codexHome, tidepool, now));
+            var home = homes[demo.Type.Kind] = Path.Combine(folder, $"{demo.Type.Kind}-home");
+            Directory.CreateDirectory(home);
+            var part = demo.Write(home, tabs, now);
+            foreach (var (tab, before) in part.Tabs)
+            {
+                var at = before is null ? -1 : tabs.FindIndex(t => t.Id == before);
+                tabs.Insert(at < 0 ? tabs.Count : at, tab);
+            }
+            offered[demo.Type.Kind] = part.Offered;
         }
 
         var settings = new AppSettings();
         settings.General.CheckForAppUpdates = false;
         settings.General.ShowServiceStatus = false;
-        settings.ClaudeCode.ClaudePath = options.ClaudePath;
-        settings.ClaudeCode.CheckForUpdates = false;
-        settings.ClaudeCode.UseLoginShellEnvironment = false;
-        settings.Codex.CodexPath = options.CodexPath;
+        settings.Agents.ClaudeCode().Path = options.ClaudePath;
+        settings.Agents.ClaudeCode().CheckForUpdates = false;
+        settings.Agents.UseLoginShellEnvironment = false;
+        foreach (var (demo, path) in options.Agents)
+        {
+            demo.Type.SettingsIn(settings.Agents).Path = path ?? NotInTheDemo(demo.Type);
+        }
+        foreach (var agent in options.WithoutStandIn)
+        {
+            agent.SettingsIn(settings.Agents).Path = NotInTheDemo(agent);
+        }
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;
         if (options.Still)
@@ -102,7 +127,7 @@ public static class DemoHome
         await new JsonFileStore<AppSettings>(paths.SettingsFile).SaveAsync(settings);
         options.WriteUsage?.Invoke(paths, config, tabs);
 
-        await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(new AppState
+        var state = new AppState
         {
             Tabs = [.. tabs],
             SelectedTabId = tabs[0].Id,
@@ -146,9 +171,23 @@ public static class DemoHome
             Window = options.Window,
             // Answered, so the sidebar doesn't offer Claude Code's projects over the demo (DESIGN.md §4, "Claude Code's projects").
             ClaudeProjectsOffered = true,
-            // What its Codex offers, so the Codex tab's row names its model before it starts.
-            KnownCodexModels = options.CodexPath is null ? [] : [DemoCodex.Offered],
-        });
-        return new DemoWritten(paths, config, tabs, codexHome);
+        };
+        // The models Claude Code's stand-in offers, so the new tab picker's Start with bar lists them before a tab starts.
+        state.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels =
+        [
+            new ModelInfo("opus", "claude-opus-5-5", "Opus 5.5", null, true, ["low", "medium", "high", "max"]),
+            new ModelInfo("sonnet", "claude-sonnet-5-5", "Sonnet 5.5", null, true, ["low", "medium", "high", "max"]),
+            new ModelInfo("haiku", "claude-haiku-5-5", "Haiku 5.5", null, true, ["low", "medium", "high"]),
+        ];
+        // What each other agent offers, so its tabs' rows name their models before they start.
+        foreach (var (kind, models) in offered)
+        {
+            state.Agents.Get<AgentState>(kind).KnownModels = [.. models];
+        }
+        await new JsonFileStore<AppState>(paths.StateFile).SaveAsync(state);
+        return new DemoWritten(paths, config, tabs, homes);
+
+        // A path that isn't there, so the demo never finds the user's own and runs it.
+        string NotInTheDemo(IAgentType agent) => Path.Combine(folder, $"{agent.Kind}-not-in-the-demo", agent.Kind);
     }
 }

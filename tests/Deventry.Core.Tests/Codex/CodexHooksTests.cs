@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Codex;
+using Deventry.Agents.Codex;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Deventry.Core.Tests.Codex;

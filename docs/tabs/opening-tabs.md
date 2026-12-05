@@ -9,7 +9,7 @@ summary: "Every tab has a working folder, which you pick when you open it."
 
 Every tab has a working folder, which you pick when you open it. Several tabs can use the same folder. The new tab picker lists the folders you use, and there are other quick ways in.
 
-{% include shot.html name="guide/getting-started/new-tab" alt="The new tab picker open over the window, with favorite and recent folders listed." %}
+{% include shot.html name="guide/getting-started/new-tab" alt="The new tab picker open over the window: recent folders listed, each with the icon of the agent its next tab starts, and under them the Start with bar, with Claude Code, the Default account and the default model, saying it's the highlighted folder's usual." %}
 
 ## The new tab picker
 
@@ -17,9 +17,9 @@ Every tab has a working folder, which you pick when you open it. Several tabs ca
 2. Type to narrow the list. The search box matches folder names and paths.
 3. Pick a folder with the arrow keys and `Enter`, by double-clicking it, or with `1` to `9` for one of the first nine.
 
-A tab opens in the folder you picked, in that folder's group in the sidebar.
+A tab opens in the folder you picked, in that folder's group in the sidebar, with what the **Start with** bar says (below).
 
-Each entry shows the folder's name and its path (shortened with `~`), its current git branch when it's a repository, when you last used it, and how many tabs are open in it now (for example *2 h ago · 1 tab open*). A folder that no longer exists is dimmed and marked *not found*.
+Each entry shows the folder's name and its path (shortened with `~`), its current git branch when it's a repository, when you last used it, and how many tabs are open in it now (for example *2 h ago · 1 tab open*). While more than one agent is set up, it also shows the icon of the agent its next tab starts, and the account it runs under when that isn't Default. A folder that no longer exists is dimmed and marked *not found*.
 
 Favorites are listed first, then recent folders, most recent first.
 
@@ -29,6 +29,22 @@ At the bottom of the picker:
 - **Open from History…** opens [History](../history/history.md), to resume a past session instead of starting a new one. Its shortcut is `Ctrl/Cmd+Shift+H`.
 - **Clone a repository…** fetches a project that isn't on this machine yet. See [Cloning a repository](#cloning-a-repository).
 - **Cancel**, or `Esc`, closes the picker.
+
+## Choosing the agent, account and model
+
+{% include unreleased.html %}
+
+The **Start with** bar under the folders says what the new tab starts with:
+
+- **Agent**: Claude Code, Codex or GitHub Copilot. One that isn't set up is listed greyed; its tip says to set it up in Settings → Agents.
+- **Account**, for Claude Code, once you have an account besides Default: Default, or an [API key, cloud provider, Ollama or llama.cpp account](../accounts/index.md).
+- **Model**, once the agent has offered its models on this computer: **Default**, which is the one its Settings page says, or another.
+
+As you move through the folders, the bar shows each folder's usual: what its last new tab started with. It says so at its end, *starfall's usual*, and *Changed from starfall's usual* once you change something. Moving to another folder puts its usual back.
+
+Whatever you open with becomes the folder's usual: its next new tab, from the picker or the group's **+**, starts the same way. The account becomes its group's, as **Account ▸** in the group's menu would set it.
+
+`Alt+1`, `Alt+2` and `Alt+3` choose the agent without leaving the list.
 
 ## Starting a new project
 
@@ -59,7 +75,7 @@ A folder is added to the recent list, or moved to the top, whenever a tab opens 
 
 ## Other ways to open a tab
 
-- **A group's +** opens a tab in that group's folder without the picker. See [Folder groups](folder-groups.md).
+- **A group's +** opens a tab in that group's folder without the picker, with the folder's usual agent, account and model. Rest the pointer on it for a moment and a tray of every agent that's set up appears beside it: click one for a tab of that agent, or right-click Claude Code's for an account. See [Folder groups](folder-groups.md#a-new-tab-in-the-group).
 - **Drop a folder** from Finder or Explorer onto the sidebar.
 - **From the command line:** `Deventry --folder <path>` opens a tab in that folder when Deventry starts. A relative path is taken from where you ran the command, even when Deventry is already running. See [Command line and environment](../reference/command-line-and-environment.md).
 - **On Windows,** the taskbar's jump list shows your favorites and then recent folders, up to 10, leaving out folders that no longer exist. Windows shows nothing there if **Show recently opened items** is turned off in its Start settings.

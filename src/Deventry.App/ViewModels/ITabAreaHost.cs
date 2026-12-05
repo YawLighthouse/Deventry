@@ -1,5 +1,5 @@
 using Deventry.App.Conversation;
-using Deventry.Core.Sessions;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;
@@ -17,6 +17,9 @@ internal interface ITabAreaHost
 
     /// <summary>The tab's working folder.</summary>
     string Folder { get; }
+
+    /// <summary>What the tab's words call its agent: "Claude", "Codex".</summary>
+    string AgentShortName { get; }
 
     /// <summary>What's saved for the tab.</summary>
     TabState State { get; }

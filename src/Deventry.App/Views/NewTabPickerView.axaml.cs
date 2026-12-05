@@ -40,6 +40,11 @@ public partial class NewTabPickerView : UserControl
                 }
                 e.Handled = true;
                 break;
+            // Alt and a number: the Start with bar's agent, without leaving the list.
+            case >= Key.D1 and <= Key.D9 when e.KeyModifiers == KeyModifiers.Alt:
+                picker.PickAgent(e.Key - Key.D0);
+                e.Handled = true;
+                break;
             case >= Key.D1 and <= Key.D9 when picker.Search.Length == 0 && e.KeyModifiers == KeyModifiers.None:
                 _ = picker.OpenNumberAsync(e.Key - Key.D0);
                 e.Handled = true;

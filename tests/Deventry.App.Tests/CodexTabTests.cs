@@ -1,10 +1,11 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
-using Deventry.Core.Codex;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Core.Threads;
@@ -50,10 +51,25 @@ public sealed class CodexTabTests
         Assert.Equal(TabStatus.Idle, tab.Status);
     }
 
+    [Fact]
+    public async Task A_codex_tab_shows_no_prompt_cache_countdown_which_follows_anthropics_lifetimes()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCodexTabAsync(h);
+
+        tab.ComposerText = "hello";
+        await tab.SendCommand.ExecuteAsync(null);
+        h.Transport.EmitCodexTurn("pong");
+        await TabTestHarness.Eventually(() => tab.Items.OfType<TurnSummaryItem>().Any() && tab.IsSettled, "the turn to end");
+
+        Assert.False(tab.IsPromptCacheShown);
+        Assert.Null(tab.PromptCacheLifetime);
+    }
+
     private static TabViewModel RestoredCodexTab(TabTestHarness h, string thread)
     {
         Directory.CreateDirectory(h.WorkFolder);
-        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = thread, Agent = AgentKinds.Codex }];
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = thread, Agent = CodexAgent.KindName }];
         h.Shell.Restore(null);
         return h.Shell.AllTabs.Single();
     }
@@ -94,7 +110,7 @@ public sealed class CodexTabTests
         await tab.EnsureStartedAsync();
 
         Assert.True(tab.IsSessionMissing);
-        Assert.Equal(TabViewModel.CodexSessionMissingText, tab.SessionMissingMessage);
+        Assert.Equal(TabViewModel.AgentSessionMissingText(tab.Agent), tab.SessionMissingMessage);
         Assert.Equal("Its earlier conversation is gone", tab.RowDetail);
         h.Transport.RpcAnswers.TryRemove("thread/read", out _);
 
@@ -116,7 +132,7 @@ public sealed class CodexTabTests
 
         var second = h.Shell.SelectedTab!;
         Assert.True(second.IsCodex);
-        Assert.Equal(AgentKinds.Codex, AgentsService.ForFolder(h.Services.State, h.WorkFolder).Kind);
+        Assert.Equal(CodexAgent.KindName, AgentsService.ForFolder(h.Services.State, h.WorkFolder).Kind);
     }
 
     [Fact]
@@ -125,31 +141,31 @@ public sealed class CodexTabTests
         await using var h = new TabTestHarness();
         await OpenCodexTabAsync(h);
 
-        var model = Assert.Single(h.Services.State.KnownCodexModels);
+        var model = Assert.Single(h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels);
         Assert.Equal(("gpt-fake-1", "GPT Fake 1", true, "low"), (model.Value, model.DisplayName, model.IsDefault, model.DefaultEffort));
-        Assert.Empty(h.Services.State.KnownModels);
+        Assert.Empty(h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
     }
 
     [Fact]
     public async Task A_restored_codex_tab_names_its_model_and_effort_from_what_codex_last_offered_before_it_starts()
     {
         await using var h = new TabTestHarness();
-        h.Services.State.KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])];
-        h.Services.State.KnownCodexModels =
+        h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])];
+        h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels =
         [
             new ModelInfo("gpt-fake-1", "gpt-fake-1", "GPT-Fake-1", null, true, ["low", "high"]) { IsDefault = true, DefaultEffort = "high" },
             new ModelInfo("gpt-fake-2", "gpt-fake-2", "GPT-Fake-2", null, true, ["low", "medium"]) { DefaultEffort = "medium" },
         ];
         // Claude Code's defaults for new tabs, which a Codex tab doesn't take.
-        h.Services.Settings.NewTabs.DefaultModel = "opus";
-        h.Services.Settings.NewTabs.DefaultEffort = "low";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Model = "opus";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Effort = "low";
         Directory.CreateDirectory(h.WorkFolder);
         // The selected tab is shown, which starts it: the Codex tabs aren't.
         h.Services.State.Tabs =
         [
             new TabState { Id = "claude", Folder = h.WorkFolder },
-            new TabState { Id = "codex-1", Folder = h.WorkFolder, SessionId = "codex-thread-1", Agent = AgentKinds.Codex },
-            new TabState { Id = "codex-2", Folder = h.WorkFolder, SessionId = "codex-thread-2", Agent = AgentKinds.Codex, Overrides = new TabOverrides { Model = "gpt-fake-2" } },
+            new TabState { Id = "codex-1", Folder = h.WorkFolder, SessionId = "codex-thread-1", Agent = CodexAgent.KindName },
+            new TabState { Id = "codex-2", Folder = h.WorkFolder, SessionId = "codex-thread-2", Agent = CodexAgent.KindName, Overrides = new TabOverrides { Model = "gpt-fake-2" } },
         ];
         h.Services.State.SelectedTabId = "claude";
         h.Shell.Restore(null);
@@ -167,7 +183,7 @@ public sealed class CodexTabTests
     public async Task Going_back_to_the_default_model_in_Tab_settings_switches_codex_to_its_own_default()
     {
         await using var h = new TabTestHarness();
-        h.Services.Settings.NewTabs.DefaultModel = "opus";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Model = "opus";
         var tab = await OpenCodexTabAsync(h);
         var previous = tab.State.Overrides;
         tab.State.Overrides = new TabOverrides { Model = "gpt-other" };
@@ -188,8 +204,8 @@ public sealed class CodexTabTests
     {
         await using var h = new TabTestHarness();
         // Claude Code's default for new tabs, which a Codex tab doesn't take.
-        h.Services.Settings.NewTabs.DefaultPermissionMode = "acceptEdits";
-        h.Services.Settings.Codex.DefaultMode = CodexModes.ReadOnly;
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Mode = "acceptEdits";
+        h.Services.Settings.Agents.Codex().NewTabs.Mode = CodexModes.ReadOnly;
         var tab = await OpenCodexTabAsync(h);
 
         var settings = new TabSettingsViewModel(h.Services, tab, () => { });
@@ -282,14 +298,15 @@ public sealed class CodexTabTests
                 },
             },
         });
-        await TabTestHarness.Eventually(() => tracker.CodexCurrent is not null, "Codex's limits");
+        await TabTestHarness.Eventually(() => tracker.ReadingOf(CodexAgent.Instance) is not null, "Codex's limits");
         InlineDispatcher.Run(() => header.ShowAgent(h.Shell.SelectedAgent));
 
         Assert.True(h.Shell.HasSeveralAgents);
         Assert.True(codex.ShowsAgentIcon && claude.ShowsAgentIcon);
         Assert.Equal("Codex", header.AgentName);
         Assert.Equal(42, header.Session.Percent);
-        Assert.Equal("12%", Assert.Single(header.Weekly).PercentText);
+        // Codex has no model's own limit; its week is on its card at the header's right end.
+        Assert.Null(header.ModelMeter);
 
         InlineDispatcher.Run(() => header.ShowAgent(claude.Agent));
         Assert.Equal("Claude Code", header.AgentName);
@@ -297,24 +314,27 @@ public sealed class CodexTabTests
     }
 
     /// <summary>
-    /// The header names Codex's account while a Codex tab is selected (DESIGN.md §18): the email and plan its session read
-    /// as it started, and nothing once Codex signs out.
+    /// Codex in the header's agents names the account Codex said (DESIGN.md §6, "The header's agents"): the email and plan its
+    /// session read as it started, and nothing once Codex signs out.
     /// </summary>
     [Fact]
     public async Task The_header_names_the_account_Codex_said_and_forgets_it_when_Codex_signs_out()
     {
         await using var h = new TabTestHarness();
-        using var account = new CodexAccountViewModel(h.Services);
-        Assert.Equal(("Codex", false), (account.HeaderName, account.IsKnown));
+        var main = new MainWindowViewModel(h.Services);
+        main.UseShell(h.Shell);
+        using var codex = new CodexHeaderViewModel(main);
+        Assert.Null(codex.AccountName);
 
         await OpenCodexTabAsync(h);
-        await TabTestHarness.Eventually(() => account.IsKnown, "Codex's account");
+        await TabTestHarness.Eventually(() => codex.AccountName is not null, "Codex's account");
 
-        Assert.Equal(("fake@example.com", "Pro plan", "Signed in to Codex as"), (account.HeaderName, account.PlanText, account.SignedInText));
-        InlineDispatcher.Run(() => h.Services.UseCodexAccount(new Deventry.Core.Sessions.AccountInfo(null, null, null, "apiKey", "openai")));
-        Assert.Equal(("API key", null), (account.HeaderName, account.PlanText));
-        InlineDispatcher.Run(() => h.Services.UseCodexAccount(null));
-        Assert.Equal(("Codex", false), (account.HeaderName, account.IsKnown));
+        Assert.Equal(("fake@example.com", "Pro plan"), (codex.AccountName, codex.PlanText));
+        Assert.True(codex.HasTabs);
+        InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(new Deventry.Core.Sessions.AccountInfo(null, null, null, "apiKey", "openai")));
+        Assert.Equal(("API key", null), (codex.AccountName, codex.PlanText));
+        InlineDispatcher.Run(() => h.Services.Agents.Codex().ReportAccount(null));
+        Assert.Null(codex.AccountName);
     }
 
     [Theory]
@@ -324,7 +344,7 @@ public sealed class CodexTabTests
     [InlineData("unknown", null)]
     [InlineData(null, null)]
     public void Codexs_plan_reads_as_ChatGPTs_names_it(string? planType, string? name) =>
-        Assert.Equal(name, CodexAccountViewModel.PlanName(planType));
+        Assert.Equal(name, CodexHeaderViewModel.PlanName(planType));
 
     [Fact]
     public async Task Codexs_limits_alert_by_name_and_its_line_shows_with_its_plan()
@@ -336,9 +356,9 @@ public sealed class CodexTabTests
         var resets = h.Time.GetUtcNow().AddHours(3).ToUnixTimeSeconds();
         JsonObject Limits(int percent) => new() { ["primary"] = new JsonObject { ["usedPercent"] = percent, ["windowDurationMins"] = 300, ["resetsAt"] = resets } };
 
-        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(Limits(50)));
+        InlineDispatcher.Run(() => tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, Limits(50))));
         h.Time.Advance(TimeSpan.FromMinutes(5));
-        InlineDispatcher.Run(() => tracker.OnCodexRateLimits(Limits(85)));
+        InlineDispatcher.Run(() => tracker.OnAgentLimits(CodexAgent.Instance, ReadCodex(h, Limits(85))));
 
         await TabTestHarness.Eventually(() => h.Notifier.Shown.Any(n => n.Title == "Codex: Session usage passed 75%"), "Codex's notification");
         // Claude Code's plan is shown, so its line waits for Codex's.
@@ -349,35 +369,6 @@ public sealed class CodexTabTests
         Assert.Contains(h.Notifier.Shown, n => n.Title == "Codex: On pace to hit the session limit");
         InlineDispatcher.Run(() => header.ShowAgent(ClaudeCodeAgent.Instance));
         Assert.False(header.HasAlert);
-    }
-
-    [Fact]
-    public async Task The_usage_panel_names_the_shown_agent_and_gives_the_others_plan_a_line()
-    {
-        await using var h = new TabTestHarness();
-        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
-        h.Services.UseUsageTracker(tracker);
-        using var header = new UsageViewModel(h.Services, tracker);
-        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
-        Assert.Equal(("This session (5-hour window)", false), (panel.SessionTitle, panel.HasOtherAgent));
-
-        InlineDispatcher.Run(() =>
-        {
-            tracker.OnCodexRateLimits(new JsonObject
-            {
-                ["primary"] = new JsonObject { ["usedPercent"] = 42, ["windowDurationMins"] = 300, ["resetsAt"] = h.Time.GetUtcNow().AddHours(2).ToUnixTimeSeconds() },
-                ["secondary"] = new JsonObject { ["usedPercent"] = 12, ["windowDurationMins"] = 10080 },
-            });
-            // Tabs of both agents are open, as the shell says.
-            header.HasSeveralAgents = true;
-        });
-
-        Assert.Equal("Claude Code: this session (5-hour window)", panel.SessionTitle);
-        Assert.Equal(("Codex", "IconAgentCodex", "Session 42%, resets in 2h 00m · Weekly 12%"), (panel.OtherAgentName, panel.OtherAgentIconKey, panel.OtherAgentText));
-        InlineDispatcher.Run(() => header.ShowAgent(CodexAgent.Instance));
-        Assert.Equal("Codex: this session (5-hour window)", panel.SessionTitle);
-        // Claude Code has no reading yet.
-        Assert.False(panel.HasOtherAgent);
     }
 
     [Fact]
@@ -401,7 +392,7 @@ public sealed class CodexTabTests
     [Fact]
     public async Task Codexs_plan_is_a_plan_card_and_its_steps_are_the_to_do_list()
     {
-        await using var h = new TabTestHarness(s => s.Codex.DefaultMode = CodexModes.Plan);
+        await using var h = new TabTestHarness(s => s.Agents.Codex().NewTabs.Mode = CodexModes.Plan);
         var tab = await OpenCodexTabAsync(h);
         tab.ComposerText = "Plan the grappling hook";
         await tab.SendCommand.ExecuteAsync(null);
@@ -473,12 +464,12 @@ public sealed class CodexTabTests
     public async Task With_subagents_turned_off_codex_starts_without_them_and_one_it_starts_anyway_is_stopped()
     {
         const string Child = "codex-child-1";
-        await using var h = new TabTestHarness(s => s.ClaudeCode.Subagents = Core.Settings.SubagentUse.DontAllow);
+        await using var h = new TabTestHarness(s => s.Agents.Subagents = Core.Settings.SubagentUse.DontAllow);
         var tab = await OpenCodexTabAsync(h);
 
         var launch = Assert.Single(h.CodexFactory.Launches);
         Assert.Contains(CodexArguments.NoSubagents, launch.ConfigOverrides);
-        Assert.Contains(Core.Subagents.SubagentMessages.StartNote(Core.Settings.SubagentUse.DontAllow, Core.Subagents.SubagentMessages.CodexTool)!, launch.Start.DeveloperInstructions);
+        Assert.Contains(Core.Subagents.SubagentMessages.StartNote(Core.Settings.SubagentUse.DontAllow, CodexAgent.Instance.SubagentTool)!, launch.Start.DeveloperInstructions);
 
         tab.ComposerText = "Count the levels";
         await tab.SendCommand.ExecuteAsync(null);
@@ -499,7 +490,7 @@ public sealed class CodexTabTests
     [Fact]
     public async Task At_its_limit_a_codex_tab_waits_for_the_reset_and_offers_to_hand_the_work_to_claude_code()
     {
-        await using var h = new TabTestHarness(s => s.Codex.OfferOtherAgentAtLimit = true);
+        await using var h = new TabTestHarness(s => s.Agents.OfferOtherAgentAtLimit = true);
         var tab = await OpenCodexTabAsync(h);
         tab.State.UserName = "Grappling hook";
         tab.ComposerText = "Add the grappling hook";
@@ -545,12 +536,26 @@ public sealed class CodexTabTests
     }
 
     [Fact]
+    public void The_work_goes_on_in_the_first_other_agent_that_can_start()
+    {
+        IAgentType claude = ClaudeCodeAgent.Instance, codex = CodexAgent.Instance, copilot = Deventry.Agents.Copilot.CopilotAgent.Instance;
+
+        Assert.Same(codex, AgentsService.OtherThan(claude, _ => true));
+        // Without Codex, GitHub Copilot: the next one that's there, not a Codex that can't start.
+        Assert.Same(copilot, AgentsService.OtherThan(claude, agent => agent != codex));
+        Assert.Same(claude, AgentsService.OtherThan(codex, _ => true));
+        Assert.Same(claude, AgentsService.OtherThan(copilot, _ => true));
+        Assert.Same(copilot, AgentsService.OtherThan(codex, agent => agent != claude));
+        Assert.Null(AgentsService.OtherThan(claude, agent => agent == claude));
+    }
+
+    [Fact]
     public async Task Without_the_setting_the_limit_bar_offers_no_other_agent()
     {
         await using var h = new TabTestHarness();
         var tab = await OpenCodexTabAsync(h);
 
-        Assert.False(h.Services.Settings.Codex.OfferOtherAgentAtLimit);
+        Assert.False(h.Services.Settings.Agents.OfferOtherAgentAtLimit);
         Assert.False(tab.OffersOtherAgent);
     }
 
@@ -738,4 +743,7 @@ public sealed class CodexTabTests
         Assert.Equal("one\n", await File.ReadAllTextAsync(notes, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(added));
     }
+
+    /// <summary>Codex's limits as its half in the App reads them.</summary>
+    private static Usage.UsageSnapshot ReadCodex(TabTestHarness h, JsonObject raw) => CodexUsage.From(raw, h.Time.GetUtcNow())!;
 }

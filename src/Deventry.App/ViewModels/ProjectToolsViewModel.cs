@@ -4,8 +4,8 @@ using System.Globalization;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.ProjectTools;
-using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -339,14 +339,12 @@ public sealed partial class ProjectToolsViewModel : ViewModelBase, IProjectRunsH
     /// Before the tab's <c>claude</c> starts: detects the project again, and adds its note to the system prompt when
     /// Settings → Project tools says so (DESIGN.md §18, "Telling Claude"). Perforce's note is added after it.
     /// </summary>
-    internal async Task<ClaudeLaunchOptions> WithNoteAsync(ClaudeLaunchOptions options)
+    internal async Task<AgentLaunch> WithNoteAsync(AgentLaunch launch)
     {
         await RefreshAsync();
         _noteSent = Project?.SystemPromptNote;
         _host.InfoRowsChanged();
-        return _noteSent is { Length: > 0 } note
-            ? options with { AppendSystemPrompt = options.AppendSystemPrompt is { Length: > 0 } existing ? $"{existing}\n\n{note}" : note }
-            : options;
+        return launch.WithInstructions(_noteSent);
     }
 
     /// <summary>The Project row of the tab info card (DESIGN.md §4).</summary>

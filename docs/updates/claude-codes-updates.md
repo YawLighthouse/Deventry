@@ -55,7 +55,7 @@ At launch and every 4 hours, Deventry asks Claude Code for its version and for w
 
 ## A version that's too old
 
-Deventry needs Claude Code {{ site.claude_code.minimum }} or later. With an older one, the setup screen offers **Update now** before any tab starts: see [The first launch](../getting-started/the-first-launch.md) and [Claude Code missing or too old](../troubleshooting/claude-code-missing-or-too-old.md).
+Deventry needs Claude Code {{ site.claude_code.minimum }} or later. With an older one, Claude Code's part of the start screen offers **Update now** before any of its tabs starts: see [The first launch](../getting-started/the-first-launch.md) and [Claude Code missing or too old](../troubleshooting/claude-code-missing-or-too-old.md).
 
 ## Settings
 

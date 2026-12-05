@@ -1,0 +1,87 @@
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
+using Deventry.Core.Agents;
+using Deventry.Core.History;
+using Deventry.Core.Settings;
+using Deventry.Core.Tests.Support;
+
+namespace Deventry.Core.Tests.Agents;
+
+/// <summary>
+/// What each agent says a session is, for <b>Delete…</b> in History (DESIGN.md §9, "History"): its files inside its own
+/// folder, and nothing outside it.
+/// </summary>
+public class AgentSessionFilesTests
+{
+    [Fact]
+    public void A_path_is_inside_an_agents_folder_only_at_the_depth_its_sessions_are()
+    {
+        using var temp = new TempFolder();
+        var root = temp.Combine("projects");
+
+        Assert.True(AgentFolders.IsDirectlyIn(Path.Combine(root, "work", "s1.jsonl"), root, depth: 2));
+        Assert.False(AgentFolders.IsDirectlyIn(Path.Combine(root, "s1.jsonl"), root, depth: 2));
+        Assert.False(AgentFolders.IsDirectlyIn(Path.Combine(root, "work", "deeper", "s1.jsonl"), root, depth: 2));
+        Assert.False(AgentFolders.IsDirectlyIn(Path.Combine(root, "work", "..", "..", "elsewhere", "s1.jsonl"), root, depth: 2));
+        Assert.False(AgentFolders.IsDirectlyIn(temp.Combine("elsewhere", "work", "s1.jsonl"), root, depth: 2));
+        Assert.False(AgentFolders.IsDirectlyIn("work/s1.jsonl", root, depth: 2));
+    }
+
+    [Fact]
+    public void Claude_Codes_session_is_its_transcript_and_the_folder_beside_it()
+    {
+        using var temp = new TempFolder();
+        var projects = temp.Combine("projects");
+        var transcript = Path.Combine(projects, "work", "s1.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(transcript)!);
+        File.WriteAllText(transcript, "{}");
+        var history = new ClaudeCodeHistory(() => new HistoryIndex(projects));
+
+        Assert.Equal([transcript], history.SessionFiles(transcript));
+
+        Directory.CreateDirectory(Path.Combine(projects, "work", "s1", "subagents"));
+        Assert.Equal([transcript, Path.Combine(projects, "work", "s1")], history.SessionFiles(transcript));
+        // A file somewhere else is never its to delete.
+        Assert.Empty(history.SessionFiles(temp.Combine("s1.jsonl")));
+    }
+
+    [Fact]
+    public void Codexs_session_is_its_session_file_in_its_days_folder()
+    {
+        using var temp = new TempFolder();
+        var home = temp.Combine("codex-home");
+        var file = Path.Combine(home, "sessions", "2026", "09", "28", "rollout-2026-09-28T10-00-00-abc.jsonl");
+        var history = new CodexAgentHistory(() => home);
+
+        Assert.Equal([file], history.SessionFiles(file));
+        Assert.Empty(history.SessionFiles(Path.Combine(home, "session_index.jsonl")));
+        Assert.Empty(new CodexAgentHistory(() => null).SessionFiles(file));
+    }
+
+    [Fact]
+    public void Copilots_demo_sessions_are_read_as_its_own_and_each_is_its_folder()
+    {
+        using var temp = new TempFolder();
+        var home = temp.Combine("copilot-home");
+        var now = DateTimeOffset.Parse("2026-09-28T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        TabState Tab(string id, string folder) => new() { Id = id, Folder = temp.Combine(folder) };
+        var part = CopilotDemo.Instance.Write(home, [Tab("tab-inventory", "tidepool"), Tab("tab-pool", "orbit-game")], now);
+        var history = new CopilotAgentHistory(() => home);
+
+        // No tabs: the demo has no stand-in for Copilot. Its two sessions, newest first, in their projects.
+        Assert.Empty(part.Tabs);
+        var sessions = CopilotHistory.Scan(home, TestContext.Current.CancellationToken);
+        Assert.Equal(["Why saves drop the last pickup", "Orbit camera jitters at high speed"], sessions.Select(s => s.Title));
+        Assert.Equal([temp.Combine("tidepool"), temp.Combine("orbit-game")], sessions.Select(s => s.Folder));
+        Assert.Equal(["main", "main"], sessions.Select(s => s.GitBranch));
+        Assert.Equal(6, sessions[0].MessageCount);
+        Assert.Equal(now.AddHours(-9), sessions[0].LastActivity);
+        Assert.All(sessions, s => Assert.Equal(CopilotAgent.KindName, s.Agent));
+        Assert.Equal("Saving now waits for a pickup in flight to finish, so the last item is in the file. `InventorySaveTests.SavesAfterPickup` covers it and passes.",
+            ReplySearch.Last(sessions[0].TranscriptPath, CopilotHistory.Replies, TestContext.Current.CancellationToken));
+
+        Assert.Equal([Path.GetDirectoryName(sessions[0].TranscriptPath)!], history.SessionFiles(sessions[0].TranscriptPath));
+        Assert.Empty(history.SessionFiles(Path.Combine(home, "events.jsonl")));
+    }
+}

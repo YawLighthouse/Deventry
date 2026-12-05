@@ -97,7 +97,7 @@ public sealed partial class ShellViewModel
     /// <summary><b>New sub-thread in a worktree</b>: a worktree tab of the thread's checkout, assigned to it.</summary>
     [RelayCommand]
     private Task NewSubThreadInWorktreeAsync(TabViewModel? head) =>
-        head is { IsThread: true } && GroupOf(head) is { } group ? OpenWorktreeTabAsync(group.Folder, tab => AssignToThread(tab, head)) : Task.CompletedTask;
+        head is { OffersSubThreadsInWorktrees: true } && GroupOf(head) is { } group ? OpenWorktreeTabAsync(group.Folder, tab => AssignToThread(tab, head)) : Task.CompletedTask;
 
     /// <summary>A tab's part in a thread changed: the sidebar's order, the menus and the saved tabs follow.</summary>
     private void ThreadsChanged(TabViewModel tab)

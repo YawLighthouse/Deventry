@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Accounts;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;

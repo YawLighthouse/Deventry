@@ -1,3 +1,5 @@
+using Deventry.Core.Settings;
+
 namespace Deventry.App.ViewModels.Settings;
 
 /// <summary>Settings → Notifications (DESIGN.md §10): each kind on or off, the Dock or taskbar badge and the icon.</summary>
@@ -28,10 +30,26 @@ public sealed class NotificationsPage : SettingsPage
         [
             Setting("notifications.badge", "Show how many tabs need you", s => s.Notifications.Badge, (s, v) => s.Notifications.Badge = v,
                 "A number on the icon.", keywords: ["badge", "count", "dock", "taskbar"]),
-            Setting("notifications.animateIcon", "Animate it while tabs work or wait", s => s.Notifications.AnimateIcon, (s, v) => s.Notifications.AnimateIcon = v,
-                "With motion reduced, it shows what the tabs are doing without moving.", keywords: ["dock", "taskbar", "animation"]),
+            Setting("notifications.iconStyle", "Show what tabs are doing with", s => s.Notifications.IconStyle, (s, v) => s.Notifications.IconStyle = v,
+                IconStyleDescription, "With motion reduced, Deventry's show what the tabs are doing without moving.",
+                ["dock", "taskbar", "animation", "animate", "progress", "bounce", "flash", "launcher", "system"]),
         ]);
     }
+
+    /// <summary>What each choice of <b>Show what tabs are doing with</b> shows, on this system.</summary>
+    private static string IconStyleDescription =>
+        OperatingSystem.IsMacOS()
+            ? "Deventry's: the Dock icon lights its chevrons while tabs work, shows an hourglass while one waits for a usage limit to reset, and asks while one needs you. The system's: it stays still, and bounces until you come back when a tab needs you."
+        : OperatingSystem.IsLinux()
+            ? "Your dock or panel shows the number, a bar filling up to a usage limit's reset, and asks for your attention when a tab needs you, if it follows the launcher API, as KDE Plasma, Ubuntu's dock and Dash to Dock do. Deventry's are the system's here."
+        : "Deventry's: chevrons on the taskbar button while tabs work, and an hourglass while one waits for a usage limit to reset. The system's: the button's progress bar, green while tabs work, yellow filling up to a usage limit's reset, and red while a tab needs you, with Windows' own number when Deventry is installed.";
+
+    public IReadOnlyList<SettingChoice<AppIconStyle>> IconStyleChoices { get; } =
+    [
+        new(AppIconStyle.Deventry, "Deventry's animations"),
+        new(AppIconStyle.System, "The system's own"),
+        new(AppIconStyle.None, "Nothing"),
+    ];
 
     public override string IconKey => "IconSettingsNotifications";
 
@@ -96,9 +114,15 @@ public sealed class NotificationsPage : SettingsPage
         set => Set(value, v => Settings.Notifications.Badge = v);
     }
 
-    public bool AnimateIcon
+    public SettingChoice<AppIconStyle> IconStyle
     {
-        get => Settings.Notifications.AnimateIcon;
-        set => Set(value, v => Settings.Notifications.AnimateIcon = v);
+        get => IconStyleChoices.First(c => c.Value == Settings.Notifications.IconStyle);
+        set
+        {
+            if (value is not null)
+            {
+                Set(value.Value, v => Settings.Notifications.IconStyle = v);
+            }
+        }
     }
 }

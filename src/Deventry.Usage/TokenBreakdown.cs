@@ -184,6 +184,12 @@ public sealed record TabBreakdown(string TabId, string? Machine, string? Session
     int Turns, TokenKinds Tokens, KindCosts Costs, int CacheExpired)
 {
     public double CostUsd => Costs.Total;
+
+    /// <summary>The agent that ran it (<see cref="TurnRecord.Agent"/>): null for Claude Code.</summary>
+    public string? Agent { get; init; }
+
+    /// <summary>Its turns used Claude's plan: Claude Code's on the Default account (<see cref="TurnRecord.UsesPlan"/>).</summary>
+    public bool UsesPlan => Account is null && Agent is null;
 }
 
 /// <summary>
@@ -332,9 +338,17 @@ public sealed class TokenBreakdown
     private static readonly TimeSpan LongestTurn = TimeSpan.FromDays(1);
 
     /// <summary>Every tab's turns between <paramref name="from"/> and <paramref name="to"/>, for the Usage panel. Synchronous: keep it off the UI thread.</summary>
-    public static TokenBreakdown ReadPeriod(UsageStore store, DateTimeOffset from, DateTimeOffset to)
+    /// <param name="keep">
+    /// Which of them count: one agent's, or each agent's from its own session window's start (DESIGN.md §6, "Each agent's
+    /// usage"); every one when not given.
+    /// </param>
+    public static TokenBreakdown ReadPeriod(UsageStore store, DateTimeOffset from, DateTimeOffset to, Func<TurnRecord, bool>? keep = null)
     {
         var turns = store.GetTurns(from, to);
+        if (keep is not null)
+        {
+            turns = [.. turns.Where(keep)];
+        }
         var ids = turns.Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal);
         // Read from a day before the period, not the whole history: a year of it is millions of calls.
         var start = from == DateTimeOffset.MinValue ? from : from - LongestTurn;
@@ -348,7 +362,10 @@ public sealed class TokenBreakdown
         {
             var latest = tab.SelectMany(t => t.Records).MaxBy(r => r.Timestamp)!;
             return new TabBreakdown(tab.Key, latest.Machine, latest.SessionId, latest.Project, latest.ProjectName, latest.Account, latest.AccountName, tab.Count(),
-                tab.Aggregate(TokenKinds.Zero, (sum, t) => sum.Plus(t.Tokens)), tab.Aggregate(KindCosts.Zero, (sum, t) => sum.Plus(t.Costs)), tab.Count(t => t.CacheExpired));
+                tab.Aggregate(TokenKinds.Zero, (sum, t) => sum.Plus(t.Tokens)), tab.Aggregate(KindCosts.Zero, (sum, t) => sum.Plus(t.Costs)), tab.Count(t => t.CacheExpired))
+            {
+                Agent = latest.Agent,
+            };
         }).OrderByDescending(t => t.CostUsd).ThenByDescending(t => t.Tokens.Total).ThenBy(t => t.TabId, StringComparer.Ordinal),
     ];
 

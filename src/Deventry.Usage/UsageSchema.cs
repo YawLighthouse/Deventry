@@ -9,7 +9,7 @@ namespace Deventry.Usage;
 /// </summary>
 internal static class UsageSchema
 {
-    public const int Version = 8;
+    public const int Version = 10;
 
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
@@ -201,7 +201,22 @@ internal static class UsageSchema
             create.CommandText = "ALTER TABLE turns ADD COLUMN turn_index INTEGER";
             create.ExecuteNonQuery();
         }
+        // Version 9: the agent that ran the turn, by its kind (DESIGN.md §13, "Agents as plugins"). Null for Claude Code, as
+        // every turn recorded before was.
+        if (!HasColumn(connection, transaction, "turns", "agent"))
+        {
+            create.CommandText = "ALTER TABLE turns ADD COLUMN agent TEXT";
+            create.ExecuteNonQuery();
+        }
+        // Version 10: the agent a sample's limits are (DESIGN.md §6, "Each agent's usage"), by its kind. Null for Claude
+        // Code's plan, which every sample before was; another agent's are what its tabs reported.
+        if (!HasColumn(connection, transaction, "samples", "agent"))
+        {
+            create.CommandText = "ALTER TABLE samples ADD COLUMN agent TEXT";
+            create.ExecuteNonQuery();
+        }
         create.CommandText = """
+            CREATE INDEX IF NOT EXISTS samples_by_agent ON samples (agent, timestamp) WHERE agent IS NOT NULL;
             CREATE INDEX IF NOT EXISTS turns_by_turn ON turns (turn) WHERE turn IS NOT NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS turns_by_uid ON turns (uid) WHERE uid IS NOT NULL;
             CREATE INDEX IF NOT EXISTS turns_by_session ON turns (session_id);

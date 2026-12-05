@@ -97,10 +97,104 @@ public class NotifierTests
     {
         Assert.False(NullNotifier.Instance.IsAvailable);
         NullNotifier.Instance.Show(Sample);
-        NullNotifier.Instance.SetCount(3);
+        NullNotifier.Instance.SetCount(3, system: true);
         Assert.Equal(AppIconSurface.None, NullNotifier.Instance.Surface);
         NullNotifier.Instance.ShowFrame([1, 2, 3], [4, 5, 6], "Claude is working");
-        NullNotifier.Instance.Flash(true);
+        NullNotifier.Instance.ShowBar(AppIconBar.Waiting, 0.5);
+        NullNotifier.Instance.RequestAttention(true);
+    }
+
+    [Fact]
+    public void Windows_badge_xml_is_the_number()
+    {
+        Assert.Equal("""<badge value="3"/>""", BadgeContent.Xml(3));
+        Assert.NotNull(System.Xml.Linq.XDocument.Parse(BadgeContent.Xml(120)));
+    }
+
+    /// <summary>
+    /// Builds a real badge through WinRT without showing it: checks the hand-written interface ids and vtable order
+    /// against Windows itself. The test host has no package identity, so there's no updater to give it to.
+    /// </summary>
+    [Fact]
+    [SupportedOSPlatform("windows10.0.10240")]
+    public void Windows_builds_a_badge()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 10240), "Windows only.");
+        var document = WinRt.ActivateInstance("Windows.Data.Xml.Dom.XmlDocument");
+        using (var xml = new HString(BadgeContent.Xml(3)))
+        {
+            ((IXmlDocumentIO)document).LoadXml(xml.Handle);
+        }
+        var factory = WinRt.GetActivationFactory<IBadgeNotificationFactory>("Windows.UI.Notifications.BadgeNotification");
+
+        Assert.NotNull(factory.CreateBadgeNotification((IXmlDocument)document));
+        // The statics' interface id is right, though only a packaged Deventry can make an updater from them.
+        Assert.NotNull(WinRt.GetActivationFactory<IBadgeUpdateManagerStatics>("Windows.UI.Notifications.BadgeUpdateManager"));
+    }
+
+    /// <summary>
+    /// The taskbar button's bar and Windows' badge with no window and no package: neither throws, and the overlay is left
+    /// as it was.
+    /// </summary>
+    [Fact]
+    [SupportedOSPlatform("windows10.0.10240")]
+    public void Windows_taskbar_button_without_a_window_does_nothing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 10240), "Windows only.");
+        using var badge = new WindowsTaskbarBadge(() => 0, _ => null, NullLogger.Instance);
+
+        badge.SetCount(2, system: true);
+        badge.ShowBar(AppIconBar.Waiting, 0.4);
+        badge.ShowBar(AppIconBar.NeedsInput, 0);
+        badge.RequestAttention(true);
+    }
+
+    [Fact]
+    public void The_launcher_entry_sends_its_number_bar_and_urgency()
+    {
+        var bus = new FakeLauncherBus();
+        using (var entry = new LauncherEntry(bus))
+        {
+            entry.SetCount(2, system: false);
+            entry.ShowBar(AppIconBar.Waiting, 0.25);
+            entry.RequestAttention(true);
+            // Windows' moving and red bars have nothing to show on the launcher's.
+            entry.ShowBar(AppIconBar.NeedsInput, 0);
+            entry.ShowBar(AppIconBar.Working, 0);
+
+            Assert.Equal(AppIconSurface.None, entry.Surface);
+            Assert.Equal(
+            [
+                new LauncherState(2, null, false),
+                new LauncherState(2, 0.25, false),
+                new LauncherState(2, 0.25, true),
+                new LauncherState(2, null, true),
+            ], bus.Sent);
+        }
+        // Leaving takes it all away, for a dock that doesn't notice Deventry leave the bus.
+        Assert.Equal(LauncherState.Empty, bus.Sent[^1]);
+        Assert.True(bus.Disposed);
+    }
+
+    [Fact]
+    public void The_launcher_entry_says_each_property_as_the_launcher_api_types_it()
+    {
+        Assert.Equal(
+        [
+            new("count", 3L),
+            new("count-visible", true),
+            new("progress", 0.5),
+            new("progress-visible", true),
+            new("urgent", false),
+        ], new LauncherState(3, 0.5, false).Properties);
+        Assert.Equal(
+        [
+            new("count", 0L),
+            new("count-visible", false),
+            new("progress", 0d),
+            new("progress-visible", false),
+            new("urgent", true),
+        ], new LauncherState(0, null, true).Properties);
     }
 
     /// <summary>
@@ -174,6 +268,17 @@ public class NotifierTests
     }
 
     private static Task WaitFor(Func<bool> condition) => Waiting.UntilAsync(condition);
+
+    private sealed class FakeLauncherBus : ILauncherBus
+    {
+        public List<LauncherState> Sent { get; } = [];
+
+        public bool Disposed { get; private set; }
+
+        public void Send(LauncherState state) => Sent.Add(state);
+
+        public void Dispose() => Disposed = true;
+    }
 
     private sealed class Probe(string? notifySend) : IFileProbe
     {

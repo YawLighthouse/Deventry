@@ -35,15 +35,15 @@ public sealed partial class ShellViewModel
         var others = waiting.Where(t => !ReferenceEquals(t, SelectedTab)).ToList();
         if (others is [var only])
         {
-            _services.Games.SetCall($"Claude needs you in {only.DisplayName}", () => SelectTab(only.Id));
+            _services.Games.SetCall($"{only.AgentShortName} needs you in {only.DisplayName}", () => SelectTab(only.Id));
         }
         else if (others.Count > 1)
         {
-            _services.Games.SetCall($"Claude needs you in {others.Count} tabs", SelectNextNeedingInput);
+            _services.Games.SetCall($"{WorkingAgents.Capitalize(WorkingAgents.Of(others.Select(t => t.Agent)).Needs)} you in {others.Count} tabs", SelectNextNeedingInput);
         }
         else
         {
-            _services.Games.SetCall(waiting.Count > 0 ? "Claude is waiting for you in this tab" : null, null);
+            _services.Games.SetCall(waiting is [var here, ..] ? $"{here.AgentShortName} is waiting for you in this tab" : null, null);
         }
     }
 }

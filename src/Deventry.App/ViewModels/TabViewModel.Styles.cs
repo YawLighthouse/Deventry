@@ -1,4 +1,5 @@
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,7 @@ public sealed partial class TabViewModel
     private async Task ToggleUltracodeAsync()
     {
         var on = !State.Ultracode;
-        if (_session is IHasSessionStyles session && !await ApplyUltracodeAsync(session, on))
+        if (_session is IHasUltracode session && !await ApplyUltracodeAsync(session, on))
         {
             return;
         }
@@ -35,7 +36,7 @@ public sealed partial class TabViewModel
         OnPropertyChanged(nameof(InfoRows));
     }
 
-    private async Task<bool> ApplyUltracodeAsync(IHasSessionStyles session, bool on)
+    private async Task<bool> ApplyUltracodeAsync(IHasUltracode session, bool on)
     {
         try
         {
@@ -57,10 +58,11 @@ public sealed partial class TabViewModel
     /// <summary>A choice to make: more than one style, and a tab that reads the folder's settings (where the choice is kept).</summary>
     public bool HasOutputStyles => OutputStyleChoices.Count > 1;
 
+    /// <summary>The styles the session offers: none for an agent without Claude Code's output styles (<see cref="AgentFeatures.OutputStyles"/>).</summary>
     private void UpdateOutputStyles(InitializeResult? initialization, string? current = null)
     {
         current ??= initialization?.OutputStyle;
-        OutputStyleChoices = State.WithoutProjectSettings || initialization is null
+        OutputStyleChoices = !Offers(AgentFeatures.OutputStyles) || State.WithoutProjectSettings || initialization is null
             ? []
             : [.. initialization.AvailableOutputStyles.Select(s => new OutputStyleChoice(s, string.Equals(s, current, StringComparison.OrdinalIgnoreCase)))];
     }
@@ -72,7 +74,7 @@ public sealed partial class TabViewModel
     [RelayCommand]
     private async Task ChooseOutputStyleAsync(OutputStyleChoice? choice)
     {
-        if (choice is null || choice.IsCurrent || _session is not { } session || session is not IHasSessionStyles styles)
+        if (choice is null || choice.IsCurrent || _session is not { } session || session is not IHasOutputStyles styles)
         {
             return;
         }

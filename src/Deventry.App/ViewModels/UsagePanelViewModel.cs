@@ -2,6 +2,7 @@ using System.Globalization;
 using Deventry.App.Controls;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Usage;
@@ -177,7 +178,9 @@ internal static class MachineNames
 /// <param name="Detail">Its project, <i>closed</i> or the machine it's on, and an API key's account: <i>starfall · closed</i>.</param>
 /// <param name="Scale">Its cost against the costliest tab's, for its bar.</param>
 /// <param name="Expired">*2 expired caches*; null when it had none.</param>
-public sealed record TabTokensRow(string Name, string Detail, KindValues Costs, double Scale, string Tokens, string Cost, string Turns, string? Expired, HistoryTabBreakdown Tab)
+/// <param name="IconKey">Its agent's icon, while the window lists more than one agent's tabs; null otherwise.</param>
+public sealed record TabTokensRow(string Name, string Detail, KindValues Costs, double Scale, string Tokens, string Cost, string Turns, string? Expired, HistoryTabBreakdown Tab,
+    string? IconKey = null)
 {
     public bool HasExpired => Expired is not null;
 }
@@ -206,95 +209,47 @@ public sealed record PastWindowRow(string When, string Peak, double Percent);
 /// </summary>
 public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
 {
-    private static readonly TimeSpan SessionWindow = TimeSpan.FromHours(5);
-
     private readonly AppServices _services;
     private readonly UsageTracker _tracker;
     private readonly UsageViewModel _header;
     private readonly Func<string, string?> _tabName;
     private readonly Action<HistoryTabBreakdown>? _openBreakdown;
+    private readonly Func<IAgentType, AgentHeaderViewModel?>? _headerOf;
 
     /// <param name="tabName">An open tab's name, by its id; null for a tab that isn't open.</param>
     /// <param name="openBreakdown">Opens a tab's token breakdown, from its row's <b>›</b>.</param>
+    /// <param name="headerOf">An agent's part of the header, which names its plan (*Max plan*) and says why it has no limits to show.</param>
     public UsagePanelViewModel(AppServices services, UsageTracker tracker, UsageViewModel header, Func<string, string?> tabName,
-        Action<HistoryTabBreakdown>? openBreakdown = null)
+        Action<HistoryTabBreakdown>? openBreakdown = null, Func<IAgentType, AgentHeaderViewModel?>? headerOf = null)
     {
         _services = services;
         _tracker = tracker;
         _header = header;
         _tabName = tabName;
         _openBreakdown = openBreakdown;
+        _headerOf = headerOf;
+        // It opens on the selected tab's agent, whose meters the header shows (DESIGN.md §6, "Each agent's usage").
+        ReadAgentChoices();
+        SelectedAgent = ChoiceFor(header.ShownAgent);
+        _ready = true;
+        RefreshAgents();
         // Choosing it reads the history.
         SelectedPeriod = Periods.FirstOrDefault(p => p.Period == services.State.UsagePanelPeriod) ?? Periods[0];
-        _header.PropertyChanged += OnHeaderChanged;
         _tracker.Updated += OnPlanUpdated;
-        _tracker.CodexUpdated += OnPlanUpdated;
-        RefreshAgents();
+        _tracker.AgentUpdated += OnAgentUpdated;
     }
 
     public void Dispose()
     {
-        _header.PropertyChanged -= OnHeaderChanged;
         _tracker.Updated -= OnPlanUpdated;
-        _tracker.CodexUpdated -= OnPlanUpdated;
+        _tracker.AgentUpdated -= OnAgentUpdated;
     }
 
-    // ---- Each agent's plan (DESIGN.md §18, "Codex, a second agent") -------------------------------------------------
-
-    /// <summary>The session section's title: the header's agent's, named while tabs of both agents are open.</summary>
-    [ObservableProperty]
-    public partial string SessionTitle { get; private set; } = "This session (5-hour window)";
-
-    /// <summary>The other agent's plan, a line of its own while tabs of both are open and it has a reading.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOtherAgent))]
-    public partial string? OtherAgentText { get; private set; }
-
-    public bool HasOtherAgent => OtherAgentText is not null;
-
-    [ObservableProperty]
-    public partial string OtherAgentName { get; private set; } = "";
-
-    [ObservableProperty]
-    public partial string OtherAgentIconKey { get; private set; } = "IconAgentCodex";
-
-    private void OnHeaderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(UsageViewModel.ShownAgent) or nameof(UsageViewModel.HasSeveralAgents))
-        {
-            RefreshAgents();
-        }
-    }
+    // ---- Each agent's usage (DESIGN.md §6, "Each agent's usage"): UsagePanelViewModel.Agents.cs ----------------------
 
     private void OnPlanUpdated(UsageSnapshot snapshot) => RefreshAgents();
 
-    private void RefreshAgents()
-    {
-        var both = _header.HasSeveralAgents;
-        SessionTitle = both ? $"{_header.AgentName}: this session (5-hour window)" : "This session (5-hour window)";
-        var codexShown = _header.ShownAgent.Kind == Core.Agents.AgentKinds.Codex;
-        Core.Agents.IAgentType other = codexShown ? Core.Agents.ClaudeCodeAgent.Instance : Core.Agents.CodexAgent.Instance;
-        OtherAgentName = other.Name;
-        OtherAgentIconKey = codexShown ? "IconAgentClaudeCode" : "IconAgentCodex";
-        OtherAgentText = both && (codexShown ? _tracker.Current : _tracker.CodexCurrent) is { } plan ? PlanText(plan, _services.Time.GetUtcNow()) : null;
-    }
-
-    /// <summary>*Session 42%, resets in 2 h 10 min · Weekly 12%*.</summary>
-    private static string PlanText(UsageSnapshot plan, DateTimeOffset now)
-    {
-        var parts = new List<string>();
-        if (plan.Session is { } session)
-        {
-            parts.Add(session.ResetsAt is { } resets && resets > now
-                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Session {session.Percent:0}%, resets in {BurnRate.FormatCountdown(resets - now)}")
-                : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Session {session.Percent:0}%"));
-        }
-        if (plan.WeeklyAll is { } weekly)
-        {
-            parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Weekly {weekly.Percent:0}%"));
-        }
-        return parts.Count == 0 ? "No reading yet" : string.Join(" · ", parts);
-    }
+    private void OnAgentUpdated(IAgentType agent, UsageSnapshot snapshot) => RefreshAgents();
 
     /// <summary>Counts refreshes, so a slow one that finishes after a later one doesn't overwrite it.</summary>
     private int _refreshes;
@@ -463,6 +418,10 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
     /// <summary>Reloads the panel from the usage history, in the background (after each turn and each import).</summary>
     public void Refresh() => _ = RefreshAsync();
 
+    /// <summary>The turns of the agent whose tabs run under accounts (Claude Code's), for <b>Accounts</b> under <b>All agents</b>.</summary>
+    private static AgentFilter AccountsFilter =>
+        AgentFilter.Of((AgentsService.AllTypes.FirstOrDefault(a => a.Features.HasFlag(AgentFeatures.Accounts)) ?? AgentsService.Default).Kind);
+
     /// <summary>
     /// Queries the usage history off the UI thread (a group-by over all of it, for the past windows), then shows the
     /// result.
@@ -472,33 +431,40 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         var generation = ++_refreshes;
         var now = _services.Time.GetUtcNow();
         var store = _tracker.Store;
-        var snapshot = _tracker.Current;
+        // The window's agent's usage, or every agent's (DESIGN.md §6, "Each agent's usage").
+        var agent = SelectedAgent.Agent;
+        var snapshot = agent is null ? null : _tracker.ReadingOf(agent);
+        var filter = agent is null ? null : AgentFilter.Of(agent.Kind);
+        var sampleAgent = agent is null || agent.Features.HasFlag(AgentFeatures.PolledUsage) ? null : agent.Kind;
 
         // The week: the weekly limit's own window when known, else the last 7 days.
         var weekEnd = snapshot?.WeeklyAll?.ResetsAt is { } weekReset && weekReset > now ? weekReset : now;
         var weekStart = weekEnd - TimeSpan.FromDays(7);
-        var windowStart = snapshot?.Session?.ResetsAt is { } sessionReset ? sessionReset - SessionWindow : now - SessionWindow;
         var period = SelectedPeriod.Period;
-        var from = period switch
-        {
-            UsagePanelPeriod.SessionWindow => windowStart,
-            UsagePanelPeriod.Month => now - TimeSpan.FromDays(30),
-            _ => weekStart,
-        };
+        // Each agent's period from its own window's start: one agent's, or the earliest of them for every agent's, whose
+        // turns are each kept from their own agent's.
+        var agents = agent is null ? [.. AgentChoices.Select(c => c.Agent).OfType<IAgentType>()] : new List<IAgentType> { agent };
+        var starts = (agents.Count > 0 ? agents : [AgentsService.Default]).ToDictionary(a => UsageAgents.Stored(a.Kind) ?? "", a => StartOf(a, period, now), StringComparer.Ordinal);
+        var from = starts.Values.Min();
+        bool Keep(TurnRecord turn) => (filter?.Matches(turn) ?? true)
+            && turn.Timestamp >= starts.GetValueOrDefault(turn.Agent ?? "", from);
         (IReadOnlyList<UsageSample> Samples, TokenBreakdown Breakdown, IReadOnlyDictionary<string, string> Names, IReadOnlyList<ProjectTokenSum> Projects,
-            IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks, IReadOnlyDictionary<string, string> Machines) data;
+            IReadOnlyList<AccountTokenSum> Accounts, IReadOnlyList<WindowPeak> Sessions, IReadOnlyList<WindowPeak> Weeks, IReadOnlyDictionary<string, string> Machines,
+            IReadOnlyList<string?> Agents) data;
         try
         {
             data = await Task.Run(() => (
-                store.GetSamples(weekStart, now),
+                agent is null ? [] : store.GetSamples(weekStart, now, sampleAgent),
                 // With no end, as the sections beside it: another machine's clock may run ahead of this one's.
-                TokenBreakdown.ReadPeriod(store, from, DateTimeOffset.MaxValue),
+                TokenBreakdown.ReadPeriod(store, from, DateTimeOffset.MaxValue, Keep),
                 store.GetTabNames(),
-                store.GetTokensByProject(from),
-                store.GetTokensByAccount(from),
-                store.GetPastWindows(UsageWindow.Session, now),
-                store.GetPastWindows(UsageWindow.Weekly, now),
-                store.GetMachineNames()));
+                store.GetTokensByProject(from, filter),
+                // Accounts are the agent's that has them (DESIGN.md §4, "Accounts"): every agent's turns would be Default's.
+                store.GetTokensByAccount(from, filter ?? AccountsFilter),
+                agent is null ? [] : store.GetPastWindows(UsageWindow.Session, now, sampleAgent),
+                agent is null ? [] : store.GetPastWindows(UsageWindow.Weekly, now, sampleAgent),
+                store.GetMachineNames(),
+                store.GetAgents(now - TimeSpan.FromDays(30))));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -512,9 +478,17 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         WeekEnd = weekEnd;
         WeekStart = weekStart;
         WeekPoints = data.Samples.Where(s => s.WeeklyPercent is not null).Select(s => new ChartPoint(s.Timestamp, s.WeeklyPercent!.Value)).ToArray();
+        // An agent whose tabs are gone still has its choice while it has turns in the last 30 days.
+        var seen = data.Agents.Select(a => AgentsService.Find(a).Kind).ToHashSet(StringComparer.Ordinal);
+        if (!seen.IsSubsetOf(_agentsWithTurns))
+        {
+            _agentsWithTurns.UnionWith(seen);
+            ReadAgentChoices();
+        }
         ShowTokens(data.Breakdown, data.Names, data.Machines);
+        AgentRows = agent is null ? AgentRowsOf(data.Breakdown, period, now) : [];
         Projects = ProjectBurnRow.From(data.Projects, data.Machines);
-        Accounts = _services.Accounts.HasAccounts || data.Accounts.Any(a => a.Account is not null)
+        Accounts = (agent is null || agent.Features.HasFlag(AgentFeatures.Accounts)) && (_services.Accounts.HasAccounts || data.Accounts.Any(a => a.Account is not null))
             ? AccountBurnRow.From(data.Accounts, _services.Accounts, data.Machines)
             : [];
         OnPropertyChanged(nameof(ProjectsNote));
@@ -544,15 +518,24 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
         CostValues = KindValues.Of(b.Costs);
         Kinds = TokenBreakdownViewModel.KindRows(b.Tokens, b.Costs);
         var tabs = b.ByTab.Count;
+        var agents = b.Turns.Select(t => AgentsService.Find(t.Records.FirstOrDefault()?.Agent)).DistinctBy(a => a.Kind).ToList();
+        // A cost only when it means one: an agent that doesn't price its usage has none to add.
+        var cost = agents.Any(a => a.Pricing is not null) ? $" · about {Formats.Dollars(b.CostUsd)}" : "";
+        var of = agents.Count > 1 ? $", of {agents.Count} agents" : "";
         TotalsText = string.Create(CultureInfo.CurrentCulture,
-            $"{Formats.Tokens(b.Tokens.Total)} tokens · about {Formats.Dollars(b.CostUsd)} · {TabBurnRow.TurnsText(b.Turns.Count)} in {tabs} tab{(tabs == 1 ? "" : "s")}");
+            $"{Formats.Tokens(b.Tokens.Total)} tokens{cost} · {TabBurnRow.TurnsText(b.Turns.Count)} in {tabs} tab{(tabs == 1 ? "" : "s")}{of}");
+        var withoutCalls = b.Turns.Where(t => !t.HasCalls).Select(t => AgentsService.Find(t.Records.FirstOrDefault()?.Agent)).DistinctBy(a => a.Kind)
+            .Where(a => !a.Features.HasFlag(AgentFeatures.Transcripts)).Select(a => a.Name).ToList();
+        FindingsNote = withoutCalls.Count == 0 ? null
+            : $"{Formats.List(withoutCalls)} say{(withoutCalls.Count == 1 ? "s" : "")} each turn's total, not each call's, so the findings, such as an expired cache, are Claude Code's alone.";
         var (expired, expiredCost) = b.CacheExpired;
         ExpiredText = expired == 0 ? null
             : expired == 1 ? $"1 turn began after the cache expired: {Formats.Dollars(expiredCost)} to read its conversation again."
             : string.Create(CultureInfo.CurrentCulture, $"{expired} turns began after the cache expired: {Formats.Dollars(expiredCost)} to read their conversations again.");
 
         var costliest = b.ByTab.Count > 0 ? b.ByTab.Max(t => t.CostUsd) : 0;
-        Tabs = [.. b.ByTab.Select(t => TabRow(t, costliest, names, machines))];
+        var icons = b.ByTab.Select(t => t.Agent).Distinct().Skip(1).Any();
+        Tabs = [.. b.ByTab.Select(t => TabRow(t, costliest, names, machines) with { IconKey = icons ? AgentsService.Find(t.Agent).IconKey : null })];
         Models = [.. b.ByModel.Select(m => new TokenModelRow(Formats.ModelName(m.Model), m.Calls > 0 ? m.Calls.ToString("N0", CultureInfo.CurrentCulture) : "–",
             Formats.Tokens(m.Tokens.CacheRead), Formats.Tokens(m.Tokens.CacheWrite), Formats.Tokens(m.Tokens.Output), TokenBreakdownViewModel.Dollars(m.CostUsd)))];
         var mostRead = b.ByTool.Count > 0 ? b.ByTool.Max(t => t.ReadAgain) : 0;
@@ -584,13 +567,13 @@ public sealed partial class UsagePanelViewModel : ViewModelBase, IDisposable
             detail.Add(account);
         }
         return new TabTokensRow(name, string.Join(" · ", detail), KindValues.Of(tab.Costs), costliest > 0 ? tab.CostUsd / costliest : 0,
-            Formats.Tokens(tab.Tokens.Total), TokenBreakdownViewModel.Dollars(tab.CostUsd), TabBurnRow.TurnsText(tab.Turns),
+            Formats.Tokens(tab.Tokens.Total), AgentsService.Find(tab.Agent).Pricing is null ? "–" : TokenBreakdownViewModel.Dollars(tab.CostUsd), TabBurnRow.TurnsText(tab.Turns),
             tab.CacheExpired switch
             {
                 0 => null,
                 1 => "1 expired cache",
                 var n => string.Create(CultureInfo.CurrentCulture, $"{n} expired caches"),
             },
-            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.Account is null));
+            new HistoryTabBreakdown(tab.TabId, name, machine, project, tab.SessionId, tab.UsesPlan, AgentsService.Find(tab.Agent).ShortName));
     }
 }

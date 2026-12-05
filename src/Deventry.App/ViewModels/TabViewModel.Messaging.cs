@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Composer;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.Input;
@@ -79,11 +80,14 @@ public partial class TabViewModel
     /// <summary>
     /// Who an <c>@</c> in the composer can name: a thread's sub-threads, the sessions in the other tabs, the other
     /// sessions on this machine, then this tab's subagents, newest first. A tab's session goes by the tab's name in the
-    /// list and its own when Claude messages it.
+    /// list and its own when Claude messages it. Only what the tab's agent can message: sessions and subagents for an agent
+    /// with <see cref="AgentFeatures.SessionMessaging"/>, and only sessions of such an agent; a thread's sub-threads for
+    /// any thread, through its agent's own tool.
     /// </summary>
     internal IReadOnlyList<MentionTarget> MentionTargets()
     {
         var targets = new List<MentionTarget>();
+        var messages = Offers(AgentFeatures.SessionMessaging);
         var claimed = new HashSet<LiveSession>();
         if (OwnLiveSession is { } own)
         {
@@ -103,7 +107,11 @@ public partial class TabViewModel
                 }
             }
         }
-        foreach (var tab in _shell.AllTabs.Where(t => !ReferenceEquals(t, this) && !subThreads.Contains(t)))
+        if (!messages)
+        {
+            return SessionMentions.Unique(targets);
+        }
+        foreach (var tab in _shell.AllTabs.Where(t => !ReferenceEquals(t, this) && !subThreads.Contains(t) && t.Offers(AgentFeatures.SessionMessaging)))
         {
             // With the ID its menu's Copy session ID gives, so the ID pasted into a message reaches it too.
             if (tab.OwnLiveSession is { } entry)

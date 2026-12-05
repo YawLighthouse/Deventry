@@ -15,7 +15,7 @@ public abstract partial class ChatBotClient
     private async Task OnWhenDoneCountingAsync(RemoteWhenDoneCounting counting, CancellationToken cancellationToken)
     {
         await EndWhenDoneMessagesAsync(null, cancellationToken).ConfigureAwait(false);
-        var text = Format.Escape(RemoteMessages.WhenDoneCounting(Desk.MachineName, counting.Action, counting.At, _time.LocalTimeZone));
+        var text = Format.Escape(RemoteMessages.WhenDoneCounting(Desk.MachineName, counting.Action, counting.At, _time.LocalTimeZone, counting.Done));
         var buttons = Rows([MakeButton("Cancel", new CancelWhenDoneButton())], 1);
         foreach (var (chat, message) in await BroadcastAsync(text, buttons, silent: counting.Notice != RemoteNotice.Sound, cancellationToken: cancellationToken)
                      .ConfigureAwait(false))
@@ -25,7 +25,7 @@ public abstract partial class ChatBotClient
     }
 
     private Task OnWhenDoneEndedAsync(RemoteWhenDoneEnded ended, CancellationToken cancellationToken) =>
-        EndWhenDoneMessagesAsync(Format.Italic(RemoteMessages.WhenDoneEnded(ended.Action, ended.How, ended.Client, ended.At, _time.LocalTimeZone)), cancellationToken);
+        EndWhenDoneMessagesAsync(Format.Italic(RemoteMessages.WhenDoneEnded(ended.Action, ended.How, ended.Client, ended.At, _time.LocalTimeZone, ended.Has)), cancellationToken);
 
     /// <summary>The countdown's messages lose their <b>Cancel</b>, ending with <paramref name="line"/> when there is one.</summary>
     private async Task EndWhenDoneMessagesAsync(string? line, CancellationToken cancellationToken)

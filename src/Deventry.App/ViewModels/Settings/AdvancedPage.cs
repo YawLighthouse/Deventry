@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using Deventry.Core.Installation;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 
 namespace Deventry.App.ViewModels.Settings;
 

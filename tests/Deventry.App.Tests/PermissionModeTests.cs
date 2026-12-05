@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -22,7 +23,7 @@ public class PermissionModeTests
     [Fact]
     public async Task A_mode_chosen_in_Settings_or_Tab_settings_is_used_instead()
     {
-        await using var h = new TabTestHarness(s => s.NewTabs.DefaultPermissionMode = "acceptEdits");
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().NewTabs.Mode = "acceptEdits");
 
         await h.OpenTabAsync();
 
@@ -76,7 +77,7 @@ public class PermissionModeTests
     [Fact]
     public async Task Auto_is_in_the_picker_and_switches_the_session()
     {
-        await using var h = new TabTestHarness(s => s.NewTabs.DefaultPermissionMode = "default");
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().NewTabs.Mode = "default");
         var tab = await h.OpenTabAsync();
         Assert.Equal("Manual", tab.PermissionModeName);
         Assert.Equal(["Manual", "Accept edits", "Plan", "Auto", "Bypass permissions"], tab.PermissionModeChoices.Select(c => c.Label));
@@ -90,7 +91,7 @@ public class PermissionModeTests
     [Fact]
     public async Task The_tab_shows_the_mode_Claude_Code_switched_to_when_it_isnt_the_one_chosen()
     {
-        await using var h = new TabTestHarness(s => s.NewTabs.DefaultPermissionMode = "default");
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().NewTabs.Mode = "default");
         // 2.1.332's answer names the mode now in effect.
         h.Transport.Answers["set_permission_mode"] = _ => new JsonObject { ["mode"] = "default" };
         var tab = await h.OpenTabAsync();
@@ -147,7 +148,7 @@ public class PermissionModeTests
         Assert.Equal("Default (Auto)", TabSettings(h, tab).ModeChoices[0].Label);
         Assert.Equal("Claude Code's default (Auto)", settings.ClaudeCode.ModeChoices[0].Label);
 
-        h.Services.Settings.NewTabs.DefaultPermissionMode = "acceptEdits";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Mode = "acceptEdits";
         Assert.Equal("Default (Accept edits)", TabSettings(h, tab).ModeChoices[0].Label);
     }
 

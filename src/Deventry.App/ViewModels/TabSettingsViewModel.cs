@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
-using Deventry.App.Services;
-using Deventry.App.ViewModels.Settings;
-using Deventry.Core.Codex;
-using Deventry.Core.Sessions;
-using Deventry.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.App.Services;
+using Deventry.App.ViewModels.Settings;
+using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
+using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;
 
@@ -48,7 +48,7 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         // What the tab's agent offers, else what it last offered on this machine (DESIGN.md §14).
         IReadOnlyList<ModelInfo> models = tab.Models.Count > 0 ? tab.Models : services.KnownModels(tab.Agent);
         var defaultModel = tab.DefaultModelSetting is { } modelId ? models.FirstOrDefault(m => m.Value == modelId)?.DisplayName ?? modelId
-            : tab.IsCodex ? models.FirstOrDefault(m => m.IsDefault)?.DisplayName ?? "Codex's default"
+            : !tab.IsClaudeCode ? models.FirstOrDefault(m => m.IsDefault)?.DisplayName ?? $"{tab.Agent.Name}'s default"
             : "Claude Code's default";
         ModelChoices = [new Choice(null, $"Default ({defaultModel})"), .. models.Select(m => new Choice(m.Value, m.DisplayName))];
         if (overrides.Model is { } model && ModelChoices.All(c => c.Value != model))
@@ -66,22 +66,23 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         }
         var defaultEffort = tab.DefaultEffortSetting is { } level ? Core.Formats.Capitalize(level) : "the model's default";
         EffortChoices = [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
-        // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7). A Codex tab
-        // has Codex's modes, and Settings → Agents → Codex's default (DESIGN.md §18, "Modes").
-        var defaultMode = tab.IsCodex ? CodexModes.Label(defaults.Codex.DefaultMode ?? CodexModes.Auto)
-            : (defaults.NewTabs.DefaultPermissionMode ?? tab.ClaudeCodeStartingMode) is { } claudeMode ? PermissionModeInfo.Label(claudeMode)
+        // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7). Another
+        // agent's tab has its modes, and its Settings page's default (DESIGN.md §18, "Modes").
+        var agentMode = tab.Agent.SettingsIn(defaults.Agents).NewTabs.Mode;
+        var defaultMode = !tab.IsClaudeCode ? tab.Agent.Modes.Label(tab.Agent.Modes.Normalize is { } normalize ? normalize(agentMode) : agentMode)
+            : (defaults.Agents.ClaudeCode().NewTabs.Mode ?? tab.ClaudeCodeStartingMode) is { } claudeMode ? PermissionModeInfo.Label(claudeMode)
             : "Claude Code's default";
         ModeChoices =
         [
             new Choice(null, $"Default ({defaultMode})"),
-            .. (tab.IsCodex ? PermissionModeInfo.CodexChoices : PermissionModeInfo.Choices).Select(m => new Choice(m.Value, m.Label)),
+            .. tab.Agent.Modes.Choices.Select(m => new Choice(m.Value, m.Label)),
         ];
         MonitorChoices = [new Choice(null, $"Default ({(defaults.Processes.ShowMonitor ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         AutoContinueChoices = [new Choice(null, $"Default ({(defaults.Usage.ContinueAfterLimitReset ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         UsageCreditsChoices = [new Choice(null, $"Default ({(defaults.Usage.UseUsageCredits ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         SubagentChoices =
         [
-            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.ClaudeCode.Subagents))})"),
+            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.Agents.Subagents))})"),
             .. Enum.GetValues<SubagentUse>().Select(use => new Choice(use.ToString(), SubagentUseChoice.Label(use))),
         ];
         StepsChoices = [new Choice(null, $"Default ({(defaults.Appearance.FoldChains ? "folded" : "all")})"), new Choice(On, "Folded"), new Choice(Off, "All")];

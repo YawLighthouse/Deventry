@@ -1,18 +1,23 @@
 using System.Net;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.Core.Status;
 using Deventry.Core.Tests.Support;
 
 namespace Deventry.Core.Tests.Status;
 
 /// <summary>
-/// Claude's status page read and worked out (DESIGN.md §18, "Service status"): the Statuspage summary, the watched
-/// services and their level, the incidents that concern them, dismissing the banner, and which API errors are worth
-/// checking the page for.
+/// An agent's provider's status page read and worked out (DESIGN.md §18, "Service status"), Claude's above all: the
+/// Statuspage summary, the watched parts and their level, the incidents that concern them, dismissing the banner, and
+/// which API errors are worth checking the page for.
 /// </summary>
 public class ServiceStatusTests
 {
+    private static readonly StatusPage Claude = ClaudeCodeAgent.Instance.StatusPage;
+
     /// <summary>The real summary during an incident on 2026-09-29, trimmed.</summary>
     private static readonly string Incident = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "status", "summary-incident.json"));
 
@@ -39,7 +44,7 @@ public class ServiceStatusTests
           "updated_at": "{{updated}}", "components": [ {{components}} ] }
         """;
 
-    private static ServiceStatusReport Report(string json) => ServiceStatusReport.From(StatusSummary.TryParse(json)!, Now);
+    private static ServiceStatusReport Report(string json) => ServiceStatusReport.From(StatusSummary.TryParse(json)!, Claude, Now);
 
     // ---- The summary -----------------------------------------------------------------------------------------------
 
@@ -105,7 +110,7 @@ public class ServiceStatusTests
             """{ "id": "m3", "name": "Console only", "status": "in_progress", "components": [ { "id": "console", "name": "Claude Console (platform.claude.com)", "status": "under_maintenance" } ] }""",
             """{ "id": "m4", "name": "Done", "status": "completed", "components": [] }""");
         var summary = StatusSummary.TryParse(Summary("maintenance", Watched(api: "under_maintenance"), maintenances: maintenances))!;
-        var report = ServiceStatusReport.From(summary, Now);
+        var report = ServiceStatusReport.From(summary, Claude, Now);
 
         Assert.Equal(4, summary.Maintenances.Count);
         Assert.Equal(MaintenanceStatus.InProgress, summary.Maintenances[0].Status);
@@ -127,7 +132,7 @@ public class ServiceStatusTests
     {
         var incident = IncidentJson("new", status: "escalated", components: Component("code", "Claude Code", "on_fire")).Replace("\"minor\"", "\"severe\"", StringComparison.Ordinal);
         var summary = StatusSummary.TryParse(Summary("catastrophic", Watched(code: "on_fire"), incident))!;
-        var report = ServiceStatusReport.From(summary, Now);
+        var report = ServiceStatusReport.From(summary, Claude, Now);
 
         Assert.Equal(StatusIndicator.Unknown, summary.Indicator);
         Assert.Equal(ComponentStatus.Unknown, summary.Components[0].Status);
@@ -174,7 +179,7 @@ public class ServiceStatusTests
         Assert.Equal(["Claude Code"], summary.Components.Select(c => c.Name));
         Assert.Empty(summary.Incidents);
         Assert.Empty(summary.Maintenances);
-        Assert.Equal(ServiceLevel.Unknown, ServiceStatusReport.From(StatusSummary.TryParse("{}")!, Now).Level);
+        Assert.Equal(ServiceLevel.Unknown, ServiceStatusReport.From(StatusSummary.TryParse("{}")!, Claude, Now).Level);
     }
 
     // ---- Levels and names ---------------------------------------------------------------------------------------------
@@ -198,18 +203,44 @@ public class ServiceStatusTests
     }
 
     [Theory]
-    [InlineData("Claude Code", WatchedService.ClaudeCode)]
-    [InlineData("  claude code ", WatchedService.ClaudeCode)]
-    [InlineData("Claude API (api.anthropic.com)", WatchedService.ClaudeApi)]
-    [InlineData("Claude API", WatchedService.ClaudeApi)]
-    [InlineData("api.anthropic.com", WatchedService.ClaudeApi)]
-    [InlineData("claude.ai", WatchedService.ClaudeAi)]
-    [InlineData("Claude.ai", WatchedService.ClaudeAi)]
+    [InlineData("Claude Code", "Claude Code")]
+    [InlineData("  claude code ", "Claude Code")]
+    [InlineData("Claude API (api.anthropic.com)", "Claude API")]
+    [InlineData("Claude API", "Claude API")]
+    [InlineData("api.anthropic.com", "Claude API")]
+    [InlineData("claude.ai", "claude.ai")]
+    [InlineData("Claude.ai", "claude.ai")]
     [InlineData("Claude Console (platform.claude.com)", null)]
     [InlineData("Claude Cowork", null)]
     [InlineData("Claude Code on the web", null)]
     [InlineData("claude.ai (mobile)", null)]
-    public void Watched_services_are_matched_by_name(string name, WatchedService? expected) => Assert.Equal(expected, ServiceStatusReport.Match(name));
+    public void Watched_services_are_matched_by_name(string name, string? expected) => Assert.Equal(expected, Claude.Match(name)?.Name);
+
+    [Fact]
+    public void Copilots_page_watches_its_component_and_its_model_providers()
+    {
+        var copilot = CopilotAgent.Instance.StatusPage;
+        var summary = StatusSummary.TryParse(Summary("minor", Component("c1", "Copilot", "operational") + "," + Component("c2", "Copilot AI Model Providers", "degraded_performance")
+            + "," + Component("a1", "Actions", "major_outage")))!;
+
+        var report = ServiceStatusReport.From(summary, copilot, Now);
+
+        Assert.Equal("https://www.githubstatus.com/api/v2/summary.json", copilot.SummaryUrl);
+        Assert.Equal([("Copilot", ComponentStatus.Operational), ("Copilot's model providers", ComponentStatus.DegradedPerformance)],
+            report.Services.Select(s => (s.Name, s.Status)));
+        // Actions' outage isn't Copilot's.
+        Assert.Equal(ServiceLevel.Degraded, report.Level);
+    }
+
+    [Fact]
+    public void Codex_has_no_feed_to_read_so_its_status_is_unknown()
+    {
+        var codex = CodexAgent.Instance.StatusPage;
+
+        Assert.Null(codex.SummaryUrl);
+        Assert.Equal("status.openai.com", codex.Host);
+        Assert.Equal(ServiceLevel.Unknown, ServiceStatusReport.Unknown(codex, Now).Level);
+    }
 
     // ---- Incidents ----------------------------------------------------------------------------------------------------
 
@@ -286,10 +317,10 @@ public class ServiceStatusTests
     [Fact]
     public async Task The_feed_asks_for_the_summary_with_Deventrys_user_agent()
     {
-        using var handler = new FakeHttpHandler().OnJson(StatusFeed.SummaryUrl, Incident);
+        using var handler = new FakeHttpHandler().OnJson(Claude.SummaryUrl!, Incident);
         using var http = new HttpClient(handler);
 
-        var summary = await new StatusFeed(http, "Deventry/1.2.0").GetSummaryAsync(TestContext.Current.CancellationToken);
+        var summary = await new StatusFeed(http, "Deventry/1.2.0", Claude.SummaryUrl!).GetSummaryAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(StatusIndicator.Minor, summary.Indicator);
         var request = Assert.Single(handler.Requests);
@@ -301,19 +332,19 @@ public class ServiceStatusTests
     public async Task A_failed_or_unreadable_answer_is_a_feed_error()
     {
         using var handler = new FakeHttpHandler()
-            .On(StatusFeed.SummaryUrl, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { ReasonPhrase = "Service Unavailable" });
+            .On(Claude.SummaryUrl!, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { ReasonPhrase = "Service Unavailable" });
         using var http = new HttpClient(handler);
-        var feed = new StatusFeed(http, "Deventry/1.2.0");
+        var feed = new StatusFeed(http, "Deventry/1.2.0", Claude.SummaryUrl!);
 
         var down = await Assert.ThrowsAsync<StatusFeedException>(() => feed.GetSummaryAsync(TestContext.Current.CancellationToken));
         Assert.Equal("status.claude.com answered 503 Service Unavailable.", down.Message);
 
-        handler.OnJson(StatusFeed.SummaryUrl, "<html>Oops</html>");
+        handler.OnJson(Claude.SummaryUrl!, "<html>Oops</html>");
         var garbled = await Assert.ThrowsAsync<StatusFeedException>(() => feed.GetSummaryAsync(TestContext.Current.CancellationToken));
         Assert.Equal("status.claude.com's answer couldn't be read.", garbled.Message);
 
         using var offline = new HttpClient(new ThrowingHandler());
-        var unreachable = await Assert.ThrowsAsync<StatusFeedException>(() => new StatusFeed(offline, "Deventry/1.2.0").GetSummaryAsync(TestContext.Current.CancellationToken));
+        var unreachable = await Assert.ThrowsAsync<StatusFeedException>(() => new StatusFeed(offline, "Deventry/1.2.0", Claude.SummaryUrl!).GetSummaryAsync(TestContext.Current.CancellationToken));
         Assert.StartsWith("Couldn't reach status.claude.com:", unreachable.Message);
     }
 

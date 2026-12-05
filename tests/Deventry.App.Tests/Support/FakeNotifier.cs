@@ -2,7 +2,10 @@ using Deventry.Platform.Notifications;
 
 namespace Deventry.App.Tests.Support;
 
-/// <summary>Records the OS notifications, badge, icon frames and flashes a test caused, and can "click" a notification.</summary>
+/// <summary>
+/// Records the OS notifications, badge, icon frames, system bar and requests for attention a test caused, and can "click"
+/// a notification.
+/// </summary>
 internal sealed class FakeNotifier : INotifier, IAppBadge
 {
     public List<OsNotification> Shown { get; } = [];
@@ -10,6 +13,14 @@ internal sealed class FakeNotifier : INotifier, IAppBadge
     public List<string> Removed { get; } = [];
 
     public int? Badge { get; private set; }
+
+    /// <summary>The system draws the badge's number, not Deventry.</summary>
+    public bool SystemBadge { get; private set; }
+
+    /// <summary>The system's bar, and how full it is.</summary>
+    public (AppIconBar Bar, double Value) Bar { get; private set; }
+
+    public int BarChanges { get; private set; }
 
     /// <summary>None unless a test says otherwise, so the icon's animation stays out of tests that aren't about it.</summary>
     public AppIconSurface Surface { get; set; } = AppIconSurface.None;
@@ -22,9 +33,9 @@ internal sealed class FakeNotifier : INotifier, IAppBadge
 
     public string? FrameDescription { get; private set; }
 
-    public bool Flashing { get; private set; }
+    public bool AskingForAttention { get; private set; }
 
-    public int Flashes { get; private set; }
+    public int AttentionRequests { get; private set; }
 
     public bool IsAvailable { get; set; } = true;
 
@@ -40,7 +51,7 @@ internal sealed class FakeNotifier : INotifier, IAppBadge
 
     public void Remove(string id) => Removed.Add(id);
 
-    public void SetCount(int count) => Badge = count;
+    public void SetCount(int count, bool system) => (Badge, SystemBadge) = (count, system);
 
     public void ShowFrame(byte[]? png, byte[]? onDark, string? description)
     {
@@ -49,10 +60,16 @@ internal sealed class FakeNotifier : INotifier, IAppBadge
         FrameDescription = description;
     }
 
-    public void Flash(bool on)
+    public void ShowBar(AppIconBar bar, double value)
     {
-        Flashing = on;
-        Flashes += on ? 1 : 0;
+        Bar = (bar, value);
+        BarChanges++;
+    }
+
+    public void RequestAttention(bool on)
+    {
+        AskingForAttention = on;
+        AttentionRequests += on ? 1 : 0;
     }
 
     /// <summary>The user clicks the last notification shown with this id.</summary>

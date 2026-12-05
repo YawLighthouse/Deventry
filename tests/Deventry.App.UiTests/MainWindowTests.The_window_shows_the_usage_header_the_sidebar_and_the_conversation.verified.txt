@@ -1,17 +1,21 @@
 ﻿[image] "Deventry"
+[button] Menu
 [button] Usage details
   "Session"
   [meter 62%]
   "62%"
   "resets in 2h 14m"
   "Not enough data yet."
-  "Weekly"
+[button] Expand the usage header
+[button] Claude Code: 62% used
+  "Claude Code"
+  "Week"
+  [meter 62%]
+  "62%"
   [meter 38%]
   "38%"
-[button] Expand the usage header
 [toggle] Keep this computer awake
-[button] Account: me@example.com
-[button] Plan usage: Max plan
+[button] Settings
 [button] New tab
 [button] Find a tab
 [button] History

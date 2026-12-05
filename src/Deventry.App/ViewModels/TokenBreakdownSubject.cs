@@ -15,6 +15,9 @@ public interface ITokenBreakdownSubject
     /// <summary>The window's title: the tab's name, and another machine's after it.</summary>
     string Name { get; }
 
+    /// <summary>What the window's words call the tab's agent: "Claude", "Codex".</summary>
+    string AgentName { get; }
+
     /// <summary>The project's folder name, for the window's toolbar; null when the history doesn't know it.</summary>
     string? Project { get; }
 
@@ -47,13 +50,15 @@ public sealed class OpenTabBreakdown(TabViewModel tab) : ITokenBreakdownSubject
 
     public string Name => tab.DisplayName;
 
+    public string AgentName => tab.AgentShortName;
+
     public string? Project => tab.FolderName;
 
     public string? Branch => tab.TokenBranchName;
 
     public string? SessionId => tab.State.SessionId;
 
-    public bool UsesPlan => tab.Account is null;
+    public bool UsesPlan => tab.UsesPlan;
 
     public IEnumerable<ConversationItem> Conversation => tab.Items;
 
@@ -69,7 +74,8 @@ public sealed class OpenTabBreakdown(TabViewModel tab) : ITokenBreakdownSubject
 /// synced tab. Its prompts aren't known, so its turns go by their numbers.
 /// </summary>
 /// <param name="Machine">The machine whose tab it is, by name; null for this one's.</param>
-public sealed record HistoryTabBreakdown(string Id, string TabName, string? Machine, string? Project, string? SessionId, bool UsesPlan) : ITokenBreakdownSubject
+/// <param name="AgentName">What the window's words call the tab's agent, from its turns' agent.</param>
+public sealed record HistoryTabBreakdown(string Id, string TabName, string? Machine, string? Project, string? SessionId, bool UsesPlan, string AgentName = "Claude") : ITokenBreakdownSubject
 {
     public string Name => Machine is null ? TabName : $"{TabName} · {Machine}";
 

@@ -618,18 +618,22 @@
                             <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                             </MenuItem>
-                            <!-- Either agent, which the folder's next new tabs take too, once Codex is found (DESIGN.md §18, "A tab's agent") -->
+                            <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                             <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
                                       IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
                             </MenuItem>
+                            <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                              <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
+                            </MenuItem>
                             <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                             <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding CanMakeWorktrees}" ToolTip.Tip="A tab whose Claude works in a separate checkout, on its own branch">
+                                      IsVisible="{Binding OffersWorktreeTabs}" ToolTip.Tip="A Claude Code tab that works in a separate checkout, on its own branch">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconBranch}" /></MenuItem.Icon>
                             </MenuItem>
                             <!-- A message sent at a time, to a new tab here (DESIGN.md §18, "Timed messages") -->
@@ -714,7 +718,9 @@
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenProjectFilesCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconFiles}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="11" Height="11" Stretch="Uniform" />
                       </Button>
+                      <!-- Its usual agent; resting the pointer on it shows the tray of every agent that can start a tab (DESIGN.md §4, "Opening a tab") -->
                       <Button Grid.Column="4" Classes="flat" Padding="6" ToolTip.Tip="New tab in this folder" AutomationProperties.Name="New tab in this folder"
+                              PointerEntered="OnNewTabPlusEntered" PointerExited="OnNewTabPlusExited" Click="OnNewTabPlusClicked"
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconPlus}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="9" Height="9" Stretch="Uniform" />
                       </Button>
@@ -1003,7 +1009,7 @@
                                       <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                                 ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
                                       <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
-                                      <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                      <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                       <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                       <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />
                                       <MenuItem Header="Show with its sub-threads" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowThreadSideBySideCommand}" CommandParameter="{Binding}"
@@ -1050,7 +1056,7 @@
                                     <Separator />
                                     <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                                     <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                               Command="{Binding ToggleSyncToLibraryCommand}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -1337,18 +1343,22 @@
                         <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                         </MenuItem>
-                        <!-- Either agent, which the folder's next new tabs take too, once Codex is found (DESIGN.md §18, "A tab's agent") -->
+                        <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
                         <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
                                   IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
+                        </MenuItem>
                         <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                         <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding CanMakeWorktrees}" ToolTip.Tip="A tab whose Claude works in a separate checkout, on its own branch">
+                                  IsVisible="{Binding OffersWorktreeTabs}" ToolTip.Tip="A Claude Code tab that works in a separate checkout, on its own branch">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconBranch}" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
@@ -1509,7 +1519,7 @@
                                 <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                           ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
                                 <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
-                                <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                 <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                 <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />
                                 <MenuItem Header="Show with its sub-threads" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowThreadSideBySideCommand}" CommandParameter="{Binding}"
@@ -1556,7 +1566,7 @@
                               <Separator />
                               <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                               <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                         Command="{Binding ToggleSyncToLibraryCommand}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                               </MenuItem>
@@ -1945,7 +1955,8 @@
 
     <!-- History (DESIGN.md §9) -->
     <Border Grid.ColumnSpan="2" Classes="overlay" IsVisible="{Binding IsHistoryOpen}" PointerPressed="OnHistoryOverlayPressed">
-      <ContentControl Content="{Binding History}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,20">
+      <!-- As wide as the window lets it be, up to its own width, centred (HistoryView's MaxWidth) -->
+      <ContentControl Content="{Binding History}" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="24,50,24,20">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:HistoryViewModel">
             <views:HistoryView />

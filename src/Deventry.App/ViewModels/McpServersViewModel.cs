@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;

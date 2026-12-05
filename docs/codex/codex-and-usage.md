@@ -13,9 +13,13 @@ Codex has usage limits of its own, a five-hour window and a weekly one, separate
 
 ## The header follows the selected tab
 
-Select a Codex tab, and the meters show Codex's windows: its session and week, the countdown to the session's reset, the sparkline and the projection. Select a Claude Code tab, and they're Claude's again. The account beside them says whose they are: on a Codex tab it's the account Codex is signed in to, with its plan, such as *Pro plan*, and its menu has **Codex settings…**, where Codex signs in and out. Codex sends its limits with each turn, so the meters fill in after a Codex tab's first turn. See [The usage header](../usage/the-usage-header.md).
+Select a Codex tab, and the meters show Codex's windows: its session and week, the countdown to the session's reset, the sparkline and the projection. Select a Claude Code tab, and they're Claude's again. Codex's line at the header's right is outlined while they're its, and its details have the account Codex is signed in to, its plan, such as *Pro plan*, its limits, and **Settings**, where Codex signs in and out. Codex's line stays there while you're signed in to it, so you can see its limits whichever tab is selected: see [Your agents in the header](../usage/your-agents-in-the-header.md). Codex sends its limits with each turn, so the meters fill in after a Codex tab's first turn. See [The usage header](../usage/the-usage-header.md).
 
-The Usage window's session section names the agent while tabs of both are open, with the other agent's session and week on a line of their own under it. See [The Usage window](../usage/the-usage-window.md).
+Deventry keeps Codex's readings in your [usage history](../usage/usage-history.md), so its meters are back after a restart before its tabs report again, and [shares them](../usage/sharing-usage-across-machines.md) with your other machines signed in to the same Codex account.
+
+## In the Usage window
+
+[The Usage window](../usage/the-usage-window.md) opens on Codex while a Codex tab is selected, with Codex's own session, week, past windows and turns, and its **Agent** list shows Claude Code's, or **All agents** side by side. Codex's turns are priced at OpenAI's API prices: on a ChatGPT plan, that's what the same tokens would cost through the API, not what you pay.
 
 ## Alerts
 
@@ -25,9 +29,9 @@ A Codex tab that hits its limit stops and waits for the reset, under the same ru
 
 ## Continuing in the other agent
 
-Turn on Settings → Agents → All agents → **Offer to continue in the other agent**, and when a tab stops at its agent's limit, the bar under the conversation offers **Continue in Codex**, or **Continue in Claude Code** on a Codex tab, beside waiting for the reset.
+Turn on Settings → Agents → All agents → **Offer to continue in the other agent**, and when a tab stops at its agent's limit, the bar under the conversation offers **Continue in Codex**, or **Continue in Claude Code** on a Codex tab, beside waiting for the reset. Without Codex, a Claude Code tab offers **Continue in GitHub Copilot** if you have it.
 
-It opens a tab of the other agent in the same folder, named after the first with the agent's name, such as *Grappling hook (Codex)*. Its first message is in the composer for you to trim and send: what you asked (the first message and the last two), the to-do list and how far it got, the files changed so far, and the last reply. The first tab stays, waiting for its reset.
+It opens a tab of that agent in the same folder, named after the first with the agent's name, such as *Grappling hook (Codex)*. Its first message is in the composer for you to trim and send: what you asked (the first message and the last two), the to-do list and how far it got, the files changed so far, and the last reply. The first tab stays, waiting for its reset.
 
 ## Settings
 

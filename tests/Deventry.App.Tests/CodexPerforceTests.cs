@@ -1,8 +1,7 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.Codex;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
-using Deventry.Core.Agents;
-using Deventry.Core.Codex;
 using Deventry.Testing;
 
 namespace Deventry.App.Tests;

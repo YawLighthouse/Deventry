@@ -27,9 +27,41 @@ public class UsageHeaderTests
         await TabTestHarness.Eventually(() => header.HasData, "the meters");
         Assert.Equal("62%", header.Session.PercentText);
         Assert.Equal("resets in 2h 14m", header.Session.ResetText);
-        var weekly = Assert.Single(header.Weekly);
-        Assert.Equal("Weekly", weekly.Label);
-        Assert.Equal("38%", weekly.PercentText);
+        // The week is on the agent's card at the header's right end, not beside the session.
+        Assert.Null(header.ModelMeter);
+    }
+
+    /// <summary>
+    /// Beside the session, the model's own weekly limit, Fable's, and not the week across all models, which the agent's card
+    /// shows (DESIGN.md §6, "Header meters"); none with Settings → Usage → Show model-specific weekly limits off.
+    /// </summary>
+    [Fact]
+    public async Task Beside_the_session_is_the_models_own_limit_not_the_week()
+    {
+        await using var h = new TabTestHarness();
+        var store = new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time);
+        var reset = h.Time.GetUtcNow().AddHours(2);
+        Assert.True(store.AddSample(new UsageSnapshot(
+            [
+                new LimitReading(LimitKind.Session, "Session", 62, reset, null, true),
+                new LimitReading(LimitKind.WeeklyAll, "Weekly", 41, reset.AddDays(3), null, true),
+                new LimitReading(LimitKind.WeeklyModel, "Fable", 82, reset.AddDays(3), null, true),
+            ],
+            h.Time.GetUtcNow(),
+            UsageSource.GetUsage)));
+        await using var tracker = new UsageTracker(h.Services, store);
+        using var header = new UsageViewModel(h.Services, tracker);
+
+        await TabTestHarness.Eventually(() => header.ModelMeter is not null, "the model's meter");
+        var model = header.ModelMeter!;
+        Assert.Equal(("Fable", "F", "82%"), (model.Label, model.ShortLabel, model.PercentText));
+        Assert.True(model.IsWarning);
+        Assert.StartsWith("resets ", model.ResetText, StringComparison.Ordinal);
+
+        h.Services.Settings.Usage.ShowModelMeters = false;
+        h.Services.SaveSettings();
+        await TabTestHarness.Eventually(() => header.ModelMeter is null, "the model's meter to go");
+        Assert.False(header.HasModelMeter);
     }
 
     /// <summary>The compact header's names (DESIGN.md §6, "Compact header"): a first letter, or as many as tell it apart.</summary>

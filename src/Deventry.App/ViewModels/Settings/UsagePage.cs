@@ -27,7 +27,7 @@ public sealed partial class UsagePage : SettingsPage
                 "Each limit on one line: its first letter, a small bar and its percent, such as S 61%.",
                 "Hover over a meter for its name and when it resets.", ["one line", "short", "small", "chip"]),
             Setting("usage.showModelMeters", "Show model-specific weekly limits", s => s.Usage.ShowModelMeters, (s, v) => s.Usage.ShowModelMeters = v,
-                "A meter for each model with a weekly limit of its own.", keywords: ["opus", "fable", "weekly"]),
+                "Fable's own weekly limit, beside the session in the header.", keywords: ["opus", "fable", "weekly", "model"]),
             Setting("usage.useUsageCommandFallback", "If Claude Code stops reporting them, read them from /usage", s => s.Usage.UseUsageCommandFallback,
                 (s, v) => s.Usage.UseUsageCommandFallback = v,
                 "Free, but can break when Claude Code changes its wording.", keywords: ["model limits", "fallback"]),

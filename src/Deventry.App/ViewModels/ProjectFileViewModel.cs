@@ -91,7 +91,7 @@ public sealed partial class ProjectFileViewModel : ViewModelBase, IMarkdownHost,
     public partial string TabLabel { get; set; }
 
     /// <summary>The tab's tip: where the file is, and who changed it.</summary>
-    public string Tip => Change is { } change ? $"{RelativePath}\nChanged by Claude in {change.AuthorNames}" : RelativePath;
+    public string Tip => Change is { } change ? $"{RelativePath}\nChanged by {change.AgentNames} in {change.AuthorNames}" : RelativePath;
 
     // ---- Loading -------------------------------------------------------------------------------------------------------
 
@@ -623,7 +623,7 @@ public sealed partial class ProjectFileViewModel : ViewModelBase, IMarkdownHost,
     public string RevertQuestion => _revertAsked switch
     {
         RevertAsked.Edits => $"Discard your edits to {Name}?",
-        RevertAsked.ClaudeChanges => $"Put {Name} back as it was before Claude changed it? Nothing is written until you save.",
+        RevertAsked.ClaudeChanges => $"Put {Name} back as it was before {Change?.AgentNames ?? "the agent"} changed it? Nothing is written until you save.",
         _ => "",
     };
 
@@ -826,7 +826,7 @@ public sealed partial class ProjectFileViewModel : ViewModelBase, IMarkdownHost,
     /// </summary>
     public string BannerText => Banner switch
     {
-        FileBanner.Changed when Change is { } change && change.LastChanged >= _readAt => $"Claude changed {Name} in {change.AuthorNames} while you were editing it.",
+        FileBanner.Changed when Change is { } change && change.LastChanged >= _readAt => $"{change.AgentNames} changed {Name} in {change.AuthorNames} while you were editing it.",
         FileBanner.Changed => $"{Name} changed on disk while you were editing it.",
         FileBanner.Deleted => $"{Name} is gone from disk. Save to write it back.",
         _ => "",
@@ -1248,7 +1248,7 @@ public sealed partial class ProjectFileViewModel : ViewModelBase, IMarkdownHost,
 
     /// <summary>The peek's header: who changed the file, and when.</summary>
     public string PeekHeader => Change is { } change
-        ? $"Changed by Claude in {change.AuthorNames} · {MessageTimes.Short(change.LastChanged, _services.Time)}"
+        ? $"Changed by {change.AgentNames} in {change.AuthorNames} · {MessageTimes.Short(change.LastChanged, _services.Time)}"
         : _baselineLabel.Length > 0 ? $"Changed, {_baselineLabel}" : "Changed";
 
     /// <summary>The tab that changed the file last, which the peek's header goes to.</summary>

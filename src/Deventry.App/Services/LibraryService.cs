@@ -373,7 +373,7 @@ public sealed class LibraryService : IDisposable
     private Dictionary<string, JsonNode?> FlattenSettings()
     {
         // What syncs (DESIGN.md §14), by section; ApplySettings copies each of them back.
-        var values = SettingsSync.Flatten(SettingsJson(_services.Settings), SyncedSettings.Sections, SyncedSettings.Leaves);
+        var values = SettingsSync.Flatten(SettingsJson(_services.Settings), SyncedSettings.PathsToSync(AgentsService.AllTypes.Select(a => a.Kind)), SyncedSettings.Leaves);
         foreach (var path in SyncedSettings.PerMachine)
         {
             values.Remove(path);
@@ -381,8 +381,15 @@ public sealed class LibraryService : IDisposable
         return values;
     }
 
-    private static JsonObject SettingsJson(AppSettings settings) =>
-        JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
+    /// <summary>The settings as JSON, every agent's own in them, as they would be saved.</summary>
+    private static JsonObject SettingsJson(AppSettings settings)
+    {
+        foreach (var agent in AgentsService.AllTypes)
+        {
+            agent.SettingsIn(settings.Agents);
+        }
+        return JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
+    }
 
     private void ApplySettings(IReadOnlyDictionary<string, JsonNode?> values)
     {
@@ -408,6 +415,10 @@ public sealed class LibraryService : IDisposable
         live.Processes = updated.Processes;
         live.Notifications = updated.Notifications;
         live.Keyboard = updated.Keyboard;
+        foreach (var agent in AgentsService.AllTypes)
+        {
+            agent.SettingsIn(live.Agents).NewTabs = agent.SettingsIn(updated.Agents).NewTabs;
+        }
         _applyingSync = true;
         try
         {

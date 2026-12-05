@@ -39,6 +39,14 @@ public sealed partial class TabGroupViewModel : ObservableObject
 
     private bool? _canMakeWorktrees;
 
+    /// <summary>
+    /// <b>New tab in a worktree</b>, and a ticket's: the folder is in git, and its new tabs start an agent that can begin
+    /// in a worktree of its own, which only Claude Code can (<see cref="Core.Agents.AgentFeatures.Worktrees"/>). The shell
+    /// keeps it current.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool OffersWorktreeTabs { get; set; }
+
     /// <summary>The folder name, or <c>parent/name</c> when two groups would otherwise look the same.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Label))]

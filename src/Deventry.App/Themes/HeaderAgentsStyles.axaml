@@ -1,0 +1,140 @@
+<!-- The header's agents (DESIGN.md §6, "The header's agents"): a card for one, a stack of lines for more, each with its
+     provider's status dot and its usage, and an agent's details, which clicking it opens (Views/HeaderAgentsView,
+     Views/AgentDetailsView). In the application's styles, so the details' popup has them too. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Deventry.App.Controls">
+  <!-- An agent's line, and the card. -->
+  <Style Selector="Button.agentline">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="5,0" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.agentline.card">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="Button.agentline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+  </Style>
+  <!-- The selected tab's agent: the meters at the left are its. -->
+  <Style Selector="Button.agentline.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentStatusBrush}" />
+  </Style>
+  <Style Selector="Button.agentline.open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+  </Style>
+  <Style Selector="Button.agentline Path.agentlineicon">
+    <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="StrokeThickness" Value="1.3" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.agentname">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).agentnumber">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector=":is(TextBlock).agentnumber.warning">
+    <Setter Property="Foreground" Value="{DynamicResource MeterWarningBrush}" />
+  </Style>
+  <Style Selector=":is(TextBlock).agentnumber.critical">
+    <Setter Property="Foreground" Value="{DynamicResource MeterCriticalBrush}" />
+  </Style>
+  <!-- Numbers its agent said over an hour ago. -->
+  <Style Selector=":is(Control).stale">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="TextBlock.needssignin">
+    <Setter Property="Foreground" Value="{DynamicResource MeterWarningBrush}" />
+  </Style>
+
+  <!-- Its provider's status: green, amber, red, or grey when unknown. -->
+  <Style Selector="Ellipse.agentdot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+  <Style Selector="Ellipse.agentdot.operational">
+    <Setter Property="Fill" Value="{DynamicResource OkTextBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Ellipse.agentdot.degraded">
+    <Setter Property="Fill" Value="{DynamicResource MeterWarningBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Ellipse.agentdot.outage">
+    <Setter Property="Fill" Value="{DynamicResource MeterCriticalBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- A limit's bar, in a line and in the details. -->
+  <Style Selector="ProgressBar.agentmeter">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Height" Value="5" />
+    <Setter Property="MinHeight" Value="5" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource MeterTrackBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource MeterBrush}" />
+  </Style>
+  <Style Selector="ProgressBar.agentmeter.warning">
+    <Setter Property="Foreground" Value="{DynamicResource MeterWarningBrush}" />
+  </Style>
+  <Style Selector="ProgressBar.agentmeter.critical">
+    <Setter Property="Foreground" Value="{DynamicResource MeterCriticalBrush}" />
+  </Style>
+
+  <!-- An agent's details. -->
+  <Style Selector="Border.agentplan">
+    <Setter Property="BorderBrush" Value="{DynamicResource ComposerBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.agentincident">
+    <Setter Property="BorderBrush" Value="{DynamicResource CautionBorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CautionBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="9,6" />
+  </Style>
+  <Style Selector="Border.agentsection">
+    <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,10,0,0" />
+  </Style>
+  <!-- The actions at the details' foot: smaller than a dialog's buttons, as a menu's entries are. -->
+  <Style Selector="Button.agentaction">
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="Border.accountswatch">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

@@ -21,7 +21,7 @@ Deventry looks for Codex as it starts: on your `PATH`, and where Codex's install
 2. If **Found** says Codex wasn't found, click **Install Codex**. It runs Codex's own installer, the command its docs give (`irm https://chatgpt.com/codex/install.ps1 | iex` on Windows, `curl -fsSL https://chatgpt.com/codex/install.sh | sh` elsewhere), which installs it in your home folder with no admin rights, and shows what it prints.
 3. Once it's done, Deventry looks again, and **Found** names the version and where it is.
 
-The setup screen and the sign-in screen offer the same below Claude Code's: **Install Codex**, then **Sign in to Codex**. Claude Code is still what gets you past them.
+The start screen offers the same, when no agent is ready yet: choose **Codex** in its **Agent** list for **Install Codex**, then **Sign in to Codex** ([The first launch](../getting-started/the-first-launch.md#the-start-screen)). Once Codex is signed in, Deventry opens on it, with or without Claude Code, and a folder's new tabs start Codex.
 
 If Codex is somewhere Deventry doesn't look, type its path in **Path to codex**, then click **Look again**.
 

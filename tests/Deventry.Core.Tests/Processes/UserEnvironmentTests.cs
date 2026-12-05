@@ -1,7 +1,6 @@
-using Deventry.Core.Auth;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Claude;
 using Deventry.Core.Git;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.Tests.Support;
 using Microsoft.Extensions.Time.Testing;

@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Codex;
+using Deventry.Agents.Codex;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -66,7 +66,7 @@ public sealed class FakeCodexTests : IDisposable
         var call = turns.Select(t => t.Event).OfType<AssistantMessageReceived>().SelectMany(a => a.Message.Content.OfType<ToolUseBlock>()).Single();
         Assert.Equal((ToolKind.Command, "git status"), (call.Call.Kind, call.Call.Command));
         Assert.Contains(turns, t => t.Event is ToolResultsReceived);
-        var summary = Assert.Single(Core.History.CodexHistory.Scan(_home.Path, TestContext.Current.CancellationToken));
+        var summary = Assert.Single(CodexHistory.Scan(_home.Path, TestContext.Current.CancellationToken));
         Assert.Equal((thread, "RUN git status"), (summary.SessionId, summary.FirstPrompt));
     }
 
@@ -74,10 +74,10 @@ public sealed class FakeCodexTests : IDisposable
     public async Task It_is_found_by_its_version_and_signs_itself_in_and_out()
     {
         var ct = TestContext.Current.CancellationToken;
-        var located = await new Core.Installation.CodexLocator(new ProcessLauncher(), TimeProvider.System).LocateAsync(FakeCodex.Path, ct);
+        var located = await new CodexLocator(new ProcessLauncher(), TimeProvider.System).LocateAsync(FakeCodex.Path, ct);
         Assert.Null(located.Problem);
         Assert.Equal(new Version(0, 169, 0), located.Install!.Version);
-        var auth = new Core.Auth.CodexAuth(FakeCodex.Path, new ProcessLauncher(), TimeProvider.System,
+        var auth = new CodexAuth(FakeCodex.Path, new ProcessLauncher(), TimeProvider.System,
             environmentOverrides: new Dictionary<string, string?> { ["CODEX_HOME"] = _home.Path });
 
         await auth.LogoutAsync(ct);

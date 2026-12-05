@@ -67,6 +67,39 @@ internal partial interface IToastNotificationFactory : IInspectable
     IToastNotification CreateToastNotification(IXmlDocument content);
 }
 
+/// <summary><c>Windows.UI.Notifications.BadgeUpdateManager</c>'s statics.</summary>
+[GeneratedComInterface]
+[Guid("33400FAA-6DD5-4105-AEBC-9B50FCA492DA")]
+internal partial interface IBadgeUpdateManagerStatics : IInspectable
+{
+    /// <summary>The package's own updater: only for a process with package identity.</summary>
+    IBadgeUpdater CreateBadgeUpdaterForApplication();
+}
+
+[GeneratedComInterface]
+[Guid("B5FA1FD4-7562-4F6C-BFA3-1B6ED2E57F2F")]
+internal partial interface IBadgeUpdater : IInspectable
+{
+    void Update(IBadgeNotification notification);
+
+    void Clear();
+}
+
+/// <summary><c>Windows.UI.Notifications.BadgeNotification</c>, only passed along.</summary>
+[GeneratedComInterface]
+[Guid("075CB4CA-D08A-4E2F-9233-7E289C1F7722")]
+internal partial interface IBadgeNotification : IInspectable
+{
+}
+
+/// <summary><c>Windows.UI.Notifications.BadgeNotification</c>'s factory.</summary>
+[GeneratedComInterface]
+[Guid("EDF255CE-0618-4D59-948A-5A61040C52F9")]
+internal partial interface IBadgeNotificationFactory : IInspectable
+{
+    IBadgeNotification CreateBadgeNotification(IXmlDocument content);
+}
+
 /// <summary><c>Windows.Data.Xml.Dom.XmlDocument</c>, only passed along.</summary>
 [GeneratedComInterface]
 [Guid("F7F3A506-1E87-42D6-BCFB-B8C809FA5494")]
@@ -219,6 +252,18 @@ internal static unsafe partial class WinRt
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FlashWindowEx(FlashWindowInfo* info);
+
+    /// <summary>TBPF_NOPROGRESS: no bar.</summary>
+    public const int ProgressNone = 0;
+
+    /// <summary>TBPF_INDETERMINATE: a green bar that moves, with no value.</summary>
+    public const int ProgressIndeterminate = 1;
+
+    /// <summary>TBPF_ERROR: a red bar, at its value.</summary>
+    public const int ProgressError = 4;
+
+    /// <summary>TBPF_PAUSED: a yellow bar, at its value.</summary>
+    public const int ProgressPaused = 8;
 
     /// <summary>The activation factory of a WinRT class, as <typeparamref name="T"/>.</summary>
     public static T GetActivationFactory<T>(string className)

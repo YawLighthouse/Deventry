@@ -1,3 +1,4 @@
+using Deventry.Agents.Codex;
 using Deventry.Core.History;
 using Deventry.Core.Tests.Support;
 
@@ -73,5 +74,61 @@ public class ReplySearchTests
         var snippet = ReplySearch.Snippet(text, text.IndexOf("MATCH", StringComparison.Ordinal), 5);
 
         Assert.Equal($"…{new string('a', 59)} MATCH {new string('b', 59)}…", snippet);
+    }
+
+    [Fact]
+    public void A_Codex_session_files_replies_are_its_assistant_messages_output_text()
+    {
+        using var temp = new TempFolder();
+        static string Item(string role, string type, string text) => new System.Text.Json.Nodes.JsonObject
+        {
+            ["type"] = "response_item",
+            ["payload"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["type"] = "message",
+                ["role"] = role,
+                ["content"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["type"] = type, ["text"] = text }),
+            },
+        }.ToJsonString();
+        var path = Write(temp,
+            Item("user", "input_text", "Where does the cache live?"),
+            Item("assistant", "output_text", "It's kept in the Redis cluster the deploy script names."));
+
+        Assert.NotNull(ReplySearch.Find(path, ["redis"], "", TestContext.Current.CancellationToken, CodexHistory.Replies));
+        // Claude Code's format finds nothing in it, and Codex's nothing in a prompt.
+        Assert.Null(ReplySearch.Find(path, ["redis"], "", TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Find(path, ["cache"], "", TestContext.Current.CancellationToken, CodexHistory.Replies));
+    }
+
+    [Fact]
+    public void The_last_reply_is_read_from_the_end_however_far_back_it_is_and_never_a_subagents()
+    {
+        using var temp = new TempFolder();
+        var filler = new string('x', 2_000);
+        // A reply, then far more than the first window of prompts and a subagent's replies after it.
+        var lines = new List<string> { Line("user", "Why does the build fail?"), Line("assistant", "Set VULKAN_SDK first."), Line("assistant", "Then rebuild.") };
+        for (var i = 0; i < 400; i++)
+        {
+            lines.Add(Line("user", filler));
+            lines.Add(Line("assistant", "A subagent's answer", sidechain: true));
+        }
+        var path = Write(temp, [.. lines]);
+        Assert.True(new FileInfo(path).Length > ReplySearch.TailWindow);
+
+        Assert.Equal("Then rebuild.", ReplySearch.Last(path, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Last(Write(temp, Line("user", "Only a prompt")), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(ReplySearch.Last(temp.Combine("gone.jsonl"), cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void A_long_last_reply_is_cut_short()
+    {
+        using var temp = new TempFolder();
+        var path = Write(temp, Line("assistant", new string('a', ReplySearch.LastReplyLength + 500)));
+
+        var reply = ReplySearch.Last(path, cancellationToken: TestContext.Current.CancellationToken)!;
+
+        Assert.Equal(ReplySearch.LastReplyLength + 1, reply.Length);
+        Assert.EndsWith("…", reply, StringComparison.Ordinal);
     }
 }

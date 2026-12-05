@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Codex;
+using Deventry.Agents.Codex;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 

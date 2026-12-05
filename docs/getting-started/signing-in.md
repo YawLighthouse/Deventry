@@ -9,11 +9,11 @@ summary: "Claude Code keeps its own sign-in."
 
 Claude Code keeps its own sign-in. Deventry never reads or stores your credentials: it only notices when Claude Code needs you to sign in, and runs Claude Code's own sign-in for you. Signing in from Deventry signs in Claude Code in your terminal too, and the other way round.
 
-{% include shot.html name="guide/getting-started/sign-in" alt="Deventry's sign-in screen, with Sign in, More options and I've already signed in buttons" %}
+{% include shot.html name="guide/getting-started/sign-in" alt="Deventry's start screen with Claude Code chosen: Sign-in needed, and its Sign in, I've already signed in and More options buttons" %}
 
 ## Signing in
 
-At launch, if Claude Code isn't signed in, Deventry shows **Sign in to Claude** instead of the tabs.
+At launch, if Claude Code isn't signed in and no other agent is ready, Deventry shows the [start screen](the-first-launch.md#the-start-screen) instead of the tabs, with Claude Code's sign-in under the **Agent** list.
 
 1. Choose **Sign in**. Deventry opens your browser at Claude's sign-in page and shows *Finish signing in in your browser.*
 2. Sign in there. When the browser finishes, Deventry notices and shows your account.
@@ -45,17 +45,19 @@ If you signed in from a terminal, choose **I've already signed in**. Deventry as
 
 ## Without an account
 
-**Try the demo** opens Deventry on made-up projects, with a stand-in for Claude, in a window of its own: see [Trying the demo](trying-the-demo.md).
+**Try the demo**, at the foot of the start screen, opens Deventry on made-up projects, with a stand-in for Claude, in a window of its own: see [Trying the demo](trying-the-demo.md).
 
 {% include unreleased.html %}
 
-**Use Ollama or llama.cpp instead** runs Claude Code on a model your own computer serves, with no Claude account: fill in its form and click **Add it and open Deventry**. While you have such an account, Deventry opens without asking you to sign in. See [Ollama and llama.cpp accounts](../accounts/ollama-and-llama-cpp-accounts.md).
+**More options** → **Use Ollama or llama.cpp instead, without a Claude account…** runs Claude Code on a model your own computer serves, with no Claude account: fill in its form and click **Add it and open Deventry**. While you have such an account, Deventry opens without asking you to sign in. See [Ollama and llama.cpp accounts](../accounts/ollama-and-llama-cpp-accounts.md).
+
+Or choose another agent from the **Agent** list: Codex or GitHub Copilot CLI ready is enough for Deventry to open, and Claude Code can wait until you need it.
 
 ## In the middle of a session
 
-If Claude Code loses its sign-in while Deventry is running, a banner runs across the top of every tab: *Claude Code needs you to sign in.* The tabs stay open. **Sign in** on the banner opens the same screen as a window over the main one, which you can close. **Dismiss** hides the banner until Claude Code needs a sign-in again; the header's account menu still has **Sign in**, and messages you send still wait for it. If Deventry isn't in front, you also get one notification, whatever the number of tabs.
+If Claude Code loses its sign-in while Deventry is running, a banner runs across the top of every tab: *Claude Code needs you to sign in.* The tabs stay open. **Sign in** on the banner opens the same sign-in, *Sign in to Claude*, as a window over the main one, which you can close. It's the same if Deventry opened on another agent while Claude Code was signed out: a Claude Code tab shows the banner once it needs Claude Code. **Dismiss** hides the banner until Claude Code needs a sign-in again; Claude Code's details in the header still have **Sign in**, and messages you send still wait for it. If Deventry isn't in front, you also get one notification, whatever the number of tabs.
 
-Your account, its plan and **Sign out…** are in the header's account menu: see [Your Claude sign-in](../accounts/your-claude-sign-in.md). Settings → Claude Code has **Sign in** and **Sign out…** too.
+Your account, its plan and **Sign out…** are in Claude Code's details, which its line in the header opens: see [Your Claude sign-in](../accounts/your-claude-sign-in.md). Settings → Claude Code has **Sign in** and **Sign out…** too.
 
 ## When it goes wrong
 

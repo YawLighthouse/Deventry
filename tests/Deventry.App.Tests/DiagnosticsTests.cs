@@ -1,7 +1,7 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
-using Deventry.Core.Installation;
 
 namespace Deventry.App.Tests;
 

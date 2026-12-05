@@ -17,9 +17,14 @@ public sealed record SendMessageCall(string To, string Message, bool NotifyWhenI
     public const string ToolName = "SendMessage";
 
     /// <summary>Reads the hook's input; null for another tool, or a call with no recipient.</summary>
-    public static SendMessageCall? From(HookInput input)
+    public static SendMessageCall? From(HookInput input) => From(input.ToolName, input.ToolInput);
+
+    /// <summary>Reads a call held at a thread's gate; null for another tool, or a call with no recipient.</summary>
+    public static SendMessageCall? From(Agents.PendingToolCall call) => From(call.ToolName, call.Input);
+
+    private static SendMessageCall? From(string? toolName, System.Text.Json.Nodes.JsonObject? input)
     {
-        if (input.ToolName != ToolName || input.ToolInput is not { } tool)
+        if (toolName != ToolName || input is not { } tool)
         {
             return null;
         }

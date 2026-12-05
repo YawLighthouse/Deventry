@@ -303,11 +303,6 @@
           "Microsoft.Win32.SystemEvents": "6.0.0"
         }
       },
-      "Tmds.DBus.Protocol": {
-        "type": "Transitive",
-        "resolved": "0.94.1",
-        "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
-      },
       "xunit.analyzers": {
         "type": "Transitive",
         "resolved": "1.27.0",
@@ -387,6 +382,9 @@
           "AvaloniaEdit.TextMate": "[12.0.0, )",
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "Deventry.Agents.ClaudeCode": "[1.2.0, )",
+          "Deventry.Agents.Codex": "[1.2.0, )",
+          "Deventry.Agents.Copilot": "[1.2.0, )",
           "Deventry.Core": "[1.2.0, )",
           "Deventry.Platform": "[1.2.0, )",
           "Deventry.Usage": "[1.2.0, )",
@@ -395,6 +393,29 @@
           "SkiaSharp": "[3.119.4, )",
           "TextMateSharp": "[2.0.5, )",
           "TextMateSharp.Grammars": "[2.0.5, )"
+        }
+      },
+      "deventry.agents.claudecode": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
+      "deventry.agents.codex": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
+      "deventry.agents.copilot": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
         }
       },
       "deventry.core": {
@@ -410,7 +431,8 @@
         "type": "Project",
         "dependencies": {
           "Deventry.Core": "[1.2.0, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )",
+          "Tmds.DBus.Protocol": "[0.94.1, )"
         }
       },
       "deventry.usage": {
@@ -579,6 +601,12 @@
         "dependencies": {
           "TextMateSharp": "2.0.5"
         }
+      },
+      "Tmds.DBus.Protocol": {
+        "type": "CentralTransitive",
+        "requested": "[0.94.1, )",
+        "resolved": "0.94.1",
+        "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
       }
     }
   }

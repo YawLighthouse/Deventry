@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -10,7 +11,7 @@ using Deventry.Usage;
 
 namespace Deventry.App.UiTests;
 
-/// <summary>The Usage panel's Projects list (DESIGN.md §6, "Usage history").</summary>
+/// <summary>The Usage panel (DESIGN.md §6, "Usage history", "Each agent's usage").</summary>
 public class UsageWindowUiTests
 {
     [AvaloniaFact]
@@ -77,6 +78,48 @@ public class UsageWindowUiTests
         Assert.Contains("Opus 5.5", texts);
         Assert.Contains("Read", texts);
         Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("openrow"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task All_agents_shows_a_card_for_each_and_their_turns_by_agent()
+    {
+        await using var h = new TabTestHarness();
+        await using var tracker = new UsageTracker(h.Services, new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time));
+        using var header = new UsageViewModel(h.Services, tracker);
+        var now = h.Time.GetUtcNow();
+        tracker.OnAgentLimits(Deventry.Agents.Codex.CodexAgent.Instance, new UsageSnapshot(
+            [new LimitReading(LimitKind.Session, "5-hour", 42, now.AddHours(2), null, true), new LimitReading(LimitKind.WeeklyAll, "Weekly", 12, now.AddDays(4), null, true)],
+            now, UsageSource.RateLimitEvent));
+        tracker.Store.AddTurns(
+        [
+            new TurnRecord(now.AddHours(-1), "tab-1", "s1", "claude-opus-5-5", 3_000, 500, 0, 40_000, 0.27, "/work/api"),
+            new TurnRecord(now.AddMinutes(-30), "tab-2", "s2", "gpt-5.5", 9_000, 1_000, 0, 0, 0.08, "/work/api") { Agent = "codex", Turn = "t2" },
+        ]);
+        using var panel = new UsagePanelViewModel(h.Services, tracker, header, _ => null);
+        panel.SelectedAgent = panel.AgentChoices[0];
+        await panel.RefreshAsync();
+        var window = new Views.UsageWindow { DataContext = panel, Width = 900, Height = 1600 };
+        window.Show();
+        UiText.Settle(window);
+
+        var texts = Texts(window);
+        Assert.Contains("Every agent's limits", texts);
+        Assert.Contains("By agent", texts);
+        Assert.Contains("about $0.08", texts);
+        Assert.Contains("Week", texts);
+        Assert.DoesNotContain("Past sessions", texts);
+        var codex = window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("agentcard") && AutomationProperties.GetName(b) == "Codex");
+
+        // A card shows its agent's window.
+        codex.Command!.Execute(codex.CommandParameter);
+        await panel.RefreshAsync();
+        UiText.Settle(window);
+
+        texts = Texts(window);
+        Assert.Contains("Codex: this session (5-hour window)", texts);
+        Assert.Contains("Past sessions", texts);
+        Assert.DoesNotContain("By agent", texts);
         window.Close();
     }
 

@@ -1,6 +1,7 @@
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.Input;
 
@@ -20,12 +21,12 @@ public sealed partial class TabViewModel
     /// The account the tab runs under; null for Default, and for one removed since. Accounts are Claude Code's: a Codex
     /// tab runs under Codex's own sign-in (DESIGN.md §18, "Codex, a second agent").
     /// </summary>
-    public ClaudeAccount? Account => IsCodex ? null : _services.Accounts.Find(State.AccountId);
+    public ClaudeAccount? Account => Offers(AgentFeatures.Accounts) ? _services.Accounts.Find(State.AccountId) : null;
 
-    public string AccountName => IsCodex ? "Codex's own sign-in" : _services.Accounts.NameOf(State.AccountId);
+    public string AccountName => Offers(AgentFeatures.Accounts) ? _services.Accounts.NameOf(State.AccountId) : $"{Agent.Name}'s own sign-in";
 
     /// <summary>The tag on the tab's row, while its account isn't the one its group's new tabs use; none on a Codex tab.</summary>
-    public AccountTag? RowAccountTag => IsCodex || Account?.Id == _services.Accounts.ForFolder(GroupFolder) ? null : AccountTag.For(Account, showDefault: true);
+    public AccountTag? RowAccountTag => !Offers(AgentFeatures.Accounts) || Account?.Id == _services.Accounts.ForFolder(GroupFolder) ? null : AccountTag.For(Account, showDefault: true);
 
     public bool ShowsAccountTag => RowAccountTag is not null;
 
@@ -33,7 +34,10 @@ public sealed partial class TabViewModel
     public IReadOnlyList<AccountMenuItem> AccountMenu => AccountMenuItem.All(_services.Accounts, Account?.Id, SwitchAccountCommand);
 
     /// <summary>The menu is there once there's an account besides Default, on a Claude Code tab.</summary>
-    public bool HasAccountMenu => !IsCodex && _services.Accounts.HasAccounts;
+    public bool HasAccountMenu => Offers(AgentFeatures.Accounts) && _services.Accounts.HasAccounts;
+
+    /// <summary>Its turns use Claude's plan: Claude Code's, on the Default account. Another agent's have a plan of their own.</summary>
+    public bool UsesPlan => Account is null && Offers(AgentFeatures.PolledUsage);
 
     /// <summary>
     /// Why the Claude app isn't for this tab's account whatever the Default account can do: an API key or a cloud

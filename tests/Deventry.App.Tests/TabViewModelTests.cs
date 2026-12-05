@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
@@ -439,8 +440,8 @@ public class TabViewModelTests
     public async Task Launch_uses_the_tab_overrides_over_the_defaults()
     {
         await using var h = new TabTestHarness();
-        h.Services.Settings.NewTabs.DefaultModel = "sonnet";
-        h.Services.Settings.NewTabs.DefaultEffort = "low";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Model = "sonnet";
+        h.Services.Settings.Agents.ClaudeCode().NewTabs.Effort = "low";
 
         var tab = await h.OpenTabAsync();
 

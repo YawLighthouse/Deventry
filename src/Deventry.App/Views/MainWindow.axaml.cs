@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Deventry.Platform.Shell.Windows;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Views;
 
@@ -94,15 +95,19 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>How wide the header's end is with the plan, the processes' totals and the email, when it last had them.</summary>
+    /// <summary>How wide the header's end is with the agents' lines in full and the processes' totals, when it last had them.</summary>
     private double _headerEndWidth;
+
+    /// <summary>How wide it is with the agents' lines folded to their tighter limits, when it last had them.</summary>
+    private double _headerEndNarrowWidth;
 
     /// <summary>
     /// A window too narrow for the session's meter and the weekly meters beside everything else in the header (DESIGN.md
-    /// §6, "Header meters"), the trendline and the countdown gone already: the plan and the processes' totals make room,
-    /// and the account is its icon, before the weekly meters go. Whether it fits goes by the header's end as wide as it was
-    /// with them all, so making the room doesn't bring them straight back, nor, while it's folded, the trendline or the
-    /// countdown (the meters' Lean).
+    /// §6, "Header meters"), the trendline and the countdown gone already: the processes' totals make room, and the agents'
+    /// lines fold to their dots, icons and tighter limits, then, narrower still, to their dots and icons (DESIGN.md §6, "The
+    /// header's agents"), before the weekly meters go. Whether each fits goes by the header's end as wide as it was before
+    /// it folded, so making the room doesn't bring it straight back, nor, while it's folded, the trendline or the countdown
+    /// (the meters' Lean).
     /// </summary>
     private void FitHeaderEnd()
     {
@@ -114,18 +119,28 @@ public partial class MainWindow : Window
         {
             _headerEndWidth = HeaderEnd.DesiredSize.Width;
         }
+        else if (!main.IsHeaderNarrower)
+        {
+            _headerEndNarrowWidth = HeaderEnd.DesiredSize.Width;
+        }
         var meters = this.FindControl<Controls.UsageMetersPanel>(main.Usage?.IsCompact == true ? "CompactMeters" : "FullMeters");
         var narrow = false;
+        var narrower = false;
         if (main.HasUsage && meters is not null && this.FindControl<Button>("UsageMeters") is { } button
             && this.FindControl<Button>("UsageDetailsToggle") is { } chevron)
         {
-            var needs = HeaderGrid.ColumnDefinitions[0].ActualWidth + meters.CoreWidth + button.Padding.Left + button.Padding.Right
-                + chevron.DesiredSize.Width + 2 + _headerEndWidth;
-            narrow = needs > HeaderGrid.Bounds.Width + 0.5;
+            var left = HeaderGrid.ColumnDefinitions[0].ActualWidth + meters.CoreWidth + button.Padding.Left + button.Padding.Right
+                + chevron.DesiredSize.Width + 2;
+            narrow = left + _headerEndWidth > HeaderGrid.Bounds.Width + 0.5;
+            narrower = narrow && _headerEndNarrowWidth > 0 && left + _headerEndNarrowWidth > HeaderGrid.Bounds.Width + 0.5;
         }
         if (main.IsHeaderNarrow != narrow)
         {
             main.IsHeaderNarrow = narrow;
+        }
+        if (main.IsHeaderNarrower != narrower)
+        {
+            main.IsHeaderNarrower = narrower;
         }
     }
 
@@ -221,8 +236,11 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    /// <summary>The Usage panel (DESIGN.md §6). One at a time; clicking the header again brings it forward.</summary>
-    private Task ShowUsagePanelAsync()
+    /// <summary>
+    /// The Usage panel (DESIGN.md §6). One at a time; clicking the header again brings it forward. It opens on the agent
+    /// given, or the selected tab's, and an agent's own <b>Usage window</b> shows that agent in the one that's open.
+    /// </summary>
+    private Task ShowUsagePanelAsync(IAgentType? agent)
     {
         if (_viewModel is not { Usage: { } header, Services.Usage: { } tracker } main)
         {
@@ -230,12 +248,23 @@ public partial class MainWindow : Window
         }
         if (_usageWindow is not null)
         {
-            (_usageWindow.DataContext as UsagePanelViewModel)?.Refresh();
+            if (_usageWindow.DataContext is UsagePanelViewModel open)
+            {
+                if (agent is not null)
+                {
+                    open.Show(agent);
+                }
+                open.Refresh();
+            }
             UnfocusedWindows.Activate(_usageWindow);
             return Task.CompletedTask;
         }
         var panel = new UsagePanelViewModel(main.Services, tracker, header, id => main.Shell?.AllTabs.FirstOrDefault(t => t.Id == id)?.DisplayName,
-            tab => main.Shell?.ShowTokenBreakdown(tab));
+            tab => main.Shell?.ShowTokenBreakdown(tab), a => main.HeaderAgents?.For(a));
+        if (agent is not null)
+        {
+            panel.Show(agent);
+        }
         void OnTurnRecorded(string tabId) => panel.Refresh();
         void OnTurnsImported(IReadOnlyCollection<string> accountNames) => panel.Refresh();
         tracker.TurnRecorded += OnTurnRecorded;

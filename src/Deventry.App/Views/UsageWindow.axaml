@@ -9,7 +9,7 @@
         Width="760" Height="720" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterOwner">
   <Window.Styles>
-    <!-- The other agent's plan's icon (DESIGN.md §18, "Codex, a second agent") -->
+    <!-- An agent's icon: in the Agent list, on its card, and on its tabs' and By agent's rows (DESIGN.md §6, "Each agent's usage") -->
     <Style Selector="Path.usageagent">
       <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
       <Setter Property="StrokeThickness" Value="1.3" />
@@ -59,6 +59,49 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="CornerRadius" Value="4" />
     </Style>
+    <Style Selector="Path.usageagent.small">
+      <Setter Property="Width" Value="11" />
+      <Setter Property="Height" Value="11" />
+    </Style>
+    <!-- An agent's card under All agents, which shows the window for it -->
+    <Style Selector="Button.agentcard">
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.agentcard /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource ComposerBorderBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.agentcard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.limit">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="MinHeight" Value="6" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource MeterTrackBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MeterBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.limit.warning">
+      <Setter Property="Foreground" Value="{DynamicResource MeterWarningBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.limit.critical">
+      <Setter Property="Foreground" Value="{DynamicResource MeterCriticalBrush}" />
+    </Style>
+    <Style Selector="Border.usagenote">
+      <Setter Property="Background" Value="{DynamicResource SubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
     <Style Selector="ProgressBar.share">
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Height" Value="6" />
@@ -76,32 +119,76 @@
     <controls:TitleBar DockPanel.Dock="Top" />
     <ScrollViewer Padding="24,20">
       <StackPanel Spacing="18">
-        <!-- This session -->
+        <!-- The window's agent, or every agent (DESIGN.md §6, "Each agent's usage"), and its session -->
         <StackPanel Spacing="6">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="section" Text="{Binding SessionTitle}" />
-            <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center">
-              <Run Text="{Binding Header.Session.PercentText}" FontWeight="SemiBold" />
-              <Run Text="{Binding Header.Session.ResetText}" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <TextBlock Classes="section" Text="Every agent's limits" IsVisible="{Binding IsAllAgents}" VerticalAlignment="Center" />
+            <TextBlock Classes="section" Text="{Binding SessionTitle}" IsVisible="{Binding IsOneAgent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding HasSession}">
+              <Run Text="{Binding SessionPercentText}" FontWeight="SemiBold" />
+              <Run Text="{Binding SessionResetText}" />
             </TextBlock>
+            <ComboBox x:Name="AgentChoice" Grid.Column="2" MinWidth="180" ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding SelectedAgent}"
+                      IsVisible="{Binding ShowsAgentChoice}" AutomationProperties.Name="Agent">
+              <ComboBox.ItemTemplate>
+                <DataTemplate DataType="vm:UsageAgentChoice">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="usageagent small" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
           </Grid>
-          <TextBlock Classes="muted" Classes.warning="{Binding Header.IsProjectionWarning}" Text="{Binding Header.ProjectionText}" TextWrapping="Wrap" />
-          <controls:UsageChart Height="180" ShowAxes="True" TimeFormat="t"
-                               Points="{Binding Header.SessionPoints}" Projection="{Binding Header.SessionProjection}"
-                               RangeStart="{Binding Header.WindowStart}" RangeEnd="{Binding Header.WindowEnd}"
-                               WarnLevel="{Binding Header.WarnPercent}" CriticalLevel="{Binding Header.CriticalPercent}"
+          <TextBlock Classes="muted" Classes.warning="{Binding IsProjectionWarning}" Text="{Binding ProjectionText}" TextWrapping="Wrap" IsVisible="{Binding HasSession}" />
+          <controls:UsageChart Height="180" ShowAxes="True" TimeFormat="t" IsVisible="{Binding HasSession}"
+                               Points="{Binding SessionPoints}" Projection="{Binding SessionProjection}"
+                               RangeStart="{Binding WindowStart}" RangeEnd="{Binding WindowEnd}"
+                               WarnLevel="{Binding WarnPercent}" CriticalLevel="{Binding CriticalPercent}"
                                LineBrush="{DynamicResource MeterBrush}" ProjectionBrush="{DynamicResource MutedTextBrush}"
                                WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
                                GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
-        </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding NoLimitsText}" TextWrapping="Wrap" IsVisible="{Binding HasNoLimits}" />
 
-        <!-- The other agent's plan, while tabs of both are open (DESIGN.md §18, "Codex, a second agent") -->
-        <StackPanel Spacing="4" IsVisible="{Binding HasOtherAgent}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Classes="usageagent" Data="{Binding OtherAgentIconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
-            <TextBlock Classes="section" Text="{Binding OtherAgentName}" />
-          </StackPanel>
-          <TextBlock Classes="muted" Text="{Binding OtherAgentText}" TextWrapping="Wrap" />
+          <!-- All agents: a card for each, which shows the window for it -->
+          <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding IsAllAgents}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="3" ColumnSpacing="10" RowSpacing="10" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:UsageAgentCard">
+                <Button Classes="agentcard" Command="{Binding Pick}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
+                        ToolTip.Tip="Show the window for it">
+                  <StackPanel Spacing="6">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Classes="muted small" Text="{Binding Plan}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="90" />
+                      <Path Classes="usageagent small" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Limits}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:UsageLimitLine">
+                          <Grid ColumnDefinitions="52,*,36" ColumnSpacing="6" Margin="0,1" ToolTip.Tip="{Binding ResetText}">
+                            <TextBlock Classes="muted small" Text="{Binding Label}" VerticalAlignment="Center" />
+                            <ProgressBar Grid.Column="1" Classes="limit" Value="{Binding Percent}" Classes.warning="{Binding IsWarning}" Classes.critical="{Binding IsCritical}" />
+                            <TextBlock Grid.Column="2" Classes="num" Text="{Binding PercentText}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <controls:UsageChart Height="28" ShowAxes="False" IsVisible="{Binding HasChart}"
+                                         Points="{Binding Points}" Projection="{Binding Projection}" RangeStart="{Binding WindowStart}" RangeEnd="{Binding WindowEnd}"
+                                         LineBrush="{DynamicResource MeterBrush}" ProjectionBrush="{DynamicResource MutedTextBrush}"
+                                         WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
+                                         GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Classes="muted small" Text="{Binding NoLimitsText}" TextWrapping="Wrap" IsVisible="{Binding !HasLimits}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
 
         <!-- The period every token section under it covers (DESIGN.md §18, "The Usage panel") -->
@@ -148,6 +235,40 @@
             <Border Classes="expired" IsVisible="{Binding HasExpiredText}">
               <TextBlock Classes="small" Text="{Binding ExpiredText}" TextWrapping="Wrap" />
             </Border>
+            <!-- All agents: each agent's tokens, turns and cost, from its own window's start -->
+            <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasAgentRows}">
+              <TextBlock FontWeight="SemiBold" Text="By agent" />
+              <!-- The cost's column is as wide as the widest row's, so the bars line up. -->
+              <ItemsControl ItemsSource="{Binding AgentRows}" Grid.IsSharedSizeScope="True">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:UsageAgentRow">
+                    <Grid ColumnSpacing="8" Margin="0,2">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="AgentCost" />
+                      </Grid.ColumnDefinitions>
+                      <Path Classes="usageagent small" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted small" Text="{Binding Since}" IsVisible="{Binding Since, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                      <ProgressBar Grid.Column="2" Classes="share" Value="{Binding Share}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Classes="num" Text="{Binding Tokens}" />
+                      <TextBlock Grid.Column="4" Classes="num muted" Text="{Binding Turns}" />
+                      <TextBlock Grid.Column="5" Classes="num muted" Text="{Binding Cost}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <Border Classes="usagenote" IsVisible="{Binding HasFindingsNote}">
+              <TextBlock Classes="small" Text="{Binding FindingsNote}" TextWrapping="Wrap" />
+            </Border>
+            <TextBlock Classes="muted small" Text="{Binding CostNote}" TextWrapping="Wrap" />
           </StackPanel>
         </StackPanel>
 
@@ -155,7 +276,7 @@
         <StackPanel Spacing="6" IsVisible="{Binding HasTabs}">
           <TextBlock Classes="section" Text="Tabs" />
           <TextBlock Classes="muted small" TextWrapping="Wrap"
-                     Text="The costliest first, with each tab's cost by kind. Costs are Claude Code's estimates at list price, not your bill. › opens a tab's token breakdown." />
+                     Text="The costliest first, with each tab's cost by kind. Costs are estimates at list price, not your bill. › opens a tab's token breakdown." />
           <!-- Out by the rows' padding, so their text lines up with the sections' -->
           <ItemsControl ItemsSource="{Binding Tabs}" Margin="-4,0">
             <ItemsControl.ItemTemplate>
@@ -164,7 +285,11 @@
                         ToolTip.Tip="Open this tab's token breakdown" AutomationProperties.Name="{Binding Name}">
                   <Grid ColumnDefinitions="*,140,64,64,64,20">
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Classes="usageagent small" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center"
+                              IsVisible="{Binding IconKey, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
                       <TextBlock Classes="muted small" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
                                  IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <Border Classes="expiredchip" IsVisible="{Binding HasExpired}">
@@ -207,7 +332,7 @@
         <StackPanel Spacing="6" IsVisible="{Binding HasAccounts}">
           <TextBlock Classes="section" Text="Accounts" />
           <TextBlock Classes="muted small" TextWrapping="Wrap"
-                     Text="Costs are Claude Code's estimates at list price, not a bill; on a plan, its limits are what count." />
+                     Text="Claude Code's accounts. Costs are estimates at list price, not a bill; on a plan, its limits are what count." />
           <ItemsControl ItemsSource="{Binding Accounts}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="vm:AccountBurnRow">
@@ -278,18 +403,18 @@
                      Text="A result stays in the conversation, so every later call reads it again from the cache until the conversation is compacted or cleared. Read again is its size times those calls." />
         </StackPanel>
 
-        <!-- The week -->
-        <StackPanel Spacing="6">
+        <!-- The week: the window's agent's -->
+        <StackPanel Spacing="6" IsVisible="{Binding HasWeek}">
           <TextBlock Classes="section" Text="This week" />
-          <ItemsControl ItemsSource="{Binding Header.Weekly}">
+          <ItemsControl ItemsSource="{Binding WeekLimits}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel ItemSpacing="18" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:MeterViewModel">
-                <TextBlock ToolTip.Tip="{Binding Tooltip}">
+              <DataTemplate DataType="vm:UsageLimitLine">
+                <TextBlock>
                   <Run Text="{Binding Label}" />
                   <Run Text="{Binding PercentText}" FontWeight="SemiBold" />
                   <Run Classes="muted" Text="{Binding ResetText}" />
@@ -299,13 +424,13 @@
           </ItemsControl>
           <controls:UsageChart Height="150" ShowAxes="True" TimeFormat="ddd"
                                Points="{Binding WeekPoints}" RangeStart="{Binding WeekStart}" RangeEnd="{Binding WeekEnd}"
-                               WarnLevel="{Binding Header.WarnPercent}" CriticalLevel="{Binding Header.CriticalPercent}"
+                               WarnLevel="{Binding WarnPercent}" CriticalLevel="{Binding CriticalPercent}"
                                LineBrush="{DynamicResource MeterBrush}" WarnBrush="{DynamicResource MeterWarningBrush}" CriticalBrush="{DynamicResource MeterCriticalBrush}"
                                GridBrush="{DynamicResource DividerBrush}" LabelBrush="{DynamicResource MutedTextBrush}" />
         </StackPanel>
 
-        <!-- History -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+        <!-- History: the window's agent's past windows -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding IsOneAgent}">
           <StackPanel Spacing="6">
             <TextBlock Classes="section" Text="Past sessions" />
             <TextBlock Classes="muted small" Text="None recorded yet." IsVisible="{Binding !PastSessions.Count}" />

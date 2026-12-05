@@ -1,18 +1,14 @@
-﻿"Sign in to Claude"
-"Claude Code needs you to sign in."
+﻿"Claude Code needs you to sign in."
 [button] Sign in
-[button] More options
 [button] I've already signed in
-[button] Try the demo
-[button] Use Ollama or llama.cpp instead
+[button] More options
 
 ---- Use Ollama or llama.cpp instead ----
-"Sign in to Claude"
 "Claude Code needs you to sign in."
 [button] Sign in
-[button] More options
 [button] I've already signed in
-[button] Try the demo
+[button] More options
+"Use Ollama or llama.cpp instead"
 "Claude Code can run on a model your own Ollama or llama-server serves, with no Claude account. You can sign in to Claude later, from the account menu."
 [choice] "Ollama"
 [field] "Account name (optional)"

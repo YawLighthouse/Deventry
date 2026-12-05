@@ -3,6 +3,7 @@ using System.Globalization;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Platform.Processes;
 using CommunityToolkit.Mvvm.ComponentModel;

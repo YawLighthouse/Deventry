@@ -1,8 +1,7 @@
-using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Perforce;
-using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -236,11 +235,11 @@ public sealed partial class PerforceViewModel : ObservableObject
     // ---- Ticket handling (DESIGN.md §18, "Perforce ticket handling") --------------------------------------------------
 
     /// <summary>
-    /// Before the tab's <c>claude</c> starts: when ticket handling is on and the folder is in a Perforce workspace, adds
-    /// the workspace note (<c>--append-system-prompt</c>) and the PreToolUse hook for Bash, and gets a ticket keeper
-    /// ready. It starts with the session.
+    /// Before the tab's agent starts: when ticket handling is on and the folder is in a Perforce workspace, adds the
+    /// workspace note to Deventry's instructions and a gate on commands, and gets a ticket keeper ready. It starts with the
+    /// session.
     /// </summary>
-    internal async Task<ClaudeLaunchOptions> WithPerforceAsync(ClaudeLaunchOptions options)
+    internal async Task<AgentLaunch> WithPerforceAsync(AgentLaunch launch)
     {
         Stop();
         var perforce = _services.Perforce;
@@ -252,13 +251,13 @@ public sealed partial class PerforceViewModel : ObservableObject
             {
                 _ = perforce.Files.DetectAsync(_host.Folder);
             }
-            return options;
+            return launch;
         }
         var target = perforce.TargetFor(_host.Folder);
         var workspace = await perforce.Client.DetectAsync(target);
         if (workspace is null)
         {
-            return options;
+            return launch;
         }
         perforce.Files.RememberWorkspace(target, workspace);
         var keeper = new PerforceTicketKeeper(perforce.Client, target, workspace, new PerforcePasswords(perforce, AskForPerforcePasswordAsync), perforce.Gate, _services.Time, perforce.KeeperOptions);
@@ -267,24 +266,23 @@ public sealed partial class PerforceViewModel : ObservableObject
         perforce.AddKnownLogin(keeper.Server, keeper.User);
         OnPropertyChanged(nameof(Workspace));
         _host.InfoRowsChanged();
-        var note = workspace.SystemPromptNote(target.User);
-        return options with
+        var withNote = launch.WithInstructions(workspace.SystemPromptNote(target.User));
+        return withNote with
         {
-            AppendSystemPrompt = options.AppendSystemPrompt is { Length: > 0 } existing ? $"{existing}\n\n{note}" : note,
-            Hooks = [.. options.Hooks, new HookRegistration("PreToolUse", "Bash", (input, token) => CheckBeforeP4Async(keeper, input, token), PerforceService.HookTimeout)],
+            Gates = [.. withNote.Gates, new ToolGate(ToolGateKind.Command, (call, token) => CheckBeforeP4Async(keeper, call, token), PerforceService.HookTimeout)],
         };
     }
 
     /// <summary>
-    /// The PreToolUse hook: before a Bash command that runs <c>p4</c>, make sure the ticket is valid. It never changes
-    /// the command. When a login is still waiting on the user near the hook's timeout, it lets the command run anyway,
-    /// because a hook that times out stops the command without running it; recovery then takes over.
+    /// The gate on commands: before one that runs <c>p4</c>, make sure the ticket is valid. It never changes the command.
+    /// When a login is still waiting on the user near the agent's timeout, it lets the command run anyway, because a call
+    /// that times out at its gate doesn't run; recovery then takes over.
     /// </summary>
-    private async Task<JsonObject> CheckBeforeP4Async(PerforceTicketKeeper keeper, HookInput input, CancellationToken cancellationToken)
+    private async Task<GateDecision> CheckBeforeP4Async(PerforceTicketKeeper keeper, PendingToolCall call, CancellationToken cancellationToken)
     {
-        if (!PerforceCommands.RunsP4(input.Command))
+        if (!PerforceCommands.RunsP4(call.Command))
         {
-            return HookOutputs.Continue();
+            return GateDecision.Allow;
         }
         using var deadline = new CancellationTokenSource(PerforceService.HookTimeout - PerforceService.HookMargin, _services.Time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
@@ -296,7 +294,7 @@ public sealed partial class PerforceViewModel : ObservableObject
         {
             // Out of time: let the command run.
         }
-        return HookOutputs.Continue();
+        return GateDecision.Allow;
     }
 
     // ---- Opening Claude's files in Perforce (DESIGN.md §18, "Opening files in Perforce") ----------------------------
@@ -315,77 +313,43 @@ public sealed partial class PerforceViewModel : ObservableObject
     internal PerforceContext FilesContext() => new(_host.Folder, WorkingChangelist, RenewLoginAsync);
 
     /// <summary>
-    /// The PreToolUse hook on Claude's file tools, which every tab registers so the setting applies at once: before an
-    /// Edit, Write, MultiEdit or NotebookEdit changes a depot file that isn't checked out, it's checked out.
+    /// The gate on file changes, which every tab's launch has so the setting applies at once: before the agent changes a
+    /// depot file that isn't checked out (Claude Code's Edit, Write, MultiEdit or NotebookEdit, Codex's patch), it's checked
+    /// out.
     /// </summary>
-    internal HookRegistration CheckOutHook() => new("PreToolUse", ChangedFilesViewModel.FileToolMatcher, CheckOutBeforeClaudeChangesAsync, PerforceFilesService.HookTimeout);
+    internal ToolGate CheckOutGate() => new(ToolGateKind.FileChange, CheckOutBeforeChangeAsync, PerforceFilesService.HookTimeout);
 
     /// <summary>
-    /// Checks out the file Claude's tool is about to change (<c>tool_input.file_path</c>, or a notebook's
-    /// <c>notebook_path</c>), so it's writable when the tool writes it. It always answers <c>{"continue": true}</c> and
-    /// never changes the call: a file it couldn't check out gets a note, and the tool says what it found. It waits for
-    /// the workspace to be found, and for <c>p4</c>, only until shortly before its own timeout, since a hook that times
-    /// out stops the tool. Called off the UI thread.
+    /// Checks out the files the agent is about to change, so they're writable when it writes them. It always lets the
+    /// change go on: a file it couldn't check out gets a note, and the agent says what it found. It waits for the
+    /// workspace to be found, and for <c>p4</c>, only until shortly before the agent stops waiting, since a call that times
+    /// out at its gate doesn't run. Called off the UI thread.
     /// </summary>
-    private async Task<JsonObject> CheckOutBeforeClaudeChangesAsync(HookInput input, CancellationToken cancellationToken)
+    private async Task<GateDecision> CheckOutBeforeChangeAsync(PendingToolCall call, CancellationToken cancellationToken)
     {
-        if (!_services.Settings.Perforce.CheckOutBeforeChanges
-            || (input.ToolInput?.GetString("file_path") ?? input.ToolInput?.GetString("notebook_path")) is not { Length: > 0 } path
-            || !Path.IsPathFullyQualified(path))
-        {
-            return HookOutputs.Continue();
-        }
-        using var deadline = new CancellationTokenSource(PerforceFilesService.HookTimeout - PerforceFilesService.HookMargin, _services.Time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
-        try
-        {
-            var context = await InlineContextAsync().WaitAsync(linked.Token).ConfigureAwait(false);
-            var outcome = await _services.Perforce.Files.CheckOutBeforeWritingAsync(context, [path], linked.Token).ConfigureAwait(false);
-            if (!outcome.Succeeded)
-            {
-                _services.Dispatcher.Post(() => _host.AddNote($"Couldn't check out {Path.GetFileName(path)} in Perforce before Claude changed it: {outcome.Problem}", NoteKind.Warning));
-            }
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            _services.Dispatcher.Post(() => _host.AddNote($"Perforce didn't answer in time, so Claude changed {Path.GetFileName(path)} without checking it out first.", NoteKind.Warning));
-        }
-        return HookOutputs.Continue();
-    }
-
-    /// <summary>
-    /// Codex is about to apply a patch (Deventry's hook on <c>apply_patch</c>, DESIGN.md §18, "Perforce"): the files it
-    /// changes, deletes or moves are checked out first, as Claude's are before Edit and Write. It always lets the patch go
-    /// on: a file it couldn't check out gets a note, and the patch says what it found. Called off the UI thread.
-    /// </summary>
-    internal async Task<JsonObject> CheckOutBeforeCodexPatchAsync(JsonObject hookInput, CancellationToken cancellationToken)
-    {
-        var paths = Core.Codex.CodexHooks.FilesOf(hookInput)
-            .Where(f => f.Change != Core.Codex.CodexPatchChange.Add)
-            .Select(f => f.Path)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var paths = call.Files.Where(Path.IsPathFullyQualified).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (!_services.Settings.Perforce.CheckOutBeforeChanges || paths.Count == 0)
         {
-            return [];
+            return GateDecision.Allow;
         }
-        using var deadline = new CancellationTokenSource(Core.Codex.CodexHooks.Timeout - Core.Codex.CodexHooks.Margin - Core.Codex.CodexHooks.Margin, _services.Time);
+        using var deadline = new CancellationTokenSource(call.Budget - PerforceFilesService.HookMargin, _services.Time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         var names = string.Join(", ", paths.Select(Path.GetFileName));
+        var agent = _host.AgentShortName;
         try
         {
             var context = await InlineContextAsync().WaitAsync(linked.Token).ConfigureAwait(false);
             var outcome = await _services.Perforce.Files.CheckOutBeforeWritingAsync(context, paths, linked.Token).ConfigureAwait(false);
             if (!outcome.Succeeded)
             {
-                _services.Dispatcher.Post(() => _host.AddNote($"Couldn't check out {names} in Perforce before Codex changed it: {outcome.Problem}", NoteKind.Warning));
+                _services.Dispatcher.Post(() => _host.AddNote($"Couldn't check out {names} in Perforce before {agent} changed it: {outcome.Problem}", NoteKind.Warning));
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _services.Dispatcher.Post(() => _host.AddNote($"Perforce didn't answer in time, so Codex changed {names} without checking it out first.", NoteKind.Warning));
+            _services.Dispatcher.Post(() => _host.AddNote($"Perforce didn't answer in time, so {agent} changed {names} without checking it out first.", NoteKind.Warning));
         }
-        return [];
+        return GateDecision.Allow;
     }
 
     /// <summary>The tab's context, read on the UI thread, where its changelists are kept.</summary>
@@ -486,7 +450,7 @@ public sealed partial class PerforceViewModel : ObservableObject
             else if (!_perforceRetryPending && ReferenceEquals(keeper, _perforceKeeper))
             {
                 _perforceRetryPending = true;
-                _host.AddNote("A p4 command failed because the Perforce login expired. Deventry will ask Claude to retry once it's logged in again.", NoteKind.Warning);
+                _host.AddNote($"A p4 command failed because the Perforce login expired. Deventry will ask {_host.AgentShortName} to retry once it's logged in again.", NoteKind.Warning);
             }
         }
         finally
@@ -503,7 +467,7 @@ public sealed partial class PerforceViewModel : ObservableObject
             return;
         }
         _perforceRetrySent = true;
-        _host.AddNote("Logged in to Perforce again, and asked Claude to retry the last p4 command.");
+        _host.AddNote($"Logged in to Perforce again, and asked {_host.AgentShortName} to retry the last p4 command.");
         await _host.SendRawAsync(RetryMessage);
     }
 

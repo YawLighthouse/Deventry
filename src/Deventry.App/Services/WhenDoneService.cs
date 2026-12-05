@@ -102,7 +102,7 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         // What it needs asked, it asks now, while the user is here: macOS's permission to tell System Events to shut down.
         if (await Power.PrepareAsync(action).ConfigureAwait(true) is { } why)
         {
-            SetProblem(action == WhenDone.Sleep ? "Can't sleep when Claude is done:" : "Can't shut down when Claude is done:", why);
+            SetProblem(action == WhenDone.Sleep ? $"Can't sleep when {Who.IsDone}:" : $"Can't shut down when {Who.IsDone}:", why);
             return;
         }
         // The other one's countdown, if it was counting, ends here.
@@ -126,7 +126,7 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         WhenDone.Nothing => _problemTitle ?? "",
         _ when ShutsDownOnClose => "Shutting down:",
         _ when _endsAt is { } ends => $"{(Sleeps ? "Going to sleep" : "Shutting down")} in {Seconds(ends - _services.Time.GetUtcNow())}.",
-        _ => Sleeps ? "Sleeps once Claude is done:" : "Shuts down once Claude is done:",
+        _ => Sleeps ? $"Sleeps once {Who.IsDone}:" : $"Shuts down once {Who.IsDone}:",
     };
 
     /// <summary>What it waits for, or why it can't.</summary>
@@ -134,7 +134,7 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
     {
         WhenDone.Nothing => Problem ?? "",
         _ when ShutsDownOnClose => "Deventry is closing first.",
-        _ when _endsAt is not null => "Claude is done.",
+        _ when _endsAt is not null => $"{WorkingAgents.Capitalize(Who.IsDone)}.",
         _ => $"waiting for {WaitingFor()}.",
     };
 
@@ -167,6 +167,20 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
     // ---- What's left ------------------------------------------------------------------------------------------------
 
     /// <summary>The tabs' work changed. Kept while it's off, and looked at only while it's on.</summary>
+    /// <summary>Who has the work, as the bar and the messages say it: the tabs' agents (<see cref="WorkingAgents"/>), which the shell keeps current.</summary>
+    public WorkingAgents Who
+    {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                OnPropertyChanged(nameof(BannerTitle));
+            }
+        }
+    } = WorkingAgents.Default;
+
     public void SetWork(WorkLeft work)
     {
         if (work != _work)
@@ -228,7 +242,7 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         {
             parts.Add($"a timed message at {TimeZoneInfo.ConvertTime(at, _services.Time.LocalTimeZone).ToString("t", CultureInfo.CurrentCulture)}");
         }
-        return parts.Count > 0 ? string.Join(", ", parts) : "Claude";
+        return parts.Count > 0 ? string.Join(", ", parts) : Who.Name;
     }
 
     /// <summary>Counts down once nothing is left, and stops counting once something is again.</summary>
@@ -251,8 +265,8 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         }
         // Held awake until it happens, so it gets there.
         _services.KeepAwake.SetWhenDone(Choice, done
-            ? $"{(Sleeps ? "Going to sleep" : "Shutting down")} in a minute: Claude is done."
-            : $"{(Sleeps ? "Sleeps" : "Shuts down")} once Claude is done: waiting for {WaitingFor()}.");
+            ? $"{(Sleeps ? "Going to sleep" : "Shutting down")} in a minute: {Who.IsDone}."
+            : $"{(Sleeps ? "Sleeps" : "Shuts down")} once {Who.IsDone}: waiting for {WaitingFor()}.");
         Changed();
     }
 
@@ -266,8 +280,8 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         _tick.Run(true);
         _countdown.Restart(Countdown, Fire);
         _services.Notifications.Notify(NotificationKind.WhenDone, Sleeps ? "Going to sleep in a minute" : "Shutting down in a minute",
-            "Claude is done. Open Deventry to cancel.");
-        _services.RemoteClients.OnWhenDoneCounting(Choice, ends);
+            $"{WorkingAgents.Capitalize(Who.IsDone)}. Open Deventry to cancel.");
+        _services.RemoteClients.OnWhenDoneCounting(Choice, ends, WorkingAgents.Capitalize(Who.IsDone));
     }
 
     /// <summary>The countdown ends, if it was counting, and the clients hear how.</summary>
@@ -281,7 +295,7 @@ public sealed partial class WhenDoneService : ObservableObject, IDisposable
         _countdown.Cancel();
         _tick.Stop();
         _services.Notifications.Clear(NotificationKind.WhenDone);
-        _services.RemoteClients.OnWhenDoneEnded(Choice, how, client);
+        _services.RemoteClients.OnWhenDoneEnded(Choice, how, client, Who.Has);
     }
 
     private void TurnOff(RemoteWhenDoneEnd how, string? client)

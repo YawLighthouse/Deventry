@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Git;
 using Deventry.Core.History;
 using Deventry.Core.Library;
@@ -10,12 +11,24 @@ using CommunityToolkit.Mvvm.Input;
 namespace Deventry.App.ViewModels;
 
 /// <summary>One past session in History.</summary>
-public sealed class HistoryEntry
+public sealed partial class HistoryEntry : ObservableObject
 {
     public required string SessionId { get; init; }
 
     /// <summary>The agent the session ran; null for Claude Code (DESIGN.md §18, "Codex, a second agent").</summary>
     public string? Agent { get; init; }
+
+    /// <summary>The agent's type, whose icon starts its row and whose name its details say.</summary>
+    public IAgentType AgentType => AgentsService.Find(Agent);
+
+    public string IconKey => AgentType.IconKey;
+
+    /// <summary>What a reply that matched the search starts with: "Claude: ", "Copilot: ".</summary>
+    public string ReplyLabel => $"{AgentType.ShortName}: ";
+
+    /// <summary>The session selected, whose details show beside the list (DESIGN.md §9, "History").</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     public required string Title { get; init; }
 
@@ -63,8 +76,17 @@ public sealed class HistoryEntry
 
     public bool IsOpen { get; set; }
 
-    /// <summary>What a click does: a session open in a tab goes to that tab (a conflict copy still opens on its own).</summary>
-    public string OpenTip => IsOpen && !IsConflictCopy ? "Go to its tab" : "Resume in a new tab";
+    /// <summary>A session open in a tab here goes to that tab when it's opened (a conflict copy still opens on its own).</summary>
+    public bool GoesToItsTab => IsOpen && !IsConflictCopy;
+
+    /// <summary>What opening it does: double-clicking it, Enter, or its details' first button.</summary>
+    public string OpenText => GoesToItsTab ? "Go to its tab" : "Resume in a new tab";
+
+    /// <summary>What the session takes in the session library, for one that's there.</summary>
+    public long? LibrarySize { get; init; }
+
+    /// <summary>How long ago it was last used, at the row's end: "5 h ago".</summary>
+    public string Ago { get; init; } = "";
 
     /// <summary>
     /// The session's mark as stored (DESIGN.md §4, "Marks"): the library record's or this machine's, whichever is newer.
@@ -76,7 +98,7 @@ public sealed class HistoryEntry
 
     public string? MarkTip => Mark is { } mark ? TabMarkText.Tip(mark) : null;
 
-    /// <summary>Where Claude's replies matched the search, when only they did (DESIGN.md §9, "History").</summary>
+    /// <summary>Where the agent's replies matched the search, when only they did (DESIGN.md §9, "History").</summary>
     public string? MatchedReply { get; set; }
 
     public bool HasMatchedReply => MatchedReply is not null;
@@ -139,6 +161,8 @@ public sealed partial class HistoryViewModel : ViewModelBase
     {
         _services = services;
         _shell = shell;
+        AgentChoices = [AllAgents, .. AgentsService.AllTypes.Where(a => services.Agents.For(a).History is not null).Select(a => new HistoryAgent(a))];
+        SelectedAgent = AllAgents;
         if (project is not null)
         {
             // Its chip shows straight away, and stays even if the project has no sessions yet.
@@ -189,7 +213,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         });
     }
 
-    // ---- Search Claude's replies too ----------------------------------------------------------------------------
+    // ---- Search the replies too --------------------------------------------------------------------------------
 
     private readonly Dictionary<HistoryEntry, string> _replyMatches = [];
     private CancellationTokenSource? _replySearch;
@@ -199,7 +223,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SearchRepliesCommand))]
     public partial bool IsSearchingReplies { get; set; }
 
-    /// <summary>"Searching Claude's replies…", then what it found; null before a search.</summary>
+    /// <summary>"Searching the replies…", then what it found; null before a search.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReplySearchText))]
     public partial string? ReplySearchText { get; set; }
@@ -209,7 +233,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     private bool CanSearchReplies() => !IsSearchingReplies && !IsLoading && Words().Length > 0;
 
     /// <summary>
-    /// Looks through Claude's replies in the sessions the search didn't match, reading each transcript (History keeps
+    /// Looks through the agents' replies in the sessions the search didn't match, reading each transcript (History keeps
     /// only prompts), and adds those whose replies have the words the rest lacks. Results appear as they're found.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSearchReplies))]
@@ -222,17 +246,19 @@ public sealed partial class HistoryViewModel : ViewModelBase
             .ToArray();
         var search = _replySearch = new CancellationTokenSource();
         IsSearchingReplies = true;
-        ReplySearchText = $"Searching Claude's replies in {Sessions(candidates.Length)}…";
+        ReplySearchText = $"Searching the replies in {Sessions(candidates.Length)}…";
         try
         {
+            // Each session's replies as its agent writes them (DESIGN.md §13, "Agents as plugins").
+            var formats = candidates.Select(e => _services.Agents.For(AgentsService.Find(e.Agent)).History?.Replies).ToArray();
             var found = await Task.Run(() =>
             {
                 var count = 0;
-                foreach (var entry in candidates)
+                foreach (var (entry, format) in candidates.Zip(formats))
                 {
                     search.Token.ThrowIfCancellationRequested();
                     var known = string.Join('\n', entry.Title, entry.FirstPrompt, entry.Prompts, entry.Folder);
-                    if (ReplySearch.Find((entry.LocalTranscript ?? entry.LibraryTranscript)!, words, known, search.Token) is { } snippet)
+                    if (format is not null && ReplySearch.Find((entry.LocalTranscript ?? entry.LibraryTranscript)!, words, known, search.Token, format) is { } snippet)
                     {
                         count++;
                         _services.Dispatcher.Post(() =>
@@ -250,7 +276,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
             // A search that finished just as the words changed says nothing about the new ones.
             if (ReferenceEquals(_replySearch, search) && !search.IsCancellationRequested)
             {
-                ReplySearchText = found == 0 ? "Claude's replies in the other sessions don't mention that either." : $"Found {found} more session{(found == 1 ? "" : "s")} in Claude's replies.";
+                ReplySearchText = found == 0 ? "The replies in the other sessions don't mention that either." : $"Found {found} more session{(found == 1 ? "" : "s")} in the replies.";
             }
         }
         catch (OperationCanceledException)
@@ -436,12 +462,21 @@ public sealed partial class HistoryViewModel : ViewModelBase
         {
             return;
         }
+        StopReadingReply();
         _shell.CloseHistory();
         await _shell.OpenFromHistoryAsync(entry);
     }
 
+    /// <summary>Double-click, Enter, or the details' first button: the selected session.</summary>
     [RelayCommand]
-    private void Close() => _shell.CloseHistory();
+    private Task OpenSelectedAsync() => OpenAsync(SelectedEntry);
+
+    [RelayCommand]
+    private void Close()
+    {
+        StopReadingReply();
+        _shell.CloseHistory();
+    }
 
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
@@ -538,7 +573,8 @@ public sealed partial class HistoryViewModel : ViewModelBase
         var all = _all;
         var replies = new Dictionary<HistoryEntry, string>(_replyMatches);
         var project = SelectedProject;
-        var filtered = await Task.Run(() => Match(all, words, replies, project?.Key));
+        var agent = SelectedAgent.Agent;
+        var filtered = await Task.Run(() => Match(all, words, replies, project?.Key, agent?.Kind));
         if (version != _filterVersion)
         {
             return;
@@ -548,19 +584,28 @@ public sealed partial class HistoryViewModel : ViewModelBase
             entry.MatchedReply = filtered.Matched.GetValueOrDefault(entry);
         }
         ShowProjects(filtered.Projects, filtered.Counts, filtered.Total);
-        EmptyText = project is not null && words.Length == 0 ? $"No sessions in {project.Label} yet." : NoSessions;
+        ShowAgents(filtered.AgentCounts, filtered.InProject, filtered.AgentsWithSessions);
+        EmptyText = words.Length > 0 ? NoSessions
+            : project is not null ? $"No {(agent is null ? "" : agent.Name + " ")}sessions in {project.Label} yet."
+            : agent is not null ? $"No {agent.Name} sessions yet."
+            : NoSessions;
         Groups = filtered.Groups;
         Rows = [.. filtered.Groups.SelectMany(g => g.Entries.Prepend<object>(new HistoryHeading(g.Label, g.Folder)))];
+        KeepSelection();
     }
 
     /// <summary>What a filtering found.</summary>
     /// <param name="Projects">Every project, matched or not, the most recently used first.</param>
     /// <param name="Counts">The sessions the search matches, by project.</param>
-    /// <param name="Total">The sessions the search matches in every project.</param>
+    /// <param name="Total">The sessions the search matches in every project, of the agent chosen.</param>
+    /// <param name="AgentCounts">The sessions the search matches in the project chosen, by agent.</param>
+    /// <param name="InProject">The sessions the search matches in the project chosen, of every agent.</param>
+    /// <param name="AgentsWithSessions">How many agents have any session at all.</param>
     private sealed record Filtered(IReadOnlyList<HistoryGroup> Groups, Dictionary<HistoryEntry, string> Matched,
-        IReadOnlyList<(string Key, string? Folder)> Projects, Dictionary<string, int> Counts, int Total);
+        IReadOnlyList<(string Key, string? Folder)> Projects, Dictionary<string, int> Counts, int Total,
+        Dictionary<string, int> AgentCounts, int InProject, int AgentsWithSessions);
 
-    private static Filtered Match(IReadOnlyList<HistoryEntry> all, string[] words, Dictionary<HistoryEntry, string> replies, string? project)
+    private static Filtered Match(IReadOnlyList<HistoryEntry> all, string[] words, Dictionary<HistoryEntry, string> replies, string? project, string? agent)
     {
         var matched = new Dictionary<HistoryEntry, string>();
         var matches = all.Where(e =>
@@ -576,17 +621,22 @@ public sealed partial class HistoryViewModel : ViewModelBase
             }
             return false;
         }).ToArray();
-        var counts = matches.CountBy(e => e.ProjectKey, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        // Each filter counts within the other: the chips the agent's sessions, the agents the project's (DESIGN.md §9, "History").
+        var ofAgent = agent is null ? matches : matches.Where(e => e.AgentType.Kind == agent).ToArray();
+        var inProject = project is null ? matches : matches.Where(e => string.Equals(e.ProjectKey, project, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var counts = ofAgent.CountBy(e => e.ProjectKey, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        var agentCounts = inProject.CountBy(e => e.AgentType.Kind, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+        var agentsWithSessions = all.Select(e => e.AgentType.Kind).Distinct(StringComparer.Ordinal).Count();
         // In the order of each project's latest session, since the list is newest first: the chips hold still as the search changes.
         var projects = all.DistinctBy(e => e.ProjectKey, StringComparer.OrdinalIgnoreCase).Select(e => (e.ProjectKey, e.ProjectFolder)).ToArray();
-        var shown = project is null ? matches : matches.Where(e => string.Equals(e.ProjectKey, project, StringComparison.OrdinalIgnoreCase));
+        var shown = project is null ? ofAgent : ofAgent.Where(e => string.Equals(e.ProjectKey, project, StringComparison.OrdinalIgnoreCase));
         var groups = new List<HistoryGroup>();
         foreach (var group in shown.GroupBy(e => e.ProjectKey, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(e => e.LastActivity)))
         {
             var folder = group.First().ProjectFolder;
             groups.Add(new HistoryGroup(ProjectLabel(folder), folder, group.ToArray()));
         }
-        return new Filtered(groups, matched, projects, counts, matches.Length);
+        return new Filtered(groups, matched, projects, counts, ofAgent.Length, agentCounts, inProject.Length, agentsWithSessions);
     }
 
     private static bool MatchesWithoutReplies(HistoryEntry e, string[] words) => words.All(w =>

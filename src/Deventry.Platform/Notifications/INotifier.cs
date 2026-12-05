@@ -32,7 +32,7 @@ public interface INotifier : IDisposable
     event Action<string>? Activated;
 }
 
-/// <summary>Where an OS shows the icon's animation (DESIGN.md §10).</summary>
+/// <summary>Where an OS shows Deventry's own animation (DESIGN.md §10).</summary>
 public enum AppIconSurface
 {
     /// <summary>Nowhere: Linux, and tests.</summary>
@@ -46,8 +46,27 @@ public enum AppIconSurface
 }
 
 /// <summary>
-/// The Dock icon (macOS) or taskbar button (Windows), DESIGN.md §10: the number of tabs needing input, a frame of an
-/// animation while tabs work or wait, and a flash to ask for attention. Call it on the UI thread.
+/// The bar the system draws on the icon (DESIGN.md §10, "The system's own"). Each OS shows what it can: Windows all of
+/// them, Linux's launcher only <see cref="Waiting"/>, and the Dock none.
+/// </summary>
+public enum AppIconBar
+{
+    None,
+
+    /// <summary>Tabs work: a bar that moves without a value (Windows' green one).</summary>
+    Working,
+
+    /// <summary>A tab waits for a usage limit to reset: filled as far as the wait has gone (Windows' yellow one).</summary>
+    Waiting,
+
+    /// <summary>A tab needs input: a full bar (Windows' red one).</summary>
+    NeedsInput,
+}
+
+/// <summary>
+/// The Dock icon (macOS), taskbar button (Windows) or launcher entry (Linux), DESIGN.md §10: the number of tabs needing
+/// input, a frame of Deventry's animation while tabs work or wait, or the system's bar, and a request for attention.
+/// Call it on the UI thread.
 /// </summary>
 public interface IAppBadge
 {
@@ -55,7 +74,11 @@ public interface IAppBadge
     AppIconSurface Surface { get; }
 
     /// <summary>Shows <paramref name="count"/>; 0 clears it.</summary>
-    void SetCount(int count);
+    /// <param name="system">
+    /// The system draws the number, not Deventry: Windows' own badge, for an installed Deventry (a build run from source
+    /// has no package for Windows to badge, and keeps Deventry's). The Dock and the launcher always draw their own.
+    /// </param>
+    void SetCount(int count, bool system);
 
     /// <summary>
     /// Shows one frame of an animation, a PNG for <see cref="Surface"/>, or none: the overlay goes, or the Dock icon is
@@ -68,8 +91,15 @@ public interface IAppBadge
     /// <param name="description">What it means, for screen readers (Windows).</param>
     void ShowFrame(byte[]? png, byte[]? onDark, string? description);
 
-    /// <summary>Flashes the taskbar button until Deventry comes to the front (Windows); false stops it.</summary>
-    void Flash(bool on);
+    /// <summary>Shows the system's bar, or takes it away.</summary>
+    /// <param name="value">How full a <see cref="AppIconBar.Waiting"/> bar is, from 0 to 1.</param>
+    void ShowBar(AppIconBar bar, double value);
+
+    /// <summary>
+    /// Asks for attention until Deventry comes to the front: the taskbar button flashes (Windows), the Dock icon bounces
+    /// (macOS), or the launcher entry is urgent (Linux). False stops it.
+    /// </summary>
+    void RequestAttention(bool on);
 }
 
 /// <summary>Nothing to show on: tests, and platforms without notifications.</summary>
@@ -95,7 +125,7 @@ public sealed class NullNotifier : INotifier, IAppBadge
     {
     }
 
-    public void SetCount(int count)
+    public void SetCount(int count, bool system)
     {
     }
 
@@ -103,7 +133,11 @@ public sealed class NullNotifier : INotifier, IAppBadge
     {
     }
 
-    public void Flash(bool on)
+    public void ShowBar(AppIconBar bar, double value)
+    {
+    }
+
+    public void RequestAttention(bool on)
     {
     }
 
@@ -144,7 +178,7 @@ public static class Notifier
         return NullNotifier.Instance;
     }
 
-    /// <summary>The Dock icon or taskbar button for this OS; nothing on Linux.</summary>
+    /// <summary>The Dock icon, taskbar button or launcher entry for this OS.</summary>
     /// <param name="windowHandle">The main window's native handle (Windows).</param>
     /// <param name="renderIcon">Draws the count as a small PNG icon (Windows overlay icons are images).</param>
     public static IAppBadge CreateBadgeForCurrentOS(Func<nint> windowHandle, Func<int, byte[]?> renderIcon, ILoggerFactory? loggerFactory = null)
@@ -152,13 +186,17 @@ public static class Notifier
         var loggers = loggerFactory ?? NullLoggerFactory.Instance;
         try
         {
-            if (OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 10240))
             {
                 return new WindowsTaskbarBadge(windowHandle, renderIcon, loggers.CreateLogger<WindowsTaskbarBadge>());
             }
             if (OperatingSystem.IsMacOS())
             {
                 return new MacDockBadge(loggers.CreateLogger<MacDockBadge>());
+            }
+            if (OperatingSystem.IsLinux())
+            {
+                return new LauncherEntry(new SessionBusLauncher(loggers.CreateLogger<SessionBusLauncher>()));
             }
         }
         catch (Exception ex)

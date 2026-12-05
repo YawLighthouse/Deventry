@@ -180,17 +180,21 @@ public static class SessionMentions
     }
 
     /// <summary>
-    /// What Claude is told after a message that names sessions or agents: who each is, and how to reach it. Those in
+    /// What the agent is told after a message that names sessions or agents: who each is, and how to reach it. Those in
     /// <paramref name="byId"/> the message names by their session ID, which <c>SendMessage</c> doesn't take.
     /// </summary>
-    public static string Note(IReadOnlyList<MentionTarget> mentioned, IReadOnlyList<MentionTarget>? byId = null)
+    /// <param name="tool">
+    /// The tool the tab's agent messages them with, which takes <c>to</c>: Claude Code's <c>SendMessage</c>, or Deventry's
+    /// own for a thread's sub-threads (<see cref="Agents.IAgentType.ThreadTool"/>).
+    /// </param>
+    public static string Note(IReadOnlyList<MentionTarget> mentioned, IReadOnlyList<MentionTarget>? byId = null, string tool = SendMessageCall.ToolName)
     {
         if (mentioned.Count == 1)
         {
             var target = mentioned[0];
-            return $"[Deventry] {Naming(target, byId)} in this message is {Describe(target, byId)}. To message it, call SendMessage with to: \"{target.Address}\".";
+            return $"[Deventry] {Naming(target, byId)} in this message is {Describe(target, byId)}. To message it, call {tool} with to: \"{target.Address}\".";
         }
-        var text = new StringBuilder("[Deventry] Who this message names, each of whom you can message with SendMessage:");
+        var text = new StringBuilder($"[Deventry] Who this message names, each of whom you can message with {tool}:");
         foreach (var target in mentioned)
         {
             text.Append($"\n- {Naming(target, byId)} is {Describe(target, byId)}. Its to: \"{target.Address}\".");

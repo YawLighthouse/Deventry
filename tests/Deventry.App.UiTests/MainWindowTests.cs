@@ -103,8 +103,11 @@ public class MainWindowTests
         // The tab is idle before the turn arrives too: its footer is what says it has, and then that it's idle again.
         await TabTestHarness.Eventually(() => usage.HasData && h.Shell.SelectedTab!.Status != TabStatus.Working
             && h.Shell.SelectedTab!.Items.OfType<Conversation.TurnSummaryItem>().Any(), "the meters and the reply");
-        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
+        // The tracker the app's services keep, as the header's agents read it (DESIGN.md §6, "The header's agents").
+        h.Services.UseUsageTracker(tracker);
+        var main = new MainWindowViewModel(h.Services) { Usage = usage };
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        main.UseShell(h.Shell);
 
         var window = new MainWindow { DataContext = main, Width = 1200, Height = 800 };
         window.Show();
@@ -129,12 +132,14 @@ public class MainWindowTests
         window.Show();
         await UiText.SettleUntilAsync(window, () => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t is { Name: "ProcessTotals", IsEffectivelyVisible: true }), "the total");
         var totals = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ProcessTotals");
-        var account = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Account");
+        // Claude Code's card, the header's agents (DESIGN.md §6, "The header's agents").
+        var account = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("agentline") && b.IsEffectivelyVisible);
 
         Assert.True(totals.IsEffectivelyVisible);
         Assert.Equal("21% CPU · 150 MB", totals.Text);
         Assert.StartsWith("Processes of every tab, Claude Code included", ToolTip.GetTip(totals) as string, StringComparison.Ordinal);
-        Assert.True(totals.TranslatePoint(default, window)!.Value.X < account.TranslatePoint(default, window)!.Value.X);
+        // The agents first at the header's right end, then what's Deventry's own (DESIGN.md §6, "The header's agents").
+        Assert.True(account.TranslatePoint(default, window)!.Value.X < totals.TranslatePoint(default, window)!.Value.X);
     }
 
     /// <summary>
@@ -156,12 +161,13 @@ public class MainWindowTests
         await UiText.SettleUntilAsync(window, () => window.GetVisualDescendants().OfType<Button>().Any(b => b is { Name: "MainMenu", IsEffectivelyVisible: true }), "the menu");
         var menu = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MainMenu");
         var logo = window.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "HeaderLogo");
-        var plan = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Plan usage");
+        // The header's agents: Claude Code's card alone (DESIGN.md §6, "The header's agents").
+        var plan = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
         var meters = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Usage details");
         var settings = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SettingsButton");
         double Left(Control c) => c.TranslatePoint(default, window)!.Value.X;
 
-        // The menu at the left, and Settings after the plan.
+        // The menu at the left, and Settings after the agents.
         Assert.True(Left(menu) < Left(plan) && Left(plan) < Left(settings));
         Assert.Equal("Settings", AutomationProperties.GetName(settings));
         Assert.Same(h.Shell.OpenSettingsCommand, settings.Command);
@@ -396,11 +402,13 @@ public class MainWindowTests
     }
 
     /// <summary>
-    /// The weekly meters stack one above the other, the limit across all models on top, with their bars lined up; the
-    /// sparkline beside them is as tall as the session meter and the projection line together (DESIGN.md §6).
+    /// The model's own limit, Fable's, is two lines as the session's are: its name and percent level with the session's
+    /// line, its bar under them, ending where its percent does. The week across all models isn't there: it's on the
+    /// agent's card. The sparkline beside them is as tall as the session meter and the projection line together (DESIGN.md
+    /// §6, "Header meters").
     /// </summary>
     [AvaloniaFact]
-    public async Task The_weekly_meters_stack_beside_a_sparkline_as_tall_as_the_header()
+    public async Task The_models_limit_is_two_lines_as_the_sessions_beside_a_sparkline_as_tall_as_the_header()
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
         var store = new UsageStore(Path.Combine(h.Root, "usage.db"), h.Time);
@@ -415,38 +423,44 @@ public class MainWindowTests
             UsageSource.GetUsage)));
         await using var tracker = new UsageTracker(h.Services, store);
         using var usage = new UsageViewModel(h.Services, tracker);
-        await TabTestHarness.Eventually(() => usage.Weekly.Count == 2, "the weekly meters");
+        await TabTestHarness.Eventually(() => usage.ModelMeter is not null, "the model's meter");
         var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
         // Wide enough for every part, with the test platform's text drawn about twice as wide as a screen's.
         var window = new MainWindow { DataContext = main, Width = 2400, Height = 800 };
         window.Show();
         UiText.Settle(window);
-        var meters = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "WeeklyMeters");
-        var (weekly, fable) = (meters.GetVisualDescendants().OfType<ProgressBar>().First(), meters.GetVisualDescendants().OfType<ProgressBar>().Last());
         var sparkline = window.GetVisualDescendants().OfType<UsageChart>().Single(c => c.Name == "Sparkline");
         var header = sparkline.FindAncestorOfType<UsageMetersPanel>()!;
         var session = header.Children.Single(c => c.Name == "SessionName");
         var projection = header.Children.Single(c => c.Name == "Projection");
+        var (model, fable) = (header.Children.Single(c => c.Name == "ModelMeter"), header.Children.Single(c => c.Name == "ModelBar"));
+        var percent = model.GetVisualDescendants().OfType<TextBlock>().Last();
         Point At(Control c) => c.TranslatePoint(default, window)!.Value;
+        double Middle(Control c) => At(c).Y + c.Bounds.Height / 2;
 
         Assert.All(header.Children, c => Assert.False(UsageMetersPanel.GetIsLeftOut(c), $"{c.Name} should show"));
 
-        Assert.Equal(["Weekly", "Fable"], usage.Weekly.Select(m => m.Label));
-        Assert.Equal(At(weekly).X, At(fable).X);
-        Assert.True(At(fable).Y > At(weekly).Y + weekly.Bounds.Height, "Fable's meter should be under the weekly one");
+        Assert.Equal(("Fable", "100%"), (usage.ModelMeter!.Label, percent.Text));
+        Assert.DoesNotContain(header.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Weekly");
+        // Its name and percent on the session's line, its bar under them on the projection's, ending with the percent.
+        Assert.InRange(Middle(model), Middle(session) - 2, Middle(session) + 2);
+        Assert.True(At(fable).Y >= At(model).Y + model.Bounds.Height, "Fable's bar should be under its name");
+        Assert.InRange(Middle(fable), At(projection).Y, At(projection).Y + projection.Bounds.Height);
+        Assert.Equal(At(model).X, At(fable).X);
+        Assert.InRange(At(percent).X + percent.Bounds.Width, At(fable).X + fable.Bounds.Width - 1, At(fable).X + fable.Bounds.Width + 1);
         Assert.Equal(At(header).Y, At(sparkline).Y);
         Assert.Equal(header.Bounds.Height, sparkline.Bounds.Height);
         Assert.True(sparkline.Bounds.Height >= session.Bounds.Height + projection.Bounds.Height,
             $"The sparkline is {sparkline.Bounds.Height} px high, the session meter {session.Bounds.Height} and the line under it {projection.Bounds.Height}.");
-        var right = meters.GetVisualDescendants().OfType<TextBlock>().Max(t => t.TranslatePoint(new Point(t.Bounds.Width, 0), window)!.Value.X);
+        var right = At(fable).X + fable.Bounds.Width;
         var chevron = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UsageDetailsToggle");
         Assert.True(right <= At(chevron).X, $"The meters end at {right}, past the chevron at {At(chevron).X}");
     }
 
     /// <summary>
-    /// As the window narrows, the header leaves out the trendline, then the session's countdown, then the weekly meters,
+    /// As the window narrows, the header leaves out the trendline, then the session's countdown, then the model's limit,
     /// and last narrows the session's bar, rather than cutting the meters off: the session's meter always shows, whole,
-    /// before the chevron (DESIGN.md §6, "Header meters"). The compact header leaves out its weekly meters.
+    /// before the chevron (DESIGN.md §6, "Header meters"). The compact header leaves out its model's limit.
     /// </summary>
     [AvaloniaFact]
     public async Task A_narrowing_window_leaves_out_the_meters_parts_one_by_one_and_keeps_the_sessions()
@@ -464,18 +478,18 @@ public class MainWindowTests
             UsageSource.GetUsage)));
         await using var tracker = new UsageTracker(h.Services, store);
         using var usage = new UsageViewModel(h.Services, tracker);
-        await TabTestHarness.Eventually(() => usage.Weekly.Count == 2, "the weekly meters");
-        var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
+        await TabTestHarness.Eventually(() => usage.ModelMeter is not null, "the model's meter");
+        var main = new MainWindowViewModel(h.Services) { Usage = usage };
         main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        main.UseShell(h.Shell);
         var window = new MainWindow { DataContext = main, Width = 2400, Height = 800 };
         window.Show();
         UiText.Settle(window);
         var panel = window.GetVisualDescendants().OfType<UsageMetersPanel>().Single(p => p.Name == "FullMeters");
-        var (email, accountIcon) = (window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "AccountName"),
-            window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "AccountIcon"));
-        Assert.True(email.IsVisible && !accountIcon.IsVisible);
+        var agents = main.HeaderAgents!;
+        Assert.True(agents.IsFull);
         Control Part(string name) => panel.Children.Single(c => c.Name == name);
-        var (session, countdown, trend, weekly) = (Part("SessionBar"), Part("SessionReset"), Part("Sparkline"), Part("WeeklyMeters"));
+        var (session, countdown, trend, weekly) = (Part("SessionBar"), Part("SessionReset"), Part("Sparkline"), Part("ModelMeter"));
         var chevron = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UsageDetailsToggle");
         double Right(Control c) => c.TranslatePoint(new Point(c.Bounds.Width, 0), window)!.Value.X;
         string Shown() => string.Join(",", panel.Children.Where(c => !UsageMetersPanel.GetIsLeftOut(c)).Select(c => c.Name));
@@ -491,11 +505,11 @@ public class MainWindowTests
             }
             Assert.False(UsageMetersPanel.GetIsLeftOut(session));
             Assert.True(Right(panel) <= chevron.TranslatePoint(default, window)!.Value.X + 0.5, $"At {at}, the meters run past the chevron");
-            // The header's end folds, the plan going and the email becoming its icon, before the weekly meters go; and
+            // The header's end folds, the agents' card to its dot, icon and tighter limit, before the model's limit goes; and
             // while it's folded, the trendline and the countdown stay out.
-            Assert.True(!UsageMetersPanel.GetIsLeftOut(weekly) || main.IsHeaderNarrow, $"At {at}, the weekly meters went before the header's end folded");
-            Assert.Equal(main.IsHeaderNarrow, !email.IsVisible);
-            Assert.Equal(main.IsHeaderNarrow, accountIcon.IsVisible);
+            Assert.True(!UsageMetersPanel.GetIsLeftOut(weekly) || main.IsHeaderNarrow, $"At {at}, the model's limit went before the header's end folded");
+            Assert.Equal(UsageMetersPanel.GetIsLeftOut(weekly), UsageMetersPanel.GetIsLeftOut(Part("ModelBar")));
+            Assert.Equal(main.IsHeaderNarrow, !agents.IsFull);
             Assert.True(!main.IsHeaderNarrow || (UsageMetersPanel.GetIsLeftOut(trend) && UsageMetersPanel.GetIsLeftOut(countdown)));
         }
 
@@ -514,9 +528,9 @@ public class MainWindowTests
         }
         Assert.Equal(
             [
-                "SessionName,SessionBar,SessionPercent,SessionReset,Projection,Sparkline,WeeklyMeters",
-                "SessionName,SessionBar,SessionPercent,SessionReset,Projection,WeeklyMeters",
-                "SessionName,SessionBar,SessionPercent,Projection,WeeklyMeters",
+                "SessionName,SessionBar,SessionPercent,SessionReset,Projection,Sparkline,ModelMeter,ModelBar",
+                "SessionName,SessionBar,SessionPercent,SessionReset,Projection,ModelMeter,ModelBar",
+                "SessionName,SessionBar,SessionPercent,Projection,ModelMeter,ModelBar",
                 "SessionName,SessionBar,SessionPercent,Projection",
             ], seen);
         Assert.InRange(bar.Bounds.Width, 40, 159);
@@ -540,15 +554,15 @@ public class MainWindowTests
         Assert.Equal(seen[0], Shown());
         Assert.Equal(160, bar.Bounds.Width);
         Assert.False(main.IsHeaderNarrow);
-        Assert.True(email.IsVisible);
+        Assert.True(agents.IsFull);
 
-        // Compact, the weekly meters go before the session's.
+        // Compact, the model's limit goes before the session's.
         h.Services.Settings.Usage.CompactHeader = true;
         h.Services.SaveSettings();
         window.Width = 520;
         UiText.Settle(window);
         var compact = window.GetVisualDescendants().OfType<UsageMetersPanel>().Single(p => p.Name == "CompactMeters");
-        var (compactSession, compactWeekly) = (compact.Children.Single(c => c.Name == "CompactSession"), compact.Children.Single(c => c.Name == "CompactWeekly"));
+        var (compactSession, compactWeekly) = (compact.Children.Single(c => c.Name == "CompactSession"), compact.Children.Single(c => c.Name == "CompactModel"));
         for (var compactZoom = 110; !UsageMetersPanel.GetIsLeftOut(compactWeekly) && compactZoom <= 400; compactZoom += 10)
         {
             window.UseZoom(compactZoom);
@@ -580,7 +594,7 @@ public class MainWindowTests
             UsageSource.GetUsage)));
         await using var tracker = new UsageTracker(h.Services, store);
         using var usage = new UsageViewModel(h.Services, tracker);
-        await TabTestHarness.Eventually(() => usage.Weekly.Count == 2, "the weekly meters");
+        await TabTestHarness.Eventually(() => usage.ModelMeter is not null, "the model's meter");
         var main = new MainWindowViewModel(h.Services) { CurrentPage = h.Shell, Usage = usage };
         var window = new MainWindow { DataContext = main, Width = 1200, Height = 800 };
         window.Show();
@@ -594,14 +608,13 @@ public class MainWindowTests
 
         Assert.True(compact.IsEffectivelyVisible);
         Assert.False(sparkline.IsEffectivelyVisible);
-        Assert.Equal(["S", "62%", "W", "92%", "F", "100%"], compact.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
-        // The session's name is bold in the text's color, as the full header's Session; the others are muted.
+        Assert.Equal(["S", "62%", "F", "100%"], compact.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+        // The session's name is bold in the text's color, as the full header's Session; the model's is muted.
         var names = compact.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("shortname")).ToList();
-        Assert.Equal([Avalonia.Media.FontWeight.SemiBold, Avalonia.Media.FontWeight.Normal, Avalonia.Media.FontWeight.Normal], names.Select(t => t.FontWeight));
+        Assert.Equal([Avalonia.Media.FontWeight.SemiBold, Avalonia.Media.FontWeight.Normal], names.Select(t => t.FontWeight));
         Assert.NotEqual(names[1].Foreground, names[0].Foreground);
-        Assert.Equal(names[1].Foreground, names[2].Foreground);
         var bars = compact.GetVisualDescendants().OfType<ProgressBar>().ToList();
-        Assert.Equal(3, bars.Count);
+        Assert.Equal(2, bars.Count);
         Assert.Single(bars.Select(b => At(b).Y).Distinct());
         var gap = At(chevron).X - (At(meters).X + meters.Bounds.Width);
         Assert.InRange(gap, 0, 4);

@@ -67,7 +67,7 @@ public sealed record LimitShare(double Points, double Rise, double Elsewhere)
     public static LimitShare? Read(UsageStore store, string tabId, DateTimeOffset now)
     {
         var samples = store.GetSamples(now - Window - TimeSpan.FromMinutes(1), now);
-        var plan = store.GetTurns(now - Window - TimeSpan.FromHours(1), now).Where(t => t.Account is null).Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var plan = store.GetTurns(now - Window - TimeSpan.FromHours(1), now).Where(t => t.UsesPlan).Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return Of(tabId, samples, store.GetCalls(now - Window, now), plan);
     }
 }

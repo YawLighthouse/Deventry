@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 
 namespace Deventry.App.Tests;
 
@@ -13,7 +14,7 @@ public class PromptSuggestionTests
         ["type"] = "prompt_suggestion", ["suggestion"] = text, ["uuid"] = Guid.NewGuid().ToString(), ["session_id"] = "s1",
     };
 
-    private static TabTestHarness WithSuggestions() => new(s => s.ClaudeCode.PromptSuggestions = true);
+    private static TabTestHarness WithSuggestions() => new(s => s.Agents.ClaudeCode().PromptSuggestions = true);
 
     /// <summary>Every suggestion the tab shows, as it shows it.</summary>
     private static List<string> Shown(TabViewModel tab)
@@ -152,7 +153,7 @@ public class PromptSuggestionTests
         h.Transport.Emit(Suggestion("run the tests"));
         await TabTestHarness.Eventually(() => tab.PromptSuggestion is not null, "the suggestion");
 
-        h.Services.Settings.ClaudeCode.PromptSuggestions = false;
+        h.Services.Settings.Agents.ClaudeCode().PromptSuggestions = false;
         tab.OnSettingsChanged();
 
         Assert.Null(tab.PromptSuggestion);

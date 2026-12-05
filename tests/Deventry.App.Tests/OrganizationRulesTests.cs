@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels.Settings;
+using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.RemoteControl;
 using Deventry.Core.Settings;
@@ -119,7 +120,7 @@ public class OrganizationRulesTests
     [Fact]
     public async Task A_tab_on_a_ruled_account_doesnt_connect_or_warn_and_its_switch_says_why()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         h.Services.State.OrganizationRules.Add(new OrganizationRule
         {
             Feature = OrganizationRule.RemoteControl, Email = "me@example.com", Organization = "Example", Reason = Reason, AddedAt = h.Time.GetUtcNow(),

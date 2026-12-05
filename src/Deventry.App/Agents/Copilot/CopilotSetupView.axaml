@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             x:Class="Deventry.App.Views.CopilotSetupView"
+             x:DataType="vm:CopilotSetupViewModel">
+  <!-- GitHub Copilot CLI's panel on the start screen (DESIGN.md §11, "The start screen"; §18, "GitHub Copilot CLI, a third
+       agent"). Deventry doesn't install it: the panel says how, and looks again. -->
+  <StackPanel Spacing="10">
+    <TextBlock Classes="setupstate" TextWrapping="Wrap" Text="{Binding Summary}" />
+    <SelectableTextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Detail}"
+                         IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- Not installed: the command for this system, to run in a terminal -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsNotInstalled}">
+      <TextBlock Classes="muted small" TextWrapping="Wrap"
+                 Text="Install it from a terminal, then look again. It needs a GitHub account with Copilot." />
+      <Border Classes="setupcommand">
+        <SelectableTextBlock Text="{Binding InstallCommandText}" FontFamily="{DynamicResource MonoFont}" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted small" TextWrapping="Wrap">
+        <Run Text="Or, with Node.js 22 or later:" />
+        <Run Text="{x:Static vm:CopilotSetupViewModel.NpmCommand}" FontFamily="{DynamicResource MonoFont}" />
+      </TextBlock>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="accent" Content="Look again" Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsBusy}" />
+        <Button Content="Choose copilot…" Command="{Binding BrowseCommand}" IsEnabled="{Binding !IsBusy}" />
+        <Button Content="Install instructions" Command="{Binding OpenInstallDocsCommand}" />
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- Found, signed out: its own sign-in, in the browser -->
+    <StackPanel Spacing="10" IsVisible="{Binding NeedsSignIn}">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="accent" Content="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding CanSignIn}" />
+        <Button Content="I've already signed in" Command="{Binding CheckSignInAgainCommand}" IsEnabled="{Binding !IsBusy}" />
+        <Button Content="More options" IsVisible="{Binding !ShowsHost}">
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="Sign in to a GitHub Enterprise host…" Command="{Binding ShowHostCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </WrapPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding ShowsHost}">
+        <TextBlock Classes="muted small" TextWrapping="Wrap"
+                   Text="GitHub host: empty signs in to github.com; a GitHub Enterprise Cloud host with data residency, such as example.ghe.com, signs in there." />
+        <TextBox Text="{Binding Host, UpdateSourceTrigger=LostFocus}" PlaceholderText="github.com" AutomationProperties.Name="GitHub host" />
+      </StackPanel>
+    </StackPanel>
+
+    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Finish signing in in your browser." IsVisible="{Binding IsSigningIn}" />
+    <TextBlock Classes="error small" TextWrapping="Wrap" Text="{Binding Problem}"
+               IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

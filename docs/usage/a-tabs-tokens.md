@@ -1,7 +1,7 @@
 ---
 title: A tab's tokens
 parent: Usage and limits
-nav_order: 4
+nav_order: 5
 summary: "Each tab counts the tokens it has used, in the composer bar, with what they were and what they cost a click away."
 ---
 

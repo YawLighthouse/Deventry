@@ -1,7 +1,7 @@
 using System.Diagnostics;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
 using Deventry.Core.Sessions;
 using Deventry.Fixtures;

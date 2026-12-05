@@ -373,7 +373,7 @@ public class SubagentTests
     [Fact]
     public async Task Discourage_starts_Claude_with_the_note_and_lets_Agent_calls_through()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.Subagents = SubagentUse.Discourage);
+        await using var h = new TabTestHarness(s => s.Agents.Subagents = SubagentUse.Discourage);
         var tab = await h.OpenTabAsync();
 
         Assert.Equal(SubagentMessages.StartNote(SubagentUse.Discourage), h.Factory.Launches.Single().AppendSystemPrompt);
@@ -390,7 +390,7 @@ public class SubagentTests
     {
         await using var h = new TabTestHarness(s =>
         {
-            s.ClaudeCode.Subagents = SubagentUse.DontAllow;
+            s.Agents.Subagents = SubagentUse.DontAllow;
             s.Appearance.ShowSubagents = SubagentDisplay.InSidebar;
         });
         var tab = await h.OpenTabAsync();

@@ -232,6 +232,12 @@ public sealed class ConversationBuilder
         set => _prompts.AgentName = value;
     }
 
+    /// <summary>
+    /// A call to claude.ai's Docs connector gets its doc's link, a row on the Tasks page and one at the turn's end: the
+    /// tab's agent has the connector (<see cref="Core.Agents.AgentFeatures.ClaudeDocs"/>; DESIGN.md §5, "Claude Docs").
+    /// </summary>
+    public bool ShowsClaudeDocs { get; set; } = true;
+
     /// <summary>A plan card offers <b>Approve, accept edits</b>, a mode only Claude Code has.</summary>
     public bool OffersAcceptingEdits
     {
@@ -954,7 +960,7 @@ public sealed class ConversationBuilder
                     tool.Images = ToolImages.From(tool.Name, tool.Input, result, message.ToolUseResult);
                 }
                 AddToolMedia(tool);
-                if (!failed && ClaudeDocCall.MayBe(tool.Name))
+                if (!failed && ShowsClaudeDocs && ClaudeDocCall.MayBe(tool.Name))
                 {
                     ShowDoc(tool, result.Text);
                 }
@@ -1061,7 +1067,7 @@ public sealed class ConversationBuilder
         TurnTasksSummary = null;
         // A plan still waiting can't be answered once its turn is over.
         _todoList?.EndWaitingPlans();
-        if (result.TerminalReason == "aborted_streaming")
+        if (result.Outcome == Core.Agents.TurnOutcome.Stopped)
         {
             AddNote("Stopped.", NoteKind.Warning);
             AddTurnDocs();
