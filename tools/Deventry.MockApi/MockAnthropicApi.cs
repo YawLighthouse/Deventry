@@ -61,7 +61,7 @@ public sealed record RecordedImage(string MediaType, int Bytes, int? Width, int?
 /// <c>touch agent-marker.txt</c>, which asks for permission from inside the subagent; "Delegate a deeper look" starts
 /// a nested Explore subagent that replies "Found 3 matches in src/.". Then done.
 /// </item>
-/// <item><c>LONG_AGENT</c>: one subagent that runs <c>sleep 30</c>, for stopping it; in the background with <c>BACKGROUND</c>.</item>
+/// <item><c>LONG_AGENT</c>: one subagent that runs a command for 30 seconds (<c>timeout 30 tail -f /dev/null</c>, as Claude Code refuses a standalone <c>sleep</c>), for stopping it; in the background with <c>BACKGROUND</c>.</item>
 /// <item>
 /// <c>SUBAGENT_WRITE &lt;path&gt;</c> and <c>SUBAGENT_EDIT &lt;path&gt;</c>: one subagent that does <c>WRITE_FILE</c> or
 /// <c>EDIT_FILE</c> on the path, in a worktree of its own (<c>isolation: worktree</c>) with <c>ISOLATED</c> after it.
@@ -412,7 +412,7 @@ public sealed partial class MockAnthropicApi : IAsyncDisposable
             }
             if (text.Contains("LONG_AGENT", StringComparison.Ordinal))
             {
-                return new Plan("long-agent", [ToolUse(agentTool, AgentInput("Long job", "general-purpose", "RUN_BASH sleep 30", background: text.Contains("BACKGROUND", StringComparison.Ordinal)))]);
+                return new Plan("long-agent", [ToolUse(agentTool, AgentInput("Long job", "general-purpose", "RUN_BASH timeout 30 tail -f /dev/null", background: text.Contains("BACKGROUND", StringComparison.Ordinal)))]);
             }
         }
         if (AgentReplyPattern().Match(text) is { Success: true } reply)

@@ -1343,7 +1343,11 @@ public sealed class RealCliTests : IAsyncLifetime
         var taskId = started.Message.Raw["task_id"]!.GetValue<string>();
         var toolUseId = started.Message.Raw["tool_use_id"]!.GetValue<string>();
         Assert.False(started.Message.Raw["is_backgrounded"]?.GetValue<bool>());
-        await session.ReadUntilAsync<AssistantMessageReceived>(a => a.Message.ParentToolUseId == toolUseId, TimeSpan.FromSeconds(30));
+        // Its command asks first, and runs for 30 seconds once allowed, so it's still running when it's stopped. Claude Code
+        // refuses a standalone sleep (2.1.332), which ended the subagent at once, a race the stop sometimes lost.
+        var (requested, _) = await session.ReadUntilAsync<PermissionRequested>(timeout: TimeSpan.FromSeconds(30));
+        Assert.Equal(("Bash", taskId), (requested.Request.ToolName, requested.Request.AgentId));
+        requested.Request.Allow();
 
         await session.StopTaskAsync(taskId, TestContext.Current.CancellationToken);
         var (done, seen) = await session.ReadUntilAsync<TurnCompleted>(timeout: TimeSpan.FromSeconds(30));
