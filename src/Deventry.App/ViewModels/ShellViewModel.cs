@@ -88,6 +88,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.StateChanged += (_, _) => OnRemovedPastSessionsChanged();
         // An account added, renamed or removed, or a folder's changed: the groups' and tabs' tags and menus follow.
         _services.Accounts.Changed += OnAccountsChanged;
+        // Another agent's own accounts (DESIGN.md §18, "Agents side by side", step 8).
+        foreach (var ui in AgentsService.AllUis)
+        {
+            ui.WatchAccounts(_services, OnAccountsChanged);
+        }
         // An agent found: a group's menu offers a tab of it (DESIGN.md §18, "A tab's agent").
         foreach (var runtime in _services.Agents.All)
         {
@@ -673,6 +678,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         foreach (var tab in AllTabs)
         {
             tab.ShowsAgentIcon = tab.Agent.Kind != UsualAgentFor(tab.GroupFolder).Kind;
+        }
+        // Which agents' accounts a group's menu has follows its tabs and its usual agent.
+        foreach (var group in Groups)
+        {
+            RefreshGroupAccount(group);
         }
         RefreshWho();
         if (several != HasSeveralAgents)

@@ -34,6 +34,34 @@ public sealed class CodexUi : IAgentUi
     /// <summary>Deventry's hook for Perforce, and the point a rewind or branch goes back to (DESIGN.md §18).</summary>
     public Task<AgentLaunch> ExtendLaunchAsync(TabViewModel tab, AgentLaunch launch, AgentStart start) => tab.CodexLaunchAsync(launch, start);
 
+    public string? AccountForFolder(Services.AppServices services, string folder) => CodexAccountsService.Of(services).ForFolder(folder)?.Id;
+
+    public IReadOnlyList<AccountMenuItem>? FolderAccountMenu(Services.AppServices services, string folder)
+    {
+        var accounts = CodexAccountsService.Of(services);
+        if (!accounts.HasAccounts)
+        {
+            return null;
+        }
+        var chosen = accounts.ForFolder(folder)?.Id;
+        var pick = new CommunityToolkit.Mvvm.Input.RelayCommand<string?>(id => accounts.SetForFolder(folder, id));
+        return CodexAccountsMenu.Items(accounts, chosen, pick);
+    }
+
+    public AccountTag? FolderAccountTag(Services.AppServices services, string folder) =>
+        CodexAccountsService.Of(services).ForFolder(folder) is { } account ? CodexAccountsMenu.Tag(account) : null;
+
+    public IReadOnlyList<AccountMenuItem>? TabAccountMenu(TabViewModel tab) => tab.CodexAccountMenu;
+
+    public AccountTag? TabAccountTag(TabViewModel tab) => tab.CodexAccountTag;
+
+    public string? TabAccountName(TabViewModel tab) => tab.CodexAccount?.Name;
+
+    public void WatchAccounts(Services.AppServices services, Action changed) => CodexAccountsService.Of(services).Changed += changed;
+
+    public string? AccountForSession(Services.AppServices services, string? transcript) =>
+        transcript is null ? null : services.Agents.Codex().AccountOf(transcript)?.Id;
+
     /// <summary>Its account for the header, its session file for the library, its sandbox, and trusting the hook.</summary>
     public Task StartedAsync(TabViewModel tab, IAgentSession session, AgentLaunch launch, AgentStart start) => tab.CodexStartedAsync(session);
 

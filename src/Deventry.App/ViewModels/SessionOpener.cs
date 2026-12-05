@@ -220,7 +220,7 @@ internal sealed class SessionOpener
     }
 
     /// <param name="remoteControl">Settings → Claude Code → <b>Connect new tabs to the Claude app</b> (DESIGN.md §18).</param>
-    private static TabState NewState(HistoryEntry entry, string folder, string? transcriptPath, bool fork, bool remoteControl)
+    private TabState NewState(HistoryEntry entry, string folder, string? transcriptPath, bool fork, bool remoteControl)
     {
         var record = entry.Record;
         var state = new TabState
@@ -241,6 +241,9 @@ internal sealed class SessionOpener
             // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record, and
             // the Claude app reaches only an agent that has it (DESIGN.md §18, "Remote Control").
             RemoteControl = remoteControl && AgentsService.Find(entry.Agent).Features.HasFlag(AgentFeatures.RemoteControl),
+            // The account whose own folder the session is in, for an agent that keeps one a folder (DESIGN.md §18, "Agents
+            // side by side", step 8); otherwise the folder's, as any new tab.
+            AccountId = AgentsService.Ui(AgentsService.Find(entry.Agent)).AccountForSession(_services, entry.LocalTranscript ?? transcriptPath),
         };
         if (record is not null)
         {

@@ -33,6 +33,18 @@ internal sealed class FakeCredentialStore : ICredentialStore
         return Task.CompletedTask;
     }
 
+    /// <summary>Other programs' entries removed, as service and account: a Codex account's home's.</summary>
+    public List<(string Service, string Account)> OthersDeleted { get; } = [];
+
+    public Task<bool> DeleteOtherAsync(string service, string account, CancellationToken cancellationToken = default)
+    {
+        lock (Secrets)
+        {
+            OthersDeleted.Add((service, account));
+        }
+        return Task.FromResult(true);
+    }
+
     public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         lock (Secrets)

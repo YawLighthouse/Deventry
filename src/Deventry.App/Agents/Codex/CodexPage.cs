@@ -5,7 +5,7 @@ namespace Deventry.App.ViewModels.Settings;
 
 /// <summary>
 /// Settings → Agents → Codex (DESIGN.md §18, "Codex, a second agent"): the Codex Deventry found, or installing it; its own
-/// sign-in; and how a new Codex tab starts. What applies to both agents is All agents' (<see cref="AllAgentsPage"/>).
+/// sign-in and its accounts besides it (<c>CodexPage.Accounts.cs</c>); and how a new Codex tab starts. What applies to both agents is All agents' (<see cref="AllAgentsPage"/>).
 /// Dispose it with the window.
 /// </summary>
 public sealed partial class CodexPage : SettingsPage, IDisposable
@@ -18,11 +18,14 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
             Setting("agents.codex.path", "Path to codex", s => s.Agents.Codex().Path, (s, v) => s.Agents.Codex().Path = v,
                 "Empty finds Codex by itself: on your PATH, or where its installer puts it.", keywords: ["executable", "binary", "location", "openai"]),
         ], description: "OpenAI's coding agent. Deventry runs it through codex app-server, a tab at a time.");
-        Section("account", "Account",
+        Section("account", "Accounts",
         [
-            Info("agents.codex.account", "Signed in", "Codex signs itself in, as codex login does in a terminal: with your ChatGPT account in the browser.",
+            Info("agents.codex.account", "Default", "Your own sign-in, as codex login does in a terminal: with your ChatGPT account in the browser.",
                 keywords: ["sign in", "sign out", "login", "logout", "chatgpt", "openai"]),
-        ]);
+            Info("agents.codex.accounts", "Add an account", "An OpenAI API key, or another ChatGPT sign-in, for a folder's or a tab's Codex tabs to run under, from their Account menu.",
+                "Each is a Codex folder of Deventry's own, which runs your own Codex configuration and keeps its sign-in in your credential store. Its tabs' sessions are kept there.",
+                ["api key", "openai", "accounts", "chatgpt", "work account", "second account"]),
+        ], description: "What Codex tabs run under. A folder remembers its own; each tab's Account menu changes it.");
         Section("newTabs", "New Codex tabs",
         [
             Setting("agents.codex.newTabs.model", "Model", s => s.Agents.Codex().NewTabs.Model, (s, v) => s.Agents.Codex().NewTabs.Model = v,
@@ -31,6 +34,7 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
                 "What Codex may do without asking. Each tab can change it.", keywords: ["sandbox", "approval", "read only", "full access", "plan"]),
         ], description: "These apply to tabs started after a change.");
         Setup = new CodexSetupViewModel(Services);
+        LoadAccounts();
     }
 
     public override string IconKey => "IconAgentCodex";
@@ -40,7 +44,11 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
     /// <summary>Finding or installing Codex, and its sign-in, as the setup and sign-in screens offer them.</summary>
     public CodexSetupViewModel Setup { get; }
 
-    public void Dispose() => Setup.Dispose();
+    public void Dispose()
+    {
+        DisposeAccounts();
+        Setup.Dispose();
+    }
 
     public string? CodexPath
     {

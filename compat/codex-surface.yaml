@@ -28,7 +28,7 @@ items:
   - id: "CODEX_HOME"
     kind: env
     status: documented
-    usedIn: src/Deventry.Core/Claude/ClaudeEnvironment.cs
+    usedIn: src/Deventry.Core/Claude/ClaudeEnvironment.cs, src/Deventry.App/Agents/Codex/TabViewModel.Codex.cs, src/Deventry.Agents.Codex/CodexAuth.cs
     docs: https://learn.chatgpt.com/docs/config-file/environment-variables
     test: FakeCodexTests
   - id: "CODEX_THREAD_ID, CODEX_SESSION_ID, CODEX_TOOL_CALL_ID, CODEX_CI, CODEX_SANDBOX, CODEX_SANDBOX_NETWORK_DISABLED, CODEX_VERSION, CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS"
@@ -78,6 +78,26 @@ items:
     docs: https://learn.chatgpt.com/docs/auth
     test: FakeCodexTests
     fallback: "Signed in is login status exiting 0 without saying Not logged in; its text is shown as it is. Deventry never signs in through the app-server's account methods."
+  - id: "codex login --with-api-key (the key on standard input), in a Codex account's own CODEX_HOME"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexAuth.cs, src/Deventry.App/Agents/Codex/CodexAccountsService.cs
+    docs: https://learn.chatgpt.com/docs/auth
+    test: CodexAccountsTests
+    fallback: "Checked with 0.174.0: it saves the key without checking it (Authentication is checked when you send a request), and login status then says API key configured - sk-ab***xy12. If it starts checking, a wrong key fails at Add with Codex's words, as a failed sign-in does."
+  - id: "cli_auth_credentials_store = \"keyring\" in a Codex account's own config.toml"
+    kind: file
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexAccounts.cs
+    docs: https://learn.chatgpt.com/docs/auth, https://learn.chatgpt.com/docs/config-file/config-reference
+    test: CodexHomesTests
+    fallback: "Written as the first line of the user's config.toml copied in, replacing any top-level choice of theirs. Without it Codex would keep the account's key in a plain auth.json in Deventry's data folder."
+  - id: "A home's credential store entry: service codex, account secrets|<first 16 hex digits of SHA-256 of the home's canonical path>"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Agents.Codex/CodexAccounts.cs, src/Deventry.App/Agents/Codex/CodexAccountsService.cs
+    test: CodexHomesTests
+    fallback: "Seen with 0.174.0 on Windows (LegacyGeneric target secrets|<hash>.codex, the path with its \\?\ prefix), with an encrypted secrets/codex_auth.age in the home. codex logout leaves the entry, so removing an account deletes it by this name; if the name changes, the delete finds nothing and the entry is left, holding the key to a file that's gone with the home."
   - id: "irm https://chatgpt.com/codex/install.ps1 | iex, curl -fsSL https://chatgpt.com/codex/install.sh | sh"
     kind: command
     status: documented

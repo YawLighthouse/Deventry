@@ -17,7 +17,9 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         _context = context;
         Locator = new CodexLocator(context.Launcher, context.Time, context.Environment);
         Models = new AgentModelCatalog(CodexAgent.KindName, context);
-        History = new CodexAgentHistory(() => Home);
+        // Its accounts are kept in Codex's own state from the start, which the model catalog reads too.
+        _ = State;
+        History = new CodexAgentHistory(() => [.. (Home is { } home ? [home] : Array.Empty<string>()), .. AccountHomes]);
         Store = new CodexSessionStore(() => Home);
         // A demo's Codex is Deventry standing in for it, at the path the demo gave (DESIGN.md §11, "Demo mode").
         Find = path => context.IsDemo && path is not null
@@ -71,6 +73,16 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     /// <summary>Codex's own folder, which History reads its sessions from: <see cref="CodexLocator.HomeFor"/>. Null reads none: tests.</summary>
     public string? Home { get; set; }
+
+    /// <summary>What Deventry keeps for Codex: its models, and its accounts besides Default (<see cref="CodexState"/>).</summary>
+    public CodexState State => _context.State().Get<CodexState>(CodexAgent.KindName);
+
+    /// <summary>Each account's Codex home (<see cref="CodexHomes"/>), whose sessions History lists too.</summary>
+    public IReadOnlyList<string> AccountHomes => [.. State.Accounts.Select(a => CodexHomes.HomeOf(_context.Paths, a.Id))];
+
+    /// <summary>The account whose home <paramref name="transcript"/> is in; null for Codex's own folder, or none.</summary>
+    public CodexAccount? AccountOf(string transcript) =>
+        State.Accounts.FirstOrDefault(a => transcript.StartsWith(CodexHomes.HomeOf(_context.Paths, a.Id) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The account Codex is signed in to, as the last Codex session that started said it (<c>account/read</c>): the

@@ -106,10 +106,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _services = services;
         _shell = shell;
         State = state;
-        // A new tab runs under its group's account (DESIGN.md §4, "Accounts").
+        // A new tab runs under its group's account for its agent (DESIGN.md §4, "Accounts").
         if (!isRestored && state.AccountId is null)
         {
-            state.AccountId = services.Accounts.ForFolder(GroupFolder);
+            state.AccountId = AgentsService.Ui(Agent).AccountForFolder(services, GroupFolder);
         }
         TodoList.Time = services.Time;
         ProcessMonitor = new ProcessMonitorViewModel(services, this);
@@ -691,7 +691,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             return;
         }
         State.Tokens.Add(turn.Usage);
-        _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, Account?.Id, Account?.Name, State.Tokens.Turns, Agent.Kind);
+        _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, TurnAccountId, TurnAccountName, State.Tokens.Turns, Agent.Kind);
     }
 
     /// <summary>The last line the tab's agent wrote to standard error, or the exit code when it wrote nothing.</summary>
@@ -2303,8 +2303,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             case AgentLimitsReported limits:
                 // The agent's account's limits, for the header while one of its tabs is selected (DESIGN.md §18, "The usage
                 // header"), as its half in the App reads them.
+                // A tab under another of its accounts reports that account's, which aren't the header's (DESIGN.md §18,
+                // "Agents side by side", step 8).
                 var ui = AgentsService.Ui(Agent);
-                if (ui.ReadLimits(limits.Raw, _services.Time.GetUtcNow()) is { } reading)
+                if (TurnAccountId is null && ui.ReadLimits(limits.Raw, _services.Time.GetUtcNow()) is { } reading)
                 {
                     _services.Usage?.OnAgentLimits(Agent, reading);
                 }
@@ -2342,7 +2344,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                     card.TurnNumber = State.Tokens.Turns;
                     card.TurnId = turnId;
                 }
-                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, Account?.Id, Account?.Name, turnId, State.Tokens.Turns, Agent.Kind);
+                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, TurnAccountId, TurnAccountName, turnId, State.Tokens.Turns, Agent.Kind);
                 // Only a tab that syncs writes to the library (DESIGN.md §9, "Session library").
                 CopyToLibrary();
                 _services.SaveState();

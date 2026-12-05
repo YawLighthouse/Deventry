@@ -74,13 +74,17 @@ public sealed partial class TabGroupViewModel : ObservableObject
 
     public string? UsualAgentTip => UsualAgent is { } agent ? $"New tabs here start {agent.Name}" : null;
 
-    /// <summary>The account the group's new tabs use (DESIGN.md §4, "Accounts"); null for Default.</summary>
+    /// <summary>The account the group's new Claude Code tabs use (DESIGN.md §4, "Accounts"); null for Default.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LabelAccountTag), nameof(HasLabelAccountTag))]
     public partial ClaudeAccount? Account { get; set; }
 
-    /// <summary>The tag beside the label, for an account other than Default.</summary>
-    public AccountTag? LabelAccountTag => AccountTag.For(Account, showDefault: false);
+    /// <summary>
+    /// The tag beside the label: the account the folder's usual agent's new tabs use, other than Default (DESIGN.md §18,
+    /// "Agents side by side", step 8). The shell keeps it current.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLabelAccountTag))]
+    public partial AccountTag? LabelAccountTag { get; set; }
 
     public bool HasLabelAccountTag => LabelAccountTag is not null;
 

@@ -32,6 +32,15 @@ public sealed class ClaudeCodeUi : IAgentUi
     /// <summary>Its starting mode, environment, account and options (<see cref="ClaudeLaunchOptions"/>).</summary>
     public Task<AgentLaunch> ExtendLaunchAsync(TabViewModel tab, AgentLaunch launch, AgentStart start) => tab.ClaudeCodeLaunchAsync(launch, start);
 
+    public string? AccountForFolder(Services.AppServices services, string folder) => services.Accounts.ForFolder(folder);
+
+    public IReadOnlyList<AccountMenuItem>? FolderAccountMenu(Services.AppServices services, string folder) => services.Accounts.HasAccounts
+        ? AccountMenuItem.All(services.Accounts, services.Accounts.ForFolder(folder), new CommunityToolkit.Mvvm.Input.RelayCommand<string?>(id => services.Accounts.SetForFolder(folder, id)))
+        : null;
+
+    public AccountTag? FolderAccountTag(Services.AppServices services, string folder) =>
+        AccountTag.For(services.Accounts.Find(services.Accounts.ForFolder(folder)), showDefault: false);
+
     public Task StartedAsync(TabViewModel tab, IAgentSession session, AgentLaunch launch, AgentStart start) => tab.ClaudeCodeStartedAsync(session, launch, start);
 
     /// <summary>A sign-in it needs: the tab waits for it, and starts once signed in (DESIGN.md §11).</summary>

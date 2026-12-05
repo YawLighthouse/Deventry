@@ -23,18 +23,34 @@ public sealed partial class TabViewModel
     /// </summary>
     public ClaudeAccount? Account => Offers(AgentFeatures.Accounts) ? _services.Accounts.Find(State.AccountId) : null;
 
-    public string AccountName => Offers(AgentFeatures.Accounts) ? _services.Accounts.NameOf(State.AccountId) : $"{Agent.Name}'s own sign-in";
+    public string AccountName => Offers(AgentFeatures.Accounts) ? _services.Accounts.NameOf(State.AccountId)
+        : AgentsService.Ui(Agent).TabAccountName(this) ?? $"{Agent.Name}'s own sign-in";
 
-    /// <summary>The tag on the tab's row, while its account isn't the one its group's new tabs use; none on a Codex tab.</summary>
-    public AccountTag? RowAccountTag => !Offers(AgentFeatures.Accounts) || Account?.Id == _services.Accounts.ForFolder(GroupFolder) ? null : AccountTag.For(Account, showDefault: true);
+    /// <summary>
+    /// The tag on the tab's row, while its account isn't the one its group's new tabs of its agent use: Claude Code's, or
+    /// another agent's own accounts' (<see cref="Agents.IAgentUi.TabAccountTag"/>).
+    /// </summary>
+    public AccountTag? RowAccountTag => !Offers(AgentFeatures.Accounts) ? AgentsService.Ui(Agent).TabAccountTag(this)
+        : Account?.Id == _services.Accounts.ForFolder(GroupFolder) ? null : AccountTag.For(Account, showDefault: true);
 
     public bool ShowsAccountTag => RowAccountTag is not null;
 
-    /// <summary><b>Account ▸</b> in the tab's menu: Default and every other account, the tab's own checked.</summary>
-    public IReadOnlyList<AccountMenuItem> AccountMenu => AccountMenuItem.All(_services.Accounts, Account?.Id, SwitchAccountCommand);
+    /// <summary>
+    /// The account a turn is recorded under in the usage history, which the Usage window's accounts list by: Claude Code's,
+    /// or another agent's own (DESIGN.md §18, "Agents side by side", step 8); null for Default.
+    /// </summary>
+    private string? TurnAccountId => Offers(AgentFeatures.Accounts) ? Account?.Id
+        : AgentsService.Ui(Agent).TabAccountName(this) is not null ? State.AccountId : null;
 
-    /// <summary>The menu is there once there's an account besides Default, on a Claude Code tab.</summary>
-    public bool HasAccountMenu => Offers(AgentFeatures.Accounts) && _services.Accounts.HasAccounts;
+    private string? TurnAccountName => Offers(AgentFeatures.Accounts) ? Account?.Name : AgentsService.Ui(Agent).TabAccountName(this);
+
+    /// <summary><b>Account ▸</b> in the tab's menu: Default and every other account of its agent, the tab's own checked.</summary>
+    public IReadOnlyList<AccountMenuItem> AccountMenu => Offers(AgentFeatures.Accounts)
+        ? AccountMenuItem.All(_services.Accounts, Account?.Id, SwitchAccountCommand)
+        : AgentsService.Ui(Agent).TabAccountMenu(this) ?? [];
+
+    /// <summary>The menu is there once its agent has an account besides Default.</summary>
+    public bool HasAccountMenu => Offers(AgentFeatures.Accounts) ? _services.Accounts.HasAccounts : AccountMenu.Count > 0;
 
     /// <summary>Its turns use Claude's plan: Claude Code's, on the Default account. Another agent's have a plan of their own.</summary>
     public bool UsesPlan => Account is null && Offers(AgentFeatures.PolledUsage);
@@ -141,7 +157,7 @@ public sealed partial class TabViewModel
         await StopSessionAsync();
         // Accounts share no prompt cache: the conversation is read again in full (DESIGN.md §6, "Prompt cache").
         ResetPromptCache();
-        _conversation.AddNote($"Started Claude Code again under {AccountName}.");
+        _conversation.AddNote($"Started {Agent.Name} again under {AccountName}.");
         Status = TabStatus.NotStarted;
         await EnsureStartedAsync();
     }

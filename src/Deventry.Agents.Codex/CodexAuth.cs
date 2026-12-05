@@ -41,10 +41,27 @@ public sealed class CodexAuth(
     public async Task LogoutAsync(CancellationToken cancellationToken = default) =>
         await RunAsync(["logout"], StatusTimeout, cancellationToken).ConfigureAwait(false);
 
-    private async Task<ProcessResult> RunAsync(IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, Action<string>? onOutput = null)
+    /// <summary>
+    /// Signs in with an OpenAI API key, <c>codex login --with-api-key</c>, the key on standard input and nowhere else
+    /// (DESIGN.md §18, "Agents side by side", step 8). Codex saves it without checking it: a wrong key fails at the first
+    /// request.
+    /// </summary>
+    public async Task<CodexSignIn> LoginWithApiKeyAsync(string apiKey, CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["login", "--with-api-key"], StatusTimeout, cancellationToken, inputLine: apiKey.Trim()).ConfigureAwait(false);
+        return result.ExitCode == 0 ? await GetStatusAsync(cancellationToken).ConfigureAwait(false) : new CodexSignIn(false, (result.StandardError + result.StandardOutput).Trim());
+    }
+
+    /// <summary>The same Codex, signing in in another Codex home: an account's (<see cref="CodexHomes"/>).</summary>
+    public CodexAuth ForHome(string home) =>
+        new(codexPath, launcher, timeProvider, userEnvironment,
+            new Dictionary<string, string?>(environmentOverrides ?? new Dictionary<string, string?>()) { ["CODEX_HOME"] = home });
+
+    private async Task<ProcessResult> RunAsync(IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken, Action<string>? onOutput = null,
+        string? inputLine = null)
     {
         var baseEnvironment = userEnvironment is null ? null : await userEnvironment.GetAsync(cancellationToken).ConfigureAwait(false);
         var spec = new ProcessStartSpec(codexPath, arguments) { Environment = ClaudeEnvironment.From(baseEnvironment, environmentOverrides) };
-        return await ProcessRunner.RunAsync(launcher, spec, timeout, timeProvider, cancellationToken, onOutput).ConfigureAwait(false);
+        return await ProcessRunner.RunAsync(launcher, spec, timeout, timeProvider, cancellationToken, onOutput, inputLine).ConfigureAwait(false);
     }
 }

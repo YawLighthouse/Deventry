@@ -31,7 +31,11 @@ public sealed class MacKeychain(string service = MacKeychain.DefaultService) : I
         return Task.CompletedTask;
     }
 
-    public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult(Delete(key));
+    public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult(Delete(Service, key));
+
+    /// <summary>The <c>keyring</c> crate's generic password of that service and account.</summary>
+    public Task<bool> DeleteOtherAsync(string service, string account, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Delete(service, account));
 
     private unsafe string? Read(string key)
     {
@@ -94,12 +98,12 @@ public sealed class MacKeychain(string service = MacKeychain.DefaultService) : I
         }
     }
 
-    private bool Delete(string key)
+    private static bool Delete(string service, string account)
     {
         using var query = CF.Dictionary(
             (Security.Class, Security.ClassGenericPassword),
-            (Security.AttrService, CF.String(Service)),
-            (Security.AttrAccount, CF.String(key)));
+            (Security.AttrService, CF.String(service)),
+            (Security.AttrAccount, CF.String(account)));
         var status = Security.SecItemDelete(query.Handle);
         if (status == Security.ErrSecItemNotFound)
         {

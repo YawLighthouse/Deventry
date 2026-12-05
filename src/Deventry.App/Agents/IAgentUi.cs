@@ -64,6 +64,44 @@ public interface IAgentUi
     /// <summary>The launch every tab says (<see cref="AgentLaunch"/>), with what only the agent sets or reads.</summary>
     Task<AgentLaunch> ExtendLaunchAsync(TabViewModel tab, AgentLaunch launch, AgentStart start) => Task.FromResult(launch);
 
+    /// <summary>
+    /// The account a new tab of it in <paramref name="folder"/> runs under, the folder's for this agent (DESIGN.md §4,
+    /// "Accounts"; §18, "Agents side by side", step 8); null for Default, and for an agent without accounts.
+    /// </summary>
+    string? AccountForFolder(Services.AppServices services, string folder) => null;
+
+    /// <summary>
+    /// Its accounts in a folder group's <b>Account ▸</b>, Default first and the folder's checked, whose pick sets the
+    /// folder's for this agent; null for an agent with none besides Default (DESIGN.md §18, "Agents side by side", step 8).
+    /// </summary>
+    IReadOnlyList<AccountMenuItem>? FolderAccountMenu(Services.AppServices services, string folder) => null;
+
+    /// <summary>The tag on a folder group's label while it's the folder's usual agent: its new tabs' account; null for Default.</summary>
+    AccountTag? FolderAccountTag(Services.AppServices services, string folder) => null;
+
+    /// <summary>
+    /// For an agent whose accounts aren't Claude Code's (<see cref="AgentFeatures.Accounts"/>): a tab's <b>Account ▸</b>,
+    /// which moves it; null without accounts.
+    /// </summary>
+    IReadOnlyList<AccountMenuItem>? TabAccountMenu(TabViewModel tab) => null;
+
+    /// <summary>Its tab's tag, while its account isn't its group's for this agent; null for none.</summary>
+    AccountTag? TabAccountTag(TabViewModel tab) => null;
+
+    /// <summary>Its tab's account's name, as the info card says it; null for its own sign-in.</summary>
+    string? TabAccountName(TabViewModel tab) => null;
+
+    /// <summary>
+    /// The account a past session of it goes on under, by where its file is: an account's own folder, for an agent that
+    /// keeps one an account; null for its own sign-in, or to take the folder's.
+    /// </summary>
+    string? AccountForSession(Services.AppServices services, string? transcript) => null;
+
+    /// <summary>Calls <paramref name="changed"/> when its accounts, or a folder's, change.</summary>
+    void WatchAccounts(Services.AppServices services, Action changed)
+    {
+    }
+
     /// <summary>What the agent does once the tab's session started, before the tab says it's ready: <paramref name="launch"/> is what it started with.</summary>
     Task StartedAsync(TabViewModel tab, IAgentSession session, AgentLaunch launch, AgentStart start) => Task.CompletedTask;
 

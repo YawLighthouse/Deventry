@@ -36,6 +36,35 @@
           <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Setup.SignInText}" />
         </c:SettingRow.Details>
       </c:SettingRow>
+      <!-- DESIGN.md §18, "Agents side by side", step 8: each account besides Default, with Remove, which asks first -->
+      <ItemsControl ItemsSource="{Binding Accounts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="settings:CodexAccountRow">
+            <c:SettingRow Title="{Binding Name}" Description="{Binding Detail}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Remove…" Command="{Binding Remove.AskCommand}" IsVisible="{Binding !Remove.IsOpen}"
+                        ToolTip.Tip="Signs it out, and deletes its Codex folder and the sessions in it" />
+                <TextBlock Classes="small warning" Text="Its sessions go too." VerticalAlignment="Center" IsVisible="{Binding Remove.IsOpen}" />
+                <Button Classes="accent" Content="Remove" Command="{Binding Remove.ConfirmCommand}" IsVisible="{Binding Remove.IsOpen}" />
+                <Button Content="Cancel" Command="{Binding Remove.CancelCommand}" IsVisible="{Binding Remove.IsOpen}" />
+              </StackPanel>
+            </c:SettingRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <c:SettingRow Key="agents.codex.accounts" IsStacked="True">
+        <StackPanel Spacing="8">
+          <ComboBox ItemsSource="{Binding AccountKinds}" SelectedItem="{Binding NewAccountKind}" MinWidth="220" AutomationProperties.Name="Kind" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding NewAccountKind.Description, FallbackValue=''}" />
+          <TextBox Text="{Binding NewAccountName}" PlaceholderText="Name, such as Work" AutomationProperties.Name="Name" />
+          <TextBox Text="{Binding NewAccountKey}" PasswordChar="•" PlaceholderText="sk-…" IsVisible="{Binding IsAddingApiKey}" AutomationProperties.Name="API key" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Content="Add" Command="{Binding AddAccountCommand}" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AddAccountText}"
+                       IsVisible="{Binding AddAccountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </StackPanel>
+      </c:SettingRow>
     </c:SettingsSection>
 
     <c:SettingsSection Key="newTabs">

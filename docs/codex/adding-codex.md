@@ -11,7 +11,7 @@ summary: "Installing Codex, signing in to it, and what Deventry sets up for it."
 
 Deventry runs the Codex you have installed, signed in with your own ChatGPT account. It can install Codex for you, and sign you in the way Codex's own `codex login` does.
 
-{% include shot.html name="guide/codex/settings-codex" alt="Settings → Agents → Codex: Found, with Codex's version and where it is, and Look again; Path to codex; Account, signed in using ChatGPT, with Sign out; and New Codex tabs, with their Model and Mode." %}
+{% include shot.html name="guide/codex/settings-codex" alt="Settings → Agents → Codex: Found, with Codex's version and where it is, and Look again; Path to codex; Accounts, with Default signed in using ChatGPT and Sign out, and Add an account; and New Codex tabs, with their Model and Mode." %}
 
 ## Installing Codex
 
@@ -27,7 +27,7 @@ If Codex is somewhere Deventry doesn't look, type its path in **Path to codex**,
 
 ## Signing in
 
-Under **Account**, **Sign in** runs `codex login`, which opens your browser to sign in with your ChatGPT account, as it would in a terminal. **Sign out** runs `codex logout`. Deventry never signs in to Codex any other way, and keeps nothing of the sign-in: Codex keeps it, in its own folder.
+Under **Accounts**, **Default** is your own sign-in: **Sign in** runs `codex login`, which opens your browser to sign in with your ChatGPT account, as it would in a terminal, and **Sign out** runs `codex logout`. Deventry keeps nothing of it: Codex keeps it, in its own folder. Under it, **Add an account** adds an OpenAI API key or another ChatGPT sign-in for Codex tabs to run under: see [Codex accounts](codex-accounts.md).
 
 ## Codex's sandbox on Windows
 

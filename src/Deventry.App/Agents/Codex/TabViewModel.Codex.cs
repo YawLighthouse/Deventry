@@ -1,7 +1,9 @@
 using Deventry.Agents.Codex;
 using Deventry.App.Agents;
+using Deventry.App.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.Core.Agents;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -17,13 +19,80 @@ public partial class TabViewModel
     /// <summary>Deventry's hook command this start gave Codex; null for none.</summary>
     private string? _codexHook;
 
-    /// <summary>The launch, with Deventry's hook for Perforce and the point a copy goes back to (DESIGN.md §18, "Rewind and branch").</summary>
+    /// <summary>The Codex account the tab runs under (DESIGN.md §18, "Agents side by side", step 8); null for Default.</summary>
+    public CodexAccount? CodexAccount => IsCodex ? CodexAccountsService.Of(_services).Find(State.AccountId) : null;
+
+    /// <summary>A Codex tab's <b>Account ▸</b>: Default and each Codex account, its own ticked; null while there are none.</summary>
+    public IReadOnlyList<AccountMenuItem>? CodexAccountMenu
+    {
+        get
+        {
+            var accounts = CodexAccountsService.Of(_services);
+            return IsCodex && accounts.HasAccounts ? CodexAccountsMenu.Items(accounts, CodexAccount?.Id, SwitchCodexAccountCommand) : null;
+        }
+    }
+
+    /// <summary>Its row's tag, while its account isn't the one its folder's new Codex tabs use.</summary>
+    public AccountTag? CodexAccountTag => !IsCodex || CodexAccount?.Id == CodexAccountsService.Of(_services).ForFolder(GroupFolder)?.Id ? null
+        : CodexAccount is { } account ? CodexAccountsMenu.Tag(account) : AccountTag.DefaultOf(Agent.Name);
+
+    /// <summary>
+    /// <b>Account ▸</b> on a Codex tab: it goes on under the account picked, Codex starting again in that account's home
+    /// with the session's file copied in (DESIGN.md §18, "Agents side by side", step 8): now, or once a running turn ends.
+    /// </summary>
+    [RelayCommand]
+    private async Task SwitchCodexAccountAsync(string? accountId)
+    {
+        var target = CodexAccountsService.Of(_services).Find(accountId);
+        if (target?.Id == CodexAccount?.Id)
+        {
+            // The menu item ticked itself as it was clicked: reading the list again puts it back.
+            OnPropertyChanged(nameof(AccountMenu));
+            return;
+        }
+        State.AccountId = target?.Id;
+        _services.SaveState();
+        AccountChanged();
+        if (_session is null)
+        {
+            return;
+        }
+        _conversation.AddNote($"This conversation goes on under {AccountName}: Codex reads it again in that account's own folder, and its turns from now are that account's.");
+        if (IsWorking)
+        {
+            _restartForAccount = true;
+            return;
+        }
+        await RestartForAccountAsync();
+    }
+
+    /// <summary>
+    /// The launch, with Deventry's hook for Perforce, the point a copy goes back to (DESIGN.md §18, "Rewind and branch"),
+    /// and the tab's Codex account's home, kept in step with the user's configuration, as Codex's folder.
+    /// </summary>
     internal async Task<AgentLaunch> CodexLaunchAsync(AgentLaunch launch, AgentStart start)
     {
         // Deventry's hook, which checks files out of Perforce before Codex's patches (DESIGN.md §18, "Perforce").
         var hook = _codexHook = await PerforceHookCommandAsync();
+        var environment = launch.Environment;
+        var home = _services.Agents.Codex().Home;
+        if (CodexAccount is { } account)
+        {
+            home = await CodexAccountsService.Of(_services).PrepareHomeAsync(account);
+            environment = new Dictionary<string, string?>(launch.Environment) { ["CODEX_HOME"] = home };
+        }
+        // A session that moved here from another account's home, or the user's, goes on in this one: its file comes along.
+        if (home is not null && start.Resume is { } resume && State.TranscriptPath is { } transcript)
+        {
+            var now = _services.Time.GetUtcNow();
+            if (await Task.Run(() => BringSessionInto(home, resume, transcript, now)) is { } moved)
+            {
+                State.TranscriptPath = moved;
+            }
+        }
         return launch with
         {
+            Environment = environment,
             // Up to the point a rewind or branch goes back to.
             ResumeAt = start.Fork ? State.ResumeAt : null,
             // Codex starts each model at its own effort: only the tab's own choice is passed.
@@ -41,7 +110,8 @@ public partial class TabViewModel
         var session = (CodexSession)started;
         // The effort Codex started the model at, when the tab chose none.
         Effort = session.Effort ?? State.Overrides.Effort;
-        if (session.Initialization?.Account is { } account)
+        // The header's is the user's own sign-in, not an account's (DESIGN.md §18, "Agents side by side").
+        if (session.Initialization?.Account is { } account && CodexAccount is null)
         {
             _services.Agents.Codex().ReportAccount(account);
         }
@@ -57,6 +127,22 @@ public partial class TabViewModel
             _ = AskToTrustHookAsync(session, hook);
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The session's file in <paramref name="home"/>, copied there from <paramref name="transcript"/> when that home doesn't
+    /// have it: Codex finds a thread only in its own folder. Null when it's there already or there's nothing to copy.
+    /// </summary>
+    private static string? BringSessionInto(string home, string sessionId, string transcript, DateTimeOffset now)
+    {
+        if (CodexHistory.Find(home, sessionId) is not null || !File.Exists(transcript))
+        {
+            return null;
+        }
+        var place = CodexHistory.PlaceFor(home, sessionId, now);
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        File.Copy(transcript, place, overwrite: false);
+        return place;
     }
 
     /// <summary>The user said not to trust Deventry's hook, so the tab doesn't ask again until it's opened again.</summary>

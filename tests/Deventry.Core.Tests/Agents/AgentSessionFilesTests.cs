@@ -52,11 +52,13 @@ public class AgentSessionFilesTests
         using var temp = new TempFolder();
         var home = temp.Combine("codex-home");
         var file = Path.Combine(home, "sessions", "2026", "09", "28", "rollout-2026-09-28T10-00-00-abc.jsonl");
-        var history = new CodexAgentHistory(() => home);
+        var history = new CodexAgentHistory(() => [home]);
 
         Assert.Equal([file], history.SessionFiles(file));
         Assert.Empty(history.SessionFiles(Path.Combine(home, "session_index.jsonl")));
-        Assert.Empty(new CodexAgentHistory(() => null).SessionFiles(file));
+        Assert.Empty(new CodexAgentHistory(() => []).SessionFiles(file));
+        // An account's own Codex home is one of them too (DESIGN.md §18, "Agents side by side", step 8)
+        Assert.Equal([file], new CodexAgentHistory(() => [temp.Combine("other-home"), home]).SessionFiles(file));
     }
 
     [Fact]

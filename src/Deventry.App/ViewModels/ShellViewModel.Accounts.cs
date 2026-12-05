@@ -32,11 +32,24 @@ public sealed partial class ShellViewModel
         RefreshWorktreeOffer(group);
     }
 
+    /// <summary>
+    /// The group's <b>Account ▸</b> and the tag on its label (DESIGN.md §18, "Agents side by side", step 8): a section for
+    /// each agent with accounts besides Default that has tabs in the folder or is its usual, the usual first, each with the
+    /// agent's name over it once there's more than one; and the usual agent's account as the tag.
+    /// </summary>
     private void RefreshGroupAccount(TabGroupViewModel group)
     {
         var accounts = _services.Accounts;
         group.Account = accounts.Find(accounts.ForFolder(group.Folder));
-        group.AccountMenu = accounts.HasAccounts ? AccountMenuItem.All(accounts, group.Account?.Id, group.ChooseAccountCommand) : [];
+        var usual = UsualAgentFor(group.Folder);
+        IEnumerable<Core.Agents.IAgentType> agents = [usual, .. group.Tabs.Select(t => t.Agent)];
+        var sections = agents.DistinctBy(a => a.Kind)
+            .Select(a => (Agent: a, Items: AgentsService.Ui(a).FolderAccountMenu(_services, group.Folder)))
+            .Where(s => s.Items is { Count: > 0 })
+            .ToList();
+        group.AccountMenu = sections.Count == 1 ? sections[0].Items!
+            : [.. sections.SelectMany(s => (IEnumerable<AccountMenuItem>)[AccountMenuItem.Header(s.Agent.Name), .. s.Items!])];
+        group.LabelAccountTag = AgentsService.Ui(usual).FolderAccountTag(_services, group.Folder);
     }
 
     /// <summary>
@@ -45,6 +58,7 @@ public sealed partial class ShellViewModel
     /// </summary>
     public void SetGroupAccount(TabGroupViewModel group, string? accountId) => _services.Accounts.SetForFolder(group.Folder, accountId);
 
+    /// <summary>An agent's accounts, or a folder's, changed: every group's and tab's menus and tags follow.</summary>
     private void OnAccountsChanged()
     {
         foreach (var group in Groups)
