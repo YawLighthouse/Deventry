@@ -137,14 +137,16 @@ public class LibraryAndHistoryTests
         h.OpenHistory();
         var history = h.Shell.History!;
         await TabTestHarness.Eventually(() => !history.IsLoading, "History to load");
-        var shown = dispatcher.HistoryPosts;
+        var shown = dispatcher.ShowPosts;
         Assert.True(shown > 0);
 
         WriteSession(h, "s2", "2026-09-28T09:00:00Z");
         await history.RefreshCommand.ExecuteAsync(null);
+        // The first session is selected again, and its last reply read off the UI thread: let that land first.
+        await TabTestHarness.Eventually(() => history.Details is { IsReadingReply: false } details && details.Entry.SessionId == "s2", "s2's last reply");
 
         // Nothing shown part way: the list stayed as it was until the new one replaced it.
-        Assert.Equal(shown, dispatcher.HistoryPosts);
+        Assert.Equal(shown, dispatcher.ShowPosts);
         Assert.Equal(["work", "s2", "s1"], RowNames(history));
     }
 
@@ -276,17 +278,24 @@ public class LibraryAndHistoryTests
     {
         private readonly InlineDispatcher _inner = new();
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _historyPosts;
+        private int _showPosts;
 
-        public int HistoryPosts => Volatile.Read(ref _historyPosts);
+        /// <summary>
+        /// The posts that show sessions as they're read, made in <c>HistoryViewModel.Found</c>: not those of the selected
+        /// session's last reply, read off the UI thread too, which can land at any point.
+        /// </summary>
+        public int ShowPosts => Volatile.Read(ref _showPosts);
 
         public void Post(Action action)
         {
             _inner.Post(action);
-            // Its lambdas' closures are nested in the view model.
+            // Its lambdas' closures are nested in the view model, named after the method that made them.
             if (action.Method.DeclaringType is { } type && (type == typeof(HistoryViewModel) || type.DeclaringType == typeof(HistoryViewModel)))
             {
-                Interlocked.Increment(ref _historyPosts);
+                if (action.Method.Name.StartsWith("<Found>", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref _showPosts);
+                }
                 _released.Task.Wait();
             }
         }
