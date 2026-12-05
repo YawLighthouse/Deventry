@@ -132,8 +132,9 @@ public class TaskFolderTests
         var tab = h.Shell.AllTabs.Single();
         h.Shell.SelectedTab = tab;
 
-        await TabTestHarness.Eventually(() => tab.TodoList.Items.Count == 2, "the list as Claude Code has it");
-        Assert.Equal(["#2 Fix the config", "#3 Run the tests"], tab.TodoList.Items.Select(i => i.Title));
+        // The transcript's replay has two of its three tasks part way, #1 among them: wait for the folder's list itself.
+        string[] expected = ["#2 Fix the config", "#3 Run the tests"];
+        await TabTestHarness.Eventually(() => tab.TodoList.Items.Select(i => i.Title).SequenceEqual(expected), "the list as Claude Code has it");
         Assert.True(tab.TodoList.Items[0].IsDone);
     }
 }
