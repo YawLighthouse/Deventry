@@ -175,7 +175,7 @@ The bot's commands are in the **/** menu, in Telegram and in Discord. In Discord
 | `/stop` | Stops Claude in a tab, asking which when several are working. |
 | `/usage` | Your plan's usage and when it resets, and your accounts' spend today. |
 | `/quiet` | No messages for an hour; `/quiet 30` for 30 minutes, `/quiet off` to end it. Answers to what you do from your phone still come, silently, and the prompts still waiting when it ends come then. It's the same as the header's **Quiet for an hour**. |
-| `/new` | Opens a tab in a favorite or recent folder, when **Open new tabs** is on. |
+| `/new` | Opens a tab in a favorite or recent folder, when **Open new tabs** is on. With more than one agent set up, it then asks which, the folder's usual first. |
 | `/help` | What the bot can do. |
 | `/pair` | Pairs your Discord account, with the code Settings shows. In Telegram, it's `/start` and the code. |
 

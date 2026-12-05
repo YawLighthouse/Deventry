@@ -68,6 +68,9 @@ public abstract partial class ChatBotClient
 
     private sealed record FolderButton(string Path) : Button;
 
+    /// <summary><c>/new</c>'s second question: a tab of this agent in the folder (DESIGN.md §18, "Agents side by side").</summary>
+    private sealed record AgentButton(string Path, string Kind, string Name) : Button;
+
     private ChatButton MakeButton(string label, Button action)
     {
         var key = ChatFormat.Key(++_lastKey);
@@ -458,18 +461,38 @@ public abstract partial class ChatBotClient
                 await TakeHeldAsync(discard.Chat, RemoteMessages.Discarded, cancellationToken).ConfigureAwait(false);
                 break;
             case FolderButton folder:
-                var opened = await Desk.OpenTabAsync(folder.Path, Name, cancellationToken).ConfigureAwait(false);
-                await Toast(tap, opened.Done ? null : opened.Reason, cancellationToken).ConfigureAwait(false);
-                if (opened.Done && opened.TabId is { } openedId && await FindTabAsync(openedId, cancellationToken).ConfigureAwait(false) is { } openedTab)
+                // While more than one agent is ready, which one, the folder's usual first and marked.
+                var agents = await Desk.GetAgentsAsync(folder.Path, cancellationToken).ConfigureAwait(false);
+                if (agents.Count > 1)
                 {
-                    _targets[chat] = openedTab.Id;
-                    await SendAsync(chat, $"Opened {Format.Bold(openedTab.Name)}. Your messages go to it now.", silent: true, tabId: openedTab.Id,
+                    await Toast(tap, null, cancellationToken).ConfigureAwait(false);
+                    var choices = Rows(agents.Select(a => MakeButton(a.IsUsual ? $"★ {a.Name} (usual)" : a.Name, new AgentButton(folder.Path, a.Kind, a.Name))), 1);
+                    await SendAsync(chat, $"Open a tab in {Format.Bold(Formats.FolderName(folder.Path))} with which agent?", choices, silent: true,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+                    break;
                 }
+                await OpenTabAsync(chat, tap, folder.Path, null, cancellationToken).ConfigureAwait(false);
+                break;
+            case AgentButton agent:
+                await OpenTabAsync(chat, tap, agent.Path, agent, cancellationToken).ConfigureAwait(false);
                 break;
             case CancelWhenDoneButton:
                 await CancelWhenDoneAsync(tap, cancellationToken).ConfigureAwait(false);
                 break;
+        }
+    }
+
+    /// <summary>Opens a tab in <paramref name="folder"/>, with <paramref name="agent"/> when one was chosen, and sends the chat's messages to it.</summary>
+    private async Task OpenTabAsync(long chat, ChatTap tap, string folder, AgentButton? agent, CancellationToken cancellationToken)
+    {
+        var opened = await Desk.OpenTabAsync(folder, Name, agent?.Kind, cancellationToken).ConfigureAwait(false);
+        await Toast(tap, opened.Done ? null : opened.Reason, cancellationToken).ConfigureAwait(false);
+        if (opened.Done && opened.TabId is { } openedId && await FindTabAsync(openedId, cancellationToken).ConfigureAwait(false) is { } openedTab)
+        {
+            _targets[chat] = openedTab.Id;
+            var with = agent is null ? "" : $" with {Format.Escape(agent.Name)}";
+            await SendAsync(chat, $"Opened {Format.Bold(openedTab.Name)}{with}. Your messages go to it now.", silent: true, tabId: openedTab.Id,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
     }
 

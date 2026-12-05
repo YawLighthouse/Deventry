@@ -4,6 +4,7 @@
              xmlns:tickets="using:Deventry.Core.Tickets"
              xmlns:md="clr-namespace:LiveMarkdown.Avalonia;assembly=LiveMarkdown.Avalonia"
              xmlns:controls="using:Deventry.App.Controls"
+             xmlns:conversation="using:Deventry.App.Conversation"
              x:Class="Deventry.App.Views.TicketsView"
              x:DataType="vm:TicketsViewModel">
   <!-- A folder group's Tickets tab (DESIGN.md §18, "Tickets"): the list at the left, the ticket chosen at the right, and in
@@ -42,6 +43,26 @@
       <Setter Property="Padding" Value="0,12,0,0" />
     </Style>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <!-- Work on it's arrow (DESIGN.md §18, "Agents side by side"): a title for each kind of tab, then its agents, the
+         folder's usual ticked. -->
+    <ControlTheme x:Key="WorkOnItMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:WorkOnItEntry">
+      <Setter Property="ToggleType" Value="Radio" />
+      <Setter Property="IsChecked" Value="{Binding IsUsual, Mode=OneWay}" />
+      <Setter Property="IsEnabled" Value="{Binding !IsHeader}" />
+      <Setter Property="Command" Value="{Binding Open}" />
+      <Setter Property="CommandParameter" Value="{Binding}" />
+    </ControlTheme>
+    <DataTemplate x:Key="WorkOnItMenuItemTemplate" DataType="vm:WorkOnItEntry">
+      <Panel>
+        <TextBlock Classes="menusection" Text="{Binding Label}" IsVisible="{Binding IsHeader}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsHeader}">
+          <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Panel>
+    </DataTemplate>
+  </UserControl.Resources>
 
   <Grid RowDefinitions="Auto,*">
     <!-- A pane's header, with tabs side by side (DESIGN.md §18, "Split panes") -->
@@ -208,11 +229,8 @@
                          AutomationProperties.Name="Work on it" IsEnabled="{Binding CanWorkOnIt}">
               <TextBlock Text="Work on it" />
               <SplitButton.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                  <MenuItem Header="In a new tab" Command="{Binding WorkOnItCommand}" CommandParameter="tab" />
-                  <MenuItem Header="In a new tab in a worktree" Command="{Binding WorkOnItCommand}" CommandParameter="worktree" IsVisible="{Binding CanUseWorktree}"
-                            ToolTip.Tip="A worktree named for the ticket, on its own branch" />
-                </MenuFlyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WorkOnItEntries}"
+                            ItemContainerTheme="{StaticResource WorkOnItMenuItemTheme}" ItemTemplate="{StaticResource WorkOnItMenuItemTemplate}" />
               </SplitButton.Flyout>
             </SplitButton>
             <Button Content="{Binding Detail.OpenOnText, FallbackValue=''}" Command="{Binding OpenTicketInBrowserCommand}" />

@@ -1,3 +1,5 @@
+using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Threads;
 using CommunityToolkit.Mvvm.Input;
 
@@ -89,10 +91,47 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary><b>New sub-thread</b>: a new tab in the thread's folder, assigned to it.</summary>
+    /// <summary>
+    /// <b>New sub-thread</b>: a new tab in the thread's folder, assigned to it, with the agent the thread's last sub-thread
+    /// started (DESIGN.md §18, "Agents side by side").
+    /// </summary>
     [RelayCommand]
     private Task NewSubThreadAsync(TabViewModel? head) =>
-        head is { IsThread: true } && GroupOf(head) is { } group ? OpenFolderAsync(group.Folder, tab => AssignToThread(tab, head)) : Task.CompletedTask;
+        head is { IsThread: true } ? NewSubThreadWithAsync(head, SubThreadAgentFor(head)) : Task.CompletedTask;
+
+    /// <summary>
+    /// <b>New sub-thread with ▸</b>: a sub-thread of <paramref name="agent"/>, which the thread's next sub-thread starts too.
+    /// The folder's usual stays as it was: a Claude Code thread can have Codex sub-threads while the folder's new tabs
+    /// stay Claude Code.
+    /// </summary>
+    internal Task NewSubThreadWithAsync(TabViewModel head, IAgentType agent)
+    {
+        if (head is not { IsThread: true } || GroupOf(head) is not { } group)
+        {
+            return Task.CompletedTask;
+        }
+        head.RememberSubThreadAgent(agent);
+        return OpenFolderAsync(group.Folder, tab => AssignToThread(tab, head), agent: agent, remember: false);
+    }
+
+    /// <summary>
+    /// The agent a thread's next sub-thread starts: the one its last sub-thread started while it can still start one,
+    /// else its folder's usual.
+    /// </summary>
+    internal IAgentType SubThreadAgentFor(TabViewModel head)
+    {
+        var folder = GroupOf(head)?.Folder ?? head.State.Folder;
+        return head.State.SubThreadAgent is { } kind && AgentsService.AllTypes.FirstOrDefault(a => a.Kind == kind) is { } last && AgentsService.CanStart(_services, last)
+            ? last
+            : UsualAgentFor(folder);
+    }
+
+    /// <summary>The agents <b>New sub-thread with ▸</b> offers: each that can start a tab, while more than one can.</summary>
+    internal IReadOnlyList<IAgentType> SubThreadAgentChoices()
+    {
+        var ready = ReadyAgents();
+        return ready.Count > 1 ? ready : [];
+    }
 
     /// <summary><b>New sub-thread in a worktree</b>: a worktree tab of the thread's checkout, assigned to it.</summary>
     [RelayCommand]

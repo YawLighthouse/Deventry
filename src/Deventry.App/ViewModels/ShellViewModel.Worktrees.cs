@@ -26,7 +26,7 @@ public sealed partial class ShellViewModel
     /// A tab of <paramref name="agent"/> can start in a worktree of its own: the agent makes it, which only Claude Code
     /// does (<see cref="AgentFeatures.Worktrees"/>), and it can start (DESIGN.md §4, "Worktree tabs").
     /// </summary>
-    private bool StartsInWorktrees(IAgentType agent) => agent.Features.HasFlag(AgentFeatures.Worktrees) && AgentsService.CanStart(_services, agent);
+    internal bool StartsInWorktrees(IAgentType agent) => agent.Features.HasFlag(AgentFeatures.Worktrees) && AgentsService.CanStart(_services, agent);
 
     /// <summary>A group's <b>New tab in a worktree</b>: offered while its folder's new tabs start an agent that makes worktrees.</summary>
     private void RefreshWorktreeOffer(TabGroupViewModel group) =>

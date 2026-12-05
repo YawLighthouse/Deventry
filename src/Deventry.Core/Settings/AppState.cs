@@ -564,6 +564,12 @@ public sealed class TabState
     public string? ThreadId { get; set; }
 
     /// <summary>
+    /// For a thread, the agent its last new sub-thread started (an agent's kind), which <b>New sub-thread</b> starts next;
+    /// null for the folder's usual (DESIGN.md §18, "Agents side by side").
+    /// </summary>
+    public string? SubThreadAgent { get; set; }
+
+    /// <summary>
     /// What's under the tab's row in the sidebar is folded away: its sub-threads, its subagents' rows and its project runs
     /// (DESIGN.md §4, "Sidebar"). Cleared once nothing is left under it.
     /// </summary>

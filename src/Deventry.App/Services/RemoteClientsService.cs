@@ -713,7 +713,18 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             return [.. favorites.Concat(recent)];
         }, cancellationToken);
 
-    public async Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default) =>
+        OnUiAsync<IReadOnlyList<RemoteAgent>>(() =>
+        {
+            if (_shell is not { } shell)
+            {
+                return [];
+            }
+            var usual = shell.UsualAgentFor(folder);
+            return [.. shell.ReadyAgents().OrderBy(a => a.Kind == usual.Kind ? 0 : 1).Select(a => new RemoteAgent(a.Kind, a.Name, a.Kind == usual.Kind))];
+        }, cancellationToken);
+
+    public async Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default)
     {
         if (!RemoteAccess.Allows(Access, CanOpenTabs, RemoteAction.OpenTab))
         {
@@ -733,7 +744,12 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             }
             TabViewModel? opened = null;
             // As the folder picker opens one: it starts, and asks about trust at the desk if the folder needs it.
-            _ = shell.OpenFolderAsync(folder, tab => opened = tab);
+            var chosen = agent is null ? null : shell.ReadyAgents().FirstOrDefault(a => a.Kind == agent);
+            if (agent is not null && chosen is null)
+            {
+                return RemoteResult.No("That agent can't start a tab now.");
+            }
+            _ = shell.OpenFolderAsync(folder, tab => opened = tab, agent: chosen);
             return opened is null ? RemoteResult.No("That folder isn't there any more.") : new RemoteResult(true, null, opened.Id);
         }, cancellationToken).ConfigureAwait(false);
     }

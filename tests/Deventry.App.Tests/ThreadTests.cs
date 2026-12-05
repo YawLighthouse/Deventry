@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
@@ -39,6 +41,34 @@ public class ThreadTests
         Assert.Equal(["Plan", "Art page", "Other"], h.Shell.Groups.Single().Tabs.Select(t => t.DisplayName));
         h.Shell.MoveTabTo(art, 2);
         Assert.Equal(["Plan", "Art page", "Other"], h.Shell.Groups.Single().Tabs.Select(t => t.DisplayName));
+    }
+
+    [Fact]
+    public async Task A_thread_remembers_its_sub_threads_agent_apart_from_its_folders_usual()
+    {
+        await using var h = new TabTestHarness();
+        var plan = await ThreadScript.OpenAsync(h, "Plan");
+        h.Shell.MakeThreadCommand.Execute(plan);
+
+        // Every agent is ready: each is offered, the folder's usual ticked.
+        Assert.True(plan.OffersSubThreadAgents);
+        Assert.Equal(["Claude Code", "Codex", "GitHub Copilot"], plan.SubThreadAgents.Select(a => a.Name));
+        Assert.Equal([true, false, false], plan.SubThreadAgents.Select(a => a.IsNext));
+
+        await InlineDispatcher.RunAsync(() => plan.NewSubThreadWithCommand.ExecuteAsync(CodexAgent.Instance));
+
+        var worker = Assert.Single(plan.SubThreads);
+        Assert.Same(CodexAgent.Instance, worker.Agent);
+        Assert.Equal([false, true, false], plan.SubThreadAgents.Select(a => a.IsNext));
+        Assert.Contains("Codex", plan.NewSubThreadTip, StringComparison.Ordinal);
+        // The folder's own new tabs still start Claude Code.
+        Assert.Same(ClaudeCodeAgent.Instance, h.Shell.UsualAgentFor(plan.State.Folder));
+
+        // New sub-thread starts the thread's, and a restart keeps it.
+        await InlineDispatcher.RunAsync(() => h.Shell.NewSubThreadCommand.ExecuteAsync(plan));
+        Assert.Equal(2, plan.SubThreads.Count);
+        Assert.Same(CodexAgent.Instance, plan.SubThreads[1].Agent);
+        Assert.Equal(CodexAgent.Instance.Kind, plan.State.SubThreadAgent);
     }
 
     [Fact]

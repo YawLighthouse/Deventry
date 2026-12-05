@@ -13,7 +13,8 @@ Everything about threads is in a tab's **Thread** submenu: right-click the tab i
 
 1. Right-click the tab and choose **Thread** → **Make this tab a thread**.
 2. Add sub-threads, either way:
-   - On the thread, choose **Thread** → **New sub-thread**. A new tab opens in the thread's folder and is assigned to it.
+   - On the thread, choose **Thread** → **New sub-thread**. A new tab opens in the thread's folder and is assigned to it, with the agent the thread's last sub-thread used, or else the folder's usual.
+   - Or choose **Thread** → **New sub-thread with** and an agent, such as Codex for a Claude Code thread's workers. The thread starts its next sub-threads with it too, while the folder's own new tabs keep their agent.
    - Or choose **Thread** → **New sub-thread in a worktree** to give it its own worktree, so its changes stay apart from the thread's checkout ([Worktree tabs](../tabs/worktree-tabs.md)).
    - Or, on another tab in the same folder group, choose **Thread** → **Assign to thread** and pick the thread.
 

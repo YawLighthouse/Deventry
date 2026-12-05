@@ -47,6 +47,12 @@ public sealed partial class ShellViewModel
         ];
     }
 
+    /// <summary>Each agent that can start a tab, in the App's order.</summary>
+    internal IReadOnlyList<IAgentType> ReadyAgents() => [.. AgentsService.AllTypes.Where(agent => AgentsService.CanStart(_services, agent))];
+
+    /// <summary>The agent <paramref name="folder"/>'s next new tab starts: the one its last new tab used.</summary>
+    internal IAgentType UsualAgentFor(string folder) => AgentsService.ForFolder(_services.State, folder, _services.NewTabAgent);
+
     /// <summary>An agent in a group's tray: a tab of it in the folder, which the folder's next new tabs start too.</summary>
     [RelayCommand]
     private Task OpenTrayAgentAsync(NewTabTrayItem? item) =>

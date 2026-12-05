@@ -281,6 +281,29 @@ public class TicketsTests
     }
 
     [Fact]
+    public async Task Work_on_its_arrow_lists_the_agents_and_opens_the_one_picked()
+    {
+        await using var h = new TabTestHarness(http: GitHub());
+        Sources(h);
+        var (_, tickets) = await OpenTicketsAsync(h);
+        await ChooseAsync(tickets, "#142");
+
+        // Not in git: no worktree section. Every agent is ready, the folder's usual ticked.
+        var entries = tickets.WorkOnItEntries;
+        Assert.Equal(["A new tab", "Claude Code", "Codex", "GitHub Copilot"], entries.Select(e => e.Label));
+        Assert.True(entries[0].IsHeader);
+        Assert.Equal([false, true, false, false], entries.Select(e => e.IsUsual));
+
+        await InlineDispatcher.RunAsync(() => tickets.WorkOnItWithCommand.ExecuteAsync(entries[2]));
+
+        var tab = h.Shell.SelectedTab!;
+        Assert.Same(Deventry.Agents.Codex.CodexAgent.Instance, tab.Agent);
+        Assert.Equal("#142", tab.State.Ticket!.Key);
+        // Picked, it becomes the folder's usual, as the picker's choice does.
+        Assert.True(tickets.WorkOnItEntries.Single(e => e.Label == "Codex").IsUsual);
+    }
+
+    [Fact]
     public async Task Without_naming_or_comments_the_tab_keeps_its_name_and_the_ticket_has_no_comments()
     {
         await using var h = new TabTestHarness(configure: s =>

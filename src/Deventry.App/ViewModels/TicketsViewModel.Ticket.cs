@@ -1,9 +1,23 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 using Deventry.Core.Tickets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
+
+/// <summary>
+/// An entry of a ticket's <b>Work on it</b> arrow (DESIGN.md §18, "Agents side by side"): a section's title, or a tab of an
+/// agent on the ticket, in the folder or a worktree, the folder's usual ticked.
+/// </summary>
+public sealed record WorkOnItEntry(string Label, IAgentType? Agent, bool InWorktree, bool IsUsual, IAsyncRelayCommand<WorkOnItEntry>? Open)
+{
+    public static WorkOnItEntry Header(string label) => new(label, null, InWorktree: false, IsUsual: false, Open: null);
+
+    public bool IsHeader => Agent is null;
+
+    public string IconKey => Agent?.IconKey ?? "";
+}
 
 /// <summary>
 /// The ticket the Tickets tab shows (DESIGN.md §18, "Tickets", "A ticket"), <b>Work on it</b>, and writing back to its
@@ -37,7 +51,7 @@ public sealed partial class TicketsViewModel
 
     /// <summary>The ticket shown, with its text and comments; null until one is read.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDetail), nameof(CanWorkOnIt))]
+    [NotifyPropertyChangedFor(nameof(HasDetail), nameof(CanWorkOnIt), nameof(WorkOnItEntries))]
     public partial TicketDetailViewModel? Detail { get; private set; }
 
     public bool HasDetail => Detail is not null;
@@ -194,6 +208,33 @@ public sealed partial class TicketsViewModel
         }) && CanUseWorktree;
         return _shell.StartWorkOnTicketAsync(Group, detail, inWorktree);
     }
+
+    /// <summary>
+    /// <b>Work on it</b>'s arrow (DESIGN.md §18, "Agents side by side"): <b>A new tab</b> with each agent that can start a
+    /// tab, the folder's usual ticked, then <b>A new tab in a worktree</b> with those that make worktrees, in a folder in git.
+    /// </summary>
+    public IReadOnlyList<WorkOnItEntry> WorkOnItEntries
+    {
+        get
+        {
+            var ready = _shell.ReadyAgents();
+            var usual = _shell.UsualAgentFor(Group.Folder);
+            var entries = new List<WorkOnItEntry> { WorkOnItEntry.Header("A new tab") };
+            entries.AddRange(ready.Select(agent => new WorkOnItEntry(agent.Name, agent, InWorktree: false, IsUsual: agent.Kind == usual.Kind, WorkOnItWithCommand)));
+            var worktree = Group.CanMakeWorktrees ? ready.Where(_shell.StartsInWorktrees).ToList() : [];
+            if (worktree.Count > 0)
+            {
+                entries.Add(WorkOnItEntry.Header(Detail is { } shown ? $"A new tab in a worktree · {ShellViewModel.WorktreeNameFor(shown.Ticket)}" : "A new tab in a worktree"));
+                entries.AddRange(worktree.Select(agent => new WorkOnItEntry(agent.Name, agent, InWorktree: true, IsUsual: false, WorkOnItWithCommand)));
+            }
+            return entries;
+        }
+    }
+
+    /// <summary>An entry of <b>Work on it</b>'s arrow: a tab of its agent on the ticket, in the folder or a worktree.</summary>
+    [RelayCommand]
+    private Task WorkOnItWithAsync(WorkOnItEntry? entry) =>
+        Detail is { } detail && entry?.Agent is { } agent ? _shell.StartWorkOnTicketAsync(Group, detail, entry.InWorktree, agent) : Task.CompletedTask;
 
     // ---- Writing back (DESIGN.md §18, "Tickets", "Writing back") -------------------------------------------------------
 

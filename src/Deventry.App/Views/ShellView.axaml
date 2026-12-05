@@ -41,6 +41,20 @@
       <Setter Property="Command" Value="{Binding Assign}" />
       <Setter Property="CommandParameter" Value="{Binding Thread}" />
     </ControlTheme>
+    <!-- New sub-thread with ▸ on a thread (DESIGN.md §18, "Agents side by side"): each agent that can start a tab, the one
+         the thread's next New sub-thread starts ticked. The menu is made again as that changes, so the binding stays one-way. -->
+    <ControlTheme x:Key="SubThreadAgentMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SubThreadAgentMenuItem">
+      <Setter Property="ToggleType" Value="Radio" />
+      <Setter Property="IsChecked" Value="{Binding IsNext, Mode=OneWay}" />
+      <Setter Property="Command" Value="{Binding Open}" />
+      <Setter Property="CommandParameter" Value="{Binding Agent}" />
+    </ControlTheme>
+    <DataTemplate x:Key="SubThreadAgentMenuItemTemplate" DataType="vm:SubThreadAgentMenuItem">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
     <!-- Account ▸ in a group's and a tab's menu (DESIGN.md §4, "Accounts"): Default, then each account with its tag's
          color, the one in use ticked. The menu is made again as that changes, so the binding stays one-way. -->
     <ControlTheme x:Key="AccountMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:AccountMenuItem">
@@ -1008,7 +1022,10 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconThread}" /></MenuItem.Icon>
                                       <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                                 ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
-                                      <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                      <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}"
+                                                ToolTip.Tip="{Binding NewSubThreadTip}" />
+                                      <MenuItem Header="New sub-thread with" ItemsSource="{Binding SubThreadAgents}" IsVisible="{Binding OffersSubThreadAgents}"
+                                                ItemContainerTheme="{StaticResource SubThreadAgentMenuItemTheme}" ItemTemplate="{StaticResource SubThreadAgentMenuItemTemplate}" />
                                       <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                       <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                       <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />
@@ -1518,7 +1535,10 @@
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconThread}" /></MenuItem.Icon>
                                 <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                           ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
-                                <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}"
+                                          ToolTip.Tip="{Binding NewSubThreadTip}" />
+                                <MenuItem Header="New sub-thread with" ItemsSource="{Binding SubThreadAgents}" IsVisible="{Binding OffersSubThreadAgents}"
+                                          ItemContainerTheme="{StaticResource SubThreadAgentMenuItemTheme}" ItemTemplate="{StaticResource SubThreadAgentMenuItemTemplate}" />
                                 <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                 <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                 <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />

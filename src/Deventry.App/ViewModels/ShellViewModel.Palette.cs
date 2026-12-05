@@ -212,6 +212,12 @@ public sealed partial class ShellViewModel
             if (tab.IsThread)
             {
                 AsyncCommand("New sub-thread", () => NewSubThreadAsync(tab));
+                // Each other agent by name (DESIGN.md §18, "Agents side by side"); the plain one starts the thread's usual.
+                var next = SubThreadAgentFor(tab);
+                foreach (var agent in SubThreadAgentChoices().Where(a => a.Kind != next.Kind))
+                {
+                    AsyncCommand($"New {agent.Name} sub-thread", () => NewSubThreadWithAsync(tab, agent));
+                }
                 if (CanOpenWorktreeTab(tab))
                 {
                     AsyncCommand("New sub-thread in a worktree", () => NewSubThreadInWorktreeAsync(tab));

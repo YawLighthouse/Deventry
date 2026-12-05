@@ -1039,6 +1039,26 @@ public sealed class TelegramClientTests : IAsyncLifetime
         Assert.Contains("open C:/Demo/Game", _desk.CallsCopy());
     }
 
+    [Fact]
+    public async Task New_asks_which_agent_while_more_than_one_is_ready_the_folders_usual_first()
+    {
+        _desk.CanOpenTabs = true;
+        _desk.Folders = [new RemoteFolder("C:/Demo/Game", "Game", true)];
+        _desk.Agents = [new RemoteAgent("claude-code", "Claude Code", IsUsual: true), new RemoteAgent("codex", "Codex", IsUsual: false)];
+        await StartAsync();
+
+        _telegram.Message(Me, "/new", Now);
+        _telegram.Tap(Me, FakeTelegram.Data(await NextSentAsync(1), "★ Game"), 5000);
+        var question = await NextSentAsync(2);
+
+        Assert.Equal("Open a tab in <b>Game</b> with which agent?", Text(question));
+        Assert.DoesNotContain(_desk.CallsCopy(), c => c.StartsWith("open", StringComparison.Ordinal));
+        _telegram.Tap(Me, FakeTelegram.Data(question, "Codex"), 5001);
+
+        Assert.StartsWith("Opened <b>Grappling hook</b> with Codex.", Text(await NextSentAsync(3)));
+        Assert.Contains("open C:/Demo/Game with codex", _desk.CallsCopy());
+    }
+
     [Theory]
     [InlineData("/tabs", "tabs", null)]
     [InlineData("/to@deventry_bot Grappling hook", "to", "Grappling hook")]

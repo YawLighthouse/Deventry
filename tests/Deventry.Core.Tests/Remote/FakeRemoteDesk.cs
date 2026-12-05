@@ -106,9 +106,14 @@ internal sealed class FakeRemoteDesk : IRemoteDesk
 
     public Task<IReadOnlyList<RemoteFolder>> GetFoldersAsync(CancellationToken cancellationToken = default) => Task.FromResult(Folders);
 
-    public async Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default)
+    /// <summary>The agents a tab can start with, the folder's usual first: none by default, as with one agent ready.</summary>
+    public IReadOnlyList<RemoteAgent> Agents { get; set; } = [];
+
+    public Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default) => Task.FromResult(Agents);
+
+    public async Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default)
     {
-        await Record($"open {folder}");
+        await Record(agent is null ? $"open {folder}" : $"open {folder} with {agent}");
         return Result.Done ? Result with { TabId = Tabs.FirstOrDefault()?.Id } : Result;
     }
 

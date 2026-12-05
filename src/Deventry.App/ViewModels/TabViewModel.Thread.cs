@@ -67,6 +67,17 @@ public sealed record ThreadMenuItem(TabViewModel Thread, IRelayCommand<TabViewMo
 }
 
 /// <summary>
+/// An agent in a thread's <b>New sub-thread with ▸</b> (DESIGN.md §18, "Agents side by side"): a sub-thread of it, the one
+/// the thread's next <b>New sub-thread</b> starts ticked.
+/// </summary>
+public sealed record SubThreadAgentMenuItem(IAgentType Agent, bool IsNext, IAsyncRelayCommand<IAgentType> Open)
+{
+    public string Name => Agent.Name;
+
+    public string IconKey => Agent.IconKey;
+}
+
+/// <summary>
 /// Threads (DESIGN.md §18): a tab whose Claude hands work to other tabs in its group, its sub-threads, through Claude
 /// Code's own <c>SendMessage</c>. A thread's hook delivers the messages, asks first when it should, and sends one report
 /// once the sub-threads it messaged have finished; a sub-thread takes the messages and reports how its turns ended. The
@@ -116,6 +127,41 @@ public sealed partial class TabViewModel
 
     public bool CanBeAssigned => _shell.ThreadsFor(this).Count > 0;
 
+    /// <summary>The agents a thread's <b>New sub-thread with ▸</b> offers, the one <b>New sub-thread</b> starts ticked; none while only one can start.</summary>
+    public IReadOnlyList<SubThreadAgentMenuItem> SubThreadAgents
+    {
+        get
+        {
+            if (!IsThread)
+            {
+                return [];
+            }
+            var next = _shell.SubThreadAgentFor(this);
+            return [.. _shell.SubThreadAgentChoices().Select(agent => new SubThreadAgentMenuItem(agent, agent.Kind == next.Kind, NewSubThreadWithCommand))];
+        }
+    }
+
+    public bool OffersSubThreadAgents => IsThread && _shell.SubThreadAgentChoices().Count > 0;
+
+    /// <summary><b>New sub-thread</b>'s tip: the agent it starts.</summary>
+    public string NewSubThreadTip => IsThread ? $"A new {_shell.SubThreadAgentFor(this).Name} tab in this folder, as this thread's sub-thread" : "";
+
+    /// <summary>The agent the thread's next <b>New sub-thread</b> starts, from now: the one just chosen.</summary>
+    internal void RememberSubThreadAgent(IAgentType agent)
+    {
+        if (State.SubThreadAgent == agent.Kind)
+        {
+            return;
+        }
+        State.SubThreadAgent = agent.Kind;
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
+        _services.SaveState();
+    }
+
+    [RelayCommand]
+    private Task NewSubThreadWithAsync(IAgentType? agent) => agent is null ? Task.CompletedTask : _shell.NewSubThreadWithAsync(this, agent);
+
     /// <summary>The thread icon's tip on its row.</summary>
     public string ThreadTip => SubThreads.Count switch
     {
@@ -160,6 +206,9 @@ public sealed partial class TabViewModel
         OnPropertyChanged(nameof(IsSubThread));
         OnPropertyChanged(nameof(IsFoldedAway));
         OnPropertyChanged(nameof(CanMakeThread));
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(OffersSubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
         OnPropertyChanged(nameof(AskBeforeSendingToSubThreads));
         SubThreadsChanged();
         _services.SaveState();
@@ -170,6 +219,9 @@ public sealed partial class TabViewModel
     {
         OnPropertyChanged(nameof(AssignableThreads));
         OnPropertyChanged(nameof(CanBeAssigned));
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(OffersSubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
     }
 
     [RelayCommand]

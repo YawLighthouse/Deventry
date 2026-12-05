@@ -105,8 +105,15 @@ public interface IRemoteDesk
     /// <summary>The favorite folders, then the recent ones, for opening a tab in.</summary>
     Task<IReadOnlyList<RemoteFolder>> GetFoldersAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The agents a tab in <paramref name="folder"/> can start with, the folder's usual first: each that's ready, as the
+    /// new tab picker offers them (DESIGN.md §18, "Agents side by side").
+    /// </summary>
+    Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default);
+
     /// <summary>Opens a tab in <paramref name="folder"/>, as the folder picker does; its id is the result's.</summary>
-    Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default);
+    /// <param name="agent">The kind of agent it starts, which becomes the folder's usual; null for the folder's usual.</param>
+    Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Cancels shutting the computer down or putting it to sleep once Claude is done (DESIGN.md §9, "When Claude is

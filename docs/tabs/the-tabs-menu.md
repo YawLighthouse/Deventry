@@ -67,7 +67,7 @@ Under a line at the foot of the menu.
 The **Thread ▸** submenu offers whichever of these apply to the tab:
 
 - **Make this tab a thread**
-- **New sub-thread** and **New sub-thread in a worktree**, on a thread
+- **New sub-thread**, **New sub-thread with ▸** (each agent that's set up) and **New sub-thread in a worktree**, on a thread
 - **Assign to thread ▸**, listing the group's threads
 - **Go to thread**, on a sub-thread
 - **Show with its sub-threads**, on a thread

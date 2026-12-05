@@ -65,7 +65,7 @@ For the selected tab:
 - **Tab settings…**, **Duplicate tab**, **Export conversation…** and **Show token breakdown**
 - **Collapse tab** (or **Expand tab**), while the tab has rows under it. See [Collapsing a tab](the-sidebar.md#collapsing-a-tab).
 - **New tab in a worktree**, for a folder in a git repository
-- The thread commands that apply: **Make this tab a thread**, **New sub-thread**, **New sub-thread in a worktree**, **Ask before sending to sub-threads** (or **Stop asking before sending to sub-threads**), **Stop being a thread**, **Assign to thread:** and a thread's name, **Go to thread** and **Detach from thread**
+- The thread commands that apply: **Make this tab a thread**, **New sub-thread**, **New Codex sub-thread** and the like for each other agent, **New sub-thread in a worktree**, **Ask before sending to sub-threads** (or **Stop asking before sending to sub-threads**), **Stop being a thread**, **Assign to thread:** and a thread's name, **Go to thread** and **Detach from thread**
 - **Restart Claude Code**, when it has stopped
 - **Close tab**
 

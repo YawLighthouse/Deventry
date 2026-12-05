@@ -290,7 +290,7 @@ public class RemoteClientsTests
 
         var sent = await remote.Desk.SendAsync(remote.Tab.Id, "hello", [], "Telegram", Ct);
         var answered = await remote.Desk.AnswerAsync(remote.Tab.Id, "p1", RemotePrompt.OptionIds.Allow, null, "Telegram", Ct);
-        var opened = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", Ct);
+        var opened = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", cancellationToken: Ct);
 
         Assert.Equal(canSend, sent.Done);
         Assert.Equal(canAnswer, answered.Done);
@@ -306,8 +306,8 @@ public class RemoteClientsTests
     {
         await using var remote = await StartAsync(s => s.RemoteClients.OpenTabs = true);
 
-        var elsewhere = await remote.Desk.OpenTabAsync(Path.GetTempPath(), "Telegram", Ct);
-        var recent = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", Ct);
+        var elsewhere = await remote.Desk.OpenTabAsync(Path.GetTempPath(), "Telegram", cancellationToken: Ct);
+        var recent = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", cancellationToken: Ct);
 
         Assert.False(elsewhere.Done);
         Assert.True(recent.Done);
