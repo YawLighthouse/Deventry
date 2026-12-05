@@ -24,10 +24,10 @@ public sealed class RemoteClientSettings
         client.Enabled = on;
     }
 
-    /// <summary>The client of <paramref name="kind"/> sends the images a turn made: off unless turned on.</summary>
+    /// <summary>The client of <paramref name="kind"/> sends the images, videos and sounds Claude makes: off unless turned on.</summary>
     public bool SendsImages(string kind) => Clients.TryGetValue(kind, out var client) && client.SendImages;
 
-    /// <summary>Turns sending images on or off for the client of <paramref name="kind"/>.</summary>
+    /// <summary>Turns sending what Claude makes on or off for the client of <paramref name="kind"/>.</summary>
     public void SetSendImages(string kind, bool on)
     {
         if (!Clients.TryGetValue(kind, out var client))
@@ -37,10 +37,10 @@ public sealed class RemoteClientSettings
         client.SendImages = on;
     }
 
-    /// <summary>The client of <paramref name="kind"/> sends the images Claude read in a turn too: off unless turned on.</summary>
+    /// <summary>The client of <paramref name="kind"/> sends what Claude reads too: off unless turned on.</summary>
     public bool SendsReadImages(string kind) => Clients.TryGetValue(kind, out var client) && client.SendReadImages;
 
-    /// <summary>Turns sending the images Claude reads on or off for the client of <paramref name="kind"/>.</summary>
+    /// <summary>Turns sending what Claude reads on or off for the client of <paramref name="kind"/>.</summary>
     public void SetSendReadImages(string kind, bool on)
     {
         if (!Clients.TryGetValue(kind, out var client))
@@ -128,12 +128,15 @@ public sealed class RemoteClientTypeSettings
 {
     public bool Enabled { get; set; }
 
-    /// <summary><b>Send the images Claude makes</b>: after a turn's message, the images the turn made. Off by default.</summary>
+    /// <summary>
+    /// <b>Send the media Claude makes</b>: the images, videos and sounds Claude makes, as they show in the tab's Media
+    /// window. Off by default; named for the images it first sent alone.
+    /// </summary>
     public bool SendImages { get; set; }
 
     /// <summary>
-    /// <b>Send the images Claude reads</b>: the images Claude opened in a turn too, such as one another program wrote.
-    /// Off by default.
+    /// <b>Send the media Claude reads</b>: those Claude opened too, such as an image another program wrote. Off by default;
+    /// named for the images it first sent alone.
     /// </summary>
     public bool SendReadImages { get; set; }
 

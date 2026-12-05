@@ -149,6 +149,24 @@ public sealed class TelegramBotApi
     }
 
     /// <summary>
+    /// Sends a video or a sound as Telegram plays it in the chat: an MP4 with <c>sendVideo</c>, an MP3 or an M4A with
+    /// <c>sendAudio</c>, the formats its Bot API takes for them; anything else as a file. Returns its message's id.
+    /// </summary>
+    public async Task<long> SendMediaFileAsync(long chatId, RemoteMediaFile file, string? captionHtml = null, bool silent = false,
+        CancellationToken cancellationToken = default)
+    {
+        var (method, field) = file.MediaType switch
+        {
+            "video/mp4" => ("sendVideo", "video"),
+            "audio/mpeg" or "audio/mp4" => ("sendAudio", "audio"),
+            _ => ("sendDocument", "document"),
+        };
+        using var form = Form(chatId, captionHtml, null, silent);
+        form.Add(File(file.Data, file.MediaType), field, file.Name);
+        return MessageId(await CallWithContentAsync(method, form, UploadTimeout, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>
     /// Sends images as photos, with the caption under the first: one with <c>sendPhoto</c>, up to ten as an album with
     /// <c>sendMediaGroup</c>. Each must fit Telegram's limits for a photo (<see cref="FitsPhoto"/>). Returns the first
     /// message's id.

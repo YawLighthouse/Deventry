@@ -167,10 +167,13 @@ public sealed class DiscordApi
         return CallAsync(HttpMethod.Patch, $"/channels/{DiscordJson.Id(channelId)}/messages/{DiscordJson.Id(messageId)}", body, "editing a message", cancellationToken);
     }
 
-    /// <summary>Sends a file, such as a reply too long for a message, with a caption. Returns its message's id.</summary>
+    /// <summary>
+    /// Sends a file, such as a reply too long for a message, as Markdown, or a video or a sound, which Discord plays, with a
+    /// caption. Returns its message's id.
+    /// </summary>
     public Task<long> SendFileAsync(long channelId, string fileName, byte[] content, string? caption = null, bool silent = false,
-        CancellationToken cancellationToken = default) =>
-        SendFilesAsync(channelId, [(fileName, "text/markdown", content)], caption, null, silent, "sending a file", cancellationToken);
+        CancellationToken cancellationToken = default, string mediaType = "text/markdown") =>
+        SendFilesAsync(channelId, [(fileName, mediaType, content)], caption, null, silent, "sending a file", cancellationToken);
 
     /// <summary>
     /// Sends images in one message, which Discord shows in a grid, with a caption, as a reply to <paramref name="replyTo"/>.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Deventry.Core.Media;
 using Deventry.Core.Power;
 
 namespace Deventry.Core.Remote;
@@ -69,7 +70,7 @@ public static class RemoteMessages
     public static string Stopped(string tab) => $"{tab} stopped with an error.";
 
     /// <summary>
-    /// What the images a turn made say, after the tab's name: "The image Claude made", "3 images Claude made", or with
+    /// What images the agent showed say, under the tab's name: "The image Claude made", "3 images Claude made", or with
     /// more than one album holds, "10 of the 14 images Claude made. The rest are in the tab's Media window."
     /// </summary>
     /// <param name="read">How many of <paramref name="sent"/> the agent only read.</param>
@@ -82,6 +83,24 @@ public static class RemoteMessages
             (_, 0) => $"{sent} images {agent} {did}",
             _ => $"{sent} of the {sent + leftOut} images {agent} {did}. The rest are in the tab's Media window.",
         };
+    }
+
+    /// <summary>What a video or a sound the agent showed says, under the tab's name: "The video Claude made", "The sound Claude read".</summary>
+    public static string MediaFile(MediaKind kind, string agent = "Claude", bool wasRead = false) =>
+        $"The {(kind == MediaKind.Audio ? "sound" : "video")} {agent} {(wasRead ? "read" : "made")}";
+
+    /// <summary>
+    /// What the videos and sounds too large to send say, under the tab's name: "clip.mp4 is 24 MB, too large to send
+    /// here. It's in the tab's Media window."
+    /// </summary>
+    public static string TooLarge(IReadOnlyList<RemoteTooLarge> files)
+    {
+        if (files.Count == 1)
+        {
+            return $"{files[0].Name} is {Formats.Size(files[0].Bytes)}, too large to send here. It's in the tab's Media window.";
+        }
+        var names = string.Join(", ", files.Take(files.Count - 1).Select(f => f.Name)) + " and " + files[^1].Name;
+        return $"{names} are too large to send here. They're in the tab's Media window.";
     }
 
     /// <summary>What a block of thinking says over it, as its row in the conversation does: "Thought for 12s", or "Thought".</summary>

@@ -176,7 +176,7 @@ public sealed class FakeTelegram : HttpMessageHandler
         }
         var method = path[prefix.Length..];
         var body = await Body(request, cancellationToken);
-        if (method is "sendMessage" or "sendDocument" or "sendPhoto" or "sendMediaGroup")
+        if (method is "sendMessage" or "sendDocument" or "sendPhoto" or "sendMediaGroup" or "sendVideo" or "sendAudio")
         {
             // The id it's answered with, for a test to reply to it.
             body["_message_id"] = Interlocked.Increment(ref _nextMessage);
@@ -214,6 +214,8 @@ public sealed class FakeTelegram : HttpMessageHandler
             case "sendMessage":
             case "sendDocument":
             case "sendPhoto":
+            case "sendVideo":
+            case "sendAudio":
                 return Ok(new JsonObject { ["message_id"] = (long)body["_message_id"]!, ["chat"] = new JsonObject { ["id"] = 0, ["type"] = "private" }, ["date"] = 0 });
             case "sendMediaGroup":
                 // An album is a message for each image, the first with the id kept.

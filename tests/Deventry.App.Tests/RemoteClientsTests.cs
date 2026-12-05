@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Media;
 using Deventry.Core.Power;
 using Deventry.Core.Remote;
 using Deventry.Core.Settings;
@@ -445,6 +446,8 @@ public class RemoteClientsTests
         Assert.Equal("The rope swings now.\nDetails follow.", (await remote.Desk.GetLastReplyAsync(remote.Tab.Id, Ct))?.Markdown);
     }
 
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ----------------------------------------------------------
+
     /// <summary>
     /// A turn that reads an image that was there before, writes a chart and takes a screenshot, then ends: one
     /// <c>system/init</c> at its start, as Claude Code sends.
@@ -475,28 +478,41 @@ public class RemoteClientsTests
         return path;
     }
 
+    /// <summary>
+    /// What the tab told the clients it showed, the <paramref name="count"/>th time, once the turns so far have ended and
+    /// what they named is in the Media window, and the seconds it gathers for have gone by; read as a client reads it.
+    /// </summary>
+    private static async Task<RemoteMedia> MediaShownAsync(Remote remote, int count = 1)
+    {
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == count, "the turn's end");
+        await remote.Tab.Media.SettledAsync();
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteMediaShown>().Count == count, "what the agent showed",
+            poll: () => remote.H.Time.Advance(TabViewModel.MediaGatherTime));
+        return await remote.Client.Of<RemoteMediaShown>()[count - 1].ReadyAsync();
+    }
+
     [Fact]
-    public async Task A_turns_images_reach_a_client_that_sends_them_but_not_one_it_only_read()
+    public async Task What_Claude_makes_reaches_a_client_that_sends_it_as_it_shows_but_not_what_it_only_read()
     {
         await using var remote = await StartAsync(s => s.RemoteClients.SetSendImages("telegram", true));
         Assert.True(remote.Desk.SendsImages("telegram"));
 
         EmitTurnWithImages(remote);
 
-        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
-        var turn = remote.Client.Of<RemoteTurnFinished>()[0];
+        var media = await MediaShownAsync(remote);
         // The screenshot, and the chart it wrote, which the reply named last; not the image it read, which the reply named too.
-        Assert.Equal(["Image.png", "chart.png"], turn.Images.Select(i => i.Name));
-        Assert.All(turn.Images, i =>
+        Assert.Equal(["Image.png", "chart.png"], media.Images.Select(i => i.Name));
+        Assert.All(media.Images, i =>
         {
             Assert.Equal("image/png", i.MediaType);
             Assert.Equal(TestImages.Png, i.Data);
         });
-        Assert.Equal(0, turn.ImagesLeftOut);
+        Assert.Equal(0, media.ImagesLeftOut);
+        Assert.Equal(remote.Tab.Id, remote.Client.Of<RemoteMediaShown>()[0].Tab.Id);
     }
 
     [Fact]
-    public async Task The_images_Claude_only_read_come_too_marked_when_a_client_sends_those()
+    public async Task What_Claude_only_read_comes_too_marked_when_a_client_sends_those()
     {
         await using var remote = await StartAsync(s => s.RemoteClients.SetSendReadImages("telegram", true));
         Assert.True(remote.Desk.SendsReadImages("telegram"));
@@ -504,10 +520,9 @@ public class RemoteClientsTests
 
         EmitTurnWithImages(remote);
 
-        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
-        var turn = remote.Client.Of<RemoteTurnFinished>()[0];
+        var media = await MediaShownAsync(remote);
         // All three, as the Media window has them: the image it read, which was there a day before the turn, marked.
-        Assert.Equal([("Image.png", false), ("before.png", true), ("chart.png", false)], turn.Images.Select(i => (i.Name, i.WasRead)));
+        Assert.Equal([("Image.png", false), ("before.png", true), ("chart.png", false)], media.Images.Select(i => (i.Name, i.WasRead)));
     }
 
     [Fact]
@@ -547,34 +562,58 @@ public class RemoteClientsTests
         h.Transport.Emit(Wire.Text(null, "It's the title screen."));
         h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "It's the title screen.", ["session_id"] = "s1" });
 
-        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
-        Assert.Equal([("before.png", true)], remote.Client.Of<RemoteTurnFinished>()[0].Images.Select(i => (i.Name, i.WasRead)));
+        var media = await MediaShownAsync(remote);
+        Assert.Equal([("before.png", true)], media.Images.Select(i => (i.Name, i.WasRead)));
     }
 
     [Fact]
-    public async Task A_turns_images_still_go_when_the_next_turn_starts_straight_after_it()
+    public async Task An_unchanged_file_shown_again_goes_once_and_one_written_again_goes_again()
     {
         await using var remote = await StartAsync(s =>
         {
             s.RemoteClients.SetSendImages("telegram", true);
             s.RemoteClients.SetSendReadImages("telegram", true);
         });
-
+        var h = remote.H;
         EmitTurnWithImages(remote);
-        // A message held until the turn ended, or a thread's, starts the next one at once: it has no images of its own.
-        remote.H.Transport.Emit(Wire.Init());
-        remote.H.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Noted.", ["session_id"] = "s1" });
+        Assert.Equal(3, (await MediaShownAsync(remote)).Images.Count);
 
-        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 2, "both turns' ends");
-        var turns = remote.Client.Of<RemoteTurnFinished>();
-        // In order, though the first's images took longer to gather.
-        Assert.Equal(["The chart is drawn.", "Noted."], turns.Select(t => t.Reply));
-        Assert.Equal([("Image.png", false), ("before.png", true), ("chart.png", false)], turns[0].Images.Select(i => (i.Name, i.WasRead)));
-        Assert.Empty(turns[1].Images);
+        // The next turn reads the old image again, unchanged, and writes the chart again.
+        var before = Path.Combine(h.WorkFolder, "shots", "before.png");
+        var chart = WriteFile(h, "out/chart.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(chart, h.Time.GetUtcNow().UtcDateTime.AddMinutes(5));
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Tool(null, "t4", "Read", new JsonObject { ["file_path"] = before }));
+        h.Transport.Emit(Wire.Result("t4", "Read the image."));
+        h.Transport.Emit(Wire.Tool(null, "t5", "Write", new JsonObject { ["file_path"] = chart, ["content"] = "" }));
+        h.Transport.Emit(Wire.Result("t5", "File created"));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Drawn again.", ["session_id"] = "s1" });
+
+        var again = await MediaShownAsync(remote, count: 2);
+        Assert.Equal(["chart.png"], again.Images.Select(i => i.Name));
     }
 
     [Fact]
-    public async Task No_images_are_read_while_no_client_sends_them_or_the_messages_say_just_what_happened()
+    public async Task A_video_Claude_makes_goes_as_its_file()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendImages("telegram", true));
+        var h = remote.H;
+        h.Transport.Emit(Wire.Init());
+        var clip = WriteFile(h, "out/rain.mp4", [1, 2, 3]);
+        File.SetLastWriteTimeUtc(clip, h.Time.GetUtcNow().UtcDateTime.AddMinutes(1));
+        h.Transport.Emit(Wire.Tool(null, "t1", "Bash", new JsonObject { ["command"] = $"ffmpeg -i frames.png \"{clip}\"" }));
+        h.Transport.Emit(Wire.Result("t1", "Done."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Recorded.", ["session_id"] = "s1" });
+
+        var media = await MediaShownAsync(remote);
+        var video = Assert.Single(media.Files);
+        Assert.Equal(("rain.mp4", MediaKind.Video, "video/mp4", false), (video.Name, video.Kind, video.MediaType, video.WasRead));
+        Assert.Equal([1, 2, 3], video.Data);
+        Assert.Empty(media.Images);
+    }
+
+    [Fact]
+    public async Task Nothing_is_told_while_no_client_sends_media_or_the_messages_say_just_what_happened()
     {
         await using var remote = await StartAsync(s =>
         {
@@ -584,9 +623,11 @@ public class RemoteClientsTests
         Assert.False(remote.Desk.SendsImages("telegram"));
 
         EmitTurnWithImages(remote);
-
         await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
-        Assert.Empty(remote.Client.Of<RemoteTurnFinished>()[0].Images);
+        await remote.Tab.Media.SettledAsync();
+        remote.H.Time.Advance(TabViewModel.MediaGatherTime);
+
+        await Waiting.NeverAsync(() => remote.Client.Of<RemoteMediaShown>().Count > 0, "what the agent showed");
     }
 
     // ---- Thinking (DESIGN.md §18, "Remote clients", "Thinking") ------------------------------------------------------

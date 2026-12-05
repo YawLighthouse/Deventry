@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Deventry.Core.Media;
 using Deventry.Core.Power;
 using Deventry.Core.Remote;
 using Deventry.Core.Remote.Chat;
@@ -686,20 +687,23 @@ public sealed class TelegramClientTests : IAsyncLifetime
         Assert.Empty(_telegram.Of("sendDocument"));
     }
 
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ----------------------------------------------------------
+
     private static RemoteImage Image(string name, int width = 800, int height = 600) => new(name, "image/png", [1, 2, 3], width, height);
 
-    private RemoteTurnFinished TurnWithImages(params RemoteImage[] images) =>
-        new(_desk.Tabs[0], null, null, "Drew the charts.", []) { Notice = RemoteNotice.Sound, Images = images };
+    private RemoteMediaShown Shown(params RemoteImage[] images) => Shown(new RemoteMedia(images, 0, [], []));
+
+    private RemoteMediaShown Shown(RemoteMedia media, RemoteNotice notice = RemoteNotice.Sound) =>
+        new(_desk.Tabs[0], () => Task.FromResult(media)) { Notice = notice };
 
     [Fact]
-    public async Task A_turns_images_follow_its_message_as_an_album_replying_to_it_silently()
+    public async Task What_Claude_shows_goes_as_it_shows_as_an_album_under_the_tabs_name_silently()
     {
         _desk.SendImages.Add(TelegramClient.ClientKind);
         await StartAsync();
 
-        _desk.Raise(TurnWithImages(Image("chart.png"), Image("Screenshot.png")));
+        _desk.Raise(Shown(Image("chart.png"), Image("Screenshot.png")));
 
-        var turn = await NextSentAsync(1);
         await Waiting.UntilAsync(() => _telegram.Of("sendMediaGroup").Count == 1, "the album");
         var album = _telegram.Of("sendMediaGroup").Single();
         Assert.Equal("chart.png", (string)album["photo0"]!);
@@ -707,10 +711,12 @@ public sealed class TelegramClientTests : IAsyncLifetime
         Assert.Equal("Screenshot.png", (string)album["photo1"]!);
         var media = JsonNode.Parse((string)album["media"]!)!.AsArray();
         Assert.Equal("attach://photo0", (string)media[0]!["media"]!);
-        Assert.Equal("<b>Grappling hook</b>: 2 images Claude made", (string)media[0]!["caption"]!);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>2 images Claude made</i>", (string)media[0]!["caption"]!);
         Assert.Null(media[1]!["caption"]);
         Assert.Equal("true", (string)album["disable_notification"]!);
-        Assert.Equal(FakeTelegram.IdOf(turn), (long)JsonNode.Parse((string)album["reply_parameters"]!)!["message_id"]!);
+        // On its own, not a reply to anything: no message of the turn's has gone yet.
+        Assert.Null(album["reply_parameters"]);
+        Assert.Empty(_telegram.Sent);
     }
 
     [Fact]
@@ -719,21 +725,20 @@ public sealed class TelegramClientTests : IAsyncLifetime
         _desk.SendImages.Add(TelegramClient.ClientKind);
         await StartAsync();
 
-        _desk.Raise(TurnWithImages(Image("chart.png"), Image("render.png") with { WasRead = true }));
+        _desk.Raise(Shown(Image("chart.png"), Image("render.png") with { WasRead = true }));
 
-        await NextSentAsync(1);
         await Waiting.UntilAsync(() => _telegram.Of("sendPhoto").Count == 1, "the photo");
         Assert.Equal("chart.png", (string)_telegram.Of("sendPhoto")[0]["photo"]!);
-        Assert.Equal("<b>Grappling hook</b>: The image Claude made", (string)_telegram.Of("sendPhoto")[0]["caption"]!);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>The image Claude made</i>", (string)_telegram.Of("sendPhoto")[0]["caption"]!);
 
-        // Told to send those too, the next turn's go together.
+        // Told to send those too, the next go together.
         _desk.SendReadImages.Add(TelegramClient.ClientKind);
-        _desk.Raise(TurnWithImages(Image("chart.png"), Image("render.png") with { WasRead = true }));
+        _desk.Raise(Shown(Image("chart.png"), Image("render.png") with { WasRead = true }));
 
         await Waiting.UntilAsync(() => _telegram.Of("sendMediaGroup").Count == 1, "the album");
         var album = _telegram.Of("sendMediaGroup").Single();
         Assert.Equal(("chart.png", "render.png"), ((string)album["photo0"]!, (string)album["photo1"]!));
-        Assert.Equal("<b>Grappling hook</b>: 2 images Claude made or read", (string)JsonNode.Parse((string)album["media"]!)!.AsArray()[0]!["caption"]!);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>2 images Claude made or read</i>", (string)JsonNode.Parse((string)album["media"]!)!.AsArray()[0]!["caption"]!);
     }
 
     [Fact]
@@ -742,13 +747,12 @@ public sealed class TelegramClientTests : IAsyncLifetime
         _desk.SendImages.Add(TelegramClient.ClientKind);
         await StartAsync();
 
-        _desk.Raise(TurnWithImages(Image("chart.png"), Image("whole-page.png", 400, 9000)));
+        _desk.Raise(Shown(Image("chart.png"), Image("whole-page.png", 400, 9000)));
 
-        await NextSentAsync(1);
         await Waiting.UntilAsync(() => _telegram.Of("sendDocument").Count == 1, "the file");
         var photo = _telegram.Of("sendPhoto").Single();
         Assert.Equal("chart.png", (string)photo["photo"]!);
-        Assert.Equal("<b>Grappling hook</b>: 2 images Claude made", (string)photo["caption"]!);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>2 images Claude made</i>", (string)photo["caption"]!);
         var file = _telegram.Of("sendDocument").Single();
         Assert.Equal("whole-page.png", (string)file["document"]!);
         Assert.Equal("image/png", (string)file["document_type"]!);
@@ -762,17 +766,59 @@ public sealed class TelegramClientTests : IAsyncLifetime
         _desk.SendImages.Add(TelegramClient.ClientKind);
         await StartAsync();
 
-        _desk.Raise(TurnWithImages(Image("a.png")) with { ImagesLeftOut = 4 });
+        _desk.Raise(Shown(new RemoteMedia([Image("a.png")], 4, [], [])));
 
-        await NextSentAsync(1);
         await Waiting.UntilAsync(() => _telegram.Of("sendPhoto").Count == 1, "the photo");
-        Assert.Equal("<b>Grappling hook</b>: 1 of the 5 images Claude made. The rest are in the tab's Media window.", (string)_telegram.Of("sendPhoto")[0]["caption"]!);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>1 of the 5 images Claude made. The rest are in the tab's Media window.</i>",
+            (string)_telegram.Of("sendPhoto")[0]["caption"]!);
+    }
+
+    [Fact]
+    public async Task A_video_plays_in_the_chat_a_sound_too_and_another_sound_comes_as_a_file()
+    {
+        _desk.SendImages.Add(TelegramClient.ClientKind);
+        _desk.SendReadImages.Add(TelegramClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(Shown(new RemoteMedia([], 0,
+        [
+            new RemoteMediaFile("rain.mp4", MediaKind.Video, "video/mp4", [1, 2]),
+            new RemoteMediaFile("bell.mp3", MediaKind.Audio, "audio/mpeg", [3]) { WasRead = true },
+            new RemoteMediaFile("wind.wav", MediaKind.Audio, "audio/wav", [4]),
+        ], [])));
+
+        await Waiting.UntilAsync(() => _telegram.Of("sendDocument").Count == 1, "the last of them");
+        var video = _telegram.Of("sendVideo").Single();
+        Assert.Equal(("rain.mp4", "video/mp4"), ((string)video["video"]!, (string)video["video_type"]!));
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>The video Claude made</i>", (string)video["caption"]!);
+        Assert.Equal("true", (string)video["disable_notification"]!);
+        var sound = _telegram.Of("sendAudio").Single();
+        Assert.Equal(("bell.mp3", "audio/mpeg"), ((string)sound["audio"]!, (string)sound["audio_type"]!));
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>The sound Claude read</i>", (string)sound["caption"]!);
+        var file = _telegram.Of("sendDocument").Single();
+        Assert.Equal(("wind.wav", "audio/wav"), ((string)file["document"]!, (string)file["document_type"]!));
+    }
+
+    [Fact]
+    public async Task A_video_too_large_to_send_is_named_with_where_it_is()
+    {
+        _desk.SendImages.Add(TelegramClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(Shown(new RemoteMedia([], 0, [], [new RemoteTooLarge("day.mp4", MediaKind.Video, 24 * 1024 * 1024)])));
+
+        var sent = await NextSentAsync(1);
+        Assert.Equal("<b>Grappling hook</b> · Game (main)\n<i>day.mp4 is 24 MB, too large to send here. It's in the tab's Media window.</i>", Text(sent));
+        Assert.True((bool)sent["disable_notification"]!);
+        Assert.Empty(_telegram.Of("sendVideo"));
     }
 
     [Theory]
-    [InlineData(false, RemoteDetail.Everything)]
-    [InlineData(true, RemoteDetail.JustWhatHappened)]
-    public async Task Images_go_only_when_the_client_sends_them_and_the_messages_say_everything(bool sendImages, RemoteDetail detail)
+    [InlineData(false, RemoteDetail.Everything, RemoteNotice.Sound)]
+    [InlineData(true, RemoteDetail.JustWhatHappened, RemoteNotice.Sound)]
+    [InlineData(true, RemoteDetail.Everything, RemoteNotice.None)]
+    public async Task Media_goes_only_when_the_client_sends_it_the_messages_say_everything_and_a_message_would_go(bool sendImages, RemoteDetail detail,
+        RemoteNotice notice)
     {
         if (sendImages)
         {
@@ -780,14 +826,33 @@ public sealed class TelegramClientTests : IAsyncLifetime
         }
         _desk.Detail = detail;
         await StartAsync();
+        var read = false;
 
-        _desk.Raise(TurnWithImages(Image("chart.png")));
+        _desk.Raise(new RemoteMediaShown(_desk.Tabs[0], () =>
+        {
+            read = true;
+            return Task.FromResult(new RemoteMedia([Image("chart.png")], 0, [], []));
+        }) { Notice = notice });
+
+        await _client.WhenIdleAsync().WaitAsync(Waiting.Timeout, TestContext.Current.CancellationToken);
+        Assert.Empty(_telegram.Of("sendPhoto"));
+        Assert.Empty(_telegram.Of("sendMediaGroup"));
+        // Its files aren't even read.
+        Assert.False(read);
+    }
+
+    [Fact]
+    public async Task A_turns_message_carries_no_images_of_its_own()
+    {
+        _desk.SendImages.Add(TelegramClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(new RemoteTurnFinished(_desk.Tabs[0], null, null, "Drew the charts.", []) { Notice = RemoteNotice.Sound });
 
         await NextSentAsync(1);
         await _client.WhenIdleAsync().WaitAsync(Waiting.Timeout, TestContext.Current.CancellationToken);
         Assert.Empty(_telegram.Of("sendPhoto"));
         Assert.Empty(_telegram.Of("sendMediaGroup"));
-        Assert.Empty(_telegram.Of("sendDocument"));
     }
 
     [Fact]

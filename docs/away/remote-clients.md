@@ -99,7 +99,7 @@ Each message starts with the tab's name and its project.
 - **A prompt.** *Allow this command?* with the command, *Allow editing Player.cs?*, Claude's question, or *Claude has a plan for you to review.* with the plan as a Markdown file; and the card's own answers as buttons: **Allow**, **Deny** and **Deny with a message…**; a question's options and **Answer in my own words**; a plan's **Approve, auto mode**, **Approve, accept edits**, **Approve, ask before edits** and **Keep planning…**. A button that takes words asks for them, and your next message is the answer; one where the words are optional also offers **Without a message**. A question with several parts comes a part at a time.
 - **Thinking**, if you turn it on: each block of Claude's thinking as it's done, without a sound ([Claude's thinking](#claudes-thinking)).
 - **A finished turn.** How long it took, where Claude's task list stands, the start of the reply, and the files it changed with their lines added and removed, with **Whole reply** and **Changed files**. A reply too long for a message comes as a Markdown file.
-- **Images**, if you turn them on: those the turn made, under its message ([Images Claude makes](#images-claude-makes)).
+- **Images, videos and sounds**, if you turn them on: those Claude makes, as they show in the tab's Media window, without a sound ([Media Claude makes](#media-claude-makes)).
 - **An error.** Why the tab stopped, *Claude Code stopped unexpectedly (exit code 3).*, with **Start it again**. If Claude Code needs you to sign in, the message says to do that at the desk.
 - **Usage.** Usage alerts and your accounts' spend warnings, as the [notifications](notifications.md) say them.
 - **Closing.** *Deventry on DESK is closing.* when you close Deventry, and, without a sound, that it's back when it starts again.
@@ -124,19 +124,19 @@ A bot can send you Claude's thinking while a turn works, so you can follow how C
 
 Claude's thinking can quote your code and the files it read, and the service sees it as it sees Claude's replies ([Privacy](#privacy)).
 
-## Images Claude makes
+## Media Claude makes
 
 {% include unreleased.html %}
 
-A bot can send you the images a turn made, after the turn's message, so you see the screenshot a browser tool took or the chart a script drew without going back to the desk. It's off for each bot until you turn it on: Settings → Remote clients → **Telegram** or **Discord** → **Images** → **Send the images Claude makes**.
+A bot can send you the images, videos and sounds Claude makes as they show in the tab's [Media](../conversation/media.md) window, so you see the screenshot a browser tool took or the chart a script drew while the turn is still working, without going back to the desk. It's off for each bot until you turn it on: Settings → Remote clients → **Telegram** or **Discord** → **Media** → **Send the media Claude makes**.
 
-Above the switch, a note in yellow says what turning it on means: the images go to Telegram's or Discord's servers, which Deventry doesn't control, and stay in the chat; Deventry can't take them back. A screenshot shows whatever was on the screen or the page Claude captured, your code and anything private in it included.
+Above the switch, a note in yellow says what turning it on means: the images, videos and sounds go to Telegram's or Discord's servers, which Deventry doesn't control, and stay in the chat; Deventry can't take them back. A screenshot or a recording shows whatever was on the screen or the page Claude captured, your code and anything private in it included.
 
-- **Which images.** Those Claude and its subagents made in the turn: a tool's screenshot or picture, and an image file written during the turn, such as a PNG Claude wrote or a chart a command drew. Not an image Claude only read or named that was already there, unless you turn on the switch under it (below). They're the images the tab's [Media](../conversation/media.md) window gains under **Agent**, less those.
-- **Images Claude reads.** Sometimes the picture you want is one Claude opened to look at: a render, a test's screenshot, or an image another program wrote. Turn on **Send the images Claude reads**, under **Send the images Claude makes**, and those come too, with *read* in the message: *The image Claude read*, *3 images Claude made or read*. It's off until you turn it on, and works on its own, so a bot can send the images Claude reads without those it makes. Any image file on your computer that Claude reads goes, so think about what's in your projects before you turn it on.
-- **How they come.** Under the turn's message, as a reply to it and without a sound of their own: one as a photo, several as an album in Telegram, or one message in Discord, with the tab's name and *3 images Claude made*. Up to ten from a turn; past that, the message says how many more there are, and they're in the tab's Media window. Reply to them to send the tab a message, as with any of its messages.
-- **When.** Only with a finished turn's message, so only when that message comes ([When messages come](#when-messages-come)). Never while **What they say** is **Just what happened**.
-- **What kinds.** PNG, JPEG, GIF (its first frame), WebP and BMP, made smaller if they're more than 4,096 pixels across or 10 MB. Telegram sends a picture too tall or wide for a photo, such as a whole page's screenshot, as a file.
+- **Which.** Those Claude and its subagents make: a tool's screenshot or picture, and a file written during the turn, such as a PNG Claude wrote, a chart a command drew or a clip it recorded. Not one Claude only read or named that was already there, unless you turn on the switch under it (below). They're what the tab's Media window gains under **Agent**, less those. A file goes once: read again unchanged, it doesn't come again, but written again, it does.
+- **What Claude reads.** Sometimes the picture you want is one Claude opened to look at: a render, a test's screenshot, or an image another program wrote. Turn on **Send the media Claude reads**, under **Send the media Claude makes**, and those come too, with *read* in the message: *The image Claude read*, *3 images Claude made or read*. It's off until you turn it on, and works on its own, so a bot can send what Claude reads without what it makes. Any image, video or sound on your computer that Claude reads goes, so think about what's in your projects before you turn it on.
+- **When.** As they show in the Media window, while the turn works: what shows within a few seconds comes together, so the two screenshots Claude reads at once come as one album. Whether they come follows the same rules as a finished turn's message ([When messages come](#when-messages-come)), and they come without a sound of their own, since the turn's end makes the sound. What shows while you're at the desk doesn't come later. Never while **What they say** is **Just what happened**, nor for a tab you keep from remote clients.
+- **How they come.** With the tab's name and its project, then what they are: *3 images Claude made*, *The video Claude made*. Images come as a photo, or several as an album in Telegram, or one message in Discord, up to ten at a time; past that, the message says how many more there are, and they're in the tab's Media window. Reply to them to send the tab a message, as with any of its messages.
+- **What kinds.** PNG, JPEG, GIF (its first frame), WebP and BMP images, made smaller if they're more than 4,096 pixels across or 10 MB. Telegram sends a picture too tall or wide for a photo, such as a whole page's screenshot, as a file. Videos and sounds come as their files, which Telegram plays if they're MP4, MP3 or M4A, and Discord plays as it can; one larger than 10 MB is named instead, with where it is: *day.mp4 is 24 MB, too large to send here. It's in the tab's Media window.*
 
 ## Talking to a tab
 
@@ -243,7 +243,7 @@ The tab keeps the choice after Deventry restarts, and a copy of the tab has it t
 
 Telegram can read bot chats, and Discord its direct messages: neither is end-to-end encrypted. So the service sees what the bot sends you: your tabs' and projects' names, Claude's replies, and the commands and files Claude asks about. It sees what you send the bot too, the images and files included. Settings says so beside each switch.
 
-Claude's thinking goes only if you turn on a bot's **Send Claude's thinking** ([Claude's thinking](#claudes-thinking)), and images only if you turn on its **Send the images Claude makes** or **Send the images Claude reads** ([Images Claude makes](#images-claude-makes)), and the service sees them too. A tab you keep from remote clients sends nothing at all ([Keeping a tab from them](#keeping-a-tab-from-them)).
+Claude's thinking goes only if you turn on a bot's **Send Claude's thinking** ([Claude's thinking](#claudes-thinking)), and images, videos and sounds only if you turn on its **Send the media Claude makes** or **Send the media Claude reads** ([Media Claude makes](#media-claude-makes)), and the service sees them too. A tab you keep from remote clients sends nothing at all ([Keeping a tab from them](#keeping-a-tab-from-them)).
 
 To send less, set All clients → **What they say** to **Just what happened**: messages then say only the tab's name and what happened (*Grappling hook needs you.*), with no reply, command, path or file name. A prompt's message has **Show**, which sends that prompt's details and buttons when you ask. See [What leaves this computer](../privacy/what-leaves-this-computer.md).
 
@@ -260,8 +260,8 @@ All this computer's: none of them sync.
 | **Use a Telegram bot** | Off | Settings → Remote clients → Telegram |
 | **Use a Discord bot** | Off | Settings → Remote clients → Discord |
 | **Send Claude's thinking** | Off | Settings → Remote clients → Telegram or Discord |
-| **Send the images Claude makes** | Off | Settings → Remote clients → Telegram or Discord |
-| **Send the images Claude reads** | Off | Settings → Remote clients → Telegram or Discord |
+| **Send the media Claude makes** | Off | Settings → Remote clients → Telegram or Discord |
+| **Send the media Claude reads** | Off | Settings → Remote clients → Telegram or Discord |
 | **Hold an image or file sent on its own** | On | Settings → Remote clients → Telegram or Discord |
 | **Keep files sent to tabs** | 1 month | Settings → Remote clients → All clients |
 | **Keep from remote clients** | Off, for each tab | The tab's menu |

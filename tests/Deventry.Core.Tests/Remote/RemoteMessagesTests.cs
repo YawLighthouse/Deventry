@@ -1,3 +1,4 @@
+using Deventry.Core.Media;
 using Deventry.Core.Remote;
 
 namespace Deventry.Core.Tests.Remote;
@@ -88,4 +89,19 @@ public class RemoteMessagesTests
     [InlineData(2, 2, "2 images Claude read")]
     public void Images_Claude_only_read_say_so(int sent, int read, string expected) =>
         Assert.Equal(expected, RemoteMessages.Images(sent, 0, "Claude", read));
+
+    [Theory]
+    [InlineData(MediaKind.Video, "Claude", false, "The video Claude made")]
+    [InlineData(MediaKind.Audio, "Codex", true, "The sound Codex read")]
+    public void A_video_or_a_sound_says_what_it_is_and_whose(MediaKind kind, string agent, bool wasRead, string expected) =>
+        Assert.Equal(expected, RemoteMessages.MediaFile(kind, agent, wasRead));
+
+    [Fact]
+    public void Videos_and_sounds_too_large_to_send_are_named_with_where_they_are()
+    {
+        Assert.Equal("day.mp4 is 24 MB, too large to send here. It's in the tab's Media window.",
+            RemoteMessages.TooLarge([new RemoteTooLarge("day.mp4", MediaKind.Video, 24 * 1024 * 1024)]));
+        Assert.Equal("day.mp4, rain.mp4 and wind.wav are too large to send here. They're in the tab's Media window.",
+            RemoteMessages.TooLarge([new("day.mp4", MediaKind.Video, 1), new("rain.mp4", MediaKind.Video, 1), new("wind.wav", MediaKind.Audio, 1)]));
+    }
 }

@@ -242,6 +242,9 @@ public sealed class TelegramClient : ChatBotClient
     protected override Task<long> DeliverFileAsync(long chat, string fileName, byte[] content, string caption, bool silent, CancellationToken cancellationToken) =>
         _api.SendDocumentAsync(chat, fileName, content, caption, silent: silent, cancellationToken: cancellationToken);
 
+    protected override Task<long> DeliverMediaFileAsync(long chat, RemoteMediaFile file, string caption, bool silent, CancellationToken cancellationToken) =>
+        _api.SendMediaFileAsync(chat, file, caption, silent, cancellationToken);
+
     /// <summary>
     /// The images as one album of photos, with the caption under it; one too tall or wide for a photo, such as a whole
     /// page's screenshot, goes as a file after it.

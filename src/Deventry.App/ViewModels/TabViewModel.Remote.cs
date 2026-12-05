@@ -473,8 +473,6 @@ public sealed partial class TabViewModel
         var took = result.DurationMs is { } ms ? TimeSpan.FromMilliseconds(ms) : (TimeSpan?)null;
         var tasks = _conversation.TurnTasksSummary?.Text;
         var reply = result.Result?.Trim() is { Length: > 0 } text ? text : LastRemoteReply()?.Markdown;
-        // Which images are this turn's, now: the next turn can start before they're gathered.
-        var turn = new TurnImagesSpan(_turnStartPlace, Media.LastPlace, _turnStartedAt);
         var before = _remoteTurnTold;
         var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _remoteTurnTold = told.Task;
@@ -494,10 +492,9 @@ public sealed partial class TabViewModel
                     // The files went, or can't be read: they're named without their lines.
                     files = [.. rows.Select(r => new RemoteFileChange(r.DisplayPath, 0, 0, r.Change.IsNew))];
                 }
-                var (images, leftOut) = Remote.WantsImages ? await TurnImagesAsync(turn) : ([], 0);
-                // The turn before is told first, though gathering its images took longer than this one's.
+                // The turn before is told first, though counting its files took longer than this one's.
                 await before;
-                Remote.OnTurnFinished(this, took, tasks, reply, files, images, leftOut);
+                Remote.OnTurnFinished(this, took, tasks, reply, files);
             }
             finally
             {
@@ -512,60 +509,61 @@ public sealed partial class TabViewModel
     /// <summary>A block of the agent's thinking is done: the clients that send thinking hear of it (DESIGN.md §18, "Remote clients", "Thinking").</summary>
     private void TellRemoteThinking(string text, TimeSpan? took) => Remote.OnThinking(this, text, took);
 
-    // ---- The images a turn made (DESIGN.md §18, "Remote clients", "Images") ---------------------------------------
+    // ---- What the agent shows in the Media window (DESIGN.md §18, "Remote clients", "Media") ---------------------------
 
-    /// <summary>How long a turn's end waits for the files its reply names to be looked for, before the clients hear of it without them.</summary>
-    internal static readonly TimeSpan TurnImagesWait = TimeSpan.FromSeconds(5);
+    /// <summary>How long what the agent shows gathers from the first, so what shows together, two images read at once, goes together.</summary>
+    internal static readonly TimeSpan MediaGatherTime = TimeSpan.FromSeconds(3);
 
     /// <summary>A file written this long before the turn started counts as the turn's: file systems keep times coarsely.</summary>
     private static readonly TimeSpan WriteTimeSlack = TimeSpan.FromSeconds(2);
 
-    /// <summary>When this turn started: an image file written since was made by it.</summary>
+    /// <summary>When this turn started: a file written since was made by it.</summary>
     private DateTimeOffset _turnStartedAt;
 
-    /// <summary>The gallery's last place when this turn started: its images are placed after it.</summary>
-    private long _turnStartPlace;
+    /// <summary>What the agent showed since the last went, each once, with when a file written counts as made.</summary>
+    private readonly List<(MediaEntry Entry, DateTimeOffset Since)> _mediaShown = [];
+
+    /// <summary>What this tab has sent, so an unchanged file shown again doesn't go again.</summary>
+    private readonly Services.RemoteMediaSent _mediaSent = new();
+
+    private UiTimeout MediaGather => field ??= new(_services.Time, _services.Dispatcher);
+
+    /// <summary>A turn started: a file written from now is one it made.</summary>
+    private void StartTurnMedia() => _turnStartedAt = _services.Time.GetUtcNow();
 
     /// <summary>
-    /// The agent's images the gallery has had live, each once, since the turn before this one started: that turn may still
-    /// be gathering its own, as the next starts straight after it.
+    /// The gallery has an image, a video or a sound of the agent's, seen live: while a client that's on sends what Claude
+    /// makes or reads, it goes with what else shows in the next few seconds.
     /// </summary>
-    private readonly List<MediaEntry> _seenImages = [];
-
-    /// <summary>A turn's images: those the gallery placed after <paramref name="After"/>, up to <paramref name="UpTo"/>.</summary>
-    private readonly record struct TurnImagesSpan(long After, long UpTo, DateTimeOffset StartedAt);
-
-    /// <summary>A turn started: the images it makes are counted from now, and those from before the turn before go.</summary>
-    private void StartTurnImages()
+    private void OnAgentMediaSeen(MediaEntry entry)
     {
-        _seenImages.RemoveAll(e => e.Order <= _turnStartPlace);
-        _turnStartedAt = _services.Time.GetUtcNow();
-        _turnStartPlace = Media.LastPlace;
-    }
-
-    /// <summary>The gallery has an image of the agent's, seen live: one a turn may have made.</summary>
-    private void OnAgentImageSeen(MediaEntry entry)
-    {
-        _seenImages.RemoveAll(e => e.Key == entry.Key);
-        _seenImages.Add(entry);
-    }
-
-    /// <summary>
-    /// The images <paramref name="turn"/> made, once what its reply names has been looked for (but not past
-    /// <see cref="TurnImagesWait"/>): read and drawn for sending off the UI thread.
-    /// </summary>
-    private async Task<(IReadOnlyList<RemoteImage> Images, int LeftOut)> TurnImagesAsync(TurnImagesSpan turn)
-    {
-        using (var waited = new CancellationTokenSource())
+        if (!Remote.IsActive || !Remote.WantsMedia || KeepsFromRemoteClients)
         {
-            await Task.WhenAny(Media.SettledAsync(), Task.Delay(TurnImagesWait, _services.Time, waited.Token));
-            await waited.CancelAsync();
+            return;
         }
-        // In the order the conversation last showed them, as the Media window has them, however long finding a file took;
-        // a file the reply named is the turn's by its place, even if the next turn started before it was found.
-        var seen = _seenImages.Where(e => e.Order > turn.After && e.Order <= turn.UpTo).OrderBy(e => e.Order).ToArray();
-        var since = turn.StartedAt - WriteTimeSlack;
-        var withRead = Remote.WantsReadImages;
-        return seen.Length == 0 ? ([], 0) : await Task.Run(() => Services.RemoteImageFiles.Made(seen, since, withRead));
+        _mediaShown.RemoveAll(e => e.Entry.Key == entry.Key);
+        _mediaShown.Add((entry, _turnStartedAt - WriteTimeSlack));
+        if (!MediaGather.IsPending)
+        {
+            MediaGather.Restart(MediaGatherTime, TellRemoteMediaShown);
+        }
+    }
+
+    /// <summary>
+    /// The clients hear of what the agent showed: its files are read off the UI thread when the first client that sends it
+    /// asks, and once for them all.
+    /// </summary>
+    private void TellRemoteMediaShown()
+    {
+        // In the order the conversation showed them, as the Media window has them, however long finding a file took.
+        var shown = _mediaShown.OrderBy(e => e.Entry.Order).ToArray();
+        _mediaShown.Clear();
+        if (shown.Length == 0 || KeepsFromRemoteClients)
+        {
+            return;
+        }
+        var withRead = Remote.WantsReadMedia;
+        var ready = new Lazy<Task<RemoteMedia>>(() => Task.Run(() => Services.RemoteMediaFiles.Ready(shown, withRead, _mediaSent)));
+        Remote.OnMediaShown(this, () => ready.Value);
     }
 }

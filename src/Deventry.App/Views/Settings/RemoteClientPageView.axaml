@@ -118,7 +118,7 @@
       </c:SettingRow>
     </c:SettingsSection>
 
-    <!-- Images: the switch, under what sending them means, since they leave for a service Deventry doesn't control -->
+    <!-- Media: the switch, under what sending it means, since it leaves for a service Deventry doesn't control -->
     <c:SettingsSection Key="{Binding ImagesSectionKey}">
       <c:SettingRow Key="{Binding ImagesKey}" IsStacked="True">
         <StackPanel Spacing="10">
@@ -128,7 +128,7 @@
           <ToggleSwitch IsChecked="{Binding SendsImages}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding ImagesTitle}" />
         </StackPanel>
       </c:SettingRow>
-      <!-- The images Claude only read, its own switch: they can be any image file on the computer -->
+      <!-- What Claude only read, its own switch: it can be any media file on the computer -->
       <c:SettingRow Key="{Binding ReadImagesKey}">
         <ToggleSwitch IsChecked="{Binding SendsReadImages}" AutomationProperties.Name="{Binding ReadImagesTitle}" />
       </c:SettingRow>

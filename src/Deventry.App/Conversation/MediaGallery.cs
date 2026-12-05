@@ -323,10 +323,10 @@ public sealed partial class MediaGallery : ObservableObject
     public Func<string, string>? ShownPath { get; set; }
 
     /// <summary>
-    /// Called on the UI thread for each image the agent showed live, Claude's or a subagent's, as it's put in the gallery:
-    /// the tab keeps the ones a turn made for the remote clients (DESIGN.md §18, "Remote clients", "Images").
+    /// Called on the UI thread for each image, video or sound the agent showed live, Claude's or a subagent's, as it's put
+    /// in the gallery: the tab sends it to the remote clients that want it (DESIGN.md §18, "Remote clients", "Media").
     /// </summary>
-    public Action<MediaEntry>? AgentImageSeen { get; set; }
+    public Action<MediaEntry>? AgentMediaSeen { get; set; }
 
     private readonly Lock _findingLock = new();
     private int _finding;
@@ -334,7 +334,7 @@ public sealed partial class MediaGallery : ObservableObject
 
     /// <summary>
     /// Completes once every file named so far has been looked for, and put in the gallery if it was found: what a reply
-    /// names is looked for after the reply is whole, so a turn's end waits for it.
+    /// names is looked for after the reply is whole. For tests, which wait for what a turn named.
     /// </summary>
     internal Task SettledAsync()
     {
@@ -538,22 +538,22 @@ public sealed partial class MediaGallery : ObservableObject
                     return;
                 }
                 var entry = new MediaEntry(kind, System.IO.Path.GetFileName(path), origin, path, null, item, at, PathKey(path), order);
-                if (!Put(source, entry, live) || kind != MediaKind.Image)
+                if (!Put(source, entry, live))
                 {
                     return;
                 }
-                if (ViewerImages.HasExtension(path) && ThumbnailOfFile is { } make)
+                if (kind == MediaKind.Image && ViewerImages.HasExtension(path) && ThumbnailOfFile is { } make)
                 {
                     MakeThumbnail(entry, () => make(path));
                 }
                 if (source == MediaSource.Agent && live)
                 {
-                    AgentImageSeen?.Invoke(entry);
+                    AgentMediaSeen?.Invoke(entry);
                 }
             }
             finally
             {
-                // After the entry's in, so a turn's end waiting for it sees it.
+                // After the entry's in, so what waits for it sees it.
                 DoneFinding();
             }
         });
@@ -577,7 +577,7 @@ public sealed partial class MediaGallery : ObservableObject
         }
         if (source == MediaSource.Agent && live)
         {
-            AgentImageSeen?.Invoke(entry);
+            AgentMediaSeen?.Invoke(entry);
         }
     }
 

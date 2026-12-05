@@ -83,6 +83,9 @@ public abstract partial class ChatBotClient
             case RemoteTurnFinished turn:
                 await OnTurnFinishedAsync(turn, cancellationToken).ConfigureAwait(false);
                 break;
+            case RemoteMediaShown shown:
+                await OnMediaShownAsync(shown, cancellationToken).ConfigureAwait(false);
+                break;
             case RemoteTabFailed failed:
                 await OnTabFailedAsync(failed, cancellationToken).ConfigureAwait(false);
                 break;
@@ -270,34 +273,65 @@ public abstract partial class ChatBotClient
         var detail = Desk.Detail;
         var text = detail == RemoteDetail.JustWhatHappened ? Format.Escape(RemoteMessages.Finished(turn.Tab.Name)) : TurnText(turn);
         var buttons = Rows([MakeButton("Whole reply", new ReplyButton(turn.Tab.Id)), MakeButton("Changed files", new FilesButton(turn.Tab.Id))], 2);
-        var sent = await BroadcastAsync(text, buttons, notice == RemoteNotice.Silent, turn.Tab.Id, cancellationToken).ConfigureAwait(false);
-        // The images it made, when this client sends them, and those Claude only read, when it sends those too.
-        var images = detail == RemoteDetail.Everything ? [.. turn.Images.Where(i => i.WasRead ? Desk.SendsReadImages(Kind) : Desk.SendsImages(Kind))] : Array.Empty<RemoteImage>();
-        if (images.Length > 0)
-        {
-            await SendImagesAsync(sent, turn, images, cancellationToken).ConfigureAwait(false);
-        }
+        await BroadcastAsync(text, buttons, notice == RemoteNotice.Silent, turn.Tab.Id, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// The images the turn made, after its message in each chat it went to, as a reply to it and silently: the message
-    /// made the sound (DESIGN.md §18, "Remote clients", "Images").
+    /// What the agent showed in the tab's Media window, as it shows, a few seconds' worth together, where the turn's
+    /// message would go now, and always silently: the turn's end makes the sound (DESIGN.md §18, "Remote clients", "Media").
+    /// The images, videos and sounds Claude made, when this client sends them, and those it only read, when it sends those
+    /// too. Its files are read only when it's going: not while the user is at the desk, or quiet.
     /// </summary>
-    private async Task SendImagesAsync(IReadOnlyList<(long Chat, long Message)> sent, RemoteTurnFinished turn, IReadOnlyList<RemoteImage> images, CancellationToken cancellationToken)
+    private async Task OnMediaShownAsync(RemoteMediaShown shown, CancellationToken cancellationToken)
     {
-        var caption = $"{Format.Bold(turn.Tab.Name)}: {Format.Escape(RemoteMessages.Images(images.Count, turn.ImagesLeftOut, turn.Tab.Agent, images.Count(i => i.WasRead)))}";
-        foreach (var (chat, message) in sent)
+        if (!(Desk.SendsImages(Kind) || Desk.SendsReadImages(Kind)) || Effective(shown.Notice, shown.Tab.Id) == RemoteNotice.None)
+        {
+            return;
+        }
+        var media = await shown.ReadyAsync().ConfigureAwait(false);
+        var images = media.Images.Where(i => Sends(i.WasRead)).ToList();
+        var files = media.Files.Where(f => Sends(f.WasRead)).ToList();
+        var tooLarge = media.TooLarge.Where(f => Sends(f.WasRead)).ToList();
+        if (images.Count + files.Count + tooLarge.Count == 0)
+        {
+            return;
+        }
+        var header = Header(shown.Tab);
+        var agent = shown.Tab.Agent;
+        // The images left out are this client's to mention only when it sends every kind there was.
+        var leftOut = images.Count == media.Images.Count ? media.ImagesLeftOut : 0;
+        foreach (var chat in await PairedChatsAsync(cancellationToken).ConfigureAwait(false))
         {
             try
             {
-                var id = await PacedAsync(token => DeliverImagesAsync(chat, images, caption, message, silent: true, token), cancellationToken).ConfigureAwait(false);
-                Activity?.Invoke(RemoteActivity.Sent);
-                Remember(chat, id, turn.Tab.Id);
+                if (images.Count > 0)
+                {
+                    var caption = $"{header}\n{Format.Italic(RemoteMessages.Images(images.Count, leftOut, agent, images.Count(i => i.WasRead)))}";
+                    Sent(chat, await PacedAsync(token => DeliverImagesAsync(chat, images, caption, null, silent: true, token), cancellationToken).ConfigureAwait(false));
+                }
+                foreach (var file in files)
+                {
+                    var caption = $"{header}\n{Format.Italic(RemoteMessages.MediaFile(file.Kind, agent, file.WasRead))}";
+                    Sent(chat, await PacedAsync(token => DeliverMediaFileAsync(chat, file, caption, silent: true, token), cancellationToken).ConfigureAwait(false));
+                }
+                if (tooLarge.Count > 0)
+                {
+                    await SendAsync(chat, $"{header}\n{Format.Italic(RemoteMessages.TooLarge(tooLarge))}", silent: true, tabId: shown.Tab.Id,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (ChatApiException ex)
             {
-                _logger.LogWarning("{Client}: couldn't send a turn's images: {Error}", Name, ex.Message);
+                _logger.LogWarning("{Client}: couldn't send what the agent showed: {Error}", Name, ex.Message);
             }
+        }
+
+        bool Sends(bool wasRead) => wasRead ? Desk.SendsReadImages(Kind) : Desk.SendsImages(Kind);
+
+        void Sent(long chat, long id)
+        {
+            Activity?.Invoke(RemoteActivity.Sent);
+            Remember(chat, id, shown.Tab.Id);
         }
     }
 

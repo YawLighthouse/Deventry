@@ -1,4 +1,5 @@
 using System.Net;
+using Deventry.Core.Media;
 using Deventry.Core.Remote;
 using Deventry.Core.Remote.Chat;
 using Deventry.Core.Remote.Discord;
@@ -456,25 +457,56 @@ public sealed class DiscordClientTests : IAsyncLifetime
         Assert.True(Silent(sent));
     }
 
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ----------------------------------------------------------
+
+    private RemoteMediaShown Shown(RemoteMedia media) => new(_desk.Tabs[0], () => Task.FromResult(media)) { Notice = RemoteNotice.Sound };
+
     [Fact]
-    public async Task A_turns_images_follow_its_message_in_one_message_replying_to_it_silently()
+    public async Task What_Claude_shows_goes_as_it_shows_in_one_message_under_the_tabs_name_silently()
     {
         _desk.SendImages.Add(DiscordClient.ClientKind);
         await StartAsync();
 
-        _desk.Raise(new RemoteTurnFinished(_desk.Tabs[0], null, null, "Drew the charts.", [])
-        {
-            Notice = RemoteNotice.Sound,
-            Images = [new RemoteImage("chart.png", "image/png", [1, 2, 3], 800, 600), new RemoteImage("photo.jpg", "image/jpeg", [4, 5], 800, 600)],
-        });
+        _desk.Raise(Shown(new RemoteMedia([new RemoteImage("chart.png", "image/png", [1, 2, 3], 800, 600), new RemoteImage("photo.jpg", "image/jpeg", [4, 5], 800, 600)], 0, [], [])));
 
-        var turn = await NextSentAsync(1);
-        var images = await NextSentAsync(2);
-        Assert.Equal("**Grappling hook**: 2 images Claude made", Text(images));
+        var images = await NextSentAsync(1);
+        Assert.Equal("**Grappling hook** · Game (main)\n*2 images Claude made*", Text(images));
         Assert.Equal(["chart.png image/png", "photo.jpg image/jpeg"], images.Body["files"]!.AsArray().Select(f => (string)f!));
         Assert.Equal(["chart.png", "photo.jpg"], images.Body["attachments"]!.AsArray().Select(a => (string)a!["filename"]!));
-        Assert.Equal($"{FakeDiscord.IdOf(turn)}", (string)images.Body["message_reference"]!["message_id"]!);
+        Assert.Null(images.Body["message_reference"]);
         Assert.True(Silent(images));
+    }
+
+    [Fact]
+    public async Task Images_larger_together_than_one_message_takes_go_in_several_the_caption_over_the_first()
+    {
+        _desk.SendImages.Add(DiscordClient.ClientKind);
+        await StartAsync();
+        var big = new byte[6 * 1024 * 1024];
+
+        _desk.Raise(Shown(new RemoteMedia([new RemoteImage("a.png", "image/png", big, 800, 600), new RemoteImage("b.png", "image/png", big, 800, 600),
+            new RemoteImage("c.png", "image/png", [1], 800, 600)], 0, [], [])));
+
+        var first = await NextSentAsync(1);
+        var second = await NextSentAsync(2);
+        Assert.Equal(["a.png image/png"], first.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("**Grappling hook** · Game (main)\n*3 images Claude made*", Text(first));
+        Assert.Equal(["b.png image/png", "c.png image/png"], second.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("", Text(second));
+    }
+
+    [Fact]
+    public async Task A_video_goes_as_a_file_Discord_plays()
+    {
+        _desk.SendImages.Add(DiscordClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(Shown(new RemoteMedia([], 0, [new RemoteMediaFile("rain.mp4", MediaKind.Video, "video/mp4", [1, 2])], [])));
+
+        var video = await NextSentAsync(1);
+        Assert.Equal(["rain.mp4 video/mp4"], video.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("**Grappling hook** · Game (main)\n*The video Claude made*", Text(video));
+        Assert.True(Silent(video));
     }
 
     [Fact]

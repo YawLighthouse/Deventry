@@ -332,10 +332,46 @@ public sealed class DiscordClient : ChatBotClient
     protected override Task<long> DeliverFileAsync(long chat, string fileName, byte[] content, string caption, bool silent, CancellationToken cancellationToken) =>
         _api.SendFileAsync(chat, fileName, content, caption, silent, cancellationToken);
 
-    /// <summary>The images in one message, which Discord shows in a grid, with the caption over them.</summary>
-    protected override Task<long> DeliverImagesAsync(long chat, IReadOnlyList<RemoteImage> images, string caption, long? replyTo, bool silent,
-        CancellationToken cancellationToken) =>
-        _api.SendImagesAsync(chat, images, caption, replyTo, silent, cancellationToken);
+    protected override Task<long> DeliverMediaFileAsync(long chat, RemoteMediaFile file, string caption, bool silent, CancellationToken cancellationToken) =>
+        _api.SendFileAsync(chat, file.Name, file.Data, caption, silent, cancellationToken, file.MediaType);
+
+    /// <summary>
+    /// The images in one message, which Discord shows in a grid, with the caption over them; in several, the caption over
+    /// the first, when together they're larger than <see cref="RemoteImage.MaxBytes"/>, the most Deventry sends Discord in
+    /// one message.
+    /// </summary>
+    protected override async Task<long> DeliverImagesAsync(long chat, IReadOnlyList<RemoteImage> images, string caption, long? replyTo, bool silent,
+        CancellationToken cancellationToken)
+    {
+        long? first = null;
+        foreach (var part in BySize(images))
+        {
+            var id = await _api.SendImagesAsync(chat, part, first is null ? caption : null, first is null ? replyTo : null, silent, cancellationToken).ConfigureAwait(false);
+            first ??= id;
+        }
+        return first ?? throw new DiscordApiException("There were no images to send.");
+    }
+
+    /// <summary>The images in order, in runs no larger than <see cref="RemoteImage.MaxBytes"/> together, each image in one.</summary>
+    internal static IEnumerable<IReadOnlyList<RemoteImage>> BySize(IReadOnlyList<RemoteImage> images)
+    {
+        var part = new List<RemoteImage>();
+        long bytes = 0;
+        foreach (var image in images)
+        {
+            if (part.Count > 0 && bytes + image.Data.Length > RemoteImage.MaxBytes)
+            {
+                yield return part;
+                (part, bytes) = ([], 0);
+            }
+            part.Add(image);
+            bytes += image.Data.Length;
+        }
+        if (part.Count > 0)
+        {
+            yield return part;
+        }
+    }
 
     /// <summary>The tap was taken already; a note follows it, which only its sender sees.</summary>
     protected override Task AnswerTapAsync(ChatTap tap, string? text, CancellationToken cancellationToken) =>

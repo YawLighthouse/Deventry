@@ -57,14 +57,14 @@ public sealed partial class RemoteClientPage : SettingsPage, IDisposable
                 "Each block of Claude's thinking goes as soon as Claude finishes it, while the turn is still working, without a sound: what Claude worked out on the way, which can quote your code and the files it read. Not the pieces as they stream in, nor its subagents' thinking. It goes whenever a finished turn's message would, and never while All clients → What they say is Just what happened. One longer than a message comes as a Markdown file.",
                 keywords: ["thinking", "thought", "thoughts", "reasoning", "think"]),
         ]);
-        Section(ImagesSectionKey, "Images",
+        Section(ImagesSectionKey, "Media",
         [
             Setting(ImagesKey, ImagesTitle, s => s.RemoteClients.SendsImages(kind), (s, v) => s.RemoteClients.SetSendImages(kind, v),
-                "When a turn ends, the images Claude and its subagents made in it follow its message: a screenshot or another tool's picture, or an image file written during the turn, such as a chart a script drew. Not one Claude only read, which the switch below sends, and none while All clients → What they say is Just what happened.",
-                keywords: ["image", "images", "screenshot", "picture", "photo", "chart", "media"]),
+                "As they show in the tab's Media window, the images, videos and sounds Claude and its subagents make go without a sound, a few seconds' worth together: a screenshot or another tool's picture, or a file written during the turn, such as a chart a script drew or a clip it recorded. A video or a sound larger than 10 MB is named instead. They go whenever a finished turn's message would, and never while All clients → What they say is Just what happened. Not one Claude only read, which the switch below sends, and not the same file twice.",
+                keywords: ["image", "images", "screenshot", "picture", "photo", "chart", "media", "video", "sound", "audio", "clip"]),
             Setting(ReadImagesKey, ReadImagesTitle, s => s.RemoteClients.SendsReadImages(kind), (s, v) => s.RemoteClients.SetSendReadImages(kind, v),
-                "The images Claude and its subagents read in a turn follow its message too: image files that were there before it, which Claude opened to look at, such as a render, a test's output or a picture another program wrote. Any image file on this computer Claude reads goes, so it's off unless you turn it on.",
-                keywords: ["image", "images", "read", "opened", "picture", "photo", "render", "output", "media"]),
+                "What Claude and its subagents read goes too: images, videos and sounds that were there before the turn, which Claude opened or named, such as a render, a test's output or a picture another program wrote. Any media file on this computer Claude reads goes, so it's off unless you turn it on.",
+                keywords: ["image", "images", "read", "opened", "picture", "photo", "render", "output", "media", "video", "sound"]),
         ]);
         Section(AttachmentsSectionKey, "Images and files from you",
         [
@@ -174,16 +174,16 @@ public sealed partial class RemoteClientPage : SettingsPage, IDisposable
         set => Set(value, v => Settings.RemoteClients.SetSendThinking(Kind, v));
     }
 
-    // ---- Images (DESIGN.md §18, "Remote clients", "Images") ----------------------------------------------------------
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ------------------------------------------------------------
 
-    /// <summary>The images section's key, and its switch's in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendImages</c>.</summary>
+    /// <summary>The media section's key, and its switch's in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendImages</c>.</summary>
     public string ImagesSectionKey => $"{Kind}Images";
 
     public string ImagesKey => $"remoteClients.clients.{Kind}.sendImages";
 
-    public string ImagesTitle => "Send the images Claude makes";
+    public string ImagesTitle => "Send the media Claude makes";
 
-    /// <summary><b>Send the images Claude makes</b>, off by default.</summary>
+    /// <summary><b>Send the media Claude makes</b>, off by default.</summary>
     public bool SendsImages
     {
         get => Settings.RemoteClients.SendsImages(Kind);
@@ -206,21 +206,21 @@ public sealed partial class RemoteClientPage : SettingsPage, IDisposable
         set => Set(value, v => Settings.RemoteClients.SetHoldAttachments(Kind, v));
     }
 
-    /// <summary>The read images' switch's key in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendReadImages</c>.</summary>
+    /// <summary>The read media's switch's key in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendReadImages</c>.</summary>
     public string ReadImagesKey => $"remoteClients.clients.{Kind}.sendReadImages";
 
-    public string ReadImagesTitle => "Send the images Claude reads";
+    public string ReadImagesTitle => "Send the media Claude reads";
 
-    /// <summary><b>Send the images Claude reads</b>, off by default.</summary>
+    /// <summary><b>Send the media Claude reads</b>, off by default.</summary>
     public bool SendsReadImages
     {
         get => Settings.RemoteClients.SendsReadImages(Kind);
         set => Set(value, v => Settings.RemoteClients.SetSendReadImages(Kind, v));
     }
 
-    /// <summary>What sending images means, in the caution colors above its switch: they leave for a service Deventry doesn't control.</summary>
+    /// <summary>What sending media means, in the caution colors above its switch: it leaves for a service Deventry doesn't control.</summary>
     public string ImagesPrivacy =>
-        $"This sends data to {Type.Name}, a service Deventry doesn't control. The images go to {Type.Name}'s servers, where they aren't end-to-end encrypted, and stay in the chat as long as {Type.Name} keeps it; Deventry can't take them back. A screenshot shows whatever was on the screen or the page Claude captured, your code and anything private in it included.";
+        $"This sends data to {Type.Name}, a service Deventry doesn't control. The images, videos and sounds go to {Type.Name}'s servers, where they aren't end-to-end encrypted, and stay in the chat as long as {Type.Name} keeps it; Deventry can't take them back. A screenshot or a recording shows whatever was on the screen or the page Claude captured, your code and anything private in it included.";
 
     public string Privacy => Type.Privacy;
 

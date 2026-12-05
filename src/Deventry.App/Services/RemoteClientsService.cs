@@ -560,18 +560,24 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         }
     }
 
-    /// <param name="images">The images the turn made, when <see cref="WantsImages"/>; <paramref name="leftOut"/> more are in its Media window.</param>
-    internal void OnTurnFinished(TabViewModel tab, TimeSpan? took, string? tasks, string? reply, IReadOnlyList<RemoteFileChange> files,
-        IReadOnlyList<RemoteImage>? images = null, int leftOut = 0)
+    internal void OnTurnFinished(TabViewModel tab, TimeSpan? took, string? tasks, string? reply, IReadOnlyList<RemoteFileChange> files)
     {
         if (IsActive && !tab.KeepsFromRemoteClients)
         {
-            Raise(new RemoteTurnFinished(tab.ToRemote(ProjectOf(tab)), took, tasks, reply, files)
-            {
-                Notice = NoticeFor(Settings.TurnFinished),
-                Images = images ?? [],
-                ImagesLeftOut = leftOut,
-            });
+            Raise(new RemoteTurnFinished(tab.ToRemote(ProjectOf(tab)), took, tasks, reply, files) { Notice = NoticeFor(Settings.TurnFinished) });
+        }
+    }
+
+    /// <summary>
+    /// The agent showed images, videos or sounds in the tab's Media window: told only while a client that's on sends what
+    /// Claude makes or reads, with the turn's notice, since it goes where the turn's message would (DESIGN.md §18, "Remote
+    /// clients", "Media"). <paramref name="readyAsync"/> reads its files, when a client is going to send them.
+    /// </summary>
+    internal void OnMediaShown(TabViewModel tab, Func<Task<RemoteMedia>> readyAsync)
+    {
+        if (IsActive && WantsMedia && !tab.KeepsFromRemoteClients)
+        {
+            Raise(new RemoteMediaShown(tab.ToRemote(ProjectOf(tab), withPrompt: false), readyAsync) { Notice = NoticeFor(Settings.TurnFinished) });
         }
     }
 
@@ -645,13 +651,13 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
     internal bool WantsThinking => _clients.Keys.Any(SendsThinking);
 
     /// <summary>
-    /// A client that's on sends the images a turn made, or those Claude read: the tabs find them and read them, which
-    /// nothing does otherwise.
+    /// A client that's on sends the images, videos and sounds Claude makes, or those it reads: the tabs tell the desk what
+    /// they show, which nothing does otherwise.
     /// </summary>
-    internal bool WantsImages => _clients.Keys.Any(kind => SendsImages(kind) || SendsReadImages(kind));
+    internal bool WantsMedia => _clients.Keys.Any(kind => SendsImages(kind) || SendsReadImages(kind));
 
-    /// <summary>A client that's on sends the images Claude reads: the tabs pick those too.</summary>
-    internal bool WantsReadImages => _clients.Keys.Any(SendsReadImages);
+    /// <summary>A client that's on sends what Claude reads: the tabs pick those too.</summary>
+    internal bool WantsReadMedia => _clients.Keys.Any(SendsReadImages);
 
     public Task<IReadOnlyList<RemoteTab>> GetTabsAsync(CancellationToken cancellationToken = default) =>
         OnUiAsync<IReadOnlyList<RemoteTab>>(() => [.. Tabs().Select(t => t.Tab.ToRemote(t.Project))], cancellationToken);

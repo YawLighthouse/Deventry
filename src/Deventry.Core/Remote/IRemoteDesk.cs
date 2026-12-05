@@ -50,14 +50,15 @@ public interface IRemoteDesk
     void SetQuiet(DateTimeOffset? until);
 
     /// <summary>
-    /// The client of <paramref name="kind"/> sends the images a turn made after its message, as its page in Settings says
-    /// (<b>Send the images Claude makes</b>, off by default); never while <see cref="Detail"/> is just what happened.
+    /// The client of <paramref name="kind"/> sends the images, videos and sounds Claude makes as they show in a tab's Media
+    /// window, as its page in Settings says (<b>Send the media Claude makes</b>, off by default); never while
+    /// <see cref="Detail"/> is just what happened.
     /// </summary>
     bool SendsImages(string kind);
 
     /// <summary>
-    /// The client of <paramref name="kind"/> sends the images Claude read in a turn too (<b>Send the images Claude reads</b>,
-    /// off by default), such as one another program wrote; never while <see cref="Detail"/> is just what happened.
+    /// The client of <paramref name="kind"/> sends those Claude reads too (<b>Send the media Claude reads</b>, off by
+    /// default), such as an image another program wrote; never while <see cref="Detail"/> is just what happened.
     /// </summary>
     bool SendsReadImages(string kind);
 

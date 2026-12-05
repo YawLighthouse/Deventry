@@ -2228,7 +2228,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 // sent, Continue after a usage limit) sees a turn under way.
                 UpdateStatus();
                 _turnsStarted++;
-                StartTurnImages();
+                StartTurnMedia();
                 HasMcpServers = started.Init.McpServerCount > 0;
                 if (State.SessionId != started.Init.SessionId)
                 {
@@ -2663,6 +2663,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ProjectTools.Runs.CloseRuns(killProcesses);
         ChangedFiles.StopReviewSync();
         MarkSync.Cancel();
+        MediaGather.Cancel();
         ReleaseScratchPad();
         TaskFolder.Dispose();
         if (_starting is { } starting)

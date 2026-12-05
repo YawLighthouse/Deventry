@@ -42,6 +42,22 @@ public static partial class MediaFiles
     public static MediaKind? KindOf(string path) =>
         Kinds.TryGetValue(Path.GetExtension(Path.TrimEndingDirectorySeparator(path)), out var kind) ? kind : null;
 
+    private static readonly Dictionary<string, string> PlayableTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".mp4"] = "video/mp4", [".m4v"] = "video/mp4", [".mov"] = "video/quicktime", [".webm"] = "video/webm",
+        [".mkv"] = "video/x-matroska", [".avi"] = "video/x-msvideo", [".wmv"] = "video/x-ms-wmv", [".mpg"] = "video/mpeg",
+        [".mpeg"] = "video/mpeg", [".ogv"] = "video/ogg",
+        [".mp3"] = "audio/mpeg", [".wav"] = "audio/wav", [".ogg"] = "audio/ogg", [".oga"] = "audio/ogg", [".flac"] = "audio/flac",
+        [".m4a"] = "audio/mp4", [".aac"] = "audio/aac", [".opus"] = "audio/opus", [".aif"] = "audio/aiff", [".aiff"] = "audio/aiff",
+    };
+
+    /// <summary>
+    /// The media type of the video or sound at <paramref name="path"/>, by its extension, as a file sent to a chat service
+    /// says what it is (<c>video/mp4</c>); <c>application/octet-stream</c> for anything else.
+    /// </summary>
+    public static string MediaTypeOf(string path) =>
+        PlayableTypes.TryGetValue(Path.GetExtension(path), out var type) ? type : "application/octet-stream";
+
     /// <summary>
     /// The media files a message or a reply names, as it wrote them, each once, in order: a word that's a path or a name
     /// with a media extension (<c>shots/bug.png</c>, <c>bug.png</c>, <c>C:\Shots\bug.png</c>, <c>~/Desktop/clip.mp4</c>),
