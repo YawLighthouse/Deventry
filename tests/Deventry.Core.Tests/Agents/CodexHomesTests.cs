@@ -54,7 +54,15 @@ public sealed class CodexHomesTests
         }
         else
         {
-            Assert.Matches("^secrets\\|[0-9a-f]{16}$", CodexHomes.KeyringAccount("/tmp/codex-home"));
+            // A home that isn't there, such as one already removed, is named all the same
+            Assert.Matches("^secrets\\|[0-9a-f]{16}$", CodexHomes.KeyringAccount("/tmp/codex-home-not-there"));
+            // Every link along the path is resolved, as Codex's canonical path has it (macOS's /var is /private/var)
+            using var temp = new TempFolder();
+            var real = temp.Combine("real");
+            Directory.CreateDirectory(real);
+            var link = temp.Combine("link");
+            Directory.CreateSymbolicLink(link, real);
+            Assert.Equal(CodexHomes.KeyringAccount(Path.Combine(real, "home")), CodexHomes.KeyringAccount(Path.Combine(link, "home")));
         }
     }
 }

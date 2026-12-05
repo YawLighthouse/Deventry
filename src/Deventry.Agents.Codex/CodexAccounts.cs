@@ -137,11 +137,36 @@ public static class CodexHomes
     public static string KeyringAccount(string home)
     {
         var full = Path.GetFullPath(home).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var canonical = OperatingSystem.IsWindows()
-            ? @"\\?\" + full
-            : new DirectoryInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full;
+        var canonical = OperatingSystem.IsWindows() ? @"\\?\" + full : RealPath(full);
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
         return $"secrets|{hash[..16]}";
+    }
+
+    /// <summary>
+    /// <paramref name="path"/> with every link along it resolved, as Codex's own canonical path has it (macOS's <c>/var</c>
+    /// is <c>/private/var</c>). What doesn't exist, such as a home already removed, is taken as it is.
+    /// </summary>
+    private static string RealPath(string path)
+    {
+        var root = Path.GetPathRoot(path) is { Length: > 0 } found ? found : "/";
+        var current = root;
+        foreach (var part in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = Path.Combine(current, part);
+            try
+            {
+                var info = new DirectoryInfo(next);
+                if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                {
+                    next = target.FullName;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+            current = next;
+        }
+        return current;
     }
 
     private static string? Read(string path)
