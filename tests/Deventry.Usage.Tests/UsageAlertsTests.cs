@@ -31,6 +31,23 @@ public sealed class UsageAlertsTests
         Assert.Empty(Observe(92));
     }
 
+    /// <summary>
+    /// An agent without a session window, GitHub Copilot, warns of its month's allowance at the same levels (DESIGN.md §18,
+    /// "Agents side by side", step 7).
+    /// </summary>
+    [Fact]
+    public void A_months_allowance_warns_as_a_session_does()
+    {
+        UsageSnapshot Month(double percent) =>
+            new([new LimitReading(LimitKind.Monthly, "Premium requests", percent, Now.AddDays(26), null, true)], Now, UsageSource.GetUsage);
+        Assert.Empty(_alerts.Observe(Month(50), null, 75, 90));
+
+        var warning = Assert.Single(_alerts.Observe(Month(80), null, 75, 90));
+
+        Assert.Equal("Premium requests passed 75%", warning.Title);
+        Assert.Equal("You've used 80% of this month's premium requests. They reset in 26d 0h.", warning.Message);
+    }
+
     [Fact]
     public void Jumping_past_both_thresholds_is_one_alert()
     {

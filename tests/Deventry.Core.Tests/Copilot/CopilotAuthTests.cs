@@ -61,6 +61,31 @@ public sealed class CopilotAuthTests
         Assert.Contains("auth.getStatus", Assert.Single(launcher.Processes[0].Input), StringComparison.Ordinal);
     }
 
+    /// <summary>The month's premium requests (DESIGN.md §18, "Agents side by side", step 7), as Copilot's SDK asks for them.</summary>
+    [Fact]
+    public async Task The_quota_is_read_from_the_headless_endpoint()
+    {
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = _ => new ProcessResult(0, """{"id":1,"result":{"quotaSnapshots":{"premium_interactions":{"entitlementRequests":300,"usedRequests":120}}}}""", ""),
+        };
+        var auth = new CopilotAuth("copilot", launcher, new FakeTimeProvider(), () => null);
+
+        var quota = await auth.GetQuotaAsync("project", TestContext.Current.CancellationToken);
+
+        Assert.Equal(120, quota?["quotaSnapshots"]?["premium_interactions"]?["usedRequests"]?.GetValue<int>());
+        Assert.Contains("account.getQuota", Assert.Single(launcher.Processes[0].Input), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_copilot_without_the_quota_request_has_no_quota()
+    {
+        var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(0, """{"id":1,"error":{"code":-32601,"message":"Method not found"}}""", "") };
+        var auth = new CopilotAuth("copilot", launcher, new FakeTimeProvider(), () => null);
+
+        Assert.Null(await auth.GetQuotaAsync("project", TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task Signed_out_has_no_account()
     {

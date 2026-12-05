@@ -62,7 +62,8 @@ public abstract partial class AgentHeaderViewModel : ViewModelBase, IDisposable
     /// <summary>What it last said about its limits: Claude Code's asked for, another's as its sessions report them.</summary>
     public UsageSnapshot? Reading => Services.Usage?.ReadingOf(Agent);
 
-    private LimitReading? Session => Reading?.Session;
+    /// <summary>Its bar's limit: the session, else a month's allowance, as GitHub Copilot's premium requests (DESIGN.md §18).</summary>
+    private LimitReading? Session => Reading?.Main;
 
     private LimitReading? Week => Reading?.WeeklyAll;
 

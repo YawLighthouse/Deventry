@@ -145,6 +145,27 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         return status;
     }
 
+    /// <summary>
+    /// Asks Copilot for its account's quota (<see cref="CopilotAuth.GetQuotaAsync"/>): the premium requests used this
+    /// month, for the header's meter. Null when Copilot isn't found or couldn't say.
+    /// </summary>
+    public async Task<System.Text.Json.Nodes.JsonObject?> CheckQuotaAsync(string workingDirectory, CancellationToken cancellationToken = default)
+    {
+        if (Auth is not { } auth || SignedIn != true)
+        {
+            return null;
+        }
+        try
+        {
+            return await auth.GetQuotaAsync(workingDirectory, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or InvalidDataException or System.Text.Json.JsonException
+            or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Copilot signed out: the header follows, on the UI thread.</summary>
     public void ReportSignedOut() => _context.Post(() => Report(false, null));
 

@@ -477,7 +477,10 @@ public sealed partial class TabTokensViewModel : ObservableObject
         [
             new("Tokens", Formats.Tokens(totals.Total + liveTokens.Total), IsRunning ? "with the turn so far" : "this tab's"),
             ShowsCosts ? new("Cost", Formats.Dollars(totals.EstimatedCostUsd + liveCost), "estimated")
-                : new("Cost", "–", _tab.Agent.BillsBy is { } bills ? $"billed in {bills}" : "not reported"),
+                // An agent that bills its own way: its month's allowance, as its quota says it (Copilot's premium requests)
+                : _services.Usage?.ReadingOf(_tab.Agent)?.Monthly is { } month
+                    ? new(month.Label, string.Create(CultureInfo.CurrentCulture, $"{month.Percent:0}%"), "used this month")
+                    : new("Cost", "–", _tab.Agent.BillsBy is { } bills ? $"billed in {bills}" : "not reported"),
             _tab.Account is { } account ? new("Session limit", "–", account.IsCloudProvider ? $"{account.KindName}'s" : "an API key's")
                 : _limit is { } limit ? new("Session limit", string.Create(CultureInfo.CurrentCulture, $"≈ {limit.Points:0}%"), "this window", IsEstimate: true)
                 : new("Session limit", "–", "not read yet", IsEstimate: true),

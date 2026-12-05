@@ -21,7 +21,7 @@ Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens y
 
 ## Copilot tabs
 
-Once Copilot is found, a folder group's menu offers **New GitHub Copilot tab here**, and the folder's next new tabs start Copilot too, until you choose another agent there. While a Copilot tab is selected, the header's left shows the GitHub account Copilot is signed in to, and its line at the header's right, with GitHub's status for Copilot, is outlined: see [Your agents in the header](../usage/your-agents-in-the-header.md).
+Once Copilot is found, a folder group's menu offers **New GitHub Copilot tab here**, and the folder's next new tabs start Copilot too, until you choose another agent there. While a Copilot tab is selected, the header's left shows Copilot's premium requests this month, as a bar with when they reset, or the GitHub account Copilot is signed in to when it can't say them, and its line at the header's right, with GitHub's status for Copilot, is outlined: see [Your agents in the header](../usage/your-agents-in-the-header.md).
 
 A Copilot tab has Copilot's own modes:
 
@@ -40,7 +40,7 @@ A Copilot tab picks up where it left off: when Deventry restarts, or from Histor
 - It can't be a thread, as Copilot has no way to send sub-threads messages; it can be a sub-thread of another agent's thread.
 - It can't go back to an earlier message, branch or open a copy, and its menu has no **Duplicate tab**: Copilot can't carry a session on from a point in it.
 - Its sessions stay on this computer: **Sync to other machines** isn't offered, and History on your other machines doesn't list them. Copilot keeps its sessions itself, and Settings → Agents → GitHub Copilot says so under **Sessions**. Copilot's own sync of your sessions to your GitHub account, if it's on, is Copilot's.
-- The usage header has no meters for it, as Copilot doesn't say its plan's limits. [The Usage window](../usage/the-usage-window.md) and the tab's [Tokens tool window](../usage/token-breakdown.md#the-tokens-tool-window) count its tokens and turns, with no cost: Copilot bills premium requests, not tokens.
+- Its usage is premium requests, not tokens: its meter is the month's premium requests, which warn at the same levels as a session ([Alerts](../usage/alerts.md)). [The Usage window](../usage/the-usage-window.md) and the tab's [Tokens tool window](../usage/token-breakdown.md#the-tokens-tool-window) count its tokens and turns with no cost, and the Tokens window has a **Premium requests** tile.
 - What only Claude Code has, such as the Claude app's Remote Control, usage credits and Ultracode, isn't offered.
 
 Copilot support is based on work by Nicholas Helish.

@@ -100,6 +100,24 @@ public sealed class CopilotAuth(
     }
 
     /// <summary>
+    /// The current account's quota, as Copilot's headless endpoint says it (<c>account.getQuota</c>, which Copilot's SDK
+    /// calls; experimental): its snapshots keyed by kind, <c>premium_interactions</c> among them (DESIGN.md §18, "Agents
+    /// side by side", step 7). Null when Copilot doesn't answer it: one without the request, or not signed in.
+    /// </summary>
+    public async Task<JsonObject?> GetQuotaAsync(string workingDirectory, CancellationToken cancellationToken = default)
+    {
+        await using var endpoint = await StartAsync(workingDirectory, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return (await endpoint.RequestAsync("account.getQuota").ConfigureAwait(false)).GetObject("result");
+        }
+        catch (OperationCanceledException) when (endpoint.TimedOut && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Signs out the account Copilot signed in itself. Copilot refuses one that comes from GitHub CLI or an environment
     /// variable such as <c>GH_TOKEN</c>, which only that can sign out.
     /// </summary>

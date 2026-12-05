@@ -82,7 +82,8 @@ public sealed class UsageAlerts(TimeProvider clock)
                 _usingCredits = use is not null;
             }
 
-            if (snapshot.Session is not { } session)
+            // The session's, or for an agent without one, its month's allowance (Copilot's premium requests).
+            if (snapshot.Main is not { } session)
             {
                 return alerts;
             }
@@ -145,7 +146,7 @@ public sealed class UsageAlerts(TimeProvider clock)
     public static UsageAlert? Refresh(UsageAlert alert, UsageSnapshot snapshot, BurnProjection? projection, DateTimeOffset now) =>
         alert switch
         {
-            { Kind: UsageAlertKind.ThresholdCrossed, Threshold: { } threshold } when snapshot.Session is { } session =>
+            { Kind: UsageAlertKind.ThresholdCrossed, Threshold: { } threshold } when snapshot.Main is { } session =>
                 session.Percent >= threshold && session.Percent < 100 && (session.ResetsAt is null || session.ResetsAt > now) ? ThresholdAlert(session, threshold, now) : null,
             { Kind: UsageAlertKind.ProjectedToHitLimit } when snapshot.Session is { } session && projection is not null =>
                 projection.HitsLimitBeforeReset && session.Percent < 100 ? ProjectionAlert(projection) : null,
@@ -159,11 +160,16 @@ public sealed class UsageAlerts(TimeProvider clock)
 
     private static UsageAlert ThresholdAlert(LimitReading session, double threshold, DateTimeOffset now)
     {
-        var title = string.Create(CultureInfo.InvariantCulture, $"Session usage passed {threshold:0.#}%");
+        var monthly = session.Kind == LimitKind.Monthly;
+        var title = monthly
+            ? string.Create(CultureInfo.InvariantCulture, $"{session.Label} passed {threshold:0.#}%")
+            : string.Create(CultureInfo.InvariantCulture, $"Session usage passed {threshold:0.#}%");
         // Rounded as the meter rounds it.
-        var used = string.Create(CultureInfo.InvariantCulture, $"You've used {session.Percent:0}% of your session limit.");
+        var used = monthly
+            ? string.Create(CultureInfo.InvariantCulture, $"You've used {session.Percent:0}% of this month's {session.Label.ToLowerInvariant()}.")
+            : string.Create(CultureInfo.InvariantCulture, $"You've used {session.Percent:0}% of your session limit.");
         var message = session.ResetsAt is { } resetsAt && resetsAt > now
-            ? $"{used} It resets in {BurnRate.FormatCountdown(resetsAt - now)}."
+            ? $"{used} {(monthly ? "They reset" : "It resets")} in {BurnRate.FormatCountdown(resetsAt - now)}."
             : used;
         return new UsageAlert(UsageAlertKind.ThresholdCrossed, title, message, threshold);
     }
@@ -174,6 +180,7 @@ public sealed class UsageAlerts(TimeProvider clock)
         {
             LimitKind.Session => "Session",
             LimitKind.WeeklyAll => "Weekly",
+            LimitKind.Monthly => reading.Label,
             _ => $"{reading.Label} weekly",
         };
         return new UsageAlert(

@@ -48,7 +48,7 @@ Click an agent's line, or the card, for its details.
 
 When an agent is signed out, its details sign it in. Claude Code opens its sign-in, as at [the start](../getting-started/signing-in.md); Codex and Copilot show the same sign-in as the start screen.
 
-Codex and Copilot don't report every limit. Codex's are its sessions' windows, as its tabs report them. Copilot doesn't report its plan's limits to Deventry, so its details say so and link to your Copilot settings on GitHub.
+Codex and Copilot don't report every limit. Codex's are its sessions' windows, as its tabs report them. Copilot's is its premium requests this month: Deventry asks Copilot for them while it's signed in, and every five minutes after, and its bar and its details show how much of the month's allowance you've used and when it resets. An unlimited allowance has no bar. A Copilot that can't say them, an older one, keeps its line of who it's signed in as, and its details link to your Copilot settings on GitHub.
 
 ## In a narrow window
 

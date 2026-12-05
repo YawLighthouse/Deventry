@@ -164,7 +164,7 @@ public class UsageWindowAgentsTests
         Assert.EndsWith("1 turn in 1 tab", panel.TotalsText, StringComparison.Ordinal);
         Assert.DoesNotContain("$", panel.TotalsText, StringComparison.Ordinal);
         Assert.Equal("GitHub Copilot doesn't price its usage by the token, so it has no costs here.", panel.CostNote);
-        Assert.Equal("Copilot doesn't report its plan's limits to Deventry.", panel.NoLimitsText);
+        Assert.Equal("Copilot hasn't said its premium requests this month.", panel.NoLimitsText);
     }
 
     [Fact]

@@ -223,7 +223,7 @@ public class HeaderAgentsTests
         Assert.Same(line, main.HeaderUsage);
         Assert.True(main.ShowsHeaderLine);
         Assert.False(main.ShowsTitle || main.HasUsage);
-        Assert.Equal("Copilot doesn't report its plan's limits to Deventry.", line.NoLimitsText);
+        Assert.Equal("Copilot hasn't said its premium requests this month.", line.NoLimitsText);
         line.LimitsLink!.Command.Execute(null);
         Assert.Equal([CopilotHeaderViewModel.UsageUrl], h.Platform.OpenedUrls);
 

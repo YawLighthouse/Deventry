@@ -12,6 +12,7 @@ Deventry tells you when your session is getting full, so you don't have to watch
 ## When an alert comes
 
 - **The session crosses a warning level.** One alert when it passes the warning level (75% by default), and one when it passes the alert level (90%). If it jumps past both, that's one alert. The title reads *Session usage passed 75%*, and the message says *You've used 76% of your session limit. It resets in 2h 14m.*
+- **GitHub Copilot's premium requests cross a warning level.** Copilot has no session, so its alerts follow its month's premium requests at the same levels: *Premium requests passed 75%*, *You've used 80% of this month's premium requests. They reset in 26d 0h.*
 - **You're on pace to hit the limit.** When the projection first says you'll reach the limit before the session resets: *On pace to hit the session limit*, with the same line the header shows.
 - **A limit resets.** When any limit's window starts over and its percentage drops: *Session limit reset*, *Weekly limit reset*, or a model's, with the new percentage.
 - **Usage credits start paying.** When a limit is used up and your plan's usage credits start paying for Claude: *Using usage credits*, with the same line as [the notice under the header](the-usage-header.md#when-usage-credits-pay). Once each time they start.

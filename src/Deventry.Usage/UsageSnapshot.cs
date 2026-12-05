@@ -11,6 +11,12 @@ public enum LimitKind
 
     /// <summary>A model-specific weekly limit, such as Fable.</summary>
     WeeklyModel,
+
+    /// <summary>
+    /// A month's allowance, such as GitHub Copilot's premium requests (DESIGN.md §18, "Agents side by side", step 7): an
+    /// agent without a session window shows it as its bar, and its alerts follow it as they do a session's.
+    /// </summary>
+    Monthly,
 }
 
 /// <summary>One plan limit at one moment.</summary>
@@ -44,6 +50,11 @@ public sealed record UsageSnapshot(IReadOnlyList<LimitReading> Limits, DateTimeO
     public LimitReading? WeeklyAll => Limits.FirstOrDefault(l => l.Kind == LimitKind.WeeklyAll);
 
     public IReadOnlyList<LimitReading> WeeklyModels => [.. Limits.Where(l => l.Kind == LimitKind.WeeklyModel)];
+
+    public LimitReading? Monthly => Limits.FirstOrDefault(l => l.Kind == LimitKind.Monthly);
+
+    /// <summary>The limit the alerts follow, and an agent's card shows as its bar: the session, else a month's allowance.</summary>
+    public LimitReading? Main => Session ?? Monthly;
 
     /// <summary>
     /// The plan's usage credits, from <c>get_usage</c>; null when it reported none. Other sources' readings keep the
