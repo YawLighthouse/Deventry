@@ -1787,8 +1787,13 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             return;
         }
-        // Callers arriving while a start is under way share it.
-        var starting = _starting ??= StartAsync();
+        // Callers arriving while a start is under way share it; one that has ended, which its last caller is still to clear,
+        // isn't shared, as a start after it is a new one.
+        if (_starting is not { IsCompleted: false })
+        {
+            _starting = StartAsync();
+        }
+        var starting = _starting;
         try
         {
             await starting;
@@ -1857,6 +1862,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [RelayCommand]
     private async Task StartNewSessionAsync()
     {
+        if (_starting is { } finishing)
+        {
+            // The start that found the session gone says so before it has ended: the new session starts after it.
+            await finishing;
+        }
         IsSessionMissing = false;
         State.SessionId = null;
         State.SessionStartedAt = null;
