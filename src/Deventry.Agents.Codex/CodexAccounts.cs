@@ -142,11 +142,15 @@ public static class CodexHomes
         return $"secrets|{hash[..16]}";
     }
 
+    /// <summary>How many links <see cref="RealPath"/> follows before taking a path as it is, as the OS gives up on a loop.</summary>
+    private const int MostLinks = 40;
+
     /// <summary>
     /// <paramref name="path"/> with every link along it resolved, as Codex's own canonical path has it (macOS's <c>/var</c>
-    /// is <c>/private/var</c>). What doesn't exist, such as a home already removed, is taken as it is.
+    /// is <c>/private/var</c>), the links along a link's target too. What doesn't exist, such as a home already removed,
+    /// is taken as it is.
     /// </summary>
-    private static string RealPath(string path)
+    private static string RealPath(string path, int links = 0)
     {
         var root = Path.GetPathRoot(path) is { Length: > 0 } found ? found : "/";
         var current = root;
@@ -156,9 +160,10 @@ public static class CodexHomes
             try
             {
                 var info = new DirectoryInfo(next);
-                if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                if (links < MostLinks && info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
                 {
-                    next = target.FullName;
+                    // The target is written as the link has it, which can go through a link itself: /var/folders/… on macOS.
+                    next = RealPath(target.FullName, links + 1);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
