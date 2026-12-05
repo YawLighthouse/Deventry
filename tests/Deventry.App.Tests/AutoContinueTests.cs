@@ -37,6 +37,35 @@ public class AutoContinueTests
     }
 
     [Fact]
+    public async Task The_work_handed_over_carries_its_files_with_their_counts_and_offers_their_diffs()
+    {
+        await using var h = new TabTestHarness(s => s.Agents.OfferOtherAgentAtLimit = true);
+        var tab = await h.OpenTabAsync();
+        var path = Path.Combine(h.WorkFolder, "Hook.cs");
+        tab.ComposerText = "Write the hook";
+        await tab.SendCommand.ExecuteAsync(null);
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Tool(null, "t1", "Write", new JsonObject { ["file_path"] = path, ["content"] = "class Hook\n{\n}\n" }));
+        File.WriteAllText(path, "class Hook\n{\n}\n");
+        h.Transport.Emit(new JsonObject
+        {
+            ["type"] = "user",
+            ["message"] = new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "tool_result", ["tool_use_id"] = "t1", ["content"] = "File created" }) },
+            ["tool_use_result"] = new JsonObject { ["type"] = "create", ["filePath"] = path, ["content"] = "class Hook\n{\n}\n", ["originalFile"] = null },
+        });
+        h.Transport.EmitTurn("The hook is written.");
+        await TabTestHarness.Eventually(() => tab.ChangedFiles.Files.Count == 1, "the changed file");
+
+        var parts = await InlineDispatcher.RunAsync(() => tab.HandoverPartsAsync());
+
+        Assert.Equal(["What you asked", "The files changed so far, with their line counts", "Claude's last reply", "The changes themselves, as diffs"], parts.Select(p => p.Title));
+        Assert.Equal([true, true, true, false], parts.Select(p => p.IsIncluded));
+        Assert.Contains("- Hook.cs (+3 −0)", parts[1].Text, StringComparison.Ordinal);
+        Assert.StartsWith("1 file · ≈ ", parts[1].Size, StringComparison.Ordinal);
+        Assert.Contains("+++ b/Hook.cs\n@@ -0,0 +1,3 @@\n+class Hook", parts[3].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_tab_turned_off_says_when_it_resets_and_continues_when_asked()
     {
         await using var h = new TabTestHarness();

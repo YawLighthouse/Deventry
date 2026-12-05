@@ -80,9 +80,32 @@
         <Button Grid.Column="2" Content="Don't continue" Command="{Binding DontContinueCommand}" IsVisible="{Binding CanStopContinuing}" VerticalAlignment="Center"
                 ToolTip.Tip="Leave the task stopped. Send a message to go on yourself." />
         <Button Grid.Column="2" Content="{Binding ContinueAfterLimitText}" Command="{Binding ContinueAfterLimitCommand}" IsVisible="{Binding CanContinueAfterLimit}" VerticalAlignment="Center" />
-        <!-- The work carried on in the other agent, while Settings → All agents offers it (DESIGN.md §18) -->
-        <Button Grid.Column="3" Content="{Binding ContinueInOtherAgentText}" Command="{Binding ContinueInOtherAgentCommand}" IsVisible="{Binding OffersOtherAgent}"
-                VerticalAlignment="Center" ToolTip.Tip="{Binding ContinueInOtherAgentTip}" />
+        <!-- The work carried on in another agent, while Settings → All agents offers it (DESIGN.md §18, "Agents side by
+             side"): the button is the agent with the most room; its arrow lists each other agent with its room, and those
+             that can't take it greyed with why. Either opens what the work carries before the tab opens. -->
+        <SplitButton Grid.Column="3" Content="{Binding ContinueInOtherAgentText}" Command="{Binding ContinueInOtherAgentCommand}" IsVisible="{Binding OffersOtherAgent}"
+                     VerticalAlignment="Center" ToolTip.Tip="{Binding ContinueInOtherAgentTip}" AutomationProperties.Name="{Binding ContinueInOtherAgentText}">
+          <SplitButton.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedRight" ItemsSource="{Binding HandoverAgents}">
+              <MenuFlyout.ItemContainerTheme>
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:HandoverAgentItem">
+                  <Setter Property="IsEnabled" Value="{Binding CanTake}" />
+                  <Setter Property="Command" Value="{Binding Pick}" />
+                  <Setter Property="CommandParameter" Value="{Binding Agent}" />
+                </ControlTheme>
+              </MenuFlyout.ItemContainerTheme>
+              <MenuFlyout.ItemTemplate>
+                <DataTemplate DataType="vm:HandoverAgentItem">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conv:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </MenuFlyout.ItemTemplate>
+            </MenuFlyout>
+          </SplitButton.Flyout>
+        </SplitButton>
         <Button Grid.Column="4" Classes="flat" Padding="4" ToolTip.Tip="Close" AutomationProperties.Name="Close" VerticalAlignment="Center"
                 Command="{Binding DismissLimitWaitCommand}" IsVisible="{Binding CanDismissLimitWait}">
           <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />

@@ -2010,6 +2010,34 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Continue in Codex (DESIGN.md §18, "Agents side by side"): what the work's first message carries, before its tab opens -->
+    <Border Grid.ColumnSpan="2" Classes="overlay" IsVisible="{Binding HasHandover}">
+      <Border Classes="dialog" HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" DataContext="{Binding Handover}">
+        <StackPanel Spacing="14" x:DataType="vm:HandoverViewModel">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding Lead}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Parts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HandoverPart">
+                <CheckBox IsChecked="{Binding IsIncluded}" Margin="0,2" AutomationProperties.Name="{Binding Title}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Classes="small muted" Text="{Binding Size}" VerticalAlignment="Center" />
+                  </Grid>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="small muted" Text="{Binding Total}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+              <Button Classes="accent" Content="{Binding OpenText}" Command="{Binding OpenCommand}" IsDefault="True" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
     <!-- Announcements for screen readers (DESIGN.md §3, "Accessibility"): read out, never seen. -->
     <TextBlock x:Name="Announcer" Grid.ColumnSpan="2" Text="{Binding Announcement}" Opacity="0" IsHitTestVisible="False"
                Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top"

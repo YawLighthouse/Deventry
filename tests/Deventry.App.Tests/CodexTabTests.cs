@@ -519,9 +519,20 @@ public sealed class CodexTabTests
         }));
 
         await TabTestHarness.Eventually(() => tab.HasLimitWait && tab.OffersOtherAgent, "the limit bar");
+        // Neither other agent's limits are known: they go in the App's order.
         Assert.Equal("Continue in Claude Code", tab.ContinueInOtherAgentText);
+        Assert.Equal(["Claude Code", "GitHub Copilot"], tab.HandoverAgents.Select(a => a.Agent.Name));
+        Assert.All(tab.HandoverAgents, a => Assert.Equal("limits not known", a.Detail));
 
         await InlineDispatcher.RunAsync(() => tab.ContinueInOtherAgentCommand.ExecuteAsync(null));
+
+        // First, what the work carries.
+        var handover = Assert.IsType<HandoverViewModel>(h.Shell.Handover);
+        Assert.Equal("Continue in Claude Code", handover.Title);
+        Assert.Equal(["What you asked", "Codex's last reply"], handover.Parts.Select(p => p.Title));
+        Assert.All(handover.Parts, p => Assert.True(p.IsIncluded));
+        await InlineDispatcher.RunAsync(() => handover.OpenCommand.ExecuteAsync(null));
+        Assert.Null(h.Shell.Handover);
 
         var claude = h.Shell.SelectedTab!;
         Assert.NotSame(tab, claude);
@@ -533,6 +544,60 @@ public sealed class CodexTabTests
         Assert.Contains("Codex's last reply:\n> The hook fires; the rope isn't drawn yet.", claude.ComposerText, StringComparison.Ordinal);
         // The Codex tab waits for its reset still.
         Assert.True(tab.HasLimitWait);
+    }
+
+    [Fact]
+    public void The_work_is_offered_first_to_the_agent_with_the_most_room()
+    {
+        IAgentType claude = ClaudeCodeAgent.Instance, codex = CodexAgent.Instance, copilot = Deventry.Agents.Copilot.CopilotAgent.Instance;
+        IReadOnlyList<IAgentType> order = [claude, codex, copilot];
+        var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        static AgentRoom Used(double percent) => new(percent, null);
+        IReadOnlyList<string> Offered(params (IAgentType, AgentRoom)[] candidates) => [.. AgentRoom.Order(candidates, order).Select(c => c.Agent.Name)];
+
+        // Room first, the most first; then not known; then nearly out; then full.
+        Assert.Equal(["Codex", "GitHub Copilot"], Offered((copilot, AgentRoom.Unknown), (codex, Used(38))));
+        Assert.Equal(["GitHub Copilot", "Codex"], Offered((codex, Used(94)), (copilot, AgentRoom.Unknown)));
+        Assert.Equal(["Codex", "GitHub Copilot"], Offered((copilot, Used(100)), (codex, Used(94))));
+        Assert.Equal(["Codex", "Claude Code"], Offered((claude, Used(61)), (codex, Used(20))));
+        // Ties in the App's order; no plan limits counts as room.
+        Assert.Equal(["Claude Code", "GitHub Copilot"], Offered((copilot, AgentRoom.Unknown), (claude, AgentRoom.Unknown)));
+        Assert.Equal(["Claude Code", "Codex"], Offered((codex, Used(10)), (claude, new AgentRoom(null, null, NoPlanLimits: true, "Studio"))));
+
+        // From a reading: the fuller of its session and week; one that has reset is empty.
+        var reading = new UsageSnapshot(
+        [
+            new LimitReading(LimitKind.Session, "Session", 60, now.AddHours(2), null, true),
+            new LimitReading(LimitKind.WeeklyAll, "Weekly", 52, now.AddDays(3), null, true),
+        ], now, UsageSource.GetUsage);
+        Assert.Equal(60, AgentRoom.From(reading, now).Fullness);
+        Assert.Equal(52, AgentRoom.From(reading, now.AddHours(3)).Fullness);
+        Assert.Equal(0, AgentRoom.From(reading, now.AddDays(4)).Fullness);
+        Assert.Same(AgentRoom.Unknown, AgentRoom.From(null, now));
+        Assert.True(Used(100).IsFull);
+        Assert.Equal("limits not known", AgentRoom.Unknown.Describe(TimeProvider.System));
+        Assert.Equal("Studio · no plan limits", new AgentRoom(null, null, NoPlanLimits: true, "Studio").Describe(TimeProvider.System));
+    }
+
+    [Fact]
+    public void Choosing_what_the_work_carries_changes_its_message_and_size()
+    {
+        var asked = new HandoverPart("What you asked", "What I asked:\n> Add the hook", null, included: true);
+        var plan = new HandoverPart("The plan you approved", "The plan I approved:\n> " + new string('x', 400), null, included: false);
+        string? opened = null;
+        var closed = false;
+        var handover = new HandoverViewModel(CodexAgent.Instance, "Please carry on with this work.", [asked, plan], message => { opened = message; return Task.CompletedTask; }, () => closed = true);
+        var before = handover.Total;
+
+        plan.IsIncluded = true;
+
+        Assert.NotEqual(before, handover.Total);
+        Assert.Equal("Please carry on with this work.\n\nWhat I asked:\n> Add the hook\n\n" + plan.Text, handover.Message);
+        asked.IsIncluded = false;
+        handover.OpenCommand.Execute(null);
+        Assert.True(closed);
+        Assert.Equal("Please carry on with this work.\n\n" + plan.Text, opened);
+        Assert.Equal("Open Codex tab", handover.OpenText);
     }
 
     [Fact]

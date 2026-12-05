@@ -337,6 +337,15 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     public bool HasConfirmation => Confirmation is not null;
 
+    /// <summary><b>Continue in Codex</b>'s window, open over the window (DESIGN.md §18, "Agents side by side").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHandover))]
+    public partial HandoverViewModel? Handover { get; private set; }
+
+    public bool HasHandover => Handover is not null;
+
+    internal void ShowHandover(HandoverViewModel? handover) => Handover = handover;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTabSettings))]
     public partial TabSettingsViewModel? TabSettings { get; set; }
