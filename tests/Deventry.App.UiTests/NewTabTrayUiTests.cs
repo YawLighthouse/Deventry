@@ -32,8 +32,13 @@ public class NewTabTrayUiTests
         Assert.Equal(["New Claude Code tab in work", "New Codex tab in work", "New GitHub Copilot tab in work"], agents.Select(AutomationProperties.GetName));
         Assert.Contains("usual", agents[0].Classes);
 
-        // A click on Codex's: the tray goes, and a Codex tab opens in the folder.
-        agents[1].RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = agents[1] });
+        // A click on Codex's: the tray goes, and a Codex tab opens in the folder. The pointer goes to the tray to click it, as
+        // a person's does. A headless window draws the tray over itself, which can take the pointer from the +, and a
+        // pointer left resting there comes back to the + as the tray closes: the tray then shows again once its wait is up.
+        var codex = agents[1].TranslatePoint(new Point(agents[1].Bounds.Width / 2, agents[1].Bounds.Height / 2), window)!.Value;
+        window.MouseMove(codex);
+        window.MouseDown(codex, MouseButton.Left);
+        window.MouseUp(codex, MouseButton.Left);
         await UiText.SettleUntilAsync(window, () => h.Shell.SelectedTab?.Agent.Name == "Codex", "the Codex tab");
         Assert.False(view.OpenTray?.IsOpen ?? false);
     }
