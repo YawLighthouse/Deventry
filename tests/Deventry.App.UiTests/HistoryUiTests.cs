@@ -69,23 +69,35 @@ public class HistoryUiTests
         double Top() => list.TranslatePoint(default, window)!.Value.Y;
         var top = Top();
 
+        // A refresh under way. Set rather than started: reading one session can end before a started refresh is looked at.
         var loading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Reading your sessions…");
-        var refresh = history.RefreshCommand.ExecuteAsync(null);
-        Assert.True(history.IsLoading);
+        history.IsLoading = true;
+        UiText.Settle(window);
         // The list stays; nothing appears above it to push it down.
         Assert.False(loading.IsVisible);
+        Assert.Equal(top, Top());
+        history.IsLoading = false;
+        // Nor once a refresh has read them again.
+        await history.RefreshCommand.ExecuteAsync(null);
         UiText.Settle(window);
         Assert.Equal(top, Top());
-        await refresh;
 
+        // A search of the replies under way, set for the same reason, with its line beside its button.
         history.Search = "nothing-matches-this";
         var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Search the replies too");
-        var search = history.SearchRepliesCommand.ExecuteAsync(null);
-        Assert.True(history.IsSearchingReplies);
-        Assert.True(button.IsVisible);
+        history.IsSearchingReplies = true;
+        history.ReplySearchText = "Searching the replies in 1 session…";
         UiText.Settle(window);
+        // Disabled rather than hidden.
+        Assert.True(button.IsVisible);
+        Assert.False(button.IsEffectivelyEnabled);
         Assert.Equal(top, Top());
-        await search;
+        history.IsSearchingReplies = false;
+        // Nor once a search has said what it found.
+        await history.SearchRepliesCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.Equal("The replies in the other sessions don't mention that either.", history.ReplySearchText);
+        Assert.Equal(top, Top());
     }
 
     [AvaloniaFact]
