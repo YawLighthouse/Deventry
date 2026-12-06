@@ -66,25 +66,31 @@ public sealed class TokenPrices
 
     private TokenPrices(Dictionary<string, double> input) => _input = input;
 
-    /// <summary>Each model's price, from its calls, or from its turns where it has none.</summary>
+    /// <summary>
+    /// Each model's price, from its calls, or from its turns where it has none. A model is one with or without the context
+    /// window a result names it with (<see cref="ModelUsageTotals.ModelOf"/>): its turns' records say
+    /// <c>claude-opus-5-5[1m]</c> and its calls <c>claude-opus-5-5</c>, at one price.
+    /// </summary>
     public static TokenPrices From(IEnumerable<CallRecord> calls, IEnumerable<TurnRecord> turns)
     {
         var sums = new Dictionary<string, (double Cost, double Weight)>(StringComparer.Ordinal);
         foreach (var call in calls)
         {
-            var (cost, weight) = sums.GetValueOrDefault(call.Model);
-            sums[call.Model] = (cost + call.CostUsd, weight + Weigh(call));
+            var model = ModelUsageTotals.ModelOf(call.Model);
+            var (cost, weight) = sums.GetValueOrDefault(model);
+            sums[model] = (cost + call.CostUsd, weight + Weigh(call));
         }
-        foreach (var turn in turns.Where(t => !sums.ContainsKey(t.Model)).ToList())
+        foreach (var turn in turns.Where(t => !sums.ContainsKey(ModelUsageTotals.ModelOf(t.Model))).ToList())
         {
-            var (cost, weight) = sums.GetValueOrDefault(turn.Model);
-            sums[turn.Model] = (cost + turn.CostUsd, weight + turn.Input + (turn.CacheRead * Read) + (turn.CacheWrite * Write5m) + (turn.Output * Output));
+            var model = ModelUsageTotals.ModelOf(turn.Model);
+            var (cost, weight) = sums.GetValueOrDefault(model);
+            sums[model] = (cost + turn.CostUsd, weight + turn.Input + (turn.CacheRead * Read) + (turn.CacheWrite * Write5m) + (turn.Output * Output));
         }
         return new TokenPrices(sums.Where(s => s.Value.Weight > 0 && s.Value.Cost > 0).ToDictionary(s => s.Key, s => s.Value.Cost / s.Value.Weight, StringComparer.Ordinal));
     }
 
     /// <summary>A token of fresh input on <paramref name="model"/>, in US dollars; null before it has had a cost.</summary>
-    public double? Input(string model) => _input.TryGetValue(model, out var price) ? price : null;
+    public double? Input(string model) => _input.TryGetValue(ModelUsageTotals.ModelOf(model), out var price) ? price : null;
 
     /// <summary>A token read from the cache on <paramref name="model"/>.</summary>
     public double? CacheRead(string model) => Input(model) * Read;

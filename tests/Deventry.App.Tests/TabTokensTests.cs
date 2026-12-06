@@ -112,6 +112,44 @@ public class TabTokensTests
     }
 
     [Fact]
+    public async Task A_turn_on_the_1m_context_model_that_found_the_cache_expired_says_what_reading_it_again_cost()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await h.OpenTabAsync();
+        // The result names the model claude-opus-5-5[1m], and its calls claude-opus-5-5.
+        var oneMillion = $"{Opus}[1m]";
+        async Task TurnAsync(string prompt, int turn, JsonObject[] calls, JsonObject spent)
+        {
+            tab.ComposerText = prompt;
+            await tab.SendCommand.ExecuteAsync(null);
+            h.Transport.Emit(new JsonObject { ["type"] = "system", ["subtype"] = "init", ["session_id"] = "s1", ["model"] = oneMillion, ["permissionMode"] = "default" });
+            foreach (var call in calls)
+            {
+                h.Transport.Emit(call);
+            }
+            h.Transport.Emit(new JsonObject
+            {
+                ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Done.", ["session_id"] = "s1", ["modelUsage"] = new JsonObject { [oneMillion] = spent },
+            });
+            await TabTestHarness.Eventually(() => tab.IsSettled && tab.Items.OfType<TurnSummaryItem>().Count() == turn, "the turn");
+        }
+        JsonObject Text() => new() { ["type"] = "text", ["text"] = "Done." };
+        await TurnAsync("Read it", 1, [Assistant("msg_1", input: 3, output: 40, cacheRead: 0, write1h: 20_000, Text())], Usage(input: 3, output: 40, cacheRead: 0, cacheWrite: 20_000, cost: 0.10));
+
+        // The next turn's first call writes the whole conversation again, as it does once the cache has expired.
+        await TurnAsync("And again", 2,
+            [
+                Assistant("msg_2", input: 3, output: 40, cacheRead: 0, write1h: 20_100, Text()),
+                Assistant("msg_3", input: 2, output: 120, cacheRead: 20_100, write1h: 200, Text()),
+            ],
+            Usage(input: 8, output: 200, cacheRead: 20_100, cacheWrite: 40_300, cost: 0.60));
+
+        // It was 40,403 of the turn's 43,415 weighted tokens.
+        var card = tab.Items.OfType<TurnSummaryItem>().Last();
+        Assert.Equal($"The cache had expired: {Formats.Dollars(0.50 * 40_403 / 43_415)} to read the conversation again", card.CacheChip);
+    }
+
+    [Fact]
     public async Task The_breakdown_opens_on_the_turn_asked_for_once_it_has_been_read()
     {
         await using var h = new TabTestHarness();

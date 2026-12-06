@@ -695,6 +695,8 @@ public sealed class UsageStore : IDisposable
             return known.ExecuteScalar() is null;
         }).Select(e => e with { SessionId = sessionId }).ToList();
         InsertDetail(transaction, new TurnDetail(calls, steps, events));
+        // A Deventry before 1M-context turns were shared right gave their calls none of their cost.
+        CallShareRepair.RepairCalls(_connection, transaction, calls.Select(c => c.Turn));
         transaction.Commit();
         return calls.Count;
     });

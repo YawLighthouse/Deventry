@@ -7,6 +7,8 @@ namespace Deventry.Usage.Tests;
 /// <summary>Each turn's model calls, tools' results and events in the usage history (DESIGN.md §18, "What's recorded").</summary>
 public sealed class CallRecordsTests : IDisposable
 {
+    private const string Opus = "claude-opus-5-5";
+    private const string Opus1M = "claude-opus-5-5[1m]";
     private static readonly DateTimeOffset Start = new(2026, 11, 15, 9, 0, 0, TimeSpan.Zero);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"deventry-calls-{Guid.NewGuid():N}");
@@ -153,6 +155,75 @@ public sealed class CallRecordsTests : IDisposable
         upgraded.AddTurns([new TurnRecord(Start.AddMinutes(1), "tab-1", null, "opus", 1, 1, 1, 1, 0) { Turn = "turn-2", Index = 9 }]);
 
         Assert.Equal([null, 9], upgraded.GetTurns(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Select(t => t.Index));
+    }
+
+    [Fact]
+    public void A_history_from_before_1m_context_turns_were_shared_right_has_their_calls_shared_again()
+    {
+        var store = Open();
+        RecordTurn(store, "turn-0", "tab-1", Log(Start.AddMinutes(-10)));
+        var before = store.GetCalls(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+        // As a turn on the 1M-context model was recorded: its calls given nothing, and one more, named as the result names
+        // the model, given all of the turn.
+        var log = new TurnCallLog(
+        [
+            new ModelCall(1, "msg_1", null, null, Opus, Start, new CallTokens(3, 50, 1_000, 0, 30_000), 0, 0, CallKind.CacheExpired, 0),
+            new ModelCall(2, "msg_2", null, null, Opus, Start.AddSeconds(4), new CallTokens(3, 50, 31_000, 0, 200), 0, 0, CallKind.Call, 0),
+            new ModelCall(3, null, null, null, Opus1M, Start.AddSeconds(5), new CallTokens(6, 2_100, 32_000, 30_200, 0), 0, 0, CallKind.ClaudeCode, 0.35),
+        ], [], [], TimeSpan.FromMinutes(75));
+        store.AddTurns([new TurnRecord(Start.AddSeconds(5), "tab-1", "session-1", Opus1M, 6, 2_100, 30_200, 32_000, 0.35) { Turn = "turn-1" }],
+            new TurnDetail(CallRecord.From(log, "turn-1", "tab-1", "session-1"), [], []));
+        store.Dispose();
+        SetVersion(10);
+
+        var calls = Open().GetCalls(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+
+        var repaired = calls.Where(c => c.Turn == "turn-1").ToList();
+        // What the stream didn't show is Claude Code's own call, named as the calls are, and nothing is counted twice.
+        Assert.Equal([(CallKind.CacheExpired, Opus), (CallKind.Call, Opus), (CallKind.ClaudeCode, Opus)], repaired.Select(c => (c.Kind, c.Model)));
+        Assert.Equal((3, 0L, 2_000L, 0L, Start.AddSeconds(5)), (repaired[2].Seq, repaired[2].Input, repaired[2].Output, repaired[2].CacheWrite, repaired[2].Timestamp));
+        // Writing the conversation again cost most of the turn: 60,353 of its 74,106 weighted tokens.
+        Assert.Equal(0.35 * 60_353 / 74_106, repaired[0].CostUsd, 9);
+        Assert.Equal(0.35, repaired.Sum(c => c.CostUsd), 9);
+        // Other turns are as they were.
+        Assert.Equal(before, calls.Where(c => c.Turn == "turn-0"));
+    }
+
+    [Fact]
+    public void A_record_the_transcript_check_added_beside_a_1m_context_one_goes_and_the_turn_is_checked_again()
+    {
+        var store = Open();
+        // The check took the transcript's calls for a model of their own, and added a record for them.
+        var log = new TurnCallLog(
+        [
+            new ModelCall(1, "msg_1", null, null, Opus, Start, new CallTokens(2, 543, 17_484, 0, 37_534), 0, 0, CallKind.Call, 0),
+            new ModelCall(2, null, null, null, Opus1M, Start.AddSeconds(5), new CallTokens(2, 543, 17_484, 37_534, 0), 0, 0, CallKind.ClaudeCode, 0.3146),
+        ], [], [], null);
+        store.AddTurns(
+            [
+                new TurnRecord(Start.AddSeconds(5), "tab-1", "session-1", Opus1M, 2, 543, 37_534, 17_484, 0.3146) { Turn = "turn-1" },
+                new TurnRecord(Start.AddSeconds(5), "tab-1", "session-1", Opus, 2, 543, 37_534, 17_484, 0) { Turn = "turn-1" },
+            ],
+            new TurnDetail([.. CallRecord.From(log, "turn-1", "tab-1", "session-1").Select(c => c with { Source = CallSource.Transcript })], [],
+                [new UsageEvent("tab-1", "session-1", "turn-1", Start.AddSeconds(5), UsageEventKind.Checked, (long)TurnCheckOutcome.Corrected, "55563 tokens, $0.3146")]));
+        store.Dispose();
+        SetVersion(10);
+
+        var upgraded = Open();
+
+        Assert.Equal(Opus1M, Assert.Single(upgraded.GetTurns(DateTimeOffset.MinValue, DateTimeOffset.MaxValue)).Model);
+        Assert.Empty(upgraded.GetEvents(DateTimeOffset.MinValue, DateTimeOffset.MaxValue));
+        var call = Assert.Single(upgraded.GetCalls(DateTimeOffset.MinValue, DateTimeOffset.MaxValue));
+        Assert.Equal((Opus, 0.3146, CallSource.Transcript), (call.Model, Math.Round(call.CostUsd, 9), call.Source));
+    }
+
+    private void SetVersion(int version)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA user_version = {version}";
+        command.ExecuteNonQuery();
     }
 
     /// <summary>A turn of two calls on one model and a Read between them.</summary>

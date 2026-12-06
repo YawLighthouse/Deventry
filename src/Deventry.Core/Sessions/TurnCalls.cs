@@ -232,36 +232,10 @@ public sealed class TurnCalls
     /// </summary>
     public TurnCallLog End(ModelUsageTotals usage, DateTimeOffset at)
     {
-        var calls = _calls.Select(c => new ModelCall(c.Seq, c.MessageId, c.Agent, c.Agent is { } agent ? _agentTypes.GetValueOrDefault(agent) : null, c.Model, c.At,
+        var calls = Share([.. _calls.Select(c => new ModelCall(c.Seq, c.MessageId, c.Agent, c.Agent is { } agent ? _agentTypes.GetValueOrDefault(agent) : null, c.Model, c.At,
             c.Tokens, c.WebSearches, c.WebFetches,
-            c.Seq == _firstMainSeq && _mayFindCacheExpired && c.Tokens.CacheWrite > c.Tokens.CacheRead ? CallKind.CacheExpired : CallKind.Call, 0)).ToList();
-
-        // The turn's usage beyond its calls: compaction, and calls Claude Code makes itself (DESIGN.md §18, "Spike").
-        foreach (var (model, counts) in usage.Models)
-        {
-            var seen = calls.Where(c => c.Model == model).Aggregate(CallTokens.Zero, (sum, c) => sum.Plus(c.Tokens));
-            var written = Math.Max(0, counts.CacheWrite - seen.CacheWrite);
-            var hour = seen.Write1h > 0 && seen.Write5m == 0;
-            var rest = new CallTokens(Math.Max(0, counts.Input - seen.Input), Math.Max(0, counts.Output - seen.Output), Math.Max(0, counts.CacheRead - seen.CacheRead),
-                hour ? 0 : written, hour ? written : 0);
-            if (rest.Total > 0)
-            {
-                var kind = _compactions.Count > 0 && rest.CacheRead > 0 ? CallKind.Compaction : CallKind.ClaudeCode;
-                calls.Add(new ModelCall(calls.Count + 1, null, null, null, model, at, rest, 0, 0, kind, 0));
-            }
-        }
-
-        // Each model's cost for the turn, shared between its calls by their weighted tokens.
-        foreach (var (model, counts) in usage.Models)
-        {
-            var mine = calls.Where(c => c.Model == model).ToList();
-            var weight = mine.Sum(c => c.Tokens.Weighted);
-            foreach (var c in mine)
-            {
-                var share = weight > 0 ? c.Tokens.Weighted / weight : 1.0 / mine.Count;
-                calls[c.Seq - 1] = c with { CostUsd = counts.CostUsd * share };
-            }
-        }
+            c.Seq == _firstMainSeq && _mayFindCacheExpired && c.Tokens.CacheWrite > c.Tokens.CacheRead ? CallKind.CacheExpired : CallKind.Call, 0))],
+            usage, _compactions.Count > 0, at);
 
         var log = calls.Count == 0 && _steps.Count == 0 && _compactions.Count == 0
             ? TurnCallLog.Empty with { IdleBefore = _idleBefore }
@@ -276,6 +250,50 @@ public sealed class TurnCalls
         _idleBefore = null;
         _mayFindCacheExpired = false;
         return log;
+    }
+
+    /// <summary>
+    /// A turn's calls as the stream showed them (<paramref name="shown"/>, numbered from 1), with what
+    /// <paramref name="usage"/> counts beyond them as a call of its own for each model, compaction's when the turn
+    /// <paramref name="compacted"/> and otherwise Claude Code's, and each call's share of its model's cost by its weighted
+    /// tokens. A model's calls are those that name it, with or without the context window its key in the usage adds
+    /// (<see cref="ModelUsageTotals.ModelOf"/>), and the call beyond them is named as they are.
+    /// </summary>
+    public static IReadOnlyList<ModelCall> Share(IReadOnlyList<ModelCall> shown, ModelUsageTotals usage, bool compacted, DateTimeOffset at)
+    {
+        var calls = shown.ToList();
+        var models = usage.Models.GroupBy(m => ModelUsageTotals.ModelOf(m.Key), StringComparer.Ordinal).Select(g => (Model: g.Key, Named: g.First().Key,
+            Counts: new UsageCounts(g.Sum(m => m.Value.Input), g.Sum(m => m.Value.Output), g.Sum(m => m.Value.CacheWrite), g.Sum(m => m.Value.CacheRead), g.Sum(m => m.Value.CostUsd))))
+            .ToList();
+
+        // The turn's usage beyond its calls: compaction, and calls Claude Code makes itself (DESIGN.md §18, "Spike").
+        foreach (var (model, named, counts) in models)
+        {
+            var mine = calls.Where(c => ModelUsageTotals.ModelOf(c.Model) == model).ToList();
+            var seen = mine.Aggregate(CallTokens.Zero, (sum, c) => sum.Plus(c.Tokens));
+            var written = Math.Max(0, counts.CacheWrite - seen.CacheWrite);
+            var hour = seen.Write1h > 0 && seen.Write5m == 0;
+            var rest = new CallTokens(Math.Max(0, counts.Input - seen.Input), Math.Max(0, counts.Output - seen.Output), Math.Max(0, counts.CacheRead - seen.CacheRead),
+                hour ? 0 : written, hour ? written : 0);
+            if (rest.Total > 0)
+            {
+                var kind = compacted && rest.CacheRead > 0 ? CallKind.Compaction : CallKind.ClaudeCode;
+                calls.Add(new ModelCall(calls.Count + 1, null, null, null, mine.FirstOrDefault()?.Model ?? named, at, rest, 0, 0, kind, 0));
+            }
+        }
+
+        // Each model's cost for the turn, shared between its calls by their weighted tokens.
+        foreach (var (model, _, counts) in models)
+        {
+            var mine = Enumerable.Range(0, calls.Count).Where(i => ModelUsageTotals.ModelOf(calls[i].Model) == model).ToList();
+            var weight = mine.Sum(i => calls[i].Tokens.Weighted);
+            foreach (var i in mine)
+            {
+                var share = weight > 0 ? calls[i].Tokens.Weighted / weight : 1.0 / mine.Count;
+                calls[i] = calls[i] with { CostUsd = counts.CostUsd * share };
+            }
+        }
+        return calls;
     }
 
     /// <summary>

@@ -57,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **What rereading the conversation cost, on the 1M-context model.** A turn on Opus with a million tokens of context that began after the prompt cache expired said *The cache had expired: $0.00 to read the conversation again*, and its token breakdown gave every model call nothing and one call of Claude Code's own all of the turn, counting its tokens twice in the breakdown and the Usage window. Each call now has its share, so the chip says what writing the conversation to the cache again cost, and the turns you've already had are put right the first time this version opens.
 - **Idle tabs unload again on Windows.** A tab whose Claude Code had an MCP server started through `cmd` (an npm command such as `rea`), or just its console window, never counted as idle, so **Unload idle tabs** left its `claude` running for days.
 - **Deventry keeps answering with many tabs running.** Each tab's `claude` held two of Deventry's shared threads for as long as it ran; with a few dozen, none were left, and the remote clients stopped answering. Its output is now read on threads of its own.
 - **About Deventry opens in front.** Opened from the macOS app menu while Settings was in front, it could open out of sight behind Settings, leaving the main window waiting on it with only `Esc` to close it, and on a small screen at high scaling it was taller than the screen. It now opens in front of whichever Deventry window is in front, and fits the screen.

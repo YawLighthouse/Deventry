@@ -1971,6 +1971,12 @@ items:
     # The process's running totals, not the turn's: each turn is what it added to the result before (ProcessUsage).
     # Started again by conversation_reset (/clear, /reset, /new); a resumed or forked session's start from the
     # transcript's cost-state; a crash's last result may be zeroed. Includes subagents and compaction, unlike usage.
+  - id: "modelUsage keys name the 1M-context model with [1m]"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/TurnUsage.cs, src/Deventry.Core/Sessions/TurnCalls.cs, src/Deventry.Usage/TurnCheck.cs, src/Deventry.Usage/TokenBreakdown.cs, src/Deventry.Usage/CallShareRepair.cs
+    test: TurnCallsTests, TurnCheckTests, CallRecordsTests, SharedCallsTests, TabTokensTests
+    fallback: Seen in December 2026, with Opus 5.5 at a million tokens of context. A result's modelUsage names the model claude-opus-5-5[1m], while each of its calls' assistant messages (and the transcript's) names it claude-opus-5-5. Deventry matches a turn's calls to its usage by the model without a bracketed suffix (ModelUsageTotals.ModelOf), so a turn's cost is shared between its calls (DESIGN.md §18, "What's recorded"). If the names come to agree, nothing changes; if a suffix of another form appears, the calls of that model get no cost and one more call has all of the turn, as before 2026-12-06.
   - id: "contextWindow"
     kind: field
     status: documented

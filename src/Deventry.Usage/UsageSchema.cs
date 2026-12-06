@@ -9,7 +9,7 @@ namespace Deventry.Usage;
 /// </summary>
 internal static class UsageSchema
 {
-    public const int Version = 10;
+    public const int Version = 11;
 
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
@@ -49,7 +49,8 @@ internal static class UsageSchema
     {
         using var version = connection.CreateCommand();
         version.CommandText = "PRAGMA user_version";
-        if (Convert.ToInt64(version.ExecuteScalar(), CultureInfo.InvariantCulture) >= Version)
+        var before = Convert.ToInt64(version.ExecuteScalar(), CultureInfo.InvariantCulture);
+        if (before >= Version)
         {
             return;
         }
@@ -222,6 +223,12 @@ internal static class UsageSchema
             CREATE INDEX IF NOT EXISTS turns_by_session ON turns (session_id);
             """;
         create.ExecuteNonQuery();
+        // Version 11: turns on the 1M-context model, whose calls were given none of their cost (DESIGN.md §18, "What's
+        // recorded"), are shared again.
+        if (before is > 0 and < 11)
+        {
+            CallShareRepair.RepairHistory(connection, transaction);
+        }
         create.CommandText = $"PRAGMA user_version = {Version}";
         create.ExecuteNonQuery();
         transaction.Commit();

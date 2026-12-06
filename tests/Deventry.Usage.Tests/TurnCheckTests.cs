@@ -60,6 +60,26 @@ public sealed class TurnCheckTests : IDisposable
     }
 
     [Fact]
+    public void A_turn_on_the_1m_context_model_agrees_with_its_calls_however_the_result_named_it()
+    {
+        // The result names the model claude-opus-5-5[1m], and the transcript's calls claude-opus-5-5.
+        var transcript = Turns(Prompt("Read the grapple code", T0), Call("msg_1", T0.AddSeconds(2), read: 20_000, write: 300),
+            Call("msg_2", T0.AddSeconds(6), read: 20_300, write: 240));
+        var record = Record(T0.AddSeconds(8), $"{Opus}[1m]", input: 8, output: 160, write: 540, read: 40_300, cost: 0.04);
+
+        var check = Check([record], transcript);
+
+        var turn = Assert.Single(check.Turns);
+        Assert.Equal(TurnCheckOutcome.Agreed, turn.Outcome);
+        Assert.Equal($"{Opus}[1m]", Assert.Single(turn.Records).Model);
+        // Its calls have the turn's cost, and add up to it with Claude Code's own.
+        Assert.Equal([(CallKind.Call, Opus), (CallKind.Call, Opus), (CallKind.ClaudeCode, Opus)], turn.Detail.Calls.Select(c => (c.Kind, c.Model)));
+        Assert.Equal(record.Total, turn.Detail.Calls.Sum(c => c.Total));
+        Assert.Equal(0.04, turn.Detail.Calls.Sum(c => c.CostUsd), 9);
+        Assert.All(turn.Detail.Calls, c => Assert.True(c.CostUsd > 0));
+    }
+
+    [Fact]
     public void A_turn_that_counted_earlier_turns_again_is_corrected_to_the_transcript_at_its_models_price()
     {
         // Recorded before Deventry worked out each turn's part of the running totals: ten times what it sent.

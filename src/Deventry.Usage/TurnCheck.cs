@@ -209,10 +209,16 @@ public static class TurnCheck
         }
         foreach (var (model, tokens) in mine)
         {
-            var was = usage.Models.GetValueOrDefault(model);
+            // The model's records, however the result named it (claude-opus-5-5[1m]): the first takes the calls, any other nothing.
+            var named = usage.Models.Keys.Where(k => ModelUsageTotals.ModelOf(k) == model).ToList();
+            var was = named.Count == 0 ? null : Sum(named.Select(k => usage.Models[k]));
             var weight = WeighOf(was);
             var cost = was is { CostUsd: > 0 } && weight > 0 ? was.CostUsd * tokens.Weighted / weight : (prices.Input(model) ?? 0) * tokens.Weighted;
-            corrected[model] = new UsageCounts(tokens.Input, tokens.Output, tokens.CacheWrite, tokens.CacheRead, cost);
+            foreach (var other in named.Skip(1))
+            {
+                corrected[other] = new UsageCounts(0, 0, 0, 0, 0);
+            }
+            corrected[named.FirstOrDefault() ?? model] = new UsageCounts(tokens.Input, tokens.Output, tokens.CacheWrite, tokens.CacheRead, cost);
         }
         var correctedLog = calls.End(new ModelUsageTotals(corrected), turn.At);
         var template = turn.Records[0];
@@ -262,17 +268,20 @@ public static class TurnCheck
 
     /// <summary>
     /// Every model the transcript's calls used is in the records, with as much of each kind or more, and no more beyond
-    /// them than Claude Code's own calls and a compaction's account for.
+    /// them than Claude Code's own calls and a compaction's account for. A model's records are those that name it with or
+    /// without the context window (<see cref="ModelUsageTotals.ModelOf"/>).
     /// </summary>
     private static bool Agrees(IReadOnlyDictionary<string, CallTokens> calls, ModelUsageTotals records, IReadOnlyList<Compaction> compactions)
     {
         var compacted = compactions.Sum(c => c.PreTokens ?? 0);
         foreach (var (model, tokens) in calls)
         {
-            if (!records.Models.TryGetValue(model, out var counts))
+            var named = records.Models.Where(r => ModelUsageTotals.ModelOf(r.Key) == model).Select(r => r.Value).ToList();
+            if (named.Count == 0)
             {
                 return false;
             }
+            var counts = Sum(named);
             long[] rest = [counts.Input - tokens.Input, counts.Output - tokens.Output, counts.CacheWrite - tokens.CacheWrite, counts.CacheRead - tokens.CacheRead];
             var allowance = Math.Max(OwnCallsAllowance, tokens.Total) + (compactions.Count > 0 ? Math.Max(compacted, tokens.Total) : 0);
             if (rest.Any(r => r < 0) || rest.Sum() > allowance)
@@ -283,8 +292,12 @@ public static class TurnCheck
         return true;
     }
 
+    /// <summary>The calls' tokens by model, without the context window a result adds to its name (<see cref="ModelUsageTotals.ModelOf"/>).</summary>
     private static Dictionary<string, CallTokens> TotalsOf(IEnumerable<ModelCall> calls) =>
-        calls.GroupBy(c => c.Model, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Aggregate(CallTokens.Zero, (sum, c) => sum.Plus(c.Tokens)), StringComparer.Ordinal);
+        calls.GroupBy(c => ModelUsageTotals.ModelOf(c.Model), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Aggregate(CallTokens.Zero, (sum, c) => sum.Plus(c.Tokens)), StringComparer.Ordinal);
+
+    private static UsageCounts Sum(IEnumerable<UsageCounts> counts) => counts.Aggregate(new UsageCounts(0, 0, 0, 0, 0),
+        (sum, c) => new UsageCounts(sum.Input + c.Input, sum.Output + c.Output, sum.CacheWrite + c.CacheWrite, sum.CacheRead + c.CacheRead, sum.CostUsd + c.CostUsd));
 
     private static ModelUsageTotals UsageOf(IReadOnlyList<TurnRecord> records) => new(records.GroupBy(r => r.Model, StringComparer.Ordinal).ToDictionary(g => g.Key,
         g => new UsageCounts(g.Sum(r => r.Input), g.Sum(r => r.Output), g.Sum(r => r.CacheWrite), g.Sum(r => r.CacheRead), g.Sum(r => r.CostUsd)), StringComparer.Ordinal));

@@ -10,6 +10,7 @@ namespace Deventry.Core.Tests.Sessions;
 public class TurnCallsTests
 {
     private const string Opus = "claude-opus-5-5";
+    private const string Opus1M = "claude-opus-5-5[1m]";
     private const string Haiku = "claude-haiku-5-5";
     private static readonly DateTimeOffset Start = new(2026, 11, 15, 9, 0, 0, TimeSpan.Zero);
 
@@ -131,6 +132,47 @@ public class TurnCallsTests
         Assert.Equal([CallKind.CacheExpired, CallKind.Call], cold.Calls.Select(c => c.Kind));
         Assert.Equal(TimeSpan.FromMinutes(75), cold.IdleBefore);
     }
+
+    [Fact]
+    public void A_turn_on_the_1m_context_model_shares_its_cost_with_its_calls_however_the_result_names_it()
+    {
+        // The result names the model claude-opus-5-5[1m], and its calls claude-opus-5-5.
+        var calls = new TurnCalls();
+        calls.Add(Assistant("msg_1", input: 3, output: 50, cacheRead: 0, write1h: 30_000), Start);
+        calls.End(Usage((Opus1M, new UsageCounts(3, 50, 30_000, 0, 0.3))), Start.AddSeconds(1));
+        var later = Start.AddMinutes(85);
+        calls.Add(Assistant("msg_2", input: 3, output: 50, cacheRead: 0, write1h: 30_300), later);
+        calls.Add(Assistant("msg_3", input: 3, output: 50, cacheRead: 30_300, write1h: 100), later.AddSeconds(4));
+
+        var log = calls.End(Usage((Opus1M, new UsageCounts(6, 2_100, 30_400, 30_300, 0.35))), later.AddSeconds(5));
+
+        // What the stream didn't show is Claude Code's own call, named as the calls are, and nothing is counted twice.
+        Assert.Equal([(CallKind.CacheExpired, Opus), (CallKind.Call, Opus), (CallKind.ClaudeCode, Opus)], log.Calls.Select(c => (c.Kind, c.Model)));
+        Assert.Equal(new CallTokens(0, 2_000, 0, 0, 0), log.Calls[2].Tokens);
+        // Writing the conversation again cost most of the turn: 60,853 of its 74,336 weighted tokens.
+        Assert.Equal(0.35 * 60_853 / 74_336, log.Calls[0].CostUsd, 9);
+        Assert.Equal(0.35, log.Calls.Sum(c => c.CostUsd), 9);
+    }
+
+    [Fact]
+    public void A_model_the_result_names_both_ways_shares_its_cost_between_all_its_calls()
+    {
+        // The main agent on the 1M-context model and a subagent on the same model without it.
+        var calls = new TurnCalls();
+        calls.Add(Assistant("msg_1", input: 100, output: 0, cacheRead: 0), Start);
+        calls.Add(Assistant("msg_2", input: 100, output: 0, cacheRead: 0, parent: "toolu_agent"), Start.AddSeconds(1));
+
+        var log = calls.End(Usage((Opus1M, new UsageCounts(100, 0, 0, 0, 0.3)), (Opus, new UsageCounts(100, 0, 0, 0, 0.1))), Start.AddSeconds(2));
+
+        Assert.Equal([0.2, 0.2], log.Calls.Select(c => Math.Round(c.CostUsd, 9)));
+    }
+
+    [Theory]
+    [InlineData("claude-opus-5-5[1m]", "claude-opus-5-5")]
+    [InlineData("claude-opus-5-5", "claude-opus-5-5")]
+    [InlineData("us.anthropic.claude-opus-4-8[1m]", "us.anthropic.claude-opus-4-8")]
+    [InlineData("[1m]", "[1m]")]
+    public void A_models_name_without_its_context_window(string key, string model) => Assert.Equal(model, ModelUsageTotals.ModelOf(key));
 
     [Fact]
     public void Writing_it_all_again_after_a_clear_or_another_model_is_not_an_expired_cache()

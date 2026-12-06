@@ -122,6 +122,32 @@ public sealed class SharedCallsTests : IDisposable
     }
 
     [Fact]
+    public void Another_machines_1m_context_turn_from_before_it_was_shared_right_has_its_calls_shared_again()
+    {
+        var store = Open();
+        // An earlier Deventry gave the calls nothing, and one more, named as the result names the model, all of the turn.
+        var log = new TurnCallLog(
+        [
+            new ModelCall(1, "msg_1", null, null, "claude-opus-5-5", Start, new CallTokens(3, 50, 1_000, 0, 30_000), 0, 0, CallKind.CacheExpired, 0),
+            new ModelCall(2, null, null, null, "claude-opus-5-5[1m]", Start.AddSeconds(5), new CallTokens(3, 2_050, 1_000, 30_000, 0), 0, 0, CallKind.ClaudeCode, 0.3),
+        ], [], [], null);
+        var usage = new SessionUsage(SessionUsageFile.FileVersion, new Dictionary<string, string> { ["lap"] = "lap" }, new Dictionary<string, string> { ["tab"] = "Fix it" },
+            [new SharedTurn("theirs-opus", Start.AddSeconds(5), "lap", "tab", "claude-opus-5-5[1m]", 3, 2_050, 30_000, 1_000, 0.3) { Turn = "theirs" }])
+        {
+            Calls = [.. CallRecord.From(log, "theirs", "tab", null).Select(c => c with { Machine = "lap" })],
+        };
+        store.ImportTurns("s1", usage.Turns, usage.Machines, usage.Tabs, keepFor: null);
+
+        store.ImportDetail("s1", usage, new HashSet<string> { "theirs" }, keepFor: null);
+
+        var calls = store.GetCalls(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+        Assert.Equal([(CallKind.CacheExpired, "claude-opus-5-5", "lap"), (CallKind.ClaudeCode, "claude-opus-5-5", "lap")], calls.Select(c => (c.Kind, c.Model, c.Machine)));
+        Assert.Equal((0L, 2_000L, 0L), (calls[1].Input, calls[1].Output, calls[1].CacheWrite));
+        Assert.Equal(0.3, calls.Sum(c => c.CostUsd), 9);
+        Assert.True(calls[0].CostUsd > calls[1].CostUsd);
+    }
+
+    [Fact]
     public void Calls_older_than_the_history_keeps_or_the_last_clear_arent_added()
     {
         var store = Open();
