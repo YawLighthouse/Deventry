@@ -231,7 +231,10 @@ public class PerforceFilesTabTests
         var added = Write(Path.Combine(h.WorkFolder, "notes.md"));
         h.FolderWatcher.Changed(added);
         h.Time.Advance(ProjectFilesViewModel.RefreshDelay);
-        await TabTestHarness.Eventually(() => IgnoreAsks(p4).Count > asked, "the ask about the new file");
+        // The ask can come before the tree has the new file's row: the ask about the folder that dimming Saved ended with
+        // reads the folder too, and may find it first.
+        await TabTestHarness.Eventually(() => IgnoreAsks(p4).Count > asked && InlineDispatcher.Read(() => files.Rows.Any(r => r.Name == "notes.md")),
+            "the new file's row and the ask about it");
 
         Assert.Equal(["-i", added], IgnoreAsks(p4)[^1].Arguments);
         Assert.False(Row(files, "notes.md").IsIgnored);
