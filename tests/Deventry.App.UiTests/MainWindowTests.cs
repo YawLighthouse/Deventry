@@ -299,6 +299,51 @@ public class MainWindowTests
         Assert.False(cup.IsChecked);
     }
 
+    /// <summary>
+    /// An action at the foot of an agent's details does what it says, then the details close (DESIGN.md §6, "The header's
+    /// agents"): Claude Code's on its card, and Codex's on its line in the stack. Closing them first took the button's
+    /// command with them, so every action did nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task An_action_in_an_agents_details_runs_and_then_the_details_close()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        await h.OpenTabAsync();
+        var main = new MainWindowViewModel(h.Services);
+        main.UseShell(h.Shell);
+        main.Account.Status = new AuthStatus(true, "claude.ai", null, "me@example.com", null, "max", null, null);
+        var window = new MainWindow { DataContext = main, Width = 1200, Height = 800 };
+        window.Show();
+        UiText.Settle(window);
+        SettingsOpening? opened = null;
+        h.Shell.ShowSettingsWindow = opening =>
+        {
+            opened = opening;
+            return Task.CompletedTask;
+        };
+        async Task PickSettingsAsync(Button line)
+        {
+            Click(window, line);
+            var flyout = Assert.IsType<Flyout>(line.Flyout);
+            await UiText.SettleUntilAsync(window, () => flyout.IsOpen, "the details");
+            var settings = Assert.IsType<AgentDetailsView>(flyout.Content).GetVisualDescendants().OfType<Button>()
+                .Single(b => b.Classes.Contains("agentaction") && b.Content as string == "Settings");
+            Click(window, settings);
+            await UiText.SettleUntilAsync(window, () => !flyout.IsOpen, "the details to close");
+        }
+
+        await PickSettingsAsync(window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("agentline") && b.Classes.Contains("card")));
+        Assert.Equal(new SettingsOpening(SettingsCategory.ClaudeCode, "accounts"), opened);
+
+        // A Codex tab makes a stack of lines, each with its own details.
+        await h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance);
+        var codex = h.Shell.SelectedTab!;
+        await UiText.SettleUntilAsync(window, () => codex.Status == TabStatus.Idle && codex.IsSettled && main.HeaderAgents!.IsStack, "the Codex tab and the stack");
+        await PickSettingsAsync(window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("agentline") && b.DataContext is AgentHeaderViewModel { Name: "Codex" }));
+        Assert.Equal(new SettingsOpening(SettingsCategory.Codex, "account"), opened);
+    }
+
     [AvaloniaFact]
     public async Task When_Claude_is_done_its_bar_says_what_it_waits_for_then_counts_down_with_Cancel()
     {

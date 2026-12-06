@@ -137,12 +137,15 @@ public partial class TicketsView : UserControl
         }
     }
 
-    /// <summary>A state picked in <b>Change state</b>'s list: the list closes, as a menu does.</summary>
+    /// <summary>
+    /// A state picked in <b>Change state</b>'s list: the list closes, as a menu does, once its command has run. Closed at
+    /// once, it takes the list's command with it.
+    /// </summary>
     private void OnStatePicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Control control && control.FindLogicalAncestorOfType<Avalonia.Controls.Primitives.Popup>() is { } popup)
         {
-            popup.IsOpen = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(popup.Close);
         }
     }
 }

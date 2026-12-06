@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Refresh in a project's menu stays as it is when the menu opens.** It greyed out for a moment while the menu looked at the project's files again, and pointing at it then left **Actions** or **Links** open beside it.
 - **A tool window's title isn't cut off when it opens.** Opening a tool window after the panel had been hidden could leave its title cut short at the last window's width, such as *Medi* for **Media**, until you resized the window. It now has its whole title.
 - **An API-key account's tabs use its key** even when your Claude Code settings turn on a cloud provider, such as after `/setup-bedrock`, or set a key of their own. Those used to take over from the account's key. See [API-key accounts](https://deventry.app/accounts/api-key-accounts/#what-an-accounts-tabs-share).
+- **Change state on a ticket changes it.** Picking a state in a ticket's **Change state** list closed the list and did nothing else. It now changes the ticket's state, asking first before closing or resolving it. See [Change a ticket](https://deventry.app/project-tools/tickets/#change-a-ticket).
 
 ### Security
 
