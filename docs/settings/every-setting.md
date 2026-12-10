@@ -235,7 +235,8 @@ None of this page syncs.
 |---|---|---|---|---|
 | **Path to codex** | Codex | Found automatically | No | [Adding Codex](../codex/adding-codex.md) |
 | **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Accounts | No accounts besides Default | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
-| **Model** | New Codex tabs | Codex's own default | No | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Model**, a dropdown of the models Codex offered | New Codex tabs | Codex's own default | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Effort** | New Codex tabs | The model's own | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
 | **Mode** | New Codex tabs | Auto | No | [Codex tabs](../codex/codex-tabs.md#modes) |
 
 The page also shows the Codex Deventry found, with **Look again** and **Install Codex**, its own sign-in as **Default**, with **Sign in** and **Sign out** ([Adding Codex](../codex/adding-codex.md)), and each account besides it, with **Remove…** ([Codex accounts](../codex/codex-accounts.md)).

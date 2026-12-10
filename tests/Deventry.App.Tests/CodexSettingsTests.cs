@@ -2,6 +2,7 @@ using Deventry.Agents.Codex;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
 
 namespace Deventry.App.Tests;
 
@@ -75,19 +76,23 @@ public sealed class CodexSettingsTests
     }
 
     [Fact]
-    public async Task New_codex_tabs_start_in_the_mode_and_model_it_says()
+    public async Task New_codex_tabs_start_in_the_mode_model_and_effort_it_says()
     {
         await using var h = new TabTestHarness();
+        h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).KnownModels =
+            [new ModelInfo("gpt-fake-1", "gpt-fake-1", "GPT Fake 1", null, true, ["low", "high"]) { IsDefault = true }];
         using var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Codex };
 
         settings.Codex.DefaultMode = settings.Codex.ModeChoices.Single(c => c.Value == CodexModes.ReadOnly);
-        settings.Codex.DefaultModel = " gpt-fake-1 ";
+        settings.Codex.DefaultModel = settings.Codex.ModelChoices.Single(c => c.Value == "gpt-fake-1");
+        settings.Codex.DefaultEffort = settings.Codex.EffortChoices.Single(c => c.Value == "high");
 
-        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1"), (h.Services.Settings.Agents.Codex().NewTabs.Mode, h.Services.Settings.Agents.Codex().NewTabs.Model));
+        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1", "high"),
+            (h.Services.Settings.Agents.Codex().NewTabs.Mode, h.Services.Settings.Agents.Codex().NewTabs.Model, h.Services.Settings.Agents.Codex().NewTabs.Effort));
         await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: Deventry.Agents.Codex.CodexAgent.Instance));
         var tab = h.Shell.SelectedTab!;
         await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle, "the Codex tab to start");
         var start = Assert.Single(h.CodexFactory.Launches).Start;
-        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1"), (start.Mode, start.Model));
+        Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1", "high"), (start.Mode, start.Model, start.Effort));
     }
 }

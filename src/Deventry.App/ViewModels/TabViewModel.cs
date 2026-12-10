@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.App.ViewModels.Settings;
 using Deventry.Core;
 using Deventry.Core.Agents;
 using Deventry.Core.Claude;
@@ -606,7 +607,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ?? _services.KnownModels(Agent);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(EffortKindName), nameof(EffortLevelName), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
     public partial string? ModelName { get; set; }
 
     /// <summary>The model id Claude Code reports (for example <c>claude-opus-5-5[1m]</c>).</summary>
@@ -621,7 +622,21 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     public string EffortName => EffortLevelName + (IsUltracode ? " · Ultracode" : "");
 
     /// <summary>The composer bar's effort button, whose Ultracode is a chip of its own after it.</summary>
-    public string EffortLevelName => Effort is null ? "Default effort" : Formats.Capitalize(Effort);
+    public string EffortLevelName => Effort is null ? $"Default {EffortKindName.ToLowerInvariant()}" : Formats.Capitalize(Effort);
+
+    /// <summary>
+    /// What the model's effort is called: "Effort", or what its agent names it when it isn't how hard the model thinks, as
+    /// Copilot's Auto (Fusion) names it a tier (<see cref="ModelInfo.EffortLabel"/>).
+    /// </summary>
+    public string EffortKindName => (_session is null ? StartingModelInfo() : CurrentModelInfo)?.EffortLabel ?? "Effort";
+
+    /// <summary>The model a tab that hasn't started will start in, as its agent last listed it: a chosen one, else the agent's default.</summary>
+    private ModelInfo? StartingModelInfo()
+    {
+        var known = _services.KnownModels(Agent);
+        var model = State.Overrides.Model ?? DefaultModelSetting;
+        return model is null ? known.FirstOrDefault(m => m.IsDefault) : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
+    }
 
     public string ModelBadge => IsOnLocalModel ? ShortModel(ModelName) : $"{ShortModel(ModelName)} · {(Effort is null ? "Default" : Formats.Capitalize(Effort))}";
 
@@ -631,15 +646,16 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// </summary>
     private void ShowStartingModel()
     {
-        var known = _services.KnownModels(Agent);
         var model = State.Overrides.Model ?? DefaultModelSetting;
         if (!IsClaudeCode)
         {
-            var info = model is null ? known.FirstOrDefault(m => m.IsDefault) : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
+            var info = StartingModelInfo();
             ModelName = info?.DisplayName ?? model;
-            Effort = State.Overrides.Effort ?? info?.DefaultEffort;
+            // Settings' effort for the model, when it offers it and the session is a new one; else the model's own.
+            Effort = State.Overrides.Effort ?? SettingsEffortFor(model, State.SessionId is null) ?? info?.DefaultEffort;
             return;
         }
+        var known = _services.KnownModels(Agent);
         Effort = State.Overrides.Effort ?? DefaultEffortSetting;
         ModelName = model is null ? "Default" : known.FirstOrDefault(m => m.Value == model)?.DisplayName ?? model;
     }
@@ -647,8 +663,16 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// <summary>The model Settings starts a new tab of the tab's agent with; null for the agent's own default.</summary>
     public string? DefaultModelSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Model;
 
-    /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's. Only Claude Code's page sets one.</summary>
+    /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's.</summary>
     public string? DefaultEffortSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Effort;
+
+    /// <summary>
+    /// Settings' effort for a tab of an agent that lists its models, when the model it starts in offers it and the session is
+    /// a new one rather than one picked up where it was left (DESIGN.md §14): a model refuses a level it doesn't have.
+    /// Claude Code's is the setting as it stands, whatever the model.
+    /// </summary>
+    private string? SettingsEffortFor(string? model, bool newSession) =>
+        newSession ? NewTabModelChoices.StartEffort(_services.KnownModels(Agent), model, DefaultEffortSetting) : null;
 
     /// <summary>
     /// The tab runs Claude Code, whose own default model and mode are its settings files' rather than on its lists, as every
@@ -2559,7 +2583,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 ModelName = ModelDisplayName(_modelId) ?? model;
                 ForgetPromptCache();
             }
-            var effort = State.Overrides.Effort ?? DefaultEffortSetting ?? (!IsClaudeCode ? FindModel(_modelId)?.DefaultEffort : null);
+            // Another agent's effort goes back to its model's own, as Settings' applies to new sessions alone.
+            var effort = State.Overrides.Effort ?? (IsClaudeCode ? DefaultEffortSetting : FindModel(_modelId)?.DefaultEffort);
             if (State.Overrides.Effort != previous.Effort)
             {
                 await _session.SetEffortAsync(effort);

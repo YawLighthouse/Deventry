@@ -67,8 +67,15 @@ items:
     status: documented
     usedIn: src/Deventry.Agents.Copilot/CopilotSessionFactory.cs
     docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
-    test: CopilotSessionTests
-    fallback: "Pass only a level reported for the selected model; if the CLI rejects it, report the start failure and leave the model's own default available."
+    test: CopilotSessionTests, CopilotModelsTests
+    fallback: "Pass only a level reported for the selected model; if the CLI rejects it, report the start failure and leave the model's own default available. Never with the auto model (Auto (Fusion)): Copilot CLI 1.0.124 fails session/new with 'Reasoning effort is not supported when using the auto model', so its effort is a tier, below."
+  - id: "copilot --fusion-tier <standard|high|max>"
+    kind: flag
+    status: undocumented
+    usedIn: src/Deventry.Agents.Copilot/CopilotSessionFactory.cs, src/Deventry.Agents.Copilot/CopilotModels.cs
+    docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/client.ts
+    test: CopilotModelsTests
+    fallback: "A hidden flag, absent from --help, which --help lists --auto-tier <preference> beside (the account's Auto preferences, such as balance, intelligence and hydrafusion; the SDK documents --fusion-tier as mapping to them). Checked with Copilot CLI 1.0.124 under --acp --stdio: it takes standard, high or max and refuses another value at once. Passed only for the auto or fusion model, with one of those three values, at launch: ACP's /model is interactive-only and a running session's reasoning_effort option goes away with Auto, so a running Auto session keeps its tier, and a request to change it is refused in words. An account without a tier fails session/new with Copilot's own message, which the tab shows; if the flag goes, Auto starts at Copilot's own tier and Settings' Effort for it does nothing. Whether a tier visibly changes the answers isn't checked without spending requests."
   - id: "copilot --excluded-tools task run_dynamic_workflow"
     kind: flag
     status: documented
@@ -87,8 +94,8 @@ items:
     status: undocumented
     usedIn: src/Deventry.Agents.Copilot/CopilotAuth.cs, src/Deventry.Agents.Copilot/CopilotModels.cs
     docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/generated/rpc.ts
-    test: CopilotAuthTests
-    fallback: "Missing optional fields omit that detail; a model whose policy is disabled isn't offered."
+    test: CopilotAuthTests, CopilotModelsTests
+    fallback: "Missing optional fields omit that detail; a model whose policy is disabled isn't offered. The auto model has no supportedReasoningEfforts (checked with Copilot CLI 1.0.124): Deventry gives it its own set, standard, high and max, as Auto (Fusion)'s tiers, and names it Auto (Fusion), as GitHub's UI does. The list and a session's own are merged, as the session's says which model is the default and not each model's efforts."
   - id: "session/new: models.{currentModelId,availableModels[].{modelId,name,description}}"
     kind: field
     status: undocumented

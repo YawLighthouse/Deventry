@@ -22,6 +22,12 @@ public sealed record ModelInfo(
     /// <summary>The effort Codex starts this model at (<c>defaultReasoningEffort</c>); Claude Code doesn't say.</summary>
     public string? DefaultEffort { get; init; }
 
+    /// <summary>
+    /// What its agent calls this model's effort when that isn't how hard it thinks, as Copilot's Auto (Fusion) calls it a tier;
+    /// null for an effort. The tab's effort button and tooltip use it (DESIGN.md §5, "Model &amp; effort").
+    /// </summary>
+    public string? EffortLabel { get; init; }
+
     /// <summary>Added by <see cref="ModelAliases.WithFamilyAliases"/>, not offered by Claude Code.</summary>
     public bool IsNewestAlias { get; init; }
 }

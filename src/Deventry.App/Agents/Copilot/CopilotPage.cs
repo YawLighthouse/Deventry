@@ -31,7 +31,9 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
         Section("newTabs", "New GitHub Copilot tabs",
         [
             Setting("agents.copilot.newTabs.model", "Model", s => s.Agents.Copilot().NewTabs.Model, (s, v) => s.Agents.Copilot().NewTabs.Model = v,
-                "Empty uses Copilot's own default.", keywords: ["model", "auto"]),
+                "Which model new Copilot tabs start with. Copilot's default leaves the choice to Copilot.", keywords: ["model", "auto", "fusion"]),
+            Setting("agents.copilot.newTabs.effort", "Effort", s => s.Agents.Copilot().NewTabs.Effort, (s, v) => s.Agents.Copilot().NewTabs.Effort = v,
+                "How hard the model thinks before it answers.", keywords: ["default effort", "thinking", "reasoning", "tier", "fusion"]),
             Setting("agents.copilot.newTabs.mode", "Mode", s => s.Agents.Copilot().NewTabs.Mode, (s, v) => s.Agents.Copilot().NewTabs.Mode = v,
                 "What Copilot may do without asking. Each tab can change it.", keywords: ["agent", "plan", "autopilot", "approval"]),
         ], description: "These apply to tabs started after a change.");
@@ -156,11 +158,74 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
 
     // ---- New Copilot tabs ----------------------------------------------------------------------------------------------
 
-    public string? DefaultModel
+    private NewTabModelChoices Models => field ??= new NewTabModelChoices(Runtime.Models, "Copilot");
+
+    private AgentNewTabSettings NewTabs => Settings.Agents.Copilot().NewTabs;
+
+    /// <summary>
+    /// The Model dropdown's choices: Copilot's own default, then the account's models, Auto (Fusion) among them. They're kept
+    /// until the models change, as swapping them while a choice is being made would upset the dropdown, so a saved model that
+    /// isn't offered stays in the list for as long as the page is open.
+    /// </summary>
+    public IReadOnlyList<Choice> ModelChoices => _modelChoices ??= Models.ModelChoices(NewTabs.Model);
+
+    private IReadOnlyList<Choice>? _modelChoices;
+
+    public Choice DefaultModel
     {
-        get => Settings.Agents.Copilot().NewTabs.Model;
-        set => Set(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), v => Settings.Agents.Copilot().NewTabs.Model = v);
+        get => ModelChoices.FirstOrDefault(c => c.Value == NewTabs.Model) ?? new Choice(NewTabs.Model, NewTabs.Model ?? "");
+        set
+        {
+            if (value is not null)
+            {
+                ChooseModel(value.Value);
+            }
+        }
     }
+
+    private void ChooseModel(string? id)
+    {
+        if (id != NewTabs.Model)
+        {
+            // An effort the new model doesn't offer goes back to its default.
+            var effort = Models.EffortKept(id, NewTabs.Effort);
+            Set(id, v =>
+            {
+                NewTabs.Model = v;
+                NewTabs.Effort = effort;
+            }, nameof(DefaultModel));
+        }
+        OnModelChanged();
+    }
+
+    /// <summary>What the model, the effort and the lines under them show, read again.</summary>
+    private void OnModelChanged()
+    {
+        OnPropertyChanged(nameof(DefaultModel));
+        OnPropertyChanged(nameof(ModelNote));
+        OnPropertyChanged(nameof(EffortChoices));
+        OnPropertyChanged(nameof(DefaultEffort));
+        OnPropertyChanged(nameof(EffortNote));
+    }
+
+    public string? ModelNote => Models.ModelNote(NewTabs.Model);
+
+    public IReadOnlyList<Choice> EffortChoices => Models.EffortChoices(NewTabs.Model, NewTabs.Effort);
+
+    public Choice DefaultEffort
+    {
+        get => EffortChoices.First(c => c.Value == NewTabs.Effort);
+        set
+        {
+            if (value is not null)
+            {
+                Set(value.Value, v => NewTabs.Effort = v);
+            }
+        }
+    }
+
+    /// <summary>Auto (Fusion)'s effort is its tier: a line says so while it's the model chosen, and none otherwise.</summary>
+    public string? EffortNote => Models.EffortNote(NewTabs.Model);
 
     public IReadOnlyList<AgentMode> ModeChoices => CopilotAgent.Instance.Modes.Choices;
 
@@ -183,5 +248,9 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
         OnPropertyChanged(nameof(SignInText));
         OnPropertyChanged(nameof(CanSignIn));
         OnPropertyChanged(nameof(CanSignOut));
+        // The models the account offers arrive with its sign-in check.
+        _modelChoices = null;
+        OnPropertyChanged(nameof(ModelChoices));
+        OnModelChanged();
     }
 }
