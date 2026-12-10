@@ -1290,6 +1290,7 @@ Separate from plan limits, each tab shows how full its **context window** is (in
   - Without a buffer row (Claude Code 2.1.284 sends none), the space past the auto-compact threshold is the buffer, as `/context` shows it.
   - When `get_context_usage` isn't available, it shows the estimate: how much is in the window and the free space, and that this version of Claude Code doesn't say what.
 - A `compact_boundary` message adds a "Conversation compacted" note, or says Claude Code compacted it by itself.
+- **When it's read.** `get_context_usage` is asked as the session starts, after each turn, and after each compaction. Claude Code compacts by itself partway through a turn, and on a 1M-token window that turn can run on for an hour, so waiting for its end left the indicator nearly full, in red, over a conversation that was a summary of a few percent (fixed 2026-12-10). An answer that a later one has overtaken is dropped. Between those times the indicator doesn't follow each call, except for the estimate.
 - **On every tab's row.** A small ring in the sidebar shows the same percentage for each tab, so a tab nearing its limit stands out without selecting it ([§4](#sidebar)). It's muted, amber when the indicator warns, and red from 95%. It comes from the same `get_context_usage` reply, or the same estimate when that isn't available.
 
 ### Prompt cache

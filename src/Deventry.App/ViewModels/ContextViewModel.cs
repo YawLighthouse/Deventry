@@ -164,12 +164,19 @@ public sealed partial class ContextViewModel : ObservableObject
         Breakdown = breakdown.KeepingExpanded(Breakdown);
     }
 
+    /// <summary>How many times <c>get_context_usage</c> has been asked, numbering each ask.</summary>
+    private int _usageAsked;
+
+    /// <summary>The latest ask whose answer showed: an answer that a later ask's has overtaken is dropped.</summary>
+    private int _usageShown;
+
     /// <summary>
-    /// Asks Claude Code what fills the context window (<c>get_context_usage</c>), as the session starts and after each
-    /// turn. Without it, the indicator is estimated from each call.
+    /// Asks Claude Code what fills the context window (<c>get_context_usage</c>), as the session starts, after each
+    /// turn and after a compaction. Without it, the indicator is estimated from each call.
     /// </summary>
     internal async Task RefreshUsageAsync(IAgentSession session)
     {
+        var ask = Interlocked.Increment(ref _usageAsked);
         ContextUsage usage;
         try
         {
@@ -180,7 +187,7 @@ public sealed partial class ContextViewModel : ObservableObject
             // Not offered by this Claude Code, or it failed: estimate from the last call instead.
             _services.Dispatcher.Post(() =>
             {
-                if (ReferenceEquals(session, _host.Session))
+                if (IsLatest(session, ask))
                 {
                     _usageUnavailable = true;
                     ShowEstimate();
@@ -190,7 +197,7 @@ public sealed partial class ContextViewModel : ObservableObject
         }
         _services.Dispatcher.Post(() =>
         {
-            if (!ReferenceEquals(session, _host.Session))
+            if (!IsLatest(session, ask))
             {
                 return;
             }
@@ -199,6 +206,17 @@ public sealed partial class ContextViewModel : ObservableObject
             Show(ContextIndicator.From(usage.TotalTokens, usage.MaxTokens, usage.Percentage, autoCompactAt, estimated: false),
                 ContextBreakdown.From(usage), usage.TotalTokens, usage.MaxTokens, autoCompactAt);
         });
+    }
+
+    /// <summary>On the UI thread: the answer is for the tab's session, and no later ask's answer has shown.</summary>
+    private bool IsLatest(IAgentSession session, int ask)
+    {
+        if (!ReferenceEquals(session, _host.Session) || ask < _usageShown)
+        {
+            return false;
+        }
+        _usageShown = ask;
+        return true;
     }
 
     /// <summary>
@@ -242,6 +260,12 @@ public sealed partial class ContextViewModel : ObservableObject
                 break;
             case ConversationReset:
                 _callUsage.ContextReset();
+                break;
+            case SystemNotice { Message.CompactBoundary: not null }:
+                // What fills the window is the summary now. Claude Code compacts by itself partway through a turn, and on
+                // a 1M-token window the turn can run on for an hour: ask now rather than show it nearly full till then.
+                _callUsage.ContextReset();
+                _ = RefreshUsageAsync(session);
                 break;
         }
     }

@@ -71,6 +71,30 @@ public class ContextRingTests
         Assert.Equal(96 * 3.6, tab.Context.Sweep, precision: 6);
     }
 
+    /// <summary>
+    /// Claude Code compacts by itself partway through a long turn: the indicator reads the context again then, rather than
+    /// showing it nearly full until the turn ends, which on a 1M-token window can be an hour later.
+    /// </summary>
+    [Fact]
+    public async Task A_compaction_mid_turn_reads_the_context_again_before_the_turn_ends()
+    {
+        await using var h = new TabTestHarness();
+        var usage = new JsonObject { ["totalTokens"] = 963000, ["maxTokens"] = 1000000, ["percentage"] = 96.3 };
+        h.Transport.Answers["get_context_usage"] = _ => usage.DeepClone().AsObject();
+        var tab = await h.OpenTabAsync();
+        Assert.Equal(ContextLevel.Critical, tab.Context.Level);
+
+        tab.ComposerText = "go";
+        await tab.SendCommand.ExecuteAsync(null);
+        usage = new JsonObject { ["totalTokens"] = 63700, ["maxTokens"] = 1000000, ["percentage"] = 6.4 };
+        h.Transport.Emit("""{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":967063}}""");
+
+        await TabTestHarness.Eventually(() => tab.Context.Percent == 6.4, "the context after the compaction");
+        Assert.True(tab.IsInTurn);
+        Assert.Equal(ContextLevel.Normal, tab.Context.Level);
+        Assert.Equal("Context 6% (63,700 of 1,000,000 tokens)", tab.Context.Tip);
+    }
+
     [Fact]
     public async Task The_estimate_fills_the_ring_when_get_context_usage_isnt_there()
     {

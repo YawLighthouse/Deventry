@@ -992,10 +992,13 @@ items:
   - id: "get_context_usage"
     kind: control
     status: documented
-    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/ContextUsage.cs, src/Deventry.App/ViewModels/ContextBreakdown.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/ContextUsage.cs, src/Deventry.App/ViewModels/ContextBreakdown.cs, src/Deventry.App/ViewModels/ContextViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: RealCliTests, ContextUsageTests, ContextBreakdownTests
+    test: RealCliTests, ContextUsageTests, ContextBreakdownTests, ContextRingTests
     fallback: The main agent's latest call (its message.usage) divided by modelUsage.contextWindow from the last result, warning near autocompact_state's threshold (CallUsage, TabViewModel.ShowEstimatedContext). The context flyout then shows the estimate's total and free space, without the parts.
+    # Asked as the session starts, after each turn, and on a compact_boundary, mid-turn when Claude Code compacted by
+    # itself partway through one. An answer that still counted the conversation from before the compaction is put right
+    # by the one after the turn.
   # get_context_usage's reply, for the context flyout's bar and list (DESIGN.md §6, "Per-tab context")
   - id: "autoCompactThreshold"
     kind: field
