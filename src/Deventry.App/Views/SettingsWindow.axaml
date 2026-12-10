@@ -264,6 +264,9 @@
                 <DataTemplate DataType="settings:FilesPage">
                   <pages:FilesPageView />
                 </DataTemplate>
+                <DataTemplate DataType="settings:AttachmentsPage">
+                  <pages:AttachmentsPageView />
+                </DataTemplate>
                 <DataTemplate DataType="settings:TimedMessagesPage">
                   <pages:TimedMessagesPageView />
                 </DataTemplate>

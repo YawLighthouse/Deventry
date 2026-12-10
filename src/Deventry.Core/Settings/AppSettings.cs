@@ -68,6 +68,37 @@ public sealed class AppSettings
 
     /// <summary>Settings → Claude Code → Accounts (DESIGN.md §4, "Accounts"): what's asked before a session moves to another account.</summary>
     public AccountSettings Accounts { get; set; } = new();
+
+    /// <summary>Settings → Attachments (DESIGN.md §18, "Videos as frames"): making videos into frames. Per machine.</summary>
+    public AttachmentSettings Attachments { get; set; } = new();
+}
+
+/// <summary>
+/// Settings → Attachments → <b>Videos</b> (DESIGN.md §18, "Videos as frames"). How long attachments are kept is
+/// <see cref="RemoteClientSettings.KeepAttachments"/>, which keeps its key from All clients.
+/// </summary>
+public sealed class AttachmentSettings
+{
+    /// <summary><b>Make frames from videos</b> dropped on the composer, pasted or picked.</summary>
+    public bool VideoFrames { get; set; } = true;
+
+    /// <summary><b>Path to ffmpeg</b>; null finds one, on the user environment's <c>PATH</c> or where installers put it.</summary>
+    public string? FfmpegPath { get; set; }
+
+    /// <summary><b>One frame every</b>, in seconds.</summary>
+    public double FrameEverySeconds { get; set; } = 1;
+
+    /// <summary><b>At most</b>, frames kept.</summary>
+    public int MostFrames { get; set; } = 40;
+
+    /// <summary><b>Largest side</b> of a frame, in pixels.</summary>
+    public int LargestSide { get; set; } = 1280;
+
+    /// <summary><b>Skip frames that barely change</b>.</summary>
+    public bool SkipSimilarFrames { get; set; } = true;
+
+    /// <summary>The choices as the frames are made with them.</summary>
+    public Media.VideoFrameOptions ToOptions() => new(FrameEverySeconds, MostFrames, LargestSide, SkipSimilarFrames);
 }
 
 /// <summary>Settings → Claude Code → Accounts (DESIGN.md §4, "Continuing under another account").</summary>

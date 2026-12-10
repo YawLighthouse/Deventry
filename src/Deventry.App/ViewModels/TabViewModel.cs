@@ -177,6 +177,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         Chips.CollectionChanged += (_, _) => DraftChanged();
         Attachments.CollectionChanged += (_, _) => DraftChanged();
         PastedTexts.CollectionChanged += (_, _) => DraftChanged();
+        Videos.CollectionChanged += (_, _) => DraftChanged();
         services.Drafts.StashChanged += OnStashChanged;
         services.LiveSessions.Changed += OnLiveSessionsChanged;
         Context.RefreshTokens();
@@ -1307,10 +1308,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// The message typed but not sent, with its one-off quick suffixes, attached images and large pastes, or null when
     /// there's none (DESIGN.md §5, "Drafts and the stash").
     /// </summary>
-    public TabDraft? Draft => ComposerText.Length == 0 && Chips.All(c => c.IsKept) && Attachments.Count == 0 && PastedTexts.Count == 0
+    public TabDraft? Draft => ComposerText.Length == 0 && Chips.All(c => c.IsKept) && Attachments.Count == 0 && PastedTexts.Count == 0 && DraftVideos() is null
         ? null
         : new TabDraft(ComposerText, Chips.Where(c => !c.IsKept).Select(c => c.Suffix.Id).ToList(), Attachments.Count > 0 ? DraftImages() : null,
-            PastedTexts.Count > 0 ? [.. PastedTexts.Select(p => p.Text)] : null);
+            PastedTexts.Count > 0 ? [.. PastedTexts.Select(p => p.Text)] : null, DraftVideos());
 
     /// <summary>Puts back a draft: from the last time Deventry ran, or the build that restarted into this one.</summary>
     public void RestoreDraft(TabDraft draft)
@@ -1325,6 +1326,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             PastedTexts.Add(new PastedTextAttachment(paste));
         }
+        RestoreDraftVideos(draft.Videos);
     }
 
     /// <summary>Whether this tab's Claude Code is running.</summary>
@@ -1339,7 +1341,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
     {
-        if (ComposerText.Trim().Length == 0 && Chips.Count == 0 && Attachments.Count == 0 && PastedTexts.Count == 0
+        if (ComposerText.Trim().Length == 0 && Chips.Count == 0 && Attachments.Count == 0 && PastedTexts.Count == 0 && Videos.Count == 0
+            // A video's frames are still being made (DESIGN.md §18, "Videos as frames").
+            || IsMakingFrames
             // Another machine's turns may have reached the library since Claude Code started here (DESIGN.md §9).
             || await CheckLibraryBeforeSendingAsync())
         {
@@ -1355,7 +1359,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             return;
         }
-        var typed = ComposerText.Trim();
+        // Each video's line goes after what's typed, before any large pastes (DESIGN.md §18, "Videos as frames").
+        var typed = string.Join("\n\n", new[] { ComposerText.Trim() }.Concat(TakeVideoLines()).Where(t => t.Length > 0));
         var suffixes = Chips.Select(c => c.Suffix.Text).ToArray();
         var suffixText = suffixes.Length > 0 ? string.Join("\n", suffixes) : null;
 
@@ -1422,7 +1427,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     private bool CanSend() => !IsReadOnly && (Status is not (TabStatus.Starting or TabStatus.Error) || IsWaitingForSignIn)
-        && (ComposerText.Trim().Length > 0 || Chips.Count > 0 || Attachments.Count > 0 || PastedTexts.Count > 0);
+        && (ComposerText.Trim().Length > 0 || Chips.Count > 0 || Attachments.Count > 0 || PastedTexts.Count > 0 || Videos.Count > 0) && !IsMakingFrames;
 
     /// <summary>A new id for a message, and whether the user typed or chose it (DESIGN.md §13, "Wire format").</summary>
     private static MessageStamp NewStamp(bool fromUser) => new(Guid.NewGuid().ToString(), fromUser);

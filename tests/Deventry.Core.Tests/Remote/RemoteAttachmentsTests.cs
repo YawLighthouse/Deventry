@@ -1,4 +1,5 @@
 using System.Text;
+using Deventry.Core.Composer;
 using Deventry.Core.Remote;
 using Deventry.Core.Tests.Support;
 
@@ -51,7 +52,7 @@ public class RemoteAttachmentsTests
     public void Files_older_than_what_Settings_keeps_are_deleted_and_the_rest_left()
     {
         using var folder = new TempFolder();
-        var saved = RemoteAttachments.FolderOf(folder.Path);
+        var saved = ProjectAttachments.FolderOf(folder.Path);
         Directory.CreateDirectory(saved);
         var old = Path.Combine(saved, "20261001-090000-old.pdf");
         var recent = Path.Combine(saved, "20261115-090000-recent.pdf");
@@ -59,16 +60,24 @@ public class RemoteAttachmentsTests
         File.WriteAllText(recent, "%PDF-");
         File.SetLastWriteTimeUtc(old, Now.UtcDateTime.AddDays(-40));
         File.SetLastWriteTimeUtc(recent, Now.UtcDateTime.AddDays(-1));
+        // A video's frames are a folder, deleted whole by when it was made (DESIGN.md §18, "Videos as frames").
+        var oldFrames = Directory.CreateDirectory(Path.Combine(saved, "20261001-090000-clip")).FullName;
+        File.WriteAllText(Path.Combine(oldFrames, "frames.md"), "# Frames");
+        Directory.SetLastWriteTimeUtc(oldFrames, Now.UtcDateTime.AddDays(-40));
+        var recentFrames = Directory.CreateDirectory(Path.Combine(saved, "20261115-090000-clip")).FullName;
+        Directory.SetLastWriteTimeUtc(recentFrames, Now.UtcDateTime.AddDays(-1));
 
-        RemoteAttachments.Prune(folder.Path, TimeSpan.FromDays(31), Now);
+        ProjectAttachments.Prune(folder.Path, TimeSpan.FromDays(31), Now);
 
         Assert.False(File.Exists(old));
         Assert.True(File.Exists(recent));
+        Assert.False(Directory.Exists(oldFrames));
+        Assert.True(Directory.Exists(recentFrames));
         // Forever keeps them all, and a project with none is left alone.
-        RemoteAttachments.Prune(folder.Path, null, Now.AddYears(5));
+        ProjectAttachments.Prune(folder.Path, null, Now.AddYears(5));
         Assert.True(File.Exists(recent));
         using var empty = new TempFolder();
-        RemoteAttachments.Prune(empty.Path, TimeSpan.FromDays(1), Now);
+        ProjectAttachments.Prune(empty.Path, TimeSpan.FromDays(1), Now);
         Assert.False(Directory.Exists(Path.Combine(empty.Path, ".deventry")));
     }
 }

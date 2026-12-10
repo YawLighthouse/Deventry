@@ -865,6 +865,9 @@ internal sealed class TabTestHarness : IAsyncDisposable
         Services.Agents.Copilot().Find = _ => Task.FromResult(new CopilotLocateResult(null, CopilotInstallProblem.NotFound, "GitHub Copilot CLI wasn't found."));
         // Ollama's and llama-server's programs aren't found, whatever this machine has, unless a test says where they are.
         Services.LocalServers.FileExists = _ => false;
+        // Nor is ffmpeg, unless a test uses FakeFfmpeg (DESIGN.md §18, "Videos as frames").
+        Services.Ffmpeg = new Core.Media.FfmpegTools(Services.Launcher, Time, probe: NoFfmpeg.Instance) { ConfiguredPath = () => Services.Settings.Attachments.FfmpegPath };
+        Services.VideoFrames = new Core.Media.VideoFrameMaker(Services.Launcher, Time, Services.Ffmpeg, new ContactSheets());
         // Nor do its organization's managed Claude Code settings (DESIGN.md §7, "Starting mode").
         Services.ClaudeManagedSettingsDirectory = null;
         // Nor its environment, for what Claude Code's configuration says (its DISABLE_PROMPT_CACHING, say).
@@ -897,6 +900,18 @@ internal sealed class TabTestHarness : IAsyncDisposable
 
     /// <summary>Claude Code's installer, for the setup screen's Install Claude Code (DESIGN.md §12, "Installing Claude Code").</summary>
     public FakeClaudeInstaller Installer { get; } = new();
+
+    /// <summary>
+    /// ffmpeg and ffprobe found, as <see cref="FakeFfmpeg"/> has them, for making videos into frames (DESIGN.md §18,
+    /// "Videos as frames"), with the real contact sheet.
+    /// </summary>
+    public FakeFfmpeg UseFfmpeg()
+    {
+        var ffmpeg = new FakeFfmpeg();
+        Services.Ffmpeg = new Core.Media.FfmpegTools(ffmpeg, Time, probe: ffmpeg) { ConfiguredPath = () => Services.Settings.Attachments.FfmpegPath };
+        Services.VideoFrames = new Core.Media.VideoFrameMaker(ffmpeg, Time, Services.Ffmpeg, new ContactSheets());
+        return ffmpeg;
+    }
 
     /// <summary>Codex's installer, for Settings → Agents → Codex (DESIGN.md §18, "Installing and signing in").</summary>
     public FakeCodexInstaller CodexInstaller { get; } = new();

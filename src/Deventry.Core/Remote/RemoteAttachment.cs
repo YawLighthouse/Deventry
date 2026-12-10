@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Text;
+using Deventry.Core.Composer;
 using Deventry.Core.Protocol;
 
 namespace Deventry.Core.Remote;
@@ -31,16 +31,11 @@ public sealed record PreparedAttachments(IReadOnlyList<MessageImage> Images, IRe
 }
 
 /// <summary>
-/// A client's attachments made ready for a tab, and the project's <c>.deventry/attachments</c> folder they're saved
-/// in: git ignores it by a <c>.gitignore</c> of its own, and what's older than Settings keeps is deleted.
+/// A client's attachments made ready for a tab, saved in the project's <c>.deventry/attachments</c>
+/// (<see cref="ProjectAttachments"/>) when Claude Code reads them from there.
 /// </summary>
 public static class RemoteAttachments
 {
-    /// <summary>Deventry's folder in a project, beside <c>deventry.json</c>.</summary>
-    public const string DeventryFolder = ".deventry";
-
-    public const string Subfolder = "attachments";
-
     /// <summary>A text file up to this size goes in the message; a larger one, a long log, is saved for Claude to read what it needs.</summary>
     public const long InlineTextLimit = 100 * 1024;
 
@@ -48,9 +43,6 @@ public static class RemoteAttachments
     private const int SniffBytes = 8192;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
-    /// <summary>Where a project's attachments are saved.</summary>
-    public static string FolderOf(string projectFolder) => Path.Combine(projectFolder, DeventryFolder, Subfolder);
 
     /// <summary>
     /// Makes <paramref name="attachments"/> ready to go with a message in a tab working in <paramref name="projectFolder"/>,
@@ -93,77 +85,21 @@ public static class RemoteAttachments
         }
         if (mentions.Count > 0)
         {
-            Prune(projectFolder, keepFor, now);
+            ProjectAttachments.Prune(projectFolder, keepFor, now);
         }
         return new PreparedAttachments(images, pastes, mentions, refused);
     }
 
     /// <summary>
-    /// Deletes a project's saved attachments older than <paramref name="keepFor"/>, by when they were saved; null keeps
-    /// them all. One that can't be deleted now is left for next time.
-    /// </summary>
-    public static void Prune(string projectFolder, TimeSpan? keepFor, DateTimeOffset now)
-    {
-        var folder = FolderOf(projectFolder);
-        if (keepFor is not { } keep || !Directory.Exists(folder))
-        {
-            return;
-        }
-        var before = (now - keep).UtcDateTime;
-        try
-        {
-            foreach (var file in Directory.EnumerateFiles(folder))
-            {
-                try
-                {
-                    if (File.GetLastWriteTimeUtc(file) < before)
-                    {
-                        File.Delete(file);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Open in something, or read-only: next time.
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The folder went, or can't be listed: nothing to do now.
-        }
-    }
-
-    /// <summary>
-    /// Saves a file in the project's attachments folder, git ignoring the folder, and gives its <c>@path</c> from the
-    /// project: <c>@.deventry/attachments/20261116-143205-report.pdf</c>.
+    /// Saves a file in the project's attachments folder and gives its <c>@path</c> from the project:
+    /// <c>@.deventry/attachments/20261116-143205-report.pdf</c>.
     /// </summary>
     private static string Save(RemoteAttachment attachment, string projectFolder, DateTimeOffset now)
     {
-        var deventry = Path.Combine(projectFolder, DeventryFolder);
-        var folder = FolderOf(projectFolder);
-        Directory.CreateDirectory(folder);
-        // Kept out of git by its own .gitignore, so the project's ignore files are left alone.
-        var ignore = Path.Combine(deventry, ".gitignore");
-        if (!File.Exists(ignore))
-        {
-            File.WriteAllText(ignore, "# Deventry's own files for this project, kept out of git.\n*\n");
-        }
-        var stem = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + SafeName(attachment.Name);
-        var name = stem;
-        for (var n = 2; File.Exists(Path.Combine(folder, name)); n++)
-        {
-            name = $"{Path.GetFileNameWithoutExtension(stem)}-{n.ToString(CultureInfo.InvariantCulture)}{Path.GetExtension(stem)}";
-        }
+        var folder = ProjectAttachments.Create(projectFolder);
+        var name = ProjectAttachments.NewName(projectFolder, attachment.Name, now);
         File.WriteAllBytes(Path.Combine(folder, name), attachment.Data);
-        return $"@{DeventryFolder}/{Subfolder}/{name}";
-    }
-
-    /// <summary>A file's name as a mention takes it: no spaces, nothing a file system refuses.</summary>
-    internal static string SafeName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|', '@']).ToHashSet();
-        var safe = new string([.. Path.GetFileName(name).Select(c => invalid.Contains(c) || char.IsWhiteSpace(c) ? '-' : c)]).Trim('-', '.');
-        return safe.Length > 0 ? safe : "file";
+        return ProjectAttachments.Mention(name);
     }
 
     /// <summary>The file as text, when it's text: UTF-8 with no zero byte in its start. Null for anything else.</summary>

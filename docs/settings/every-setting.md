@@ -272,6 +272,20 @@ None of this page syncs, and a tab can't change it for itself.
 | **Command** (for a custom command), with **Test** | Diff tool | Empty | [External diff tools](../changes/external-diff-tools.md) |
 | **Open in the diff window** | Diff tool | Opens the file, as Open files in says (or in the app the OS uses, or the changes in the diff tool) | [The diff view](../changes/the-diff-view.md#opening-the-file) |
 
+## Attachments
+
+None of this page syncs, and a tab can't change it for itself. **Keep attachments** was All clients' **Keep files sent to tabs**.
+
+| Setting | Section | Default | Explained in |
+|---|---|---|---|
+| **Make frames from videos** | Videos | On | [Videos](../composer/videos.md) |
+| **Path to ffmpeg**, with **Install ffmpeg**, **Get ffmpeg** and **Look again** | Videos | Found by itself | [Videos](../composer/videos.md#ffmpeg) |
+| **One frame every** | Videos | 1 second (or 0.5, 2, 5 or 10 seconds) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **At most** | Videos | 40 frames (or 10, 20, 60 or 100) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Largest side** | Videos | 1280 pixels (or 640, 960 or 1920) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Skip frames that barely change** | Videos | On | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Keep attachments** | Keeping them | 1 month | [Videos](../composer/videos.md#settings), [Remote clients](../away/remote-clients.md#sending-images-and-files) |
+
 ## Timed messages
 
 None of this page syncs, so two machines never send the same message, and a tab can't change it for itself.
@@ -386,7 +400,6 @@ None of this group syncs, and a tab can't change it for itself. A client's secre
 |---|---|---|---|
 | **Remote clients can** | What they can do | Watch, answer, send messages and stop Claude | [Remote clients](../away/remote-clients.md#what-remote-clients-can-do) |
 | **Open new tabs** | What they can do | Off | [Remote clients](../away/remote-clients.md#what-remote-clients-can-do) |
-| **Keep files sent to tabs** | What they can do | 1 month | [Remote clients](../away/remote-clients.md#sending-images-and-files) |
 | **A tab needs permission or an answer** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A tab finishes its turn** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A tab's agent stops with an error** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |

@@ -162,7 +162,7 @@ Send a tab a screenshot, a log or a PDF with your message, as you'd attach it at
 
 **An image or file on its own** waits for your next message, with **Send now** and **Discard**, since you often send the picture first and type what it's about after. What you send next takes it along; if nothing follows in 10 minutes, it goes on its own. Turn off **Hold an image or file sent on its own**, in **Images and files from you** on the bot's page, to send it at once instead.
 
-Files saved to `.deventry/attachments` are deleted after a month, or as All clients → **Keep files sent to tabs** says, as a tab opens in the project. Sending images and files needs nothing more than sending messages does ([What remote clients can do](#what-remote-clients-can-do)).
+Files saved to `.deventry/attachments` are deleted after a month, or as Settings → Attachments → **Keep attachments** says, as a tab opens in the project. Sending images and files needs nothing more than sending messages does ([What remote clients can do](#what-remote-clients-can-do)).
 
 ## Commands
 
@@ -263,7 +263,7 @@ All this computer's: none of them sync.
 | **Send the media Claude makes** | Off | Settings → Remote clients → Telegram or Discord |
 | **Send the media Claude reads** | Off | Settings → Remote clients → Telegram or Discord |
 | **Hold an image or file sent on its own** | On | Settings → Remote clients → Telegram or Discord |
-| **Keep files sent to tabs** | 1 month | Settings → Remote clients → All clients |
+| **Keep attachments** | 1 month | Settings → Attachments |
 | **Keep from remote clients** | Off, for each tab | The tab's menu |
 | **Remote clients can** | Watch, answer, send messages and stop Claude | Settings → Remote clients → All clients |
 | **Open new tabs** | Off | Settings → Remote clients → All clients |

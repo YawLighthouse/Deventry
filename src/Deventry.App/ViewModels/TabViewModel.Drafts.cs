@@ -89,12 +89,14 @@ public sealed partial class TabViewModel
         var ago = Formats.Ago(_services.Time.GetUtcNow() - stashed.StashedAt);
         return new StashEntry(stashed, title, $"{Formats.FolderName(stashed.Folder)} · {ago}");
 
-        static string Attached(TabDraft draft) => (draft.Images?.Count ?? 0, draft.PastedTexts?.Count ?? 0) switch
+        static string Attached(TabDraft draft) => (draft.Images?.Count ?? 0, draft.PastedTexts?.Count ?? 0, draft.Videos?.Count ?? 0) switch
         {
-            (0, 0) => "Quick suffixes only",
-            (var images, 0) => images == 1 ? "An image" : $"{images} images",
-            (0, var pastes) => pastes == 1 ? "Pasted text" : $"{pastes} pasted texts",
-            _ => "Images and pasted text",
+            (0, 0, 0) => "Quick suffixes only",
+            (var images, 0, 0) => images == 1 ? "An image" : $"{images} images",
+            (0, var pastes, 0) => pastes == 1 ? "Pasted text" : $"{pastes} pasted texts",
+            (0, 0, var videos) => videos == 1 ? "A video" : $"{videos} videos",
+            (_, _, 0) => "Images and pasted text",
+            _ => "Videos and more",
         };
     }
 
@@ -117,6 +119,8 @@ public sealed partial class TabViewModel
         }
         Attachments.Clear();
         PastedTexts.Clear();
+        // Its videos' frames stay on disk, for the stash to bring back.
+        Videos.Clear();
         AttachmentError = null;
         SendCommand.NotifyCanExecuteChanged();
         _shell.Announce("Stashed the message.");
@@ -145,6 +149,7 @@ public sealed partial class TabViewModel
         {
             AddPastedText(paste);
         }
+        RestoreDraftVideos(draft.Videos);
         SendCommand.NotifyCanExecuteChanged();
         ComposerFocusRequested?.Invoke();
     }
