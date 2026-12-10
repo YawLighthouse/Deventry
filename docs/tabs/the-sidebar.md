@@ -123,7 +123,7 @@ At the top, over a line, **New tab** opens the [picker](opening-tabs.md), the ma
 ## Resizing and collapsing
 
 - **Resize** the sidebar by dragging its edge. It's at least 180 pixels wide and 248 by default, and it always leaves the conversation room. Double-click the edge for the default width. The width is remembered.
-- **Collapse** it to a rail with the button at its top or `Ctrl/Cmd+B`. The rail shows each group's color, then a square per tab with the first letter of its name, a small status icon at its top right and the tab's mark at its bottom left. Hover a square for the info card. Right-click a group's color bar for the group's menu. The rail doesn't show the context ring, editor logs or project runs. Whether the sidebar is collapsed is remembered.
+- **Collapse** it to a rail with the button at its top or `Ctrl/Cmd+B`. The rail shows each group's color, then a square per tab with the first letter of its name, a small status icon at its top right and the tab's mark at its bottom left. Hover a square for the info card. Right-click a group's color bar for the group's menu, where **Project tools…**, **Open project files** and **Tickets** take the place of the project's icon and its Files and Tickets tabs, which the rail doesn't show. Nor does it show the context ring, editor logs or project runs. Whether the sidebar is collapsed is remembered.
 - **Narrow windows.** Below 900 pixels wide the sidebar collapses to the rail by itself, and expands again when the window is wider. If you expand it by hand in a narrow window, it stays open until the window is widened.
 
 ## Settings

@@ -210,6 +210,54 @@ public class ProjectToolsUiTests
         Assert.Equal("Build and launch", Assert.Single(tab.ProjectTools.Runs.Items).Name);
     }
 
+    /// <summary>
+    /// The rail lists a group's tabs alone (DESIGN.md §4, "Sidebar"): the project's icon and its Project Files and Tickets
+    /// tabs are left to the group's menu, whose <b>Project tools…</b> opens the project's menu beside the group's color.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_rail_leaves_the_project_to_its_groups_menu_whose_Project_tools_opens_its_menu()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        File.WriteAllText(Path.Combine(h.WorkFolder, Core.ProjectTools.ProjectFile.SharedName), """
+            { "actions": [ { "name": "Run tests", "command": "make test" } ] }
+            """);
+        var tab = await h.OpenTabAsync();
+        var group = h.Shell.Groups.Single();
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        await UiText.SettleUntilAsync(window, () => tab.ProjectTools.HasTools, "the actions");
+        h.Shell.OpenProjectFilesCommand.Execute(group);
+        h.Shell.OpenTicketsCommand.Execute(group);
+        h.Shell.Layout.ToggleSidebarCommand.Execute(null);
+        UiText.Settle(window);
+
+        // The group's color, then its tab's square, and nothing between them.
+        Assert.True(group.HasFiles && group.HasTickets);
+        var sidebar = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Sidebar");
+        var shown = sidebar.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+        Assert.DoesNotContain(shown, b => AutomationProperties.GetName(b) == "Project tools");
+        Assert.DoesNotContain(shown, b => b.DataContext == group.Files || b.DataContext == group.Tickets);
+        var label = shown.Single(b => b.Classes.Contains("grouplabel"));
+        Assert.Contains(shown, b => b.Classes.Contains("tab") && b.DataContext == tab);
+
+        // Project tools… opens the project's menu beside the group's color, and a pick closes it.
+        label.ContextMenu!.Open(label);
+        UiText.Settle(window);
+        var item = label.ContextMenu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Project tools…");
+        Assert.True(item.IsVisible);
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        label.ContextMenu.Close();
+        UiText.Settle(window);
+        var flyout = Assert.IsType<Flyout>(Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(label));
+        var menu = Assert.IsType<ContentControl>(flyout.Content);
+        await UiText.SettleUntilAsync(window, () => flyout.IsOpen && menu.IsEffectivelyVisible, "the menu");
+        Assert.Same(group.ProjectTools, menu.Content);
+        Assert.Contains("sectioned", flyout.FlyoutPresenterClasses);
+        var refresh = menu.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Refresh");
+        Assert.Contains(menu.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Actions");
+        refresh.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await UiText.SettleUntilAsync(window, () => !flyout.IsOpen, "the menu to close");
+    }
+
     /// <summary>What Avalonia logs as a warning or worse while this is in use, such as an exception a binding caught.</summary>
     private sealed class AvaloniaWarnings : ILogSink, IDisposable
     {

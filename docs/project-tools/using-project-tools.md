@@ -15,7 +15,7 @@ A tab can do things for the project in its folder: launch the editor, generate p
 
 Each folder's group in the sidebar has its project's icon on its row, before the **Project files** button: its kind's icon (Unreal Engine's logo, a cube for Unity, Godot's logo for Godot). Its tooltip has the project's name, version and kind, such as *NightOwl · UE 5.4 (Unreal Engine)*, and the main action's shortcut. It's there for every group, whatever the folder holds. When no project is recognized, it's a folder icon, and its tooltip has the folder's path.
 
-It's for the group's tab you used last: that tab runs its jobs, and while one runs a busy dot replaces the icon and the job's name leads its tooltip. When the sidebar is collapsed to its rail, the icon is under the group's color.
+It's for the group's tab you used last: that tab runs its jobs, and while one runs a busy dot replaces the icon and the job's name leads its tooltip. When the sidebar is collapsed to its rail, the icon isn't there: right-click the group's color and choose **Project tools…** for the same menu.
 
 Click the icon to open its menu. Under a header, its entries are in sections, each under a small title and with an icon before each entry, as a group's and a tab's menus are. From the top, it has:
 

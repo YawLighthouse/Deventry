@@ -71,7 +71,7 @@ Dragging a group by its label moves it among the pinned groups, or among the oth
 
 ## The group's menu
 
-Right-click a group's label, in the full sidebar or the rail. The menu's items are in sections under small titles, as in the header's **≡** menu, with an icon before each. The rail's menu has no **Pin to the top**.
+Right-click a group's label, in the full sidebar or the rail. The menu's items are in sections under small titles, as in the header's **≡** menu, with an icon before each. The rail's menu has no **Pin to the top**, and starts **Folder** with **Project tools…**, which opens the menu of the [project's icon](../project-tools/using-project-tools.md#the-projects-icon), since the rail doesn't show it.
 
 **Tabs**
 

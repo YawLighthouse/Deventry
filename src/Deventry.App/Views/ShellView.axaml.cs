@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -345,6 +346,18 @@ public partial class ShellView : UserControl
     });
 
     /// <summary>
+    /// <b>Project tools…</b> in the rail's group menu: the project's menu, which its icon on the group's row opens in the
+    /// full sidebar, beside the group's color (DESIGN.md §4, "Sidebar").
+    /// </summary>
+    private void OnShowProjectMenu(object? sender, RoutedEventArgs e) => ShowBesideGroupLabel(sender, (_, group, flyout) =>
+    {
+        flyout.FlyoutPresenterClasses.Add("sectioned");
+        flyout.Opened += OnProjectMenuOpened;
+        flyout.Closed += OnProjectMenuClosed;
+        return new ContentControl { Content = group.ProjectTools, ContentTemplate = (IDataTemplate)Resources["ProjectMenu"]! };
+    });
+
+    /// <summary>
     /// Opens what <paramref name="content"/> makes in a flyout beside the label of the group whose menu
     /// <paramref name="sender"/> is in. Posted, so the menu has closed before it opens.
     /// </summary>
@@ -369,7 +382,7 @@ public partial class ShellView : UserControl
         });
     }
 
-    /// <summary>The project's menu open, from a group's row or the rail, for its entries to close.</summary>
+    /// <summary>The project's menu open, from a group's row or the rail's group menu, for its entries to close.</summary>
     private Flyout? _projectMenu;
 
     /// <summary>

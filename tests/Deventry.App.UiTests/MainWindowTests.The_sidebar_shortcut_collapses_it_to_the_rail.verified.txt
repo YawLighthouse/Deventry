@@ -3,6 +3,5 @@
 [button] History
 [button] Find a tab
 [button] work
-[button] Project tools
 [button] work
   "W"

@@ -229,46 +229,6 @@
         </ItemsControl>
       </StackPanel>
     </DataTemplate>
-    <DataTemplate x:Key="TicketsSquare" DataType="vm:TicketsViewModel">
-      <Button Classes="tab" Classes.selected="{Binding IsSelected}" Width="38" Height="34" Padding="0" HorizontalAlignment="Center"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectTicketsCommand}" CommandParameter="{Binding}"
-              ToolTip.Tip="{Binding RowTip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding DisplayName}">
-        <Path Data="{StaticResource IconTicket}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Stretch="Uniform"
-              HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <Button.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Open beside" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenBesideCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
-                      IsVisible="{Binding !IsShown}" />
-            <MenuItem Header="Close pane" Command="{Binding ClosePaneCommand}" IsVisible="{Binding IsInSplit}" />
-            <Separator />
-            <MenuItem Header="Close" Command="{Binding CloseCommand}" />
-          </ContextMenu>
-        </Button.ContextMenu>
-      </Button>
-    </DataTemplate>
-    <DataTemplate x:Key="ProjectFilesSquare" DataType="vm:ProjectFilesViewModel">
-      <Button Classes="tab" Classes.selected="{Binding IsSelected}" Width="38" Height="34" Padding="0" HorizontalAlignment="Center"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectFilesCommand}" CommandParameter="{Binding}"
-              ToolTip.Tip="{Binding RowTip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding DisplayName}">
-        <Panel>
-          <Path Data="{StaticResource IconFiles}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Height="12" Stretch="Uniform"
-                HorizontalAlignment="Center" VerticalAlignment="Center" />
-          <Ellipse Width="5" Height="5" Fill="{DynamicResource WarningTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,5,0"
-                   IsVisible="{Binding HasUnsaved}" />
-        </Panel>
-        <Button.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Open beside" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenBesideCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
-                      IsVisible="{Binding !IsShown}" />
-            <MenuItem Header="Close pane" Command="{Binding ClosePaneCommand}" IsVisible="{Binding IsInSplit}" />
-            <Separator />
-            <MenuItem Header="Close" Command="{Binding CloseCommand}" />
-          </ContextMenu>
-        </Button.ContextMenu>
-      </Button>
-    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -1398,6 +1358,11 @@
                         </MenuItem>
                         <Separator />
                         <MenuItem Classes="menusection" Header="Folder" IsEnabled="False" />
+                        <!-- The project's menu, which its icon on the group's row opens in the full sidebar, beside the group's color
+                             (DESIGN.md §18, "Project tools") -->
+                        <MenuItem Header="Project tools…" Click="OnShowProjectMenu" IsVisible="{Binding ProjectTools, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTools}" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Header="Open project files" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenProjectFilesCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconFiles}" /></MenuItem.Icon>
                         </MenuItem>
@@ -1444,20 +1409,7 @@
                       </ContextMenu>
                     </Button.ContextMenu>
                   </Button>
-                  <!-- The project's tools and links (DESIGN.md §18, "Project tools"), as on the group's row -->
-                  <Button x:Name="ProjectSquare" Classes="flat" Width="38" Height="28" Padding="0" HorizontalAlignment="Center"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                          IsVisible="{Binding ProjectTools, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          ToolTip.Tip="{Binding ProjectTools.ButtonTip, FallbackValue={x:Null}}" ToolTip.Placement="Right" AutomationProperties.Name="Project tools">
-                    <ContentControl Content="{Binding ProjectTools}" ContentTemplate="{StaticResource ProjectIcon}" />
-                    <Button.Flyout>
-                      <Flyout Placement="RightEdgeAlignedTop" FlyoutPresenterClasses="sectioned" Opened="OnProjectMenuOpened" Closed="OnProjectMenuClosed">
-                        <ContentControl Content="{Binding ProjectTools}" ContentTemplate="{StaticResource ProjectMenu}" />
-                      </Flyout>
-                    </Button.Flyout>
-                  </Button>
-                  <ContentControl Content="{Binding Files}" IsVisible="{Binding HasFiles}" ContentTemplate="{StaticResource ProjectFilesSquare}" />
-                  <ContentControl Content="{Binding Tickets}" IsVisible="{Binding HasTickets}" ContentTemplate="{StaticResource TicketsSquare}" />
+                  <!-- Only the tabs under it: the project's tools, Project Files and Tickets are in its menu (DESIGN.md §4, "Sidebar") -->
                   <ItemsControl ItemsSource="{Binding Tabs}" IsVisible="{Binding IsExpanded}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
