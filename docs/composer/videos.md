@@ -45,6 +45,8 @@ Each frame is scaled to fit **Largest side** (1280 pixels). A smaller video isn'
 
 Deventry doesn't come with ffmpeg: it uses yours. Settings → Attachments → **Path to ffmpeg** finds it on your `PATH`, or where WinGet, Homebrew or a package manager put it, with `ffprobe` beside it, and says which it found and its version.
 
+{% include shot.html name="guide/settings/attachments" alt="Settings → Attachments: Make frames from videos, Path to ffmpeg with the ffmpeg found and its version, Look again and Get ffmpeg, then One frame every, At most, Largest side and Skip frames that barely change." %}
+
 Without it, a video you attach is refused with *Claude can't watch video, and Deventry needs ffmpeg to make frames from clip.mp4 for it.*, and **Set up ffmpeg** opens the setting. There:
 
 - **Install ffmpeg** installs it with WinGet on Windows (`winget install --id Gyan.FFmpeg …`) or Homebrew on macOS (`brew install ffmpeg`), showing the command first and its last line as it runs, then looks again.
