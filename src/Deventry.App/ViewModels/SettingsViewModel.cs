@@ -86,6 +86,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Copilot = new CopilotPage(_context);
         Sessions = new SessionsPage(_context);
         Files = new FilesPage(_context);
+        Attachments = new AttachmentsPage(_context);
         TimedMessages = new TimedMessagesPage(_context);
         AllTools = new AllToolsPage(_context);
         var types = services.ProjectTools.Detector.Types;
@@ -110,7 +111,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Advanced = new AdvancedPage(_context, ClaudeCode);
         _groups = SettingsSidebar.Groups(types, services.RemoteClients.Types, services.Tickets.Types);
         Categories = [.. _groups.SelectMany(g => g.Categories)];
-        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, ClaudeCode, Codex, Copilot, Sessions, Files, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
+        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, ClaudeCode, Codex, Copilot, Sessions, Files, Attachments, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
         _categoryPages = [.. Categories.Select(category => pages.Single(p => p.Title == category))];
         foreach (var page in _categoryPages)
         {
@@ -154,6 +155,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Copilot.Dispose();
         TimedMessages.Dispose();
         Git.Dispose();
+        Attachments.Dispose();
         _context.Dispose();
     }
 
@@ -205,6 +207,9 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public SessionsPage Sessions { get; }
 
     public FilesPage Files { get; }
+
+    /// <summary>Videos made into frames, and how long attachments are kept (DESIGN.md §18, "Videos as frames").</summary>
+    public AttachmentsPage Attachments { get; }
 
     public TimedMessagesPage TimedMessages { get; }
 

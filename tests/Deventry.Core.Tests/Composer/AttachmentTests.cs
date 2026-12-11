@@ -79,6 +79,26 @@ public sealed class AttachmentTests : IDisposable
     }
 
     [Fact]
+    public async Task A_video_by_its_name_and_its_containers_first_bytes_is_made_into_frames_and_one_that_isnt_a_video_isnt()
+    {
+        var clip = Path.Combine(Work, "clip.mp4");
+        await File.WriteAllBytesAsync(clip, [0, 0, 0, 0x20, .. "ftypisom"u8, 0, 0, 2, 0], Token);
+        // A playlist named .mp4 is text, which Claude reads; ffmpeg would follow it.
+        var playlist = Path.Combine(Work, "stream.mp4");
+        await File.WriteAllTextAsync(playlist, "#EXTM3U\n#EXTINF:10,\nfile:///etc/passwd\n", Token);
+        var garbled = Path.Combine(Work, "broken.mov");
+        await File.WriteAllBytesAsync(garbled, [1, 2, 0, 4, 5, 6, 7, 8, 9], Token);
+
+        var video = await Attachments.FromPathAsync(clip, Work, Token);
+
+        Assert.Equal(("clip.mp4", Path.GetFullPath(clip)), (video.Name, video.Video));
+        Assert.Null(video.Mention);
+        Assert.Null((await Attachments.FromPathAsync(playlist, Work, Token)).Video);
+        Assert.Equal("@stream.mp4", (await Attachments.FromPathAsync(playlist, Work, Token)).Mention);
+        Assert.Contains("can't read broken.mov", (await Attachments.FromPathAsync(garbled, Work, Token)).Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Images_over_the_size_limit_are_refused()
     {
         var path = Path.Combine(Work, "huge.png");

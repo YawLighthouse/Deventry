@@ -409,7 +409,7 @@ public sealed partial class TabViewModel
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                return RemoteResult.No($"Couldn't save the files in {Path.Combine(folder, RemoteAttachments.DeventryFolder)}: {ex.Message}");
+                return RemoteResult.No($"Couldn't save the files in {Path.Combine(folder, ProjectAttachments.DeventryFolder)}: {ex.Message}");
             }
             if (prepared.IsEmpty && message.Length == 0)
             {

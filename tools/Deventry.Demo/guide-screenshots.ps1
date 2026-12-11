@@ -192,7 +192,7 @@ if (Test-Wanted 'getting-started/sign-in') {
 # As the demo is.
 if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'tabs/command-palette', 'conversation/tool-calls',
     'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/usage-window-agents', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
-    'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
+    'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/attachments', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
     'tabs/tab-settings', 'project-files/files-tab', 'project-files/markdown-preview') {
     Use-Deventry @{} {
         Show-Tabs
@@ -386,6 +386,25 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             Wait-Until { Find-ByType $settings 'ListItem' 'Unreal Engine' } 'Unreal Engine in the sidebar' 10
             Select-ListItem $settings 'Unreal Engine'
             Save-Window $settings $path
+            Close-Other $settings
+        }
+
+        # Attachments, in Your work: making videos into frames, the ffmpeg found, and Keep attachments (DESIGN.md §18,
+        # "Videos as frames").
+        Shot 'settings/attachments' {
+            param($path)
+            $settings = Open-Settings
+            Send-ElementCommand 'scroll' (Find-ById $settings 'SidebarList') @{ lines = 10 } | Out-Null
+            Wait-Until { Find-ByType $settings 'ListItem' 'Attachments' } 'Attachments in the sidebar' 10
+            Select-ListItem $settings 'Attachments'
+            # Its check of ffmpeg runs as the page shows.
+            Wait-Until { (Find-ByText $settings 'ffmpeg' -Optional) -or (Find-ByText $settings 'Get ffmpeg' -Optional) } 'the ffmpeg check' 20
+            Wait-Settled $settings
+            Save-Window $settings $path
+            # Settings opens where it was left: back on General, at the top, for the shots after.
+            Send-ElementCommand 'scroll' (Find-ById $settings 'SidebarList') @{ lines = -40 } | Out-Null
+            Wait-Until { Find-ByType $settings 'ListItem' 'General' } 'General in the sidebar' 10
+            Select-ListItem $settings 'General'
             Close-Other $settings
         }
 

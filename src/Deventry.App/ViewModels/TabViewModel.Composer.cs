@@ -231,17 +231,27 @@ public sealed partial class TabViewModel
     private void DismissAttachmentError() => AttachmentError = null;
 
     /// <summary>
-    /// Attaches dropped or pasted files: images as thumbnails, other files and folders as <c>@path</c> mentions.
-    /// Returns the mentions for the view to insert at the caret, or null when there are none.
+    /// Attaches dropped or pasted files: images as thumbnails, videos as chips while their frames are made (DESIGN.md
+    /// §18, "Videos as frames"), other files and folders as <c>@path</c> mentions. Returns the mentions for the view to
+    /// insert at the caret, or null when there are none.
     /// </summary>
     public async Task<string?> AddFilesAsync(IReadOnlyList<string> paths)
     {
         var mentions = new List<string>();
         var errors = new List<string>();
+        (string Action, string Setting)? way = null;
         foreach (var path in paths)
         {
             var attachment = await Core.Composer.Attachments.FromPathAsync(path, Folder);
-            if (attachment.Image is { } image)
+            if (attachment.Video is { } video)
+            {
+                if (await AddVideoAsync(video, attachment.Name) is { } refused)
+                {
+                    errors.Add(refused.Error);
+                    way ??= (refused.Action, refused.Setting);
+                }
+            }
+            else if (attachment.Image is { } image)
             {
                 if (TryAttach(image, attachment.Name) is { } error)
                 {
@@ -258,6 +268,11 @@ public sealed partial class TabViewModel
             }
         }
         AttachmentError = errors.Count > 0 ? string.Join(" ", errors.Distinct(StringComparer.Ordinal)) : null;
+        if (way is { } offer)
+        {
+            AttachmentErrorAction = offer.Action;
+            AttachmentErrorSetting = offer.Setting;
+        }
         if (errors.Count < paths.Count)
         {
             // Joulene on the composer catches it (DESIGN.md §5).

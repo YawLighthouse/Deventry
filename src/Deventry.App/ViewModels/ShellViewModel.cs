@@ -8,10 +8,10 @@ using Deventry.App.Services;
 using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
 using Deventry.Core.Agents;
+using Deventry.Core.Composer;
 using Deventry.Core.Development;
 using Deventry.Core.Git;
 using Deventry.Core.Protocol;
-using Deventry.Core.Remote;
 using Deventry.Core.Settings;
 using Deventry.Platform.Processes;
 
@@ -654,7 +654,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             var folder = tab.Folder;
             var now = _services.Time.GetUtcNow();
-            _ = Task.Run(() => RemoteAttachments.Prune(folder, keep, now));
+            _ = Task.Run(() => ProjectAttachments.Prune(folder, keep, now));
         }
     }
 

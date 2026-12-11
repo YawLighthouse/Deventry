@@ -336,6 +336,7 @@ public sealed partial class TabViewModel
         ComposerText = text;
         Attachments.Clear();
         PastedTexts.Clear();
+        Videos.Clear();
         for (var i = 0; i < images.Count; i++)
         {
             TryAttach(images[i], string.Create(CultureInfo.InvariantCulture, $"Image {i + 1}"));
