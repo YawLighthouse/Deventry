@@ -162,17 +162,7 @@ public sealed partial class TabViewModel
         OnPropertyChanged(nameof(IsMakingFrames));
     }
 
-    private static void DeleteFrames(VideoFrames frames) => _ = Task.Run(() =>
-    {
-        try
-        {
-            Directory.Delete(frames.Folder, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Left for Keep attachments.
-        }
-    });
+    private static void DeleteFrames(VideoFrames frames) => _ = Task.Run(() => VideoFrameMaker.Delete(frames.Folder));
 
     /// <summary>The lines naming each video's frames, for a message being sent, and clears them from the composer.</summary>
     private IReadOnlyList<string> TakeVideoLines()

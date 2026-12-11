@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using Deventry.Core.Composer;
+using Deventry.Core.Files;
 using Deventry.Core.Processes;
 using Microsoft.Extensions.Logging;
 
@@ -158,18 +159,20 @@ public sealed class VideoFrameMaker(IProcessLauncher launcher, TimeProvider time
         {
             keptNames[selection.Frames[n].Index] = $"frame-{(n + 1).ToString(new string('0', digits), CultureInfo.InvariantCulture)}.jpg";
         }
+        // ffmpeg has just written them, which a virus scanner or the search indexer may have open for a moment.
         for (var i = 0; i < taken.Count; i++)
         {
+            var frame = taken[i];
             if (keptNames.TryGetValue(i, out var name))
             {
-                File.Move(taken[i], Path.Combine(folder, name));
+                FileRetry.Run(() => File.Move(frame, Path.Combine(folder, name)));
             }
             else
             {
-                File.Delete(taken[i]);
+                FileRetry.Run(() => File.Delete(frame));
             }
         }
-        Directory.Delete(compare, recursive: true);
+        FileRetry.Run(() => Directory.Delete(compare, recursive: true));
 
         var tenths = plan.Interval < 1;
         var frames = selection.Frames.Select((frame, n) => new SummaryFrame(n + 1, VideoTimes.Format(plan.TimeOf(frame.Index), tenths), keptNames[frame.Index],
@@ -292,13 +295,17 @@ public sealed class VideoFrameMaker(IProcessLauncher launcher, TimeProvider time
     /// <summary><paramref name="text"/> ending as a sentence does, with a full stop unless it has one, or a <c>!</c> or <c>?</c>.</summary>
     private static string Sentence(string text) => text.TrimEnd() is var trimmed && trimmed.EndsWith('.') || trimmed.EndsWith('!') || trimmed.EndsWith('?') ? trimmed : trimmed + ".";
 
-    private static void Delete(string folder)
+    /// <summary>
+    /// Deletes a video's frames, trying again while a frame is open for a moment, as a virus scanner or the search indexer
+    /// has a file just written. Blocks while it waits, so it's for a background thread.
+    /// </summary>
+    public static void Delete(string folder)
     {
         try
         {
             if (Directory.Exists(folder))
             {
-                Directory.Delete(folder, recursive: true);
+                FileRetry.Run(() => Directory.Delete(folder, recursive: true));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

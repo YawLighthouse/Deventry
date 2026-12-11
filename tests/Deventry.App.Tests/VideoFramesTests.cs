@@ -111,6 +111,44 @@ public class VideoFramesTests
         Assert.False(tab.SendCommand.CanExecute(null));
     }
 
+    /// <summary>
+    /// A frame another program has open for a moment, as a virus scanner or the search indexer has a file just written:
+    /// on Windows the delete fails while it's open, and is tried again rather than leaving the frames behind. Elsewhere an
+    /// open file doesn't stop it.
+    /// </summary>
+    [Fact]
+    public async Task Removing_a_video_deletes_its_frames_even_when_one_was_open_for_a_moment()
+    {
+        await using var h = new TabTestHarness();
+        h.UseFfmpeg();
+        var tab = await h.OpenTabAsync();
+        await InlineDispatcher.RunAsync(async () => await tab.AddFilesAsync([await ClipAsync(h)]));
+        await Task.WhenAll(tab.MakingFrames);
+        var video = Assert.Single(tab.Videos);
+        var folder = video.Frames!.Folder;
+        // The first file the folder lists, so it's tried while it's open, and the others go after it.
+        var open = Path.Combine(folder, "frame-01.jpg");
+        var scanner = new FileStream(open, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        tab.RemoveVideoCommand.Execute(video);
+        await Waiting.UntilAsync(OnlyTheOpenOneLeft, "the first try at deleting them");
+        await scanner.DisposeAsync();
+
+        await TabTestHarness.Eventually(() => !Directory.Exists(folder), "the frames deleted");
+
+        bool OnlyTheOpenOneLeft()
+        {
+            try
+            {
+                return Directory.GetFiles(folder).SequenceEqual([open]);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return true;
+            }
+        }
+    }
+
     [Fact]
     public async Task Without_ffmpeg_the_note_says_Claude_cant_watch_video_and_offers_to_set_it_up()
     {
