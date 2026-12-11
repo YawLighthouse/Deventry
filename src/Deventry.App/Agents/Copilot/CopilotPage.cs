@@ -164,8 +164,8 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
 
     /// <summary>
     /// The Model dropdown's choices: Copilot's own default, then the account's models, Auto (Fusion) among them. They're kept
-    /// until the models change, as swapping them while a choice is being made would upset the dropdown, so a saved model that
-    /// isn't offered stays in the list for as long as the page is open.
+    /// until the models change or the page is shown again, as swapping them while a choice is being made would upset the
+    /// dropdown, so a saved model that isn't offered stays in the list for as long as the page is shown.
     /// </summary>
     public IReadOnlyList<Choice> ModelChoices => _modelChoices ??= Models.ModelChoices(NewTabs.Model);
 
@@ -249,6 +249,14 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
         OnPropertyChanged(nameof(CanSignIn));
         OnPropertyChanged(nameof(CanSignOut));
         // The models the account offers arrive with its sign-in check.
+        ReadModelsAgain();
+    }
+
+    /// <summary>A Copilot tab's start says its models too, which can be while the window is open: the page reads them again as it's shown.</summary>
+    public override void OnShown() => ReadModelsAgain();
+
+    private void ReadModelsAgain()
+    {
         _modelChoices = null;
         OnPropertyChanged(nameof(ModelChoices));
         OnModelChanged();

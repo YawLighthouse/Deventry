@@ -66,12 +66,20 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
 
     /// <summary>
     /// The Model dropdown's choices: Codex's own default, then the models Codex last offered on this machine. They're kept as
-    /// they were when the page opened, as swapping them while a choice is being made would upset the dropdown, so a saved model
-    /// that isn't offered stays in the list for as long as the page is open.
+    /// they were when the page was shown, as swapping them while a choice is being made would upset the dropdown, so a saved
+    /// model that isn't offered stays in the list for as long as the page is.
     /// </summary>
     public IReadOnlyList<Choice> ModelChoices => _modelChoices ??= Models.ModelChoices(NewTabs.Model);
 
     private IReadOnlyList<Choice>? _modelChoices;
+
+    /// <summary>Codex lists its models as a tab starts, which can be while the window is open: the page reads them again as it's shown.</summary>
+    public override void OnShown()
+    {
+        _modelChoices = null;
+        OnPropertyChanged(nameof(ModelChoices));
+        OnModelChanged();
+    }
 
     public Choice DefaultModel
     {
@@ -97,6 +105,12 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
                 NewTabs.Effort = effort;
             }, nameof(DefaultModel));
         }
+        OnModelChanged();
+    }
+
+    /// <summary>What the model, the effort and the line under the model show, read again.</summary>
+    private void OnModelChanged()
+    {
         OnPropertyChanged(nameof(DefaultModel));
         OnPropertyChanged(nameof(ModelNote));
         OnPropertyChanged(nameof(EffortChoices));

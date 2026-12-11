@@ -95,4 +95,25 @@ public sealed class CodexSettingsTests
         var start = Assert.Single(h.CodexFactory.Launches).Start;
         Assert.Equal((CodexModes.ReadOnly, "gpt-fake-1", "high"), (start.Mode, start.Model, start.Effort));
     }
+
+    /// <summary>
+    /// Settings isn't modal, and Codex lists its models only as a tab starts: one started while the window is open adds its
+    /// models to the dropdown the next time the page is shown.
+    /// </summary>
+    [Fact]
+    public async Task The_model_dropdown_lists_what_codex_offered_since_the_window_opened()
+    {
+        await using var h = new TabTestHarness();
+        using var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Codex };
+        Assert.Equal(["Codex's default"], settings.Codex.ModelChoices.Select(c => c.Label));
+        Assert.Equal("Codex lists its models once it has started a tab or signed in.", settings.Codex.ModelNote);
+
+        settings.SelectedCategory = SettingsCategory.General;
+        h.Services.RememberModels(CodexAgent.Instance, [new ModelInfo("gpt-fake-1", "gpt-fake-1", "GPT Fake 1", null, true, ["low", "high"]) { IsDefault = true }]);
+        settings.SelectedCategory = SettingsCategory.Codex;
+
+        Assert.Equal(["Codex's default", "GPT Fake 1"], settings.Codex.ModelChoices.Select(c => c.Label));
+        Assert.Null(settings.Codex.ModelNote);
+        Assert.Equal(["The model's default", "Low", "High"], settings.Codex.EffortChoices.Select(c => c.Label));
+    }
 }
