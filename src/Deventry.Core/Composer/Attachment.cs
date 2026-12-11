@@ -1,10 +1,11 @@
+using Deventry.Core.Media;
 using Deventry.Core.Protocol;
 
 namespace Deventry.Core.Composer;
 
 /// <summary>
 /// What a dropped or pasted file becomes (DESIGN.md §5, "Attachments"): an image sent with the message, an <c>@path</c>
-/// mention for Claude Code to read, or an error to show.
+/// mention for Claude Code to read, a video to make into frames, or an error to show.
 /// </summary>
 public sealed record Attachment
 {
@@ -16,6 +17,9 @@ public sealed record Attachment
     /// <summary>The <c>@path</c> to insert into the message.</summary>
     public string? Mention { get; init; }
 
+    /// <summary>The full path of a video, which the composer makes into frames (DESIGN.md §18, "Videos as frames").</summary>
+    public string? Video { get; init; }
+
     public string? Error { get; init; }
 
     public static Attachment Failed(string name, string error) => new() { Name = name, Error = error };
@@ -26,6 +30,7 @@ public sealed record Attachment
 /// <list type="bullet">
 /// <item>PNG, JPEG, GIF and WebP images are attached as images, up to <see cref="MaxImageBytes"/> each and
 /// <see cref="MaxImagesPerMessage"/> per message. Claude Code scales large ones down itself.</item>
+/// <item>A video, by its extension and its container's first bytes, is made into frames (DESIGN.md §18, "Videos as frames").</item>
 /// <item>Other files and folders become <c>@path</c> mentions, relative to the working folder when they're in it.
 /// Claude Code reads them when the message is sent: text, PDFs, notebooks, images and folder listings.</item>
 /// <item>Binary files Claude can't read are refused, instead of a mention Claude Code would silently drop.</item>
@@ -92,6 +97,10 @@ public static class Attachments
                     return Attachment.Failed(name, $"{name} is {Megabytes(info.Length)}; images can be up to {Megabytes(MaxImageBytes)}.");
                 }
                 return FromImageBytes(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), name);
+            }
+            if (MediaFiles.KindOf(path) == MediaKind.Video && VideoContainers.IsVideo(head))
+            {
+                return new Attachment { Name = name, Video = Path.GetFullPath(path) };
             }
             if (Array.IndexOf(head, (byte)0) >= 0 && !ReadableBinaryExtensions.Contains(Path.GetExtension(path)))
             {

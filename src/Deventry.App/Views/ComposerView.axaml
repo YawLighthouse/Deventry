@@ -239,10 +239,13 @@
     <TextBlock Classes="small error" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding IsBypassMode}"
                Text="Bypass permissions: Claude won't ask before running commands or changing files in this session." />
 
-    <!-- Why a dropped or pasted file wasn't attached -->
-    <Grid ColumnDefinitions="*,Auto" Margin="4,0" IsVisible="{Binding HasAttachmentError}">
+    <!-- Why a dropped or pasted file wasn't attached, and the way out when there's one, such as Set up ffmpeg -->
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="4,0" IsVisible="{Binding HasAttachmentError}">
       <TextBlock Classes="small error" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AttachmentError}" />
-      <Button Grid.Column="1" Classes="flat" Padding="4" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" Command="{Binding DismissAttachmentErrorCommand}">
+      <Button Grid.Column="1" Padding="8,2" Content="{Binding AttachmentErrorAction}" VerticalAlignment="Center"
+              IsVisible="{Binding AttachmentErrorAction, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding OpenSettingCommand}" CommandParameter="{Binding AttachmentErrorSetting}" />
+      <Button Grid.Column="2" Classes="flat" Padding="4" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" Command="{Binding DismissAttachmentErrorCommand}">
         <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
       </Button>
     </Grid>
@@ -276,6 +279,29 @@
                     <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Center" />
                     <Button Classes="flat" Padding="3" ToolTip.Tip="Remove" AutomationProperties.Name="Remove pasted text"
                             Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).RemovePastedTextCommand}" CommandParameter="{Binding}">
+                      <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Videos made into frames, or being made (DESIGN.md §18, "Videos as frames") -->
+          <ItemsControl x:Name="VideoList" ItemsSource="{Binding Videos}" IsVisible="{Binding Videos.Count}" Margin="0,4,0,2">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:VideoAttachment">
+                <Border Classes="chip" ToolTip.Tip="{Binding Tip}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{StaticResource IconVideo}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Height="9" Stretch="Uniform"
+                          VerticalAlignment="Center" />
+                    <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Center" />
+                    <Button Classes="flat" Padding="3" ToolTip.Tip="Remove" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                            Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).RemoveVideoCommand}" CommandParameter="{Binding}">
                       <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
                     </Button>
                   </StackPanel>

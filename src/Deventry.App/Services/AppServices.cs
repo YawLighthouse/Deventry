@@ -13,6 +13,7 @@ using Deventry.Core.Diffs;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.LoginItems;
+using Deventry.Core.Media;
 using Deventry.Core.Power;
 using Deventry.Core.Processes;
 using Deventry.Core.ProjectFiles;
@@ -196,6 +197,9 @@ public sealed class AppServices : IAsyncDisposable
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
+        // Settings → Attachments → Path to ffmpeg, read at each check (DESIGN.md §18, "Videos as frames").
+        Ffmpeg = new FfmpegTools(launcher, timeProvider, UserEnvironment) { ConfiguredPath = () => Settings.Attachments.FfmpegPath };
+        VideoFrames = new VideoFrameMaker(launcher, timeProvider, Ffmpeg, new ContactSheets(), Loggers.CreateLogger("VideoFrames"));
         Library = new LibraryService(this);
         Agents.ClaudeCode().UseHistory(() => Library.History);
         ScratchPads = new ScratchPadService(this);
@@ -495,6 +499,12 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>The game open against Joulene, shared by the tabs (DESIGN.md §18, "Games with Joulene").</summary>
     public GameService Games { get; }
+
+    /// <summary>The user's ffmpeg: found, checked and installed for Settings → Attachments (DESIGN.md §18, "Videos as frames").</summary>
+    public FfmpegTools Ffmpeg { get; internal set; }
+
+    /// <summary>Makes a video dropped on the composer into frames (DESIGN.md §18, "Videos as frames").</summary>
+    public VideoFrameMaker VideoFrames { get; internal set; }
 
     public AppPaths Paths { get; }
 

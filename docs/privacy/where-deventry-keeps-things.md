@@ -49,7 +49,7 @@ Deventry writes its files whole or not at all: to a temporary file, then renamed
 
 ## In your projects
 
-The images and files you send a tab from a [remote client](../away/remote-clients.md#sending-images-and-files) mostly go to Claude in the message. A PDF or a long log is saved in the tab's project instead, in `.deventry/attachments`, for Claude to read, and deleted once it's older than Settings → Remote clients → All clients → **Keep files sent to tabs** (1 month by default). The `.deventry` folder has a `.gitignore` of its own, so git leaves it out of your repository without your project's own `.gitignore` changing.
+The images and files you send a tab from a [remote client](../away/remote-clients.md#sending-images-and-files) mostly go to Claude in the message. A PDF or a long log is saved in the tab's project instead, in `.deventry/attachments`, for Claude to read, and so are the frames of a [video](../composer/videos.md) you attach, each video's in a folder of its own. They're deleted once they're older than Settings → Attachments → **Keep attachments** (1 month by default). The `.deventry` folder has a `.gitignore` of its own, so git leaves it out of your repository without your project's own `.gitignore` changing.
 
 ## The session library
 

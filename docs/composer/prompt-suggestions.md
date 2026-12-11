@@ -1,7 +1,7 @@
 ---
 title: Prompt suggestions
 parent: The composer
-nav_order: 8
+nav_order: 9
 summary: "After Claude replies, Claude Code can guess what you'll send next."
 ---
 

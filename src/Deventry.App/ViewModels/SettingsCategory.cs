@@ -41,6 +41,8 @@ public static class SettingsCategory
 
     public const string Files = "Files and diffs";
 
+    public const string Attachments = "Attachments";
+
     public const string TimedMessages = "Timed messages";
 
     public const string AllTools = "All tools";
@@ -83,7 +85,7 @@ public static class SettingsSidebar
         ("Deventry", [SettingsCategory.General, SettingsCategory.Appearance, SettingsCategory.Conversation, SettingsCategory.Notifications, SettingsCategory.Keyboard,
             SettingsCategory.Tabs, SettingsCategory.Usage, SettingsCategory.Advanced]),
         (Agents, [SettingsCategory.AllAgents, SettingsCategory.ClaudeCode, SettingsCategory.Codex, SettingsCategory.Copilot]),
-        ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.TimedMessages]),
+        ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.Attachments, SettingsCategory.TimedMessages]),
         (ProjectTools, [SettingsCategory.AllTools, .. types.Select(t => t.Name)]),
         (SourceControl, [SettingsCategory.Git, SettingsCategory.Perforce]),
         (Tickets, [SettingsCategory.AllTicketProviders, .. providers.Select(p => p.Name)]),
