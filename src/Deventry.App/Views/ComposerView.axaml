@@ -471,7 +471,7 @@
                 </Button.Flyout>
               </Button>
   
-              <Button Classes="flat" ToolTip.Tip="Effort">
+              <Button Classes="flat" ToolTip.Tip="{Binding EffortKindName}">
                 <TextBlock Classes="muted small" Text="{Binding EffortLevelName, StringFormat='{}{0} ▾'}" />
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">

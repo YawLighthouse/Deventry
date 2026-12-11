@@ -3,6 +3,8 @@ using Deventry.Agents.Copilot;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -134,6 +136,50 @@ public sealed class CopilotTabTests
         Assert.False(tab.SyncToLibrary);
         tab.SetSyncToLibrary(true);
         Assert.False(tab.SyncToLibrary);
+    }
+
+    private static void OfferModels(TabTestHarness h)
+    {
+        h.Services.State.Agents.Get<AgentState>(CopilotAgent.KindName).KnownModels =
+        [
+            new ModelInfo("auto", "auto", "Auto (Fusion)", null, true, ["standard", "high", "max"]) { EffortLabel = "Tier" },
+            new ModelInfo("sonnet", "sonnet", "Sonnet", null, true, ["low", "medium"]),
+        ];
+    }
+
+    [Fact]
+    public async Task A_new_copilot_tab_starts_at_the_effort_settings_say_only_when_its_model_offers_it()
+    {
+        await using var h = new TabTestHarness();
+        OfferModels(h);
+        var newTabs = h.Services.Settings.Agents.Copilot().NewTabs;
+        (newTabs.Model, newTabs.Effort) = ("auto", "high");
+        var tier = await OpenCopilotTabAsync(h);
+
+        Assert.Equal(("auto", "high", "Tier"), (h.CopilotFactory.Launches[0].Start.Model, h.CopilotFactory.Launches[0].Start.Effort, tier.EffortKindName));
+        Assert.Equal("High", tier.EffortLevelName);
+
+        // Sonnet has no "high": the tab starts at its own effort rather than one Copilot would refuse.
+        newTabs.Model = "sonnet";
+        await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
+        await TabTestHarness.Eventually(() => h.CopilotFactory.Launches.Count == 2, "the second tab to start");
+        Assert.Equal(("sonnet", null), (h.CopilotFactory.Launches[1].Start.Model, h.CopilotFactory.Launches[1].Start.Effort));
+    }
+
+    [Fact]
+    public async Task A_copilot_session_picked_up_where_it_was_left_goes_on_without_settings_effort()
+    {
+        await using var h = new TabTestHarness();
+        OfferModels(h);
+        var newTabs = h.Services.Settings.Agents.Copilot().NewTabs;
+        (newTabs.Model, newTabs.Effort) = ("auto", "high");
+        Directory.CreateDirectory(h.WorkFolder);
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, SessionId = "earlier", Agent = CopilotAgent.KindName }];
+        h.Shell.Restore(null);
+
+        await TabTestHarness.Eventually(() => h.CopilotFactory.Launches.Count == 1, "the restored tab to start");
+
+        Assert.Equal(("earlier", null), (h.CopilotFactory.Launches[0].Start.Resume, h.CopilotFactory.Launches[0].Start.Effort));
     }
 
     [Fact]

@@ -29,7 +29,9 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
         Section("newTabs", "New Codex tabs",
         [
             Setting("agents.codex.newTabs.model", "Model", s => s.Agents.Codex().NewTabs.Model, (s, v) => s.Agents.Codex().NewTabs.Model = v,
-                "Empty uses Codex's own default.", keywords: ["gpt", "model"]),
+                "Which model new Codex tabs start with. Codex's default leaves the choice to Codex.", keywords: ["gpt", "model"]),
+            Setting("agents.codex.newTabs.effort", "Effort", s => s.Agents.Codex().NewTabs.Effort, (s, v) => s.Agents.Codex().NewTabs.Effort = v,
+                "How hard the model thinks before it answers.", keywords: ["default effort", "thinking", "reasoning"]),
             Setting("agents.codex.newTabs.mode", "Mode", s => s.Agents.Codex().NewTabs.Mode, (s, v) => s.Agents.Codex().NewTabs.Mode = v,
                 "What Codex may do without asking. Each tab can change it.", keywords: ["sandbox", "approval", "read only", "full access", "plan"]),
         ], description: "These apply to tabs started after a change.");
@@ -58,10 +60,77 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
 
     // ---- New Codex tabs ------------------------------------------------------------------------------------------------
 
-    public string? DefaultModel
+    private NewTabModelChoices Models => field ??= new NewTabModelChoices(Services.Agents.Codex().Models, "Codex");
+
+    private AgentNewTabSettings NewTabs => Settings.Agents.Codex().NewTabs;
+
+    /// <summary>
+    /// The Model dropdown's choices: Codex's own default, then the models Codex last offered on this machine. They're kept as
+    /// they were when the page was shown, as swapping them while a choice is being made would upset the dropdown, so a saved
+    /// model that isn't offered stays in the list for as long as the page is.
+    /// </summary>
+    public IReadOnlyList<Choice> ModelChoices => _modelChoices ??= Models.ModelChoices(NewTabs.Model);
+
+    private IReadOnlyList<Choice>? _modelChoices;
+
+    /// <summary>Codex lists its models as a tab starts, which can be while the window is open: the page reads them again as it's shown.</summary>
+    public override void OnShown()
     {
-        get => Settings.Agents.Codex().NewTabs.Model;
-        set => Set(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), v => Settings.Agents.Codex().NewTabs.Model = v);
+        _modelChoices = null;
+        OnPropertyChanged(nameof(ModelChoices));
+        OnModelChanged();
+    }
+
+    public Choice DefaultModel
+    {
+        get => ModelChoices.FirstOrDefault(c => c.Value == NewTabs.Model) ?? new Choice(NewTabs.Model, NewTabs.Model ?? "");
+        set
+        {
+            if (value is not null)
+            {
+                ChooseModel(value.Value);
+            }
+        }
+    }
+
+    private void ChooseModel(string? id)
+    {
+        if (id != NewTabs.Model)
+        {
+            // An effort the new model doesn't offer goes back to its default.
+            var effort = Models.EffortKept(id, NewTabs.Effort);
+            Set(id, v =>
+            {
+                NewTabs.Model = v;
+                NewTabs.Effort = effort;
+            }, nameof(DefaultModel));
+        }
+        OnModelChanged();
+    }
+
+    /// <summary>What the model, the effort and the line under the model show, read again.</summary>
+    private void OnModelChanged()
+    {
+        OnPropertyChanged(nameof(DefaultModel));
+        OnPropertyChanged(nameof(ModelNote));
+        OnPropertyChanged(nameof(EffortChoices));
+        OnPropertyChanged(nameof(DefaultEffort));
+    }
+
+    public string? ModelNote => Models.ModelNote(NewTabs.Model);
+
+    public IReadOnlyList<Choice> EffortChoices => Models.EffortChoices(NewTabs.Model, NewTabs.Effort);
+
+    public Choice DefaultEffort
+    {
+        get => EffortChoices.First(c => c.Value == NewTabs.Effort);
+        set
+        {
+            if (value is not null)
+            {
+                Set(value.Value, v => NewTabs.Effort = v);
+            }
+        }
     }
 
     public IReadOnlyList<AgentMode> ModeChoices => CodexAgent.Instance.Modes.Choices;

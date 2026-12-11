@@ -95,8 +95,6 @@ public partial class TabViewModel
             Environment = environment,
             // Up to the point a rewind or branch goes back to.
             ResumeAt = start.Fork ? State.ResumeAt : null,
-            // Codex starts each model at its own effort: only the tab's own choice is passed.
-            Effort = State.Overrides.Effort,
             Extensions = hook is null ? launch.Extensions : [.. launch.Extensions, new CodexHookCommand(hook)],
         };
     }

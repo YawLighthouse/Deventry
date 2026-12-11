@@ -6,7 +6,14 @@ namespace Deventry.Core.Agents;
 /// The models an agent last offered on this machine, kept in its state (<see cref="AgentState.KnownModels"/>): the
 /// catalog every agent's runtime can use. An entry named <c>default</c>, Claude Code's own default, isn't a model to pick.
 /// </summary>
-public sealed class AgentModelCatalog(string kind, AgentContext context) : IAgentModelCatalog
+/// <param name="merge">
+/// An agent whose lists each say part of what Settings needs (Copilot's account list has every model's efforts, a session's
+/// has the default model) joins what's known with what's offered here; by default the offered list replaces it.
+/// </param>
+public sealed class AgentModelCatalog(
+    string kind,
+    AgentContext context,
+    Func<IReadOnlyList<ModelInfo>, IReadOnlyList<ModelInfo>, IReadOnlyList<ModelInfo>>? merge = null) : IAgentModelCatalog
 {
     private AgentState State => context.State().Get<AgentState>(kind);
 
@@ -16,10 +23,14 @@ public sealed class AgentModelCatalog(string kind, AgentContext context) : IAgen
 
     public void Remember(IReadOnlyList<ModelInfo>? offered)
     {
-        var models = offered?.Where(m => m.Value != "default").ToList() ?? [];
+        IReadOnlyList<ModelInfo> models = offered?.Where(m => m.Value != "default").ToList() ?? [];
+        if (models.Count > 0 && merge is not null)
+        {
+            models = merge(Known, models);
+        }
         if (models.Count > 0 && !models.SequenceEqual(Known, ModelInfoComparer.Instance))
         {
-            State.KnownModels = models;
+            State.KnownModels = [.. models];
             context.SaveState();
         }
     }
@@ -33,7 +44,7 @@ public sealed class ModelInfoComparer : IEqualityComparer<ModelInfo>
     public bool Equals(ModelInfo? x, ModelInfo? y) =>
         ReferenceEquals(x, y) || x is not null && y is not null && x.Value == y.Value && x.DisplayName == y.DisplayName
             && x.SupportsEffort == y.SupportsEffort && x.SupportedEffortLevels.SequenceEqual(y.SupportedEffortLevels)
-            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort;
+            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort && x.EffortLabel == y.EffortLabel;
 
     public int GetHashCode(ModelInfo obj) => HashCode.Combine(obj.Value, obj.DisplayName);
 }

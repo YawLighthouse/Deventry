@@ -336,7 +336,20 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
 
     public async Task SetEffortAsync(string? level, CancellationToken cancellationToken = default)
     {
-        var configId = EffortConfigId ?? throw new NotSupportedException("GitHub Copilot CLI doesn't offer a reasoning effort for this model.");
+        if (EffortConfigId is not { } configId)
+        {
+            // Auto (Fusion) has no effort option: its tier is set when the session starts. Going back to the default is
+            // nothing to change.
+            if (CopilotModels.IsFusion(_model))
+            {
+                if (level is null)
+                {
+                    return;
+                }
+                throw new NotSupportedException($"GitHub Copilot CLI can't change {CopilotModels.AutoName}'s tier in a running session. Set it in Settings for new tabs.");
+            }
+            throw new NotSupportedException("GitHub Copilot CLI doesn't offer a reasoning effort for this model.");
+        }
         // ACP can't unset the effort either, and refuses an empty one: going back to the default chooses the level the
         // model started at.
         var selected = CopilotModels.IsReasoningLevel(level) ? level!

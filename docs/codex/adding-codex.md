@@ -45,7 +45,8 @@ In a Perforce workspace, files are read-only until they're checked out. With Set
 Settings → Agents → **Codex**:
 
 - **Path to codex**: empty finds Codex by itself.
-- **Model**: the model new Codex tabs start with; empty uses Codex's own default.
+- **Model**: the model new Codex tabs start with; **Codex's default** leaves the choice to Codex. It's a dropdown of the models Codex last offered on this machine (they're known once a Codex tab has started): pick one.
+- **Effort**: how hard the chosen model thinks in a new Codex tab, one of the levels it offers; empty uses the model's own. It applies to new sessions only, not to one picked up where it was left, and each tab can change it ([Tab settings](../tabs/tab-settings.md)).
 - **Mode**: what Codex may do without asking in a new tab: **Read only**, **Auto** (the default) or **Full access**, or **Plan**. Each tab can change it; see [Codex tabs](codex-tabs.md#modes).
 - **Offer to continue in the other agent at a usage limit**: off by default; see [Codex's usage](codex-and-usage.md#continuing-in-the-other-agent).
 

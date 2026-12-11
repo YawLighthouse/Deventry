@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:c="using:Deventry.App.Controls"
              x:Class="Deventry.App.Views.Settings.CopilotPageView" ClipToBounds="False"
              x:DataType="settings:CopilotPage">
@@ -36,7 +37,18 @@
 
     <c:SettingsSection Key="newTabs">
       <c:SettingRow Key="agents.copilot.newTabs.model">
-        <TextBox Text="{Binding DefaultModel, UpdateSourceTrigger=LostFocus}" PlaceholderText="Copilot's default" MinWidth="200" AutomationProperties.Name="Model" />
+        <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding DefaultModel}" TextSearch.TextBinding="{Binding Label, x:DataType=vm:Choice}" MinWidth="200" AutomationProperties.Name="Model" />
+        <c:SettingRow.Details>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding ModelNote}"
+                     IsVisible="{Binding ModelNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.newTabs.effort">
+        <ComboBox ItemsSource="{Binding EffortChoices}" SelectedItem="{Binding DefaultEffort}" MinWidth="200" AutomationProperties.Name="Effort" />
+        <c:SettingRow.Details>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding EffortNote}"
+                     IsVisible="{Binding EffortNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </c:SettingRow.Details>
       </c:SettingRow>
       <c:SettingRow Key="agents.copilot.newTabs.mode">
         <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" AutomationProperties.Name="Mode">

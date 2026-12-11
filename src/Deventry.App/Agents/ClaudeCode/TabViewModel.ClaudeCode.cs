@@ -104,8 +104,9 @@ public partial class TabViewModel
         {
             ResumeAt = resumeAt,
             ResumeDropsTurn = resumeAt is null ? null : State.ResumeDropsTurn,
-            Model = accountLaunch?.Model is { } localModel ? LocalModelToStart(localModel) : launch.Model,
-            Effort = IsOnLocalModel ? null : launch.Effort,
+            // Claude Code's new tabs take Settings' model and effort as they stand: it lists its models only once a session has started.
+            Model = accountLaunch?.Model is { } localModel ? LocalModelToStart(localModel) : State.Overrides.Model ?? settings.Agents.ClaudeCode().NewTabs.Model,
+            Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.Agents.ClaudeCode().NewTabs.Effort,
             Mode = chosenMode ?? (start.Resume is null ? starting.LaunchMode : null),
             // The presence file, among others: no pushes to the phone while Deventry is in front (DESIGN.md §10).
             Environment = environment,

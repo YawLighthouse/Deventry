@@ -1,6 +1,7 @@
 using Deventry.App.Agents;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.App.ViewModels.Settings;
 using Deventry.Core.Agents;
 using Deventry.Core.Library;
 using Deventry.Core.Sessions;
@@ -79,6 +80,7 @@ public partial class TabViewModel
         {
             var settings = Agent.SettingsIn(_services.Settings.Agents);
             ShowStartingMode();
+            var (model, effort) = ModelAndEffortToStart(settings.NewTabs, start.Resume is null);
             var launch = await ui.ExtendLaunchAsync(this, new AgentLaunch
             {
                 WorkingDirectory = Folder,
@@ -87,8 +89,8 @@ public partial class TabViewModel
                 // What other sessions message it by (DESIGN.md §13, "Session naming"), for an agent that has such a name.
                 Name = NameForClaudeCode,
                 ExtraFolders = [.. State.ExtraFolders.Where(Directory.Exists)],
-                Model = State.Overrides.Model ?? settings.NewTabs.Model,
-                Effort = State.Overrides.Effort ?? settings.NewTabs.Effort,
+                Model = model,
+                Effort = effort,
                 // The agent's modes, and its default from its Settings page (DESIGN.md §18, "Modes").
                 Mode = Agent.Modes.NormalizeMode(State.Overrides.PermissionMode ?? settings.NewTabs.Mode),
                 ClientVersion = _services.AppVersion.ToString(),
@@ -118,7 +120,7 @@ public partial class TabViewModel
             // A new session has none of the old one's tasks.
             Tasks.Clear();
             ProcessMonitor.AttachTree(session);
-            Effort = State.Overrides.Effort;
+            Effort = State.Overrides.Effort ?? launch.Effort;
             PermissionMode = session.PermissionMode;
             _modelId = session.Model;
             ModelName = ModelDisplayName(_modelId) ?? CurrentModelInfo?.DisplayName;
@@ -185,6 +187,28 @@ public partial class TabViewModel
             _conversation.AddNote($"Couldn't start {Agent.Name}: {ex.Message}", NoteKind.Error);
             NotifyProcessError($"Couldn't start {Agent.Name}: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// The model and effort a tab starts its agent with. The tab's own choices come first. Settings' effort is taken only when
+    /// the session is a new one and its model offers it (a model refuses a level it doesn't have), and then the model is
+    /// named, so the agent knows whether the effort is a reasoning effort or Auto (Fusion)'s tier. Claude Code's half of the
+    /// launch takes Settings' as they stand instead.
+    /// </summary>
+    private (string? Model, string? Effort) ModelAndEffortToStart(AgentNewTabSettings newTabs, bool newSession)
+    {
+        var model = State.Overrides.Model ?? newTabs.Model;
+        var effort = State.Overrides.Effort ?? newTabs.Effort;
+        var known = _services.KnownModels(Agent);
+        if (State.Overrides.Effort is null)
+        {
+            effort = newSession ? NewTabModelChoices.StartEffort(known, model, effort) : null;
+        }
+        if (effort is not null)
+        {
+            model ??= known.FirstOrDefault(m => m.IsDefault)?.Value;
+        }
+        return (model, effort);
     }
 
     /// <summary>

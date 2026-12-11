@@ -8,12 +8,15 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Deventry.Agents.Copilot;
 using Deventry.App.Controls;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.ViewModels.Settings;
 using Deventry.App.Views;
+using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.UiTests;
@@ -289,6 +292,48 @@ public class SettingsWindowTests
         UiText.Settle(window);
         Assert.Equal(1, changes);
         Assert.Equal("--verbose", settings.ClaudeCode.ExtraArguments);
+    }
+
+    /// <summary>
+    /// The Model of a new Copilot tab is a dropdown of the account's models (DESIGN.md §14, "New tabs"): the first choice is
+    /// Copilot's own default, and picking one saves it at once. A model that's saved but isn't offered is in the list too, so
+    /// the box shows what a new tab starts with.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_new_tabs_model_is_picked_from_a_dropdown_of_the_models_offered()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        h.Services.State.Agents.Get<AgentState>(CopilotAgent.KindName).KnownModels =
+        [
+            new ModelInfo("auto", "auto", "Auto (Fusion)", null, true, ["standard", "high", "max"]) { EffortLabel = "Tier" },
+            new ModelInfo("sonnet", "sonnet", "Claude Sonnet", null, true, ["low", "high"]),
+        ];
+        h.Services.Settings.Agents.Copilot().NewTabs.Model = "claude-new";
+        var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Copilot };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        var newTabs = h.Services.Settings.Agents.Copilot().NewTabs;
+        var box = window.GetVisualDescendants().OfType<ComboBox>().Single(b => AutomationProperties.GetName(b) == "Model");
+
+        Assert.Equal(["Copilot's default", "Auto (Fusion)", "Claude Sonnet", "claude-new"], box.Items.Cast<Choice>().Select(c => c.Label));
+        Assert.Equal("claude-new", ((Choice)box.SelectedItem!).Value);
+
+        box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == "Auto (Fusion)");
+        UiText.Settle(window);
+        Assert.Equal("auto", newTabs.Model);
+        Assert.Equal("auto", ((Choice)box.SelectedItem!).Value);
+
+        box.SelectedItem = box.Items.Cast<Choice>().First();
+        UiText.Settle(window);
+        Assert.Null(newTabs.Model);
+
+        // Typing a name's start on the focused box picks the model, as it does in any dropdown.
+        box.Focus();
+        window.KeyTextInput("Claude S");
+        UiText.Settle(window);
+        Assert.Equal("sonnet", newTabs.Model);
+        window.Close();
     }
 
     /// <summary>

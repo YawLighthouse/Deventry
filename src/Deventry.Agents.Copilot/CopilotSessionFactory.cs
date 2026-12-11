@@ -71,7 +71,15 @@ public sealed class CopilotSessionFactory(
         var args = new List<string>(CopilotArguments.Acp);
         if (options.Start.Effort is { Length: > 0 } effort)
         {
-            args.AddRange(["--reasoning-effort", effort]);
+            // Auto (Fusion) takes a tier, and refuses a reasoning effort: starting it with one fails.
+            if (!CopilotModels.IsFusion(options.Start.Model))
+            {
+                args.AddRange(["--reasoning-effort", effort]);
+            }
+            else if (CopilotModels.FusionTiers.Contains(effort))
+            {
+                args.AddRange(["--fusion-tier", effort]);
+            }
         }
         if (options.NoSubagents)
         {

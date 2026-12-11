@@ -17,7 +17,7 @@ Install GitHub Copilot CLI as [GitHub's docs](https://docs.github.com/en/copilot
 
 Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens your browser to sign in with your GitHub account, as it would in a terminal, and **Sign out** signs Copilot out. Deventry never reads or keeps Copilot's credentials: Copilot keeps them. A sign-in that comes from GitHub CLI or a `GH_TOKEN` variable is signed out there instead. For a GitHub Enterprise Cloud account with data residency, type its host, such as `example.ghe.com`, in **GitHub host**, and every Copilot Deventry starts signs in there.
 
-**New GitHub Copilot tabs** sets the model and mode a new Copilot tab starts with.
+**New GitHub Copilot tabs** sets the model, effort and mode a new Copilot tab starts with. **Model** is a dropdown of the models your account has, with **Copilot's default** first. Pick one. Copilot's Auto is shown as **Auto (Fusion)**, as it is in GitHub's own apps. **Effort** is one of the chosen model's levels, **The model's default** unless you choose one. For Auto (Fusion), the effort is its **tier**: standard, high or max, and a line under **Effort** says so while Auto (Fusion) is the model. A tier is set when a tab starts: Copilot can't change it in a tab that's running, so that tab's effort menu offers only **Default**, and Settings' effort applies to new Copilot tabs only, not to a session picked up where it was left. A model only gets an effort it offers.
 
 ## Copilot tabs
 

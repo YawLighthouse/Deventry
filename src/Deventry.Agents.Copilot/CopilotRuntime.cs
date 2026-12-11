@@ -16,7 +16,7 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
     {
         _context = context;
         Locator = new CopilotLocator(context.Launcher, context.Time, context.Environment);
-        Models = new AgentModelCatalog(CopilotAgent.KindName, context);
+        Models = new AgentModelCatalog(CopilotAgent.KindName, context, CopilotModels.Merge);
         History = new CopilotAgentHistory(() => Home);
         Find = path => Locator.LocateAsync(path);
         // No session of this Deventry's is running yet: the instructions' folders a Deventry that ended without closing
@@ -139,6 +139,8 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
             if (status.Models.Count > 0)
             {
                 Models.Remember(status.Models);
+                // Settings lists them as the new tabs' models.
+                Changed?.Invoke();
             }
             Report(status.SignedIn, status.Account);
         });
