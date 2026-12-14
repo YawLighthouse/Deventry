@@ -121,6 +121,30 @@ dotnet build Deventry.slnx
 dotnet test Deventry.slnx --filter "Category!=Live"
 ```
 
+### Working with a coding agent
+
+Open the repository root, or attach the repository to a cloud coding session. [AGENTS.md](AGENTS.md) is a short index to the contributor rules and the three project skills. Claude Code still uses [CLAUDE.md](CLAUDE.md), its original skills and its existing web setup.
+
+| Client | Where to start |
+|---|---|
+| Claude Code | Use `/issues`, `/review-pr` or `/ci-failures` as before. |
+| GitHub Copilot | The CLI and app can discover project skills. In Rider and other IDEs, [Copilot instructions](.github/copilot-instructions.md) point to the same rules. In the CLI, `copilot instruction list` and `copilot skill list` show what was found. |
+| Codex | Use `/skills` or type `$` in the CLI or IDE extension. In a ChatGPT desktop coding project, use the skill picker where available. |
+| Antigravity | Open the workspace or attach the repository to a remote agent. Look for `AGENTS.md` and the skills in `.agents/skills`. |
+| Gemini CLI | In a trusted workspace, [project settings](.gemini/settings.json) include `AGENTS.md` alongside `GEMINI.md`. Check `/memory show` and request a skill by name. |
+
+Review the workspace before granting trust. Discovery varies by client, version and cloud environment. If a skill isn't listed, ask the agent to read `AGENTS.md` and the original [issues](.claude/skills/issues/SKILL.md), [review-pr](.claude/skills/review-pr/SKILL.md) or [ci-failures](.claude/skills/ci-failures/SKILL.md) file. The `.agents/skills` entries point to those same workflows. Use just one entry per task. A chat without repository access needs the files supplied explicitly.
+
+For a manual setup, run `dotnet --version` at the repository root to check the SDK against [global.json](global.json). If it's missing, stop and report it rather than changing the pin or installing tools without permission. Restore packages when needed, then build and test without an agent CLI:
+
+```sh
+dotnet restore Deventry.slnx --locked-mode
+dotnet build Deventry.slnx --no-restore
+dotnet test Deventry.slnx --no-build --filter "Category!=RealCli&Category!=Live"
+```
+
+If a cloud environment can't reach the package feed and lacks cached dependencies, report the blocked restore. No new startup hooks or automatic installs are required.
+
 ## License
 
 [MIT](LICENSE)
