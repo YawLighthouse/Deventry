@@ -27,7 +27,10 @@ public sealed class ContactSheets : IContactSheetDrawer
         {
             var (x, y) = layout.TileAt(i);
             var tile = SKRect.Create(x, y, layout.TileWidth, layout.TileHeight);
-            using (var codec = SKCodec.Create(frames[i].Path))
+            // Read through .NET, whose handles the processes Deventry starts don't inherit: Skia's open by path is inheritable
+            // on Windows, so a tab's git starting just then kept the frame open, and it couldn't be deleted until git ended.
+            using (var data = SKData.CreateCopy(File.ReadAllBytes(frames[i].Path)))
+            using (var codec = SKCodec.Create(data))
             using (var image = MediaThumbnails.Decode(codec, layout.TileWidth * 2, layout.TileHeight * 2))
             {
                 if (image is not null)
