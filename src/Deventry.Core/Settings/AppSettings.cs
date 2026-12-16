@@ -836,6 +836,11 @@ public sealed class CheckInSettings
     public bool Notify { get; set; }
 
     public CheckInSettings Clone() => (CheckInSettings)MemberwiseClone();
+
+    /// <summary>Whether these say the same as <paramref name="other"/>, setting by setting.</summary>
+    public bool SameAs(CheckInSettings other) =>
+        Enabled == other.Enabled && RunTimeMinutes == other.RunTimeMinutes && QuietTimeMinutes == other.QuietTimeMinutes
+        && Message == other.Message && Notify == other.Notify;
 }
 
 /// <summary>A saved snippet that can be appended to a message (DESIGN.md §5, "Quick suffixes").</summary>

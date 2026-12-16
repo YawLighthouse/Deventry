@@ -413,6 +413,66 @@ public class TabViewModelTests
         await TabTestHarness.Eventually(() => !tab.HasCheckInCountdown, "the bar to close");
     }
 
+    [Fact]
+    public async Task The_menu_keeps_the_tabs_own_check_ins_only_while_they_differ_from_Settings()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Settings.CheckIns = new CheckInSettings { RunTimeMinutes = 0, QuietTimeMinutes = 5, Message = "Status?" };
+        var tab = await h.OpenTabAsync();
+        Assert.True(tab.ChecksIn);
+        Assert.Equal("When a turn runs long or goes quiet, ask Claude how it's going. Off, this tab gets no check-ins.", tab.CheckInsMenuTip);
+
+        // Off: the rest of Settings' check-ins come with it, as Tab settings shows them.
+        tab.ToggleCheckInsCommand.Execute(null);
+        Assert.False(tab.ChecksIn);
+        Assert.True(tab.State.Overrides.CheckIns?.SameAs(new CheckInSettings { Enabled = false, RunTimeMinutes = 0, QuietTimeMinutes = 5, Message = "Status?" }));
+        Assert.True(tab.HasOverrides);
+        var dialog = new TabSettingsViewModel(h.Services, tab, () => { });
+        Assert.True(dialog.UseCustomCheckIns);
+        Assert.False(dialog.CheckInsEnabled);
+
+        tab.ToggleCheckInsCommand.Execute(null);
+        Assert.True(tab.ChecksIn);
+        Assert.Null(tab.State.Overrides.CheckIns);
+        Assert.False(tab.HasOverrides);
+
+        // A tab's own message stays through it.
+        tab.State.Overrides.CheckIns = new CheckInSettings { RunTimeMinutes = 0, QuietTimeMinutes = 5, Message = "Mine?" };
+        tab.ToggleCheckInsCommand.Execute(null);
+        tab.ToggleCheckInsCommand.Execute(null);
+        Assert.True(tab.State.Overrides.CheckIns?.SameAs(new CheckInSettings { RunTimeMinutes = 0, QuietTimeMinutes = 5, Message = "Mine?" }));
+        tab.State.Overrides.CheckIns = null;
+
+        // Settings → Tabs turned off: tabs follow it, and one can turn them back on.
+        var settings = new SettingsViewModel(h.Services, null);
+        settings.Tabs.CheckInsEnabled = false;
+        await TabTestHarness.Eventually(() => !tab.ChecksIn, "the tab to follow Settings");
+        tab.ToggleCheckInsCommand.Execute(null);
+        Assert.True(tab.ChecksIn);
+        Assert.True(tab.State.Overrides.CheckIns?.Enabled);
+    }
+
+    [Fact]
+    public async Task Turning_a_tabs_check_ins_off_closes_the_countdown_and_sends_none()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Settings.CheckIns = new CheckInSettings { RunTimeMinutes = 0, QuietTimeMinutes = 5, Message = "Status?" };
+        var tab = await h.OpenTabAsync();
+        tab.ComposerText = "long job";
+        await tab.SendCommand.ExecuteAsync(null);
+        h.Transport.Emit("""{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}""");
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Working, "working");
+        Advance(h, TimeSpan.FromMinutes(5));
+        await TabTestHarness.Eventually(() => tab.HasCheckInCountdown, "the countdown");
+
+        tab.ToggleCheckInsCommand.Execute(null);
+
+        await TabTestHarness.Eventually(() => !tab.HasCheckInCountdown, "the bar to close");
+        Advance(h, TimeSpan.FromMinutes(30));
+        Assert.DoesNotContain("Status?", h.Transport.SentUserTexts);
+        Assert.DoesNotContain(tab.Items.OfType<UserMessageItem>(), m => m.IsCheckIn);
+    }
+
     private static void Advance(TabTestHarness h, TimeSpan by)
     {
         // In steps, so the check-in timer fires as it would.

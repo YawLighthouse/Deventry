@@ -205,6 +205,20 @@ public sealed class CheckInMonitor : IDisposable
         CountdownStopped(true);
     }
 
+    /// <summary>
+    /// The settings changed. With check-ins turned off, one counting down is withdrawn now, rather than left to run out
+    /// unsent.
+    /// </summary>
+    public void SettingsChanged()
+    {
+        bool withdrawn;
+        lock (_lock)
+        {
+            withdrawn = !_settings().Enabled && StopCountdown();
+        }
+        CountdownStopped(withdrawn);
+    }
+
     /// <summary>Evaluates the triggers. Runs on the timer; public so tests can call it directly.</summary>
     public void Tick()
     {

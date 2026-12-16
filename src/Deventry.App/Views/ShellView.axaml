@@ -1017,6 +1017,11 @@
                                               ToolTip.Tip="{x:Static vm:TabViewModel.UsageCreditsMenuTip}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconCardStats}" /></MenuItem.Icon>
                                     </MenuItem>
+                                    <!-- Whether Deventry checks in on the tab's long turns, or as Settings → Tabs says (DESIGN.md §5, "Check-ins on long turns") -->
+                                    <MenuItem Header="Check in on long turns" ToggleType="CheckBox" IsChecked="{Binding ChecksIn, Mode=OneWay}"
+                                              Command="{Binding ToggleCheckInsCommand}" ToolTip.Tip="{Binding CheckInsMenuTip}">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconChat}" /></MenuItem.Icon>
+                                    </MenuItem>
                                     <!-- Started without the folder's own configuration (DESIGN.md §7, "Folder trust") -->
                                     <MenuItem Header="Trust this folder" Command="{Binding TrustFolderCommand}" IsVisible="{Binding IsWithoutFolderSettings}"
                                               ToolTip.Tip="Start Claude Code again with this folder's own settings, MCP servers and CLAUDE.md">
@@ -1530,6 +1535,11 @@
                                         Command="{Binding ToggleUseUsageCreditsCommand}" IsVisible="{Binding HasUsageCreditsMenu}"
                                         ToolTip.Tip="{x:Static vm:TabViewModel.UsageCreditsMenuTip}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconCardStats}" /></MenuItem.Icon>
+                              </MenuItem>
+                              <!-- Whether Deventry checks in on the tab's long turns, or as Settings → Tabs says (DESIGN.md §5, "Check-ins on long turns") -->
+                              <MenuItem Header="Check in on long turns" ToggleType="CheckBox" IsChecked="{Binding ChecksIn, Mode=OneWay}"
+                                        Command="{Binding ToggleCheckInsCommand}" ToolTip.Tip="{Binding CheckInsMenuTip}">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconChat}" /></MenuItem.Icon>
                               </MenuItem>
                               <!-- Started without the folder's own configuration (DESIGN.md §7, "Folder trust") -->
                               <MenuItem Header="Trust this folder" Command="{Binding TrustFolderCommand}" IsVisible="{Binding IsWithoutFolderSettings}"

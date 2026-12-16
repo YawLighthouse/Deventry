@@ -59,7 +59,11 @@ Settings → Tabs → Check-ins on long turns:
 
 Set either time to 0 to turn that trigger off. **Notify me when a check-in is sent** also sends a system notification ([Notifications](../away/notifications.md)).
 
-A tab can have its own: **Tab settings…** → **Use different check-ins for this tab**, with the same settings. See [Tab settings](../tabs/tab-settings.md).
+## For one tab
+
+To turn check-ins on or off for one tab, right-click it and tick or untick **Check in on long turns**, in the menu's **Session** section. It's ticked as Settings says until you change it. Untick it on a tab you'd rather leave alone, or turn the setting off and tick it on the tabs you want checked. A check-in already counting down goes at once when you untick it. Ticking it back to what Settings says leaves the tab following Settings again.
+
+A tab can also have its own times, message and notification: **Tab settings…** → **Use different check-ins for this tab**, with the same settings. Unticking the menu item on a tab that has its own keeps them. See [Tab settings](../tabs/tab-settings.md).
 
 ## See also
 

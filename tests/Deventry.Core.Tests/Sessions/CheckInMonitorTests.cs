@@ -181,6 +181,43 @@ public sealed class CheckInMonitorTests : IDisposable
         Assert.Empty(_sent);
     }
 
+    [Fact]
+    public void Turning_check_ins_off_withdraws_the_countdown_and_on_again_they_carry_on()
+    {
+        _monitor.TurnStarted();
+        Advance(TimeSpan.FromMinutes(5));
+        Assert.NotNull(_monitor.PendingCheckIn);
+
+        // A change that leaves them on keeps it.
+        _monitor.SettingsChanged();
+        Assert.NotNull(_monitor.PendingCheckIn);
+
+        _settings.Enabled = false;
+        _monitor.SettingsChanged();
+
+        Assert.Null(_monitor.PendingCheckIn);
+        Assert.Null(_countdowns[^1]);
+        Advance(TimeSpan.FromMinutes(30));
+        Assert.Empty(_sent);
+
+        // The turn is still quiet: back on, the next tick calls for one.
+        _settings.Enabled = true;
+        _monitor.SettingsChanged();
+        Advance(CheckInMonitor.TickInterval + CheckInMonitor.Countdown);
+        Assert.Equal(["ok?"], _sent);
+    }
+
+    [Fact]
+    public void Settings_are_the_same_only_when_every_one_is()
+    {
+        Assert.True(new CheckInSettings().SameAs(new CheckInSettings()));
+        Assert.False(new CheckInSettings().SameAs(new CheckInSettings { Enabled = false }));
+        Assert.False(new CheckInSettings().SameAs(new CheckInSettings { RunTimeMinutes = 20 }));
+        Assert.False(new CheckInSettings().SameAs(new CheckInSettings { QuietTimeMinutes = 0 }));
+        Assert.False(new CheckInSettings().SameAs(new CheckInSettings { Message = "Status?" }));
+        Assert.False(new CheckInSettings().SameAs(new CheckInSettings { Notify = true }));
+    }
+
     private void Advance(TimeSpan by)
     {
         // Step in tick-sized increments so the timer fires as it would in real time.

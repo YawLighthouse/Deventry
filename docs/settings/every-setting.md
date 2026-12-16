@@ -120,7 +120,7 @@ What every tab does at a usage limit, on a long turn and with its processes, and
 |---|---|---|---|---|---|
 | **Continue tasks when a usage limit resets** | At a usage limit | On | Yes | Yes | [When a limit stops a task](../usage/when-a-limit-stops-a-task.md) |
 | **Use usage credits once a limit is used up** | At a usage limit | Off | Yes | Yes (**Use usage credits**, and the tab's menu) | [Tabs that don't use usage credits](../usage/tabs-that-dont-use-usage-credits.md) |
-| **Check in on long turns** | Check-ins on long turns | On | Yes | Yes (**Use different check-ins for this tab**) | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
+| **Check in on long turns** | Check-ins on long turns | On | Yes | Yes (**Use different check-ins for this tab**, and the tab's menu) | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **After the turn has run (minutes)** | Check-ins on long turns | 15 (0 turns it off) | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **After no output for (minutes)** | Check-ins on long turns | 5 (0 turns it off) | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **Message** | Check-ins on long turns | "Everything OK? Give me a one or two sentence status update: what you're doing, and whether you're stuck or waiting on something." | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |

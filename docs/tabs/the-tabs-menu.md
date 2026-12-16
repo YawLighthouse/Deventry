@@ -40,6 +40,7 @@ In the order the menu has them.
 | **Thread ▸** | Makes the tab a thread, or a sub-thread of one. See the list below. | [Making a thread](../threads/making-a-thread.md) |
 | **Account ▸** | Moves the tab to another account. Shown once there's an account besides Default. | [Moving a tab to another account](../accounts/moving-a-tab-to-another-account.md) |
 | **Use usage credits** | A check item: once a limit is used up, the tab carries on with your plan's usage credits. Unticked, it stops and waits for the limit to reset. Not on an API-key account. | [Tabs that don't use usage credits](../usage/tabs-that-dont-use-usage-credits.md) |
+| **Check in on long turns** | A check item: when the tab's turn runs long or goes quiet, Deventry asks Claude how it's going. Unticked, the tab gets no check-ins. It's ticked as Settings → Tabs says until you change it. | [Check-ins on long turns](../composer/check-ins-on-long-turns.md#for-one-tab) |
 | **Trust this folder** | Starts Claude Code again with the folder's own settings, MCP servers and `CLAUDE.md`. Shown for a tab that started without them. | [Folder trust](../permissions/folder-trust.md) |
 | **Export conversation…** | Saves the conversation as a Markdown file or a web page. | [Exporting](../conversation/exporting.md) |
 | **Token breakdown…** | Opens the tab's token breakdown in a window of its own: what its tokens went on, turn by turn. | [A tab's token breakdown](../usage/token-breakdown.md) |

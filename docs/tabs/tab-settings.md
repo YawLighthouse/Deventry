@@ -43,7 +43,7 @@ The dialog shows only what applies to the tab's agent. **Continue tasks when a u
 
 ### Check-ins on long turns
 
-Turn on **Use different check-ins for this tab** to set its own: **Check in on long turns**, **After the turn has run (minutes)**, **After no output for (minutes)**, the **Message**, and **Notify me when a check-in is sent**. Leave it off to use Settings → Tabs → Check-ins on long turns. See [Check-ins on long turns](../composer/check-ins-on-long-turns.md).
+Turn on **Use different check-ins for this tab** to set its own: **Check in on long turns**, **After the turn has run (minutes)**, **After no output for (minutes)**, the **Message**, and **Notify me when a check-in is sent**. Leave it off to use Settings → Tabs → Check-ins on long turns. **Check in on long turns** in the tab's menu turns them on or off too, and unticking it there turns this on, with the rest as Settings has them. See [Check-ins on long turns](../composer/check-ins-on-long-turns.md).
 
 ### Going back to the defaults
 

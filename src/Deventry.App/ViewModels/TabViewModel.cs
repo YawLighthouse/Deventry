@@ -1172,6 +1172,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ProcessMonitor.UpdateSampler();
         _autoContinue.SettingsChanged();
         OnUsageCreditsChoiceChanged();
+        OnCheckInsChanged();
         Perforce.OnSettingsChanged();
         ProjectTools.OnSettingsChanged();
         OnPropertyChanged(nameof(MarksYourMessages));
@@ -1716,6 +1717,36 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     // ---- Check-ins (DESIGN.md §5, "Check-ins on long turns") ----------------------------------------------
 
     private CheckInSettings CheckInSettings => State.Overrides.CheckIns ?? _services.Settings.CheckIns;
+
+    /// <summary><b>Check in on long turns</b>, a tick in the tab's menu: the tab's own check-ins, else Settings → Tabs'.</summary>
+    public bool ChecksIn => CheckInSettings.Enabled;
+
+    public string CheckInsMenuTip => $"When a turn runs long or goes quiet, ask {AgentShortName} how it's going. Off, this tab gets no check-ins.";
+
+    [RelayCommand]
+    private void ToggleCheckIns() => SetChecksIn(!ChecksIn);
+
+    /// <summary>
+    /// Turns the tab's check-ins on or off, keeping the rest of its own, or copying the rest of Settings → Tabs' as
+    /// <b>Use different check-ins for this tab</b> does. The tab's own are kept only while they differ from Settings'.
+    /// </summary>
+    private void SetChecksIn(bool on)
+    {
+        var defaults = _services.Settings.CheckIns;
+        var checkIns = CheckInSettings.Clone();
+        checkIns.Enabled = on;
+        State.Overrides.CheckIns = checkIns.SameAs(defaults) ? null : checkIns;
+        _services.SaveState();
+        OnPropertyChanged(nameof(HasOverrides));
+        OnCheckInsChanged();
+    }
+
+    /// <summary>The tab's check-ins or Settings → Tabs' changed: the menu's tick follows, and turned off, a countdown goes.</summary>
+    private void OnCheckInsChanged()
+    {
+        OnPropertyChanged(nameof(ChecksIn));
+        _checkIns.SettingsChanged();
+    }
 
     private void SendCheckInFromTimer(string message) => _services.Dispatcher.Post(() =>
     {
@@ -2570,6 +2601,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ProcessMonitor.UpdateSampler();
         _autoContinue.SettingsChanged();
         OnUsageCreditsChoiceChanged();
+        OnCheckInsChanged();
         OnFoldChainsChanged();
         ShowStartingMode();
         if (_session is null)

@@ -147,7 +147,7 @@ One page, out of the sidebar and linked from both footers and the privacy chapte
 | Quick suffixes | **Suffixes ▾** (`Ctrl/Cmd+Shift+S`), the chips, **Keep on this tab**, each suffix's shortcut, Settings → Keyboard → **Quick suffixes** and the built-in suffixes. | [Quick suffixes](DESIGN.md#quick-suffixes) |
 | Model, effort and output style | Switching the model and its confirmation, effort, **Ultracode**, **Output style**, **Fallback model**. The permission mode is in Permissions and prompts. | [Model & effort](DESIGN.md#model--effort) |
 | Prompt suggestions | **Suggest my next prompt**, and taking one with `Tab` or `→`. | [Prompt suggestions](DESIGN.md#prompt-suggestions) |
-| Check-ins on long turns | When a check-in is sent, its countdown with **Send now** and **Don't check in**, *Possibly stuck*, Settings → Tabs → **Check-ins on long turns** and a tab's own. | [Check-ins on long turns](DESIGN.md#check-ins-on-long-turns) |
+| Check-ins on long turns | When a check-in is sent, its countdown with **Send now** and **Don't check in**, *Possibly stuck*, Settings → Tabs → **Check-ins on long turns** and a tab's own, from its menu's **Check in on long turns** or **Tab settings…**. | [Check-ins on long turns](DESIGN.md#check-ins-on-long-turns) |
 
 ### Permissions and prompts (`permissions/`)
 
