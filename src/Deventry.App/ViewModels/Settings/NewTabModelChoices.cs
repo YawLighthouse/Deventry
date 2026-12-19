@@ -37,11 +37,14 @@ public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentN
     private ModelInfo? EffortModel(string? modelId) =>
         modelId is null ? Models.FirstOrDefault(m => m.IsDefault) : Models.FirstOrDefault(m => m.Value == modelId);
 
+    internal static string DefaultEffortLabel(ModelInfo? model, string fallback = "The model's default") =>
+        model?.EffortLabel is { } label ? $"The default {label.ToLowerInvariant()}" : fallback;
+
     /// <summary>The model's default, then the levels it offers; the saved effort too when it's no longer one of them.</summary>
     public IReadOnlyList<Choice> EffortChoices(string? modelId, string? saved)
     {
         var model = EffortModel(modelId);
-        var choices = new List<Choice> { new(null, model?.EffortLabel is { } label ? $"The default {label.ToLowerInvariant()}" : "The model's default") };
+        var choices = new List<Choice> { new(null, DefaultEffortLabel(model)) };
         choices.AddRange((model?.SupportedEffortLevels ?? []).Select(level => new Choice(level, Formats.Capitalize(level))));
         if (saved is not null && choices.All(c => c.Value != saved))
         {

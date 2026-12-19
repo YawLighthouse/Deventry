@@ -31,6 +31,8 @@ Signed in with a token from `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`
 
 Click the effort, such as **High ▾**, and pick a level. The menu offers the levels the current model supports, and **Default**, which leaves the choice to Claude Code. It applies from the next turn, with no question.
 
+For GitHub Copilot's **Auto (Fusion)**, the same button sets the [tier](../copilot/index.md#auto-fusion-tiers). Changing it restarts Copilot in that tab and keeps the conversation.
+
 ## Claude Code's own
 
 Ultracode and the output style are Claude Code's alone, so on a Claude Code tab they come after a short line on the bar, past the permission mode, with the [prompt cache](../usage/the-prompt-cache.md)'s countdown. Another agent's tab doesn't have them, and its bar simply ends at the permission mode: what every agent has, the model, the effort and the mode, stays in the same place on every tab ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)).

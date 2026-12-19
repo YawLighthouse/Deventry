@@ -18,7 +18,7 @@ namespace Deventry.App.ViewModels;
 public partial class TabViewModel
 {
     /// <summary>Starts the tab's session through its agent's runtime.</summary>
-    private async Task StartAsync()
+    private async Task StartAsync(string? keepMode = null)
     {
         var ui = AgentsService.Ui(Agent);
         if (_services.Agents.For(Agent).Sessions is not { } sessions)
@@ -29,6 +29,7 @@ public partial class TabViewModel
         // This start takes the extra folders and the account as they are now.
         _restartForExtraFolders = false;
         _restartForAccount = false;
+        _beforeEffortRestart = null;
         if (!Directory.Exists(Folder))
         {
             MarkFolderMissing();
@@ -79,7 +80,10 @@ public partial class TabViewModel
         try
         {
             var settings = Agent.SettingsIn(_services.Settings.Agents);
-            ShowStartingMode();
+            if (keepMode is null)
+            {
+                ShowStartingMode();
+            }
             var (model, effort) = ModelAndEffortToStart(settings.NewTabs, start.Resume is null);
             var launch = await ui.ExtendLaunchAsync(this, new AgentLaunch
             {
@@ -92,7 +96,7 @@ public partial class TabViewModel
                 Model = model,
                 Effort = effort,
                 // The agent's modes, and its default from its Settings page (DESIGN.md §18, "Modes").
-                Mode = Agent.Modes.NormalizeMode(State.Overrides.PermissionMode ?? settings.NewTabs.Mode),
+                Mode = keepMode ?? Agent.Modes.NormalizeMode(State.Overrides.PermissionMode ?? settings.NewTabs.Mode),
                 ClientVersion = _services.AppVersion.ToString(),
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
             }, start);
@@ -106,6 +110,11 @@ public partial class TabViewModel
             {
                 await session.DisposeAsync();
                 return;
+            }
+            if (keepMode is not null && (session.PermissionMode != keepMode || session.SessionId != start.Resume || session.Model != launch.Model))
+            {
+                await session.DisposeAsync();
+                throw new InvalidOperationException($"{Agent.Name} couldn't resume the same conversation with the selected model and {Agent.Modes.Label(keepMode)} mode.");
             }
             _session = session;
             _appliedState = SessionState.Starting;
@@ -127,6 +136,9 @@ public partial class TabViewModel
             await ui.StartedAsync(this, session, launch, start);
             OnPropertyChanged(nameof(Models));
             OnPropertyChanged(nameof(EffortLevels));
+            OnPropertyChanged(nameof(DefaultEffortLabel));
+            OnPropertyChanged(nameof(EffortKindName));
+            OnPropertyChanged(nameof(EffortLevelName));
             OnPropertyChanged(nameof(PermissionModeChoices));
             OnPropertyChanged(nameof(IsAutoModeAvailable));
             if (start.Resume is not null && !_restoredTranscript && session is IReplaysConversation replays)

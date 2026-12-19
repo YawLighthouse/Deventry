@@ -237,7 +237,7 @@
 
     <!-- Bypass mode warning -->
     <TextBlock Classes="small error" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding IsBypassMode}"
-               Text="Bypass permissions: Claude won't ask before running commands or changing files in this session." />
+               Text="{Binding BypassWarning}" />
 
     <!-- Why a dropped or pasted file wasn't attached, and the way out when there's one, such as Set up ffmpeg -->
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="4,0" IsVisible="{Binding HasAttachmentError}">
@@ -476,7 +476,7 @@
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <StackPanel MinWidth="160" MaxWidth="340">
-                      <Button Classes="flat row" Content="Default" Click="OnFlyoutItemPicked" Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
+                      <Button Classes="flat row" Content="{Binding DefaultEffortLabel}" Click="OnFlyoutItemPicked" Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
                       <ItemsControl ItemsSource="{Binding EffortLevels}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EffortChoice">

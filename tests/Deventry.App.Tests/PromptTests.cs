@@ -296,6 +296,8 @@ public class PromptTests
 
         await tab.ChooseModeCommand.ExecuteAsync(bypass);
         Assert.True(tab.BypassConfirmation.IsOpen);
+        Assert.Equal("Bypass permissions", tab.BypassConfirmation.Value!.ConfirmationAction);
+        Assert.Contains("Claude Code's own deny and ask rules still apply.", tab.BypassMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("set_permission_mode", h.Transport.SentControlSubtypes);
 
         await tab.BypassConfirmation.ConfirmCommand.ExecuteAsync(null);

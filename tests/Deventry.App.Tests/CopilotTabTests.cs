@@ -24,6 +24,33 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task Cancelling_or_refusing_Autopilot_leaves_the_tab_in_Plan_without_Claude_advice()
+    {
+        await using var h = new TabTestHarness();
+        h.Services.Settings.Agents.Copilot().NewTabs.Mode = CopilotModes.Plan;
+        var tab = await OpenCopilotTabAsync(h);
+        var mode = tab.PermissionModeChoices.Single(c => c.IsBypass);
+        var requests = h.Transport.Sent.Count;
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseModeCommand.ExecuteAsync(mode));
+        Assert.Equal(CopilotModes.Autopilot, tab.BypassConfirmation.Value!.Value);
+        InlineDispatcher.Run(tab.BypassConfirmation.Cancel);
+        Assert.False(tab.BypassConfirmation.IsOpen);
+        Assert.Equal(requests, h.Transport.Sent.Count);
+        Assert.Equal(CopilotModes.Plan, tab.PermissionMode);
+
+        h.Transport.RpcAnswers["session/set_mode"] = _ => ScriptedTransport.RpcError("Policy refused");
+        await InlineDispatcher.RunAsync(() => tab.ChooseModeCommand.ExecuteAsync(mode));
+        await InlineDispatcher.RunAsync(() => tab.BypassConfirmation.ConfirmCommand.ExecuteAsync(null));
+        var error = Assert.Single(tab.Items.OfType<NoteItem>(), n => n.IsError);
+        Assert.Contains("Copilot to Autopilot", error.Text, StringComparison.Ordinal);
+        Assert.Contains("Policy refused", error.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Claude", error.Text, StringComparison.Ordinal);
+        Assert.Equal(CopilotModes.Plan, tab.PermissionMode);
+        Assert.False(tab.IsBypassMode);
+    }
+
+    [Fact]
     public async Task A_copilot_tab_starts_copilot_and_its_turn_shows_like_any_other()
     {
         await using var h = new TabTestHarness();
@@ -142,7 +169,7 @@ public sealed class CopilotTabTests
     {
         h.Services.State.Agents.Get<AgentState>(CopilotAgent.KindName).KnownModels =
         [
-            new ModelInfo("auto", "auto", "Auto (Fusion)", null, true, ["standard", "high", "max"]) { EffortLabel = "Tier" },
+            new ModelInfo("auto", "auto", "Auto (Fusion)", null, true, ["standard", "high", "max"]) { EffortLabel = "Tier", EffortAtLaunch = true },
             new ModelInfo("sonnet", "sonnet", "Sonnet", null, true, ["low", "medium"]),
         ];
     }
@@ -164,6 +191,165 @@ public sealed class CopilotTabTests
         await InlineDispatcher.RunAsync(() => h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance));
         await TabTestHarness.Eventually(() => h.CopilotFactory.Launches.Count == 2, "the second tab to start");
         Assert.Equal(("sonnet", null), (h.CopilotFactory.Launches[1].Start.Model, h.CopilotFactory.Launches[1].Start.Effort));
+    }
+
+    [Fact]
+    public async Task Changing_a_tier_resumes_the_same_conversation_and_mode_and_does_not_claim_to_reset_it()
+    {
+        await using var h = new TabTestHarness();
+        OfferModels(h);
+        var defaults = h.Services.Settings.Agents.Copilot().NewTabs;
+        (defaults.Model, defaults.Effort) = ("auto", "max");
+        var tab = await OpenCopilotTabAsync(h);
+        await InlineDispatcher.RunAsync(() => tab.ChooseModeCommand.ExecuteAsync(tab.PermissionModeChoices.Single(c => c.Value == CopilotModes.Plan)));
+        defaults.Model = "sonnet";
+        tab.ComposerText = "draft";
+        Assert.Equal("Max", tab.EffortLevelName);
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+
+        Assert.Equal(2, h.CopilotFactory.Launches.Count);
+        var start = h.CopilotFactory.Launches[1].Start;
+        Assert.Equal((ScriptedTransport.CopilotSession, "auto", "high", CopilotModes.Plan), (start.Resume, start.Model, start.Effort, start.Mode));
+        Assert.Contains("session/load", h.Transport.SentRpcMethods);
+        Assert.DoesNotContain("session/set_config_option", h.Transport.SentRpcMethods);
+        Assert.Equal(("High", "Plan", "draft"), (tab.EffortLevelName, tab.PermissionModeName, tab.ComposerText));
+        Assert.Equal(("sonnet", "max"), (defaults.Model, defaults.Effort));
+        Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.IsInfo && n.Text.Contains("High tier", StringComparison.Ordinal));
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync(null));
+        Assert.Equal(2, h.CopilotFactory.Launches.Count);
+        Assert.Equal(("high", "high"), (tab.Effort, tab.State.Overrides.Effort));
+        Assert.Contains(tab.Items.OfType<NoteItem>(), n => n.IsWarning && n.Text.Contains("start a new tab", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_tier_change_waits_for_queued_turns_and_resumes_once_at_the_last_choice()
+    {
+        await using var h = new TabTestHarness(s => s.General.MessagesWhileWorking = WhileWorking.Queue);
+        var tab = await OpenCopilotTabAsync(h);
+        tab.ComposerText = "first";
+        await InlineDispatcher.RunAsync(() => tab.SendCommand.ExecuteAsync(null));
+        await TabTestHarness.Eventually(() => tab.IsWorking && h.Transport.SentRpcMethods.Contains("session/prompt"), "the first prompt");
+        var load = h.Transport.RpcAnswers["session/load"];
+        h.Transport.RpcAnswers["session/load"] = request =>
+        {
+            // The existing cards must not be duplicated by ACP replay on the new connection.
+            h.Transport.EmitCopilotUpdate(new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = new JsonObject { ["type"] = "text", ["text"] = "one" } });
+            return load(request);
+        };
+        tab.ComposerText = "second";
+        await InlineDispatcher.RunAsync(() => tab.SendCommand.ExecuteAsync(null));
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("standard"));
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync(null));
+        Assert.Null(tab.State.Overrides.Effort);
+        Assert.Null(tab.State.Overrides.Model);
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("max"));
+        Assert.Null(tab.Effort);
+        Assert.Single(h.CopilotFactory.Launches);
+
+        h.Transport.EmitCopilotTurn("one");
+        await TabTestHarness.Eventually(() => h.Transport.SentRpcMethods.Count(m => m == "session/prompt") == 2 && tab.IsInTurn, "the queued prompt");
+        Assert.Single(h.CopilotFactory.Launches);
+        h.Transport.EmitCopilotTurn("two");
+        await TabTestHarness.Eventually(() => tab.Effort == "max" && tab.Status == TabStatus.Idle && tab.IsSettled, "the deferred tier change");
+        Assert.Equal(2, h.CopilotFactory.Launches.Count);
+        Assert.Equal("max", h.CopilotFactory.Launches[1].Start.Effort);
+        Assert.Equal(["one", "two"], tab.Items.OfType<AssistantTextItem>().Select(i => i.Text));
+        Assert.DoesNotContain("session/cancel", h.Transport.SentRpcMethods);
+    }
+
+    [Fact]
+    public async Task Tab_settings_can_change_a_tier_and_keep_the_selection_on_a_refused_reset()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        var settings = new TabSettingsViewModel(h.Services, tab, () => { });
+        InlineDispatcher.Run(() => settings.SelectedEffort = settings.EffortChoices.Single(c => c.Value == "standard"));
+        await settings.Applying;
+        Assert.Equal("standard", h.CopilotFactory.Launches[1].Start.Effort);
+        Assert.Equal("Standard", tab.EffortLevelName);
+        Assert.Equal("auto", settings.SelectedModel.Value);
+
+        InlineDispatcher.Run(() => settings.SelectedEffort = settings.EffortChoices[0]);
+        await settings.Applying;
+        Assert.Equal("standard", settings.SelectedEffort.Value);
+        InlineDispatcher.Run(settings.UseAllDefaults);
+        await settings.Applying;
+        Assert.Equal("standard", settings.SelectedEffort.Value);
+        Assert.Equal("standard", tab.State.Overrides.Effort);
+        Assert.Equal(2, h.CopilotFactory.Launches.Count);
+        Assert.DoesNotContain(tab.Items.OfType<NoteItem>(), n => n.IsError);
+    }
+
+    [Fact]
+    public async Task A_refused_tier_resume_does_not_start_a_new_session_or_report_success()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        h.Transport.RpcAnswers["session/load"] = _ => ScriptedTransport.RpcError("Tier not available");
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("max"));
+
+        Assert.Equal(TabStatus.Error, tab.Status);
+        Assert.Contains("Tier not available", tab.ErrorMessage, StringComparison.Ordinal);
+        Assert.Null(tab.Effort);
+        Assert.Null(tab.State.Overrides.Effort);
+        Assert.Single(h.Transport.SentRpcMethods, m => m == "session/new");
+        Assert.DoesNotContain(tab.Items.OfType<NoteItem>(), n => n.IsInfo && n.Text.Contains("Max tier", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_tier_restart_cannot_silently_leave_Plan_when_Copilot_no_longer_offers_it()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        await InlineDispatcher.RunAsync(() => tab.ChooseModeCommand.ExecuteAsync(tab.PermissionModeChoices.Single(c => c.Value == CopilotModes.Plan)));
+        h.Transport.RpcAnswers["session/load"] = _ => new JsonObject
+        {
+            ["sessionId"] = ScriptedTransport.CopilotSession,
+            ["modes"] = new JsonObject { ["currentModeId"] = CopilotModes.Autopilot },
+        };
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+
+        Assert.Equal(TabStatus.Error, tab.Status);
+        Assert.Contains("Plan", tab.ErrorMessage, StringComparison.Ordinal);
+        Assert.Null(tab.State.Overrides.Effort);
+        Assert.False(tab.IsBypassMode);
+    }
+
+    [Fact]
+    public async Task An_unloaded_tab_keeps_its_tier_until_the_next_start()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        await InlineDispatcher.RunAsync(() => tab.UnloadAsync(TimeSpan.Zero));
+        Assert.Equal(TabStatus.NotStarted, tab.Status);
+        Assert.Equal(["standard", "high", "max"], tab.EffortLevels.Select(c => c.Value));
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+        Assert.Single(h.CopilotFactory.Launches);
+        await InlineDispatcher.RunAsync(tab.EnsureStartedAsync);
+        Assert.Equal("high", h.CopilotFactory.Launches[1].Start.Effort);
+    }
+
+    [Fact]
+    public async Task A_reasoning_effort_named_high_is_not_an_Auto_tier()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        h.Transport.RpcAnswers["session/set_config_option"] = p => p["value"]!.GetValue<string>() == "auto"
+            ? JsonNode.Parse("""{"configOptions":[{"id":"model","currentValue":"auto"}]}""")!.AsObject()
+            : JsonNode.Parse("""{"configOptions":[{"id":"model","currentValue":"fake-model"},{"id":"reasoning_effort","currentValue":"high","options":[{"value":"high"}]}]}""")!.AsObject();
+        InlineDispatcher.Run(() => tab.ChooseModelCommand.Execute(tab.Models.Single(m => m.Value == "fake-model")));
+        await InlineDispatcher.RunAsync(() => tab.ModelSwitch.ConfirmCommand.ExecuteAsync(null));
+        Assert.Equal(("Effort", "high"), (tab.EffortKindName, tab.Effort));
+        InlineDispatcher.Run(() => tab.ChooseModelCommand.Execute(tab.Models.Single(m => m.Value == "auto")));
+        await InlineDispatcher.RunAsync(() => tab.ModelSwitch.ConfirmCommand.ExecuteAsync(null));
+        Assert.Equal("Default tier", tab.EffortLevelName);
+        Assert.Null(tab.State.Overrides.Effort);
+        Assert.Single(h.CopilotFactory.Launches);
     }
 
     [Fact]

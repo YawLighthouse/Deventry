@@ -29,7 +29,7 @@ A Codex tab's mode picker, under the composer, has Codex's own modes:
 
 - **Read only**: Codex reads, and asks before every command and edit.
 - **Auto**: Codex works in the project's folder without asking, and asks for anything outside it, such as the network. The default.
-- **Full access**: Codex does anything without asking. It asks you first, as **Bypass permissions** does in a Claude Code tab.
+- **Full access**: Codex can run commands and change files outside the sandbox without asking. Choose **Enable Full access** to confirm, or **Cancel** to keep the current mode. A red warning above the composer stays visible while Full access is on.
 - **Plan**: Codex plans before it changes anything.
 
 A permission card answers **Allow**, **Always allow**, which Codex keeps for the rest of the session, or **Deny**. See [Permission prompts](../permissions/index.md).

@@ -7,7 +7,7 @@ summary: "A permission mode decides how much Claude Code asks about before it ac
 
 # Permission modes
 
-A permission mode decides how much Claude Code asks about before it acts. The modes are Claude Code's own ([its permissions docs](https://code.claude.com/docs/en/permissions) describe them); Deventry puts a picker for them on every tab.
+A permission mode decides how much the tab's agent asks about before it acts. This page covers [Claude Code's modes](https://code.claude.com/docs/en/permissions). Other tabs use their agent's own names, including in the confirmation and warning for [Codex's **Full access**](../codex/codex-tabs.md#modes) and [Copilot's **Autopilot**](../copilot/index.md#copilot-tabs).
 
 ## Changing a tab's mode
 

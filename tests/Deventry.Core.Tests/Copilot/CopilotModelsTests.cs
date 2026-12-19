@@ -43,15 +43,18 @@ public sealed class CopilotModelsTests
         var auto = catalog.Known.Single(m => m.Value == "auto");
         Assert.Equal(["standard", "high", "max"], auto.SupportedEffortLevels);
         Assert.Equal(("Auto (Fusion)", "Tier"), (auto.DisplayName, auto.EffortLabel));
+        Assert.True(auto.EffortAtLaunch);
+        Assert.False(sonnet.EffortAtLaunch);
         Assert.Null(sonnet.EffortLabel);
     }
 
     [Theory]
     [InlineData("auto", "standard", "--fusion-tier")]
-    [InlineData("fusion", "max", "--fusion-tier")]
+    [InlineData("fusion", "max", "--fusion-tier", "earlier")]
+    [InlineData("auto", "high", "--fusion-tier", "earlier")]
     [InlineData("sonnet", "high", "--reasoning-effort")]
     [InlineData(null, "high", "--reasoning-effort")]
-    public async Task A_new_session_starts_at_the_effort_or_tier_its_model_takes(string? model, string effort, string flag)
+    public async Task A_session_starts_at_the_effort_or_tier_its_model_takes(string? model, string effort, string flag, string? resume = null)
     {
         var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(1, "", "No copilot here.") };
         var factory = new CopilotSessionFactory("copilot", launcher, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
@@ -59,7 +62,7 @@ public sealed class CopilotModelsTests
         // No real copilot answers: the start ends when the fake's process does, once its arguments are known.
         await Assert.ThrowsAnyAsync<Exception>(() => factory.StartAsync(new CopilotLaunchOptions
         {
-            Start = new CopilotStartOptions { WorkingDirectory = ".", Model = model, Effort = effort },
+            Start = new CopilotStartOptions { WorkingDirectory = ".", Model = model, Effort = effort, Resume = resume },
         }, TestContext.Current.CancellationToken));
 
         var arguments = Assert.Single(launcher.Started).Arguments;

@@ -62,7 +62,13 @@ public sealed class ClaudeCodeAgent : IAgentType
             new(AcceptEditsMode, "Accept edits", "Edit files without asking; still ask before commands"),
             new("plan", "Plan", "Look around and plan; don't change anything"),
             new(StartingPermissionMode.Auto, "Auto", "Don't ask; a safety check reviews actions and blocks risky ones") { IsAuto = true },
-            new(BypassMode, "Bypass permissions", "Skip permission prompts; Claude Code's own deny and ask rules still apply") { IsBypass = true },
+            new(BypassMode, "Bypass permissions", "Skip permission prompts; Claude Code's own deny and ask rules still apply")
+            {
+                IsBypass = true,
+                ConfirmationAction = "Bypass permissions",
+                BypassDetail = "Claude Code's own deny and ask rules still apply.",
+                RefusalHint = "Claude Code only allows this in a session that started in Bypass permissions mode; set that in Tab settings, then restart the tab.",
+            },
         ],
         AcceptEdits: AcceptEditsMode,
         // Modes it can be in that the picker doesn't offer keep their name; no mode yet is Manual, its default.

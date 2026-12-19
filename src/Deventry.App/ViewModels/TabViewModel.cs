@@ -344,7 +344,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     // ---- Status (DESIGN.md §4, "Status icon") ------------------------------------------------------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     [NotifyPropertyChangedFor(nameof(StatusGlyph), nameof(StatusTip), nameof(InfoRows), nameof(IsWorking), nameof(NeedsInput), nameof(IsBusyStatus), nameof(IsAlertStatus), nameof(ShowsWorkBar), nameof(ShowsWaitBlink), nameof(ShowsDoneBar), nameof(ShowsStatusGlyph), nameof(ShowsErrorBar), nameof(ShowsStartingShimmer), nameof(IsErrorStatus), nameof(IsUnread), nameof(RowDetail), nameof(ShowTaskBadge), nameof(CanSyncNow), nameof(SyncNowTip))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand), nameof(SendCommand), nameof(RestartCommand), nameof(CompactCommand), nameof(SyncNowCommand))]
     public partial TabStatus Status { get; set; }
@@ -608,7 +608,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ?? _services.KnownModels(Agent);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(EffortKindName), nameof(EffortLevelName), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(EffortKindName), nameof(EffortLevelName), nameof(DefaultEffortLabel), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
     public partial string? ModelName { get; set; }
 
     /// <summary>The model id Claude Code reports (for example <c>claude-opus-5-5[1m]</c>).</summary>
@@ -629,13 +629,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// What the model's effort is called: "Effort", or what its agent names it when it isn't how hard the model thinks, as
     /// Copilot's Auto (Fusion) names it a tier (<see cref="ModelInfo.EffortLabel"/>).
     /// </summary>
-    public string EffortKindName => (_session is null ? StartingModelInfo() : CurrentModelInfo)?.EffortLabel ?? "Effort";
+    public string EffortKindName => EffortModel?.EffortLabel ?? "Effort";
+
+    internal ModelInfo? EffortModel => _session is null ? StartingModelInfo(State.Overrides.Model) : CurrentModelInfo;
+
+    public string DefaultEffortLabel => NewTabModelChoices.DefaultEffortLabel(EffortModel, "Default");
 
     /// <summary>The model a tab that hasn't started will start in, as its agent last listed it: a chosen one, else the agent's default.</summary>
-    private ModelInfo? StartingModelInfo()
+    private ModelInfo? StartingModelInfo(string? selected)
     {
         var known = _services.KnownModels(Agent);
-        var model = State.Overrides.Model ?? DefaultModelSetting;
+        var model = selected ?? DefaultModelSetting;
         return model is null ? known.FirstOrDefault(m => m.IsDefault) : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
     }
 
@@ -650,7 +654,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         var model = State.Overrides.Model ?? DefaultModelSetting;
         if (!IsClaudeCode)
         {
-            var info = StartingModelInfo();
+            var info = StartingModelInfo(model);
             ModelName = info?.DisplayName ?? model;
             // Settings' effort for the model, when it offers it and the session is a new one; else the model's own.
             Effort = State.Overrides.Effort ?? SettingsEffortFor(model, State.SessionId is null) ?? info?.DefaultEffort;
@@ -727,13 +731,14 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         return lastLine ?? $"{agent} stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
     }
 
-    public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel ? [] : [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
+    public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel || _session is null && EffortModel?.EffortAtLaunch != true
+        ? [] : [.. (EffortModel?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
 
     private ModelInfo? CurrentModelInfo => FindModel(_modelId) ?? _session?.Initialization?.Models.FirstOrDefault(m => m.Value == "default");
 
     /// <summary>The session's permission mode, as Claude Code reports it (it changes it too, for example after a plan).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     public partial string? PermissionMode { get; set; }
 
     /// <summary>
@@ -741,7 +746,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// Claude Code's settings files give. Shown until its claude reports one, as its model and effort are.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     public partial string? ExpectedPermissionMode { get; private set; }
 
     /// <summary>
@@ -756,6 +761,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>Bypass mode gives the tab a warning style (DESIGN.md §7), before it starts in it too.</summary>
     public bool IsBypassMode => Agent.Modes.IsBypass(ShownPermissionMode);
+
+    public string BypassWarning => $"{PermissionModeName}: {AgentShortName} won't ask before running commands or changing files in this session.";
 
     /// <summary>The modes to pick from: Auto only while the model supports it and no settings file turns it off.</summary>
     public IReadOnlyList<AgentMode> PermissionModeChoices =>
@@ -807,7 +814,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>Bypass asks first (DESIGN.md §7).</summary>
-    public InlineConfirmation BypassConfirmation => field ??= new(() => SetModeAsync(PermissionModeInfo.Bypass));
+    public InlineConfirmation<AgentMode> BypassConfirmation => field ??= new(SetModeAsync);
+
+    [ObservableProperty]
+    public partial string BypassMessage { get; private set; } = "";
 
     /// <summary>
     /// Switches this session's permission mode (DESIGN.md §7). Session-only: the mode a tab starts in is set in Tab
@@ -822,13 +832,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         if (choice.IsBypass)
         {
-            BypassConfirmation.Ask();
+            var detail = choice.BypassDetail is { } text ? $" {text}" : "";
+            BypassMessage = $"For the rest of this session, {AgentShortName} will run commands and change files without asking.{detail} Only do this in a folder where mistakes are easy to undo.";
+            BypassConfirmation.Ask(choice);
             return;
         }
-        await SetModeAsync(choice.Value);
+        await SetModeAsync(choice);
     }
 
-    private async Task SetModeAsync(string mode)
+    private async Task SetModeAsync(AgentMode choice)
     {
         await EnsureStartedAsync();
         if (_session is null)
@@ -837,14 +849,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         try
         {
-            PermissionMode = await _session.SetPermissionModeAsync(mode);
+            PermissionMode = await _session.SetPermissionModeAsync(choice.Value);
         }
         catch (Exception ex)
         {
-            var hint = mode == PermissionModeInfo.Bypass
-                ? " Claude Code only allows this in a session that started in Bypass permissions mode; set that in Tab settings, then restart the tab."
-                : "";
-            _conversation.AddNote($"Couldn't switch to {PermissionModeInfo.Label(mode)} mode: {ex.Message}.{hint}", NoteKind.Error);
+            var hint = choice.RefusalHint is { } advice ? $" {advice}" : "";
+            _conversation.AddNote($"Couldn't switch {AgentShortName} to {choice.Label} mode: {ex.Message.TrimEnd('.')}.{hint}", NoteKind.Error);
         }
     }
 
@@ -926,7 +936,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             return;
         }
         var message = $"Switching to {model.DisplayName} resets this tab's cached context. The new model has to re-read the whole conversation, so your next message will use more of your limits.";
-        if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+        if (EffortModel?.EffortLabel != model.EffortLabel)
+        {
+            message += $" Your current {EffortKindName.ToLowerInvariant()} doesn't carry over to {model.DisplayName}.";
+        }
+        else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
         {
             message += $" {model.DisplayName} doesn't support {effort} effort, so effort goes back to the model's default.";
         }
@@ -949,12 +963,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         try
         {
+            var previousLabel = CurrentModelInfo?.EffortLabel;
             await _session.SetModelAsync(model.Value);
             State.Overrides.Model = model.Value;
             _modelId = model.ResolvedModel ?? model.Value;
             ModelName = model.DisplayName;
             ForgetPromptCache();
-            if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+            if (previousLabel != model.EffortLabel)
+            {
+                UseSwitchedModelEffort();
+            }
+            else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
             {
                 await _session.SetEffortAsync(null);
                 Effort = null;
@@ -969,17 +988,25 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
+    // A tier and a reasoning effort can both be called "high" without being the same choice.
+    private void UseSwitchedModelEffort()
+    {
+        _beforeEffortRestart = null;
+        State.Overrides.Effort = null;
+        Effort = _session?.Effort;
+    }
+
     /// <summary>
     /// A tab that isn't running starts in the model chosen, with its next message, rather than starting for it (DESIGN.md
     /// §5, "Model &amp; effort").
     /// </summary>
     private void ChooseStartingModel(ModelInfo model)
     {
-        State.Overrides.Model = model.Value;
-        if (State.Overrides.Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+        if (State.Overrides.Effort is { } effort && (EffortModel?.EffortLabel != model.EffortLabel || !model.SupportedEffortLevels.Contains(effort)))
         {
             State.Overrides.Effort = null;
         }
+        State.Overrides.Model = model.Value;
         ShowStartingModel();
         ForgetPromptCache();
         OnPropertyChanged(nameof(HasOverrides));
@@ -989,6 +1016,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [RelayCommand]
     private async Task ChooseEffortAsync(string? level)
     {
+        if (_starting is { } starting)
+        {
+            await starting;
+        }
+        if (EffortModel is { EffortAtLaunch: true } model)
+        {
+            await ChooseLaunchEffortAsync(model, level);
+            return;
+        }
         if (_session is null || level == Effort)
         {
             return;
@@ -1853,7 +1889,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             _starting = StartAsync();
         }
-        var starting = _starting;
+        await WaitForStartAsync(_starting);
+    }
+
+    private async Task WaitForStartAsync(Task starting)
+    {
         try
         {
             await starting;
@@ -2450,7 +2490,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 OnTurnEndedForThread(completed.Result);
                 // A message held until the turn ended goes now (DESIGN.md §5, "Queued messages").
                 SendNextHeld();
-                if (_restartForExtraFolders)
+                if (_beforeEffortRestart is not null)
+                {
+                    // This restart also picks up changed folders, but must keep the current permission mode.
+                    _services.Dispatcher.Post(() => _ = RestartForEffortAsync(session));
+                }
+                else if (_restartForExtraFolders)
                 {
                     // After this event is handled: the restart stops the session it came from.
                     var turn = _turnsStarted;
@@ -2596,6 +2641,34 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// <summary>Applies changed per-tab overrides to the running session.</summary>
     public async Task ApplyOverridesAsync(TabOverrides previous)
     {
+        if (_starting is { } starting)
+        {
+            await starting;
+        }
+        var modelChanged = State.Overrides.Model != previous.Model;
+        var effortChanged = State.Overrides.Effort != previous.Effort;
+        var current = _session is null ? StartingModelInfo(previous.Model) : CurrentModelInfo;
+        var target = modelChanged ? StartingModelInfo(State.Overrides.Model) : current;
+        if (modelChanged && current is { EffortAtLaunch: true } && current.Value == target?.Value)
+        {
+            // Use defaults can clear both overrides without actually switching models. A tier still needs its model.
+            modelChanged = false;
+            if (previous.Effort is not null)
+            {
+                State.Overrides.Model = current.Value;
+            }
+        }
+        var launchModel = !modelChanged && effortChanged && current?.EffortAtLaunch == true ? current : null;
+        var requested = State.Overrides.Effort;
+        if (launchModel is not null)
+        {
+            // Tab settings has already written the selection. Validate it before saving a launch-only level.
+            State.Overrides.Effort = previous.Effort;
+        }
+        if (modelChanged && _session is null && current?.EffortLabel != target?.EffortLabel)
+        {
+            State.Overrides.Effort = null;
+        }
         OnPropertyChanged(nameof(HasOverrides));
         _services.SaveState();
         ProcessMonitor.UpdateSampler();
@@ -2606,6 +2679,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ShowStartingMode();
         if (_session is null)
         {
+            if (launchModel is not null)
+            {
+                await ChooseLaunchEffortAsync(launchModel, requested);
+                return;
+            }
             ShowStartingModel();
             return;
         }
@@ -2613,16 +2691,23 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             // Another agent's own default is a model on its list, and its effort the model's, which it goes back to by name.
             var model = State.Overrides.Model ?? DefaultModelSetting ?? (!IsClaudeCode ? Models.FirstOrDefault(m => m.IsDefault)?.Value : null);
-            if (State.Overrides.Model != previous.Model)
+            if (modelChanged)
             {
                 await _session.SetModelAsync(model);
                 _modelId = FindModel(model)?.ResolvedModel ?? model;
                 ModelName = ModelDisplayName(_modelId) ?? model;
                 ForgetPromptCache();
+                if (current?.EffortLabel != CurrentModelInfo?.EffortLabel)
+                {
+                    UseSwitchedModelEffort();
+                    effortChanged = false;
+                    OnPropertyChanged(nameof(HasOverrides));
+                    _services.SaveState();
+                }
             }
             // Another agent's effort goes back to its model's own, as Settings' applies to new sessions alone.
             var effort = State.Overrides.Effort ?? (IsClaudeCode ? DefaultEffortSetting : FindModel(_modelId)?.DefaultEffort);
-            if (State.Overrides.Effort != previous.Effort)
+            if (effortChanged && launchModel is null)
             {
                 await _session.SetEffortAsync(effort);
                 Effort = effort;
@@ -2645,6 +2730,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 {
                     await SwitchModeQuietlyAsync(_session, launchMode);
                 }
+            }
+            if (launchModel is not null)
+            {
+                await ChooseLaunchEffortAsync(launchModel, requested);
             }
         }
         catch (Exception ex)

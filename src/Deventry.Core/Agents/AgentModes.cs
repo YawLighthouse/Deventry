@@ -9,6 +9,14 @@ public sealed record AgentMode(string Value, string Label, string Description)
     /// <summary>It does anything without asking: the tab takes a warning style, and choosing it asks first.</summary>
     public bool IsBypass { get; init; }
 
+    /// <summary>The action and any extra warning when confirming a mode that skips permission prompts.</summary>
+    public string ConfirmationAction { get; init; } = $"Enable {Label}";
+
+    public string? BypassDetail { get; init; }
+
+    /// <summary>How to switch to this mode if the agent refuses a live change.</summary>
+    public string? RefusalHint { get; init; }
+
     /// <summary>Claude Code's Auto mode, which a safety check reviews: offered only while the model and settings allow it.</summary>
     public bool IsAuto { get; init; }
 }
