@@ -28,6 +28,9 @@ public sealed record ModelInfo(
     /// </summary>
     public string? EffortLabel { get; init; }
 
+    /// <summary>Changing this level requires starting the agent again on the same conversation (DESIGN.md §5).</summary>
+    public bool EffortAtLaunch { get; init; }
+
     /// <summary>Added by <see cref="ModelAliases.WithFamilyAliases"/>, not offered by Claude Code.</summary>
     public bool IsNewestAlias { get; init; }
 }

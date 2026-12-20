@@ -35,6 +35,9 @@ public interface IAgentSession : IAsyncDisposable
 
     string? Model { get; }
 
+    /// <summary>The selected model's current level, when the agent knows it.</summary>
+    string? Effort => null;
+
     string? PermissionMode { get; }
 
     /// <summary>The agent's version, as it reported it.</summary>

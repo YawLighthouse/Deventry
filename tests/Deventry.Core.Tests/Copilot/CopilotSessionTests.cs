@@ -147,13 +147,53 @@ public sealed class CopilotSessionTests
         Assert.Equal(258400, context.MaxTokens);
     }
 
+    [Theory]
+    [InlineData("auto")]
+    [InlineData("fusion")]
+    public async Task A_launch_tier_survives_ACP_config_updates_and_is_never_a_reasoning_effort(string id)
+    {
+        var config = new JsonArray(new JsonObject { ["id"] = "model", ["currentValue"] = id });
+        _transport.AutoRespondRpc["session/new"] = _ => new JsonObject
+        {
+            ["sessionId"] = SessionId,
+            ["models"] = new JsonObject
+            {
+                ["currentModelId"] = id,
+                ["availableModels"] = new JsonArray(new JsonObject { ["modelId"] = id }),
+            },
+            ["configOptions"] = config.DeepClone(),
+        };
+        await using var session = new CopilotSession(_transport, _time);
+        await session.StartAsync(new CopilotStartOptions { WorkingDirectory = ".", Model = id, Effort = "high" }, Token);
+        var model = Assert.Single(session.Initialization!.Models);
+        Assert.True(model.EffortAtLaunch);
+        Assert.Equal(["standard", "high", "max"], model.SupportedEffortLevels);
+
+        _transport.EmitJson(new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["method"] = "session/update",
+            ["params"] = new JsonObject
+            {
+                ["sessionId"] = SessionId,
+                ["update"] = new JsonObject { ["sessionUpdate"] = "config_option_update", ["configOptions"] = config },
+            },
+        });
+        // The response follows the update on the same reader.
+        await session.SetPermissionModeAsync(CopilotModes.Agent, Token);
+        Assert.Equal("high", session.Effort);
+        Assert.Equal(["standard", "high", "max"], session.Initialization.Models.Single().SupportedEffortLevels);
+        await Assert.ThrowsAsync<NotSupportedException>(() => session.SetEffortAsync(null, Token));
+        Assert.DoesNotContain(_transport.Sent, message => message.GetString("method") == "session/set_config_option");
+    }
+
     [Fact]
     public async Task Starting_sets_reasoning_effort_only_when_ACP_advertises_the_option()
     {
         _transport.AutoRespondRpc["session/new"] = _ => new JsonObject
         {
             ["sessionId"] = SessionId,
-            ["models"] = new JsonObject { ["currentModelId"] = "auto" },
+            ["models"] = new JsonObject { ["currentModelId"] = "sonnet" },
             ["configOptions"] = new JsonArray(new JsonObject { ["id"] = "reasoning_effort" }),
         };
         var session = new CopilotSession(_transport, _time);

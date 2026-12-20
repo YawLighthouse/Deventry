@@ -240,6 +240,18 @@ public sealed class CodexTabTests
         await TabTestHarness.Eventually(() => tab.PermissionModeName == "Read only", "the mode to change");
         var update = h.Transport.Sent.Last(m => m["method"]?.GetValue<string>() == "thread/settings/update")["params"]!.AsObject();
         Assert.Equal("readOnly", update["sandboxPolicy"]!["type"]!.GetValue<string>());
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseModeCommand.ExecuteAsync(tab.PermissionModeChoices.Single(c => c.IsBypass)));
+        Assert.Equal(CodexModes.FullAccess, tab.BypassConfirmation.Value!.Value);
+        Assert.Equal("Enable Full access", tab.BypassConfirmation.Value.ConfirmationAction);
+        Assert.Contains("Codex will work outside the sandbox", tab.BypassMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Claude", tab.BypassMessage, StringComparison.Ordinal);
+        Assert.Equal(CodexModes.ReadOnly, tab.PermissionMode);
+        await InlineDispatcher.RunAsync(() => tab.BypassConfirmation.ConfirmCommand.ExecuteAsync(null));
+        Assert.Equal(CodexModes.FullAccess, tab.PermissionMode);
+        Assert.StartsWith("Full access: Codex", tab.BypassWarning, StringComparison.Ordinal);
+        update = h.Transport.Sent.Last(m => m["method"]?.GetValue<string>() == "thread/settings/update")["params"]!.AsObject();
+        Assert.Equal("dangerFullAccess", update["sandboxPolicy"]!["type"]!.GetValue<string>());
     }
 
     [Fact]

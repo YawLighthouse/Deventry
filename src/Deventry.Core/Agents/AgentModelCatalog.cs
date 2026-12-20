@@ -44,7 +44,8 @@ public sealed class ModelInfoComparer : IEqualityComparer<ModelInfo>
     public bool Equals(ModelInfo? x, ModelInfo? y) =>
         ReferenceEquals(x, y) || x is not null && y is not null && x.Value == y.Value && x.DisplayName == y.DisplayName
             && x.SupportsEffort == y.SupportsEffort && x.SupportedEffortLevels.SequenceEqual(y.SupportedEffortLevels)
-            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort && x.EffortLabel == y.EffortLabel;
+            && x.IsDefault == y.IsDefault && x.DefaultEffort == y.DefaultEffort && x.EffortLabel == y.EffortLabel
+            && x.EffortAtLaunch == y.EffortAtLaunch;
 
     public int GetHashCode(ModelInfo obj) => HashCode.Combine(obj.Value, obj.DisplayName);
 }

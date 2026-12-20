@@ -55,7 +55,11 @@ public sealed class CopilotAgent : IAgentType
         [
             new(CopilotModes.Agent, "Agent", "Ask before changing files or running commands"),
             new(CopilotModes.Plan, "Plan", "Plan, and ask its questions, before changing anything"),
-            new(CopilotModes.Autopilot, "Autopilot", "Do anything without asking, and keep going until the task is done") { IsBypass = true },
+            new(CopilotModes.Autopilot, "Autopilot", "Do anything without asking, and keep going until the task is done")
+            {
+                IsBypass = true,
+                BypassDetail = "Copilot will keep going until the task is done.",
+            },
         ],
         Normalize: CopilotModes.Normalize);
 

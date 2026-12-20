@@ -73,6 +73,7 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
     private volatile string? _model;
     // The model a new session starts on without one chosen; a loaded session reports its own instead.
     private string? _defaultModel;
+    private string? _fusionTier;
     private volatile string? _effort;
     // The config options, the reasoning levels and the defaults are read and replaced together, from the read loop and
     // from requests' answers: under this lock.
@@ -122,7 +123,7 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
 
     public string? Model => _model;
 
-    public string? Effort => _effort;
+    public string? Effort => CopilotModels.IsFusion(_model) ? _fusionTier : _effort;
 
     /// <summary>The modes Copilot offered as the session started, by their ids.</summary>
     public IReadOnlyList<string> AvailableModes { get; private set; } = [];
@@ -153,7 +154,14 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
         _workingDirectory = options.WorkingDirectory;
         _mode = CopilotModes.Normalize(options.Mode);
         _model = options.Model;
-        _effort = options.Effort;
+        if (CopilotModels.IsFusion(options.Model))
+        {
+            _fusionTier = options.Effort;
+        }
+        else
+        {
+            _effort = options.Effort;
+        }
 
         var initialized = await RequestAsync("initialize", new JsonObject
         {
@@ -244,7 +252,8 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
         {
             _model = model;
         }
-        if (options.Effort is { Length: > 0 } effort && EffortConfigId is not null && effort != _effort && OffersEffort(_model, effort))
+        if (_fusionTier is null && !CopilotModels.IsFusion(_model) && options.Effort is { Length: > 0 } effort
+            && EffortConfigId is not null && effort != _effort && OffersEffort(_model, effort))
         {
             try
             {
@@ -336,18 +345,12 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
 
     public async Task SetEffortAsync(string? level, CancellationToken cancellationToken = default)
     {
+        if (CopilotModels.IsFusion(_model))
+        {
+            throw new NotSupportedException($"Changing {CopilotModels.AutoName}'s tier requires restarting GitHub Copilot CLI.");
+        }
         if (EffortConfigId is not { } configId)
         {
-            // Auto (Fusion) has no effort option: its tier is set when the session starts. Going back to the default is
-            // nothing to change.
-            if (CopilotModels.IsFusion(_model))
-            {
-                if (level is null)
-                {
-                    return;
-                }
-                throw new NotSupportedException($"GitHub Copilot CLI can't change {CopilotModels.AutoName}'s tier in a running session. Set it in Settings for new tabs.");
-            }
             throw new NotSupportedException("GitHub Copilot CLI doesn't offer a reasoning effort for this model.");
         }
         // ACP can't unset the effort either, and refuses an empty one: going back to the default chooses the level the
@@ -924,7 +927,8 @@ public sealed class CopilotSession : IAgentSession, IReplaysConversation
             {
                 _effort = null;
             }
-            if (_model is { } model)
+            // The absence of a reasoning option on Auto says nothing about its launch tiers.
+            if (_model is { } model && !CopilotModels.IsFusion(model))
             {
                 _effortLevels[model] = levels;
                 if (learnDefault && _effort is { } level)

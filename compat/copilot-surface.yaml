@@ -74,8 +74,8 @@ items:
     status: undocumented
     usedIn: src/Deventry.Agents.Copilot/CopilotSessionFactory.cs, src/Deventry.Agents.Copilot/CopilotModels.cs
     docs: https://github.com/github/copilot-sdk/blob/main/nodejs/src/generated/rpc.ts
-    test: CopilotModelsTests
-    fallback: "A hidden flag, absent from --help, which --help lists --auto-tier <preference> beside (the account's Auto preferences, such as balance, intelligence and hydrafusion). The SDK's protocol types document it, as FusionTier (standard, high or max, experimental), which the runtime maps to those preferences, and say a session resumed without one goes back to its last tier. Checked with Copilot CLI 1.0.124 under --acp --stdio: it takes standard, high or max and refuses another value at once. Passed only for the auto or fusion model, with one of those three values, at launch: ACP's /model is interactive-only and a running session's reasoning_effort option goes away with Auto, so a running Auto session keeps its tier, and a request to change it is refused in words. An account without a tier fails session/new with Copilot's own message, which the tab shows; if the flag goes, Auto starts at Copilot's own tier and Settings' Effort for it does nothing. Whether a tier visibly changes the answers isn't checked without spending requests."
+    test: CopilotModelsTests, CopilotSessionTests, CopilotTabTests
+    fallback: "A hidden flag, absent from --help, which lists --auto-tier <preference> instead (account preferences such as balance, intelligence and hydrafusion). The SDK documents FusionTier as experimental and says a session resumed without one keeps its last tier. Checked with Copilot CLI 1.0.124 under --acp --stdio: it takes standard, high or max and refuses another value at once. Only for auto or fusion at launch. To change tiers, restart with the explicit flag and session/load on the same conversation, not a reasoning_effort request. Explain that resetting to the default needs a new tab. Show a rejected launch or resume as a start error; never start a replacement conversation. The service's actual tier after resume isn't verified without spending requests."
   - id: "copilot --excluded-tools task run_dynamic_workflow"
     kind: flag
     status: documented
@@ -166,7 +166,7 @@ items:
     usedIn: src/Deventry.Agents.Copilot/CopilotSession.cs
     docs: https://agentclientprotocol.com/protocol/session-config-options
     test: CopilotSessionTests
-    fallback: "The composer's effort menu lists reasoning_effort's options (or 'effort' when that's the id), except none, with their descriptions as tooltips. Without the option, the menu offers only Default; Settings still lists models.list's supportedReasoningEfforts for new tabs."
+    fallback: "The composer's effort menu lists reasoning_effort's options (or 'effort' when that's the id), except none. Without the option, the menu offers only Default; Settings still lists models.list's supportedReasoningEfforts for new tabs. Auto (Fusion) always uses its launch tiers instead, including after config updates."
   - id: "session/update"
     kind: message
     status: documented

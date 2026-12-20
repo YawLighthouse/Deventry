@@ -26,26 +26,29 @@ internal static class CopilotModels
 
     public static string DisplayName(string id, string? name) => IsFusion(id) ? AutoName : name ?? id;
 
+    private static ModelInfo Fusion(string id, string? description) =>
+        new(id, null, AutoName, id == "auto" ? AutoDescription : description, true, FusionTiers)
+        {
+            EffortLabel = TierLabel,
+            EffortAtLaunch = true,
+        };
+
     /// <summary>A reasoning level a model can be set to: Copilot lists <c>none</c> among them, which is its absence.</summary>
     public static bool IsReasoningLevel(string? level) =>
         !string.IsNullOrWhiteSpace(level) && !level.Trim().Equals("none", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// ACP's <c>availableModels</c>, each model once: Copilot CLI lists <c>auto</c> twice, so the first is kept.
-    /// <paramref name="defaultModel"/> is the one a new session starts on. Auto (Fusion) has no tiers here: a running session
-    /// can't change its tier, so the effort menu has none to offer.
+    /// <paramref name="defaultModel"/> is the one a new session starts on. Auto's tiers come from the same list as Settings.
     /// </summary>
     public static IReadOnlyList<ModelInfo> FromSession(JsonObject? models, string? defaultModel) =>
         [.. (models?.GetArray("availableModels")?.OfType<JsonObject>() ?? [])
             .Select(model =>
             {
                 var id = model.GetString("modelId") ?? model.GetString("id") ?? "";
-                var description = id == "auto" ? AutoDescription : model.GetString("description");
-                return new ModelInfo(id, null, DisplayName(id, model.GetString("name")), description, false, [])
-                {
-                    IsDefault = id == defaultModel,
-                    EffortLabel = IsFusion(id) ? TierLabel : null,
-                };
+                var description = model.GetString("description");
+                var info = IsFusion(id) ? Fusion(id, description) : new ModelInfo(id, null, DisplayName(id, model.GetString("name")), description, false, []);
+                return info with { IsDefault = id == defaultModel };
             })
             .Where(model => model.Value.Length > 0)
             .DistinctBy(model => model.Value, StringComparer.Ordinal)];
@@ -57,13 +60,14 @@ internal static class CopilotModels
             .Select(m =>
             {
                 var id = m.GetString("id")!;
-                var fusion = IsFusion(id);
-                string[] efforts = fusion ? [.. FusionTiers] : [.. m.GetStringList("supportedReasoningEfforts").Where(IsReasoningLevel)];
-                var description = id == "auto" ? AutoDescription : m.GetString("description");
-                return new ModelInfo(id, null, DisplayName(id, m.GetString("name")), description, efforts.Length > 0, efforts)
+                if (IsFusion(id))
                 {
-                    DefaultEffort = !fusion && m.GetString("defaultReasoningEffort") is { } level && IsReasoningLevel(level) ? level : null,
-                    EffortLabel = fusion ? TierLabel : null,
+                    return Fusion(id, m.GetString("description"));
+                }
+                var efforts = m.GetStringList("supportedReasoningEfforts").Where(IsReasoningLevel).ToArray();
+                return new ModelInfo(id, null, DisplayName(id, m.GetString("name")), m.GetString("description"), efforts.Length > 0, efforts)
+                {
+                    DefaultEffort = m.GetString("defaultReasoningEffort") is { } level && IsReasoningLevel(level) ? level : null,
                 };
             })
             .DistinctBy(m => m.Value, StringComparer.Ordinal)];

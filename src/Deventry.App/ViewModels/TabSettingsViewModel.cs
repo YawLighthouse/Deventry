@@ -55,17 +55,7 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         {
             ModelChoices = [.. ModelChoices, new Choice(model, model)];
         }
-        var levels = models.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
-        if (levels.Count == 0)
-        {
-            levels = ["low", "medium", "high", "xhigh", "max"];
-        }
-        if (overrides.Effort is { } effort && !levels.Contains(effort))
-        {
-            levels.Add(effort);
-        }
-        var defaultEffort = tab.DefaultEffortSetting is { } level ? Core.Formats.Capitalize(level) : "the model's default";
-        EffortChoices = [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
+        EffortChoices = EffortsForModel(models);
         // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7). Another
         // agent's tab has its modes, and its Settings page's default (DESIGN.md §18, "Modes").
         var agentMode = tab.Agent.SettingsIn(defaults.Agents).NewTabs.Mode;
@@ -219,7 +209,28 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
 
     public IReadOnlyList<Choice> ModelChoices { get; }
 
-    public IReadOnlyList<Choice> EffortChoices { get; }
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice> EffortChoices { get; private set; }
+
+    private IReadOnlyList<Choice> EffortsForModel(IReadOnlyList<ModelInfo> models)
+    {
+        var overrides = _tab.State.Overrides;
+        if (_tab.EffortModel is { EffortAtLaunch: true } model)
+        {
+            return [new Choice(null, _tab.DefaultEffortLabel), .. model.SupportedEffortLevels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
+        }
+        var levels = models.Where(m => !m.EffortAtLaunch).SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
+        if (levels.Count == 0)
+        {
+            levels = ["low", "medium", "high", "xhigh", "max"];
+        }
+        if (overrides.Effort is { } effort && !levels.Contains(effort))
+        {
+            levels.Add(effort);
+        }
+        var defaultEffort = _tab.DefaultEffortSetting is { } level ? Core.Formats.Capitalize(level) : "the model's default";
+        return [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
+    }
 
     public IReadOnlyList<Choice> ModeChoices { get; }
 
@@ -394,9 +405,43 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         {
             return;
         }
-        var previous = _tab.State.Overrides;
-        _tab.State.Overrides = Overrides();
-        Applying = After(Applying, () => _tab.ApplyOverridesAsync(previous));
+        var requested = Overrides();
+        var model = SelectedModel;
+        var effort = SelectedEffort;
+        Applying = After(Applying, async () =>
+        {
+            // Don't replace the settings a restart is still reading.
+            var previous = _tab.State.Overrides;
+            _tab.State.Overrides = requested;
+            await _tab.ApplyOverridesAsync(previous);
+            var refreshLevels = previous.Model != requested.Model && _tab.Models.Any(m => m.EffortAtLaunch);
+            if (!refreshLevels && requested.Model == model.Value && requested.Effort == effort.Value)
+            {
+                return;
+            }
+            // A tier can pin its model, or a reset can be refused. Don't undo a later choice in the meantime.
+            _holding = true;
+            try
+            {
+                if (SelectedModel == model)
+                {
+                    SelectedModel = ModelChoices.First(c => c.Value == requested.Model);
+                }
+                if (SelectedEffort == effort)
+                {
+                    if (refreshLevels)
+                    {
+                        EffortChoices = EffortsForModel(_tab.Models);
+                    }
+                    SelectedEffort = EffortChoices.FirstOrDefault(c => c.Value == requested.Effort) ?? EffortChoices[0];
+                }
+            }
+            finally
+            {
+                _holding = false;
+            }
+            RefreshItems();
+        });
         RefreshItems();
     }
 

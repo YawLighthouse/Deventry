@@ -52,7 +52,11 @@ public sealed class CodexAgent : IAgentType
             new(CodexModes.ReadOnly, "Read only", "Read anything; ask before changing a file or running a command that would"),
             new(CodexModes.Auto, "Auto", "Change files and run commands in the project; ask for anything outside it or the network"),
             new(CodexModes.Plan, "Plan", "Plan, and ask its questions, before changing anything"),
-            new(CodexModes.FullAccess, "Full access", "Do anything without asking, outside the sandbox") { IsBypass = true },
+            new(CodexModes.FullAccess, "Full access", "Do anything without asking, outside the sandbox")
+            {
+                IsBypass = true,
+                BypassDetail = "Codex will work outside the sandbox.",
+            },
         ],
         Normalize: CodexModes.Normalize);
 
