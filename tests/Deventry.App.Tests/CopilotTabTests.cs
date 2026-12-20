@@ -353,6 +353,19 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task Choosing_the_default_tier_a_tab_is_already_on_says_nothing()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        Assert.Null(tab.Effort);
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync(null));
+
+        Assert.DoesNotContain(tab.Items.OfType<NoteItem>(), n => n.IsWarning || n.IsError);
+        Assert.Single(h.CopilotFactory.Launches);
+    }
+
+    [Fact]
     public async Task A_copilot_session_picked_up_where_it_was_left_goes_on_without_settings_effort()
     {
         await using var h = new TabTestHarness();

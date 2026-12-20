@@ -13,10 +13,14 @@ public sealed partial class TabViewModel
     private async Task ChooseLaunchEffortAsync(ModelInfo model, string? level)
     {
         var kind = EffortKindName.ToLowerInvariant();
-        if (level == Effort && _beforeEffortRestart is { } before)
+        // The level it's on already: nothing to change, but a change still waiting is called off.
+        if (level == Effort)
         {
-            RestoreEffortChoice(before);
-            _conversation.AddNote($"Cancelled the pending {kind} change.");
+            if (_beforeEffortRestart is { } before)
+            {
+                RestoreEffortChoice(before);
+                _conversation.AddNote($"Cancelled the pending {kind} change.");
+            }
             return;
         }
         if (level is null)
@@ -37,7 +41,7 @@ public sealed partial class TabViewModel
             _conversation.AddNote($"{model.DisplayName} doesn't offer the {level} {kind}.", NoteKind.Error);
             return;
         }
-        if (level == Effort || _beforeEffortRestart is not null && level == State.Overrides.Effort)
+        if (_beforeEffortRestart is not null && level == State.Overrides.Effort)
         {
             return;
         }
