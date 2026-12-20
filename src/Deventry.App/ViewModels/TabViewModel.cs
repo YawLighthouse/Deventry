@@ -938,7 +938,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         var message = $"Switching to {model.DisplayName} resets this tab's cached context. The new model has to re-read the whole conversation, so your next message will use more of your limits.";
         if (EffortModel?.EffortLabel != model.EffortLabel)
         {
-            message += $" Your current {EffortKindName.ToLowerInvariant()} doesn't carry over to {model.DisplayName}.";
+            // A default has nothing to lose.
+            if (Effort is not null)
+            {
+                message += $" Your current {EffortKindName.ToLowerInvariant()} doesn't carry over to {model.DisplayName}.";
+            }
         }
         else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
         {

@@ -366,6 +366,24 @@ public sealed class CopilotTabTests
     }
 
     [Fact]
+    public async Task Switching_from_Auto_warns_that_a_tier_is_lost_only_when_one_is_set()
+    {
+        await using var h = new TabTestHarness();
+        var tab = await OpenCopilotTabAsync(h);
+        var other = tab.Models.Single(m => m.Value == "fake-model");
+
+        InlineDispatcher.Run(() => tab.ChooseModelCommand.Execute(other));
+        Assert.True(tab.ModelSwitch.IsOpen);
+        Assert.DoesNotContain("carry over", tab.ModelSwitchMessage, StringComparison.Ordinal);
+        InlineDispatcher.Run(tab.ModelSwitch.Cancel);
+
+        await InlineDispatcher.RunAsync(() => tab.ChooseEffortCommand.ExecuteAsync("high"));
+        Assert.Equal("high", tab.Effort);
+        InlineDispatcher.Run(() => tab.ChooseModelCommand.Execute(other));
+        Assert.Contains("Your current tier doesn't carry over", tab.ModelSwitchMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_copilot_session_picked_up_where_it_was_left_goes_on_without_settings_effort()
     {
         await using var h = new TabTestHarness();
