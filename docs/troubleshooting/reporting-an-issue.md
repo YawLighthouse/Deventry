@@ -17,7 +17,7 @@ The server's members see what you post, so leave out anything private. If it tur
 
 ## The version
 
-The foot of the Settings sidebar shows which Deventry this is, on every page: *Deventry 1.1.0*. A copy run from source adds the commit it was built from, such as *Deventry 1.1.0 · 842169b*. See [Running from source](../getting-started/running-from-source.md).
+The foot of the Settings sidebar shows which Deventry this is, on every page: *Deventry 1.2.0*. A copy run from source adds the commit it was built from, such as *Deventry 1.2.0 · 842169b*. See [Running from source](../getting-started/running-from-source.md).
 
 Click it to copy the versions for a bug report, one per line. It says *Copied* for two seconds. The lines are:
 

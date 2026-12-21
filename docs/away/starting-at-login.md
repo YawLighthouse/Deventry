@@ -28,13 +28,13 @@ At login Deventry opens minimized to the taskbar or Dock, without taking focus, 
 
 A machine can have an installed release, another build, and builds from a source checkout. The entry starts the best one: an installed release first, then another build, then a source build.
 
-- Turning it on from a source build starts the installed release when there is one, and the page says so: *It starts the installed Deventry 1.1.0 rather than this source build.*
+- Turning it on from a source build starts the installed release when there is one, and the page says so: *It starts the installed Deventry 1.2.0 rather than this source build.*
 - A source build's entry starts its newest build ([Running from source](../getting-started/running-from-source.md)). Once Deventry is installed, the installed one starts instead.
 - On macOS and Linux, a build that runs on a .NET in your home folder, such as the one Microsoft's install script puts in `~/.dotnet`, is started with that .NET's `dotnet`. Its own program looks for .NET only in the usual places, and nothing at login tells it otherwise.
 - A Deventry started at login that finds a better copy installed hands over to it and exits.
 - When Deventry starts, it tidies the entry without turning it on or off. An entry whose copy has gone, such as a deleted checkout or an uninstalled release, starts the best copy that's left.
 
-On Windows, only the installed package can turn its own startup task on or off. While that task is on, the switch in a source build is on but disabled: *The installed Deventry 1.1.0 starts at login. Turn it off in that Deventry, or in Task Manager's Startup apps.*
+On Windows, only the installed package can turn its own startup task on or off. While that task is on, the switch in a source build is on but disabled: *The installed Deventry 1.2.0 starts at login. Turn it off in that Deventry, or in Task Manager's Startup apps.*
 
 ## When it's turned off somewhere else
 

@@ -74,7 +74,7 @@ dotnet run --project src/Deventry.App -c Release
 
 The first build fetches Deventry's packages and takes a few minutes. `-c Release` builds it optimized, as a release is.
 
-New in the next release, `./run-linux.sh` in the checkout does the same, and finds the .NET in `~/.dotnet` even in a terminal whose `PATH` doesn't have it ([With a script](running-from-source.md#with-a-script)).
+`./run-linux.sh` in the checkout does the same, and finds the .NET in `~/.dotnet` even in a terminal whose `PATH` doesn't have it ([With a script](running-from-source.md#with-a-script)).
 
 Deventry opens, and `dotnet run` returns straight away: a build from source runs from a copy of itself in Deventry's data folder, so you can build again while it runs ([Running from a copy](running-from-source.md#running-from-a-copy)). [The first launch](the-first-launch.md) and [Signing in](signing-in.md) take it from there.
 

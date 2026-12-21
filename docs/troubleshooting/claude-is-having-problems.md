@@ -33,13 +33,9 @@ While a watched service isn't operational, or an open incident concerns one, a b
 
 The banner goes by itself when everything is operational again, and the dot stays, green. If a check fails, the banner hides and the dot goes grey, because the status is then unknown.
 
-{% include unreleased.html %}
-
 When more than one provider has trouble, the banner is about the first agent's in the header's order, Claude's before Copilot's, and names it: *GitHub Copilot is having problems: …*. Dismissing it is remembered for each provider.
 
 ## Other agents' providers
-
-{% include unreleased.html %}
 
 - **GitHub Copilot**: githubstatus.com, watching Copilot and Copilot's model providers. Deventry checks it every 5 minutes while you're signed in to Copilot or have a Copilot tab open, and its dot and banner work as Claude's do.
 - **Codex**: OpenAI's status page has no summary Deventry can rely on, so Codex's dot stays grey, *Status unknown*, and its details link to status.openai.com.

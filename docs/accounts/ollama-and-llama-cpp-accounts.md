@@ -7,8 +7,6 @@ summary: "An Ollama or llama.cpp account runs Claude Code on a model your own co
 
 # Ollama and llama.cpp accounts
 
-{% include unreleased.html %}
-
 An Ollama or llama.cpp account runs a tab's Claude Code on a model your own computer serves, through [Ollama](https://ollama.com) or llama.cpp's `llama-server`. Claude Code is still the agent: its tools, permission prompts, subagents and the rest are as ever, but its model is yours, so nothing is spent and nothing needs a Claude account. You choose where it's used as for any account: [a folder's account](a-folders-account.md), or [moving a tab](moving-a-tab-to-another-account.md).
 
 {% include shot.html name="guide/accounts/ollama-account" alt="Settings → Claude Code → Accounts, with an Ollama account named Workstation opened for Change settings…: what an Ollama account is, the server's address with Check, the model, the window, where Claude Code compacts the conversation, the longest reply, and starting Ollama when it isn't running" %}

@@ -44,8 +44,6 @@ Tabs you haven't sent a message to since launch don't start `claude`, even when 
 
 ## When you close Deventry
 
-{% include unreleased.html %}
-
 Closing Deventry's window doesn't end it at once. The window stays while Deventry:
 
 1. Tells your [Telegram or Discord bot](../away/remote-clients.md) it's closing, if one is connected.

@@ -37,8 +37,6 @@ Tabs connected to the [Claude app](the-claude-app.md) also keep the computer awa
 
 ## When Claude is done
 
-{% include unreleased.html %}
-
 Leaving a long task to finish overnight? Right-click the cup and, under **When Claude is done**, choose **Shut down** or **Sleep**: once Claude has nothing left to do, Deventry shuts the computer down or puts it to sleep. Choosing one clears the other, and choosing it again turns it off.
 
 - **Done** means no tab is running a turn, keeping tasks running in the background, waiting for a usage limit to reset or waiting for you to answer a prompt; no [project tool](../project-tools/using-project-tools.md)'s job, such as a build, is running; and no [timed message](timed-messages.md) is due within the hour. A computer that's off can't be woken for one, so a shutdown waits for its turn first. A sleeping computer can, so **Sleep** waits only for one that's about to go, unless Deventry can't wake this computer.

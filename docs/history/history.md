@@ -30,8 +30,6 @@ With thousands of sessions, History still opens quickly. It shows sessions as it
 
 ## Narrowing to an agent
 
-{% include unreleased.html %}
-
 Once History has more than one agent's sessions, an **Agent** list sits at the end of the search box: **All agents**, then Claude Code, Codex and GitHub Copilot, each with how many of its sessions match your search in the project chosen. Pick one to list only its sessions. History opens on **All agents** each time. With only one agent's sessions, the list isn't there.
 
 ## Narrowing to a project
@@ -50,8 +48,6 @@ Type words in the search box. A session matches when every word is in its name, 
 **Search the replies too**, the button above the list, also looks through what the agent said in the sessions your words didn't match. It reads each transcript, so it takes longer. Sessions appear as they're found, each with the start of the reply that matched after its agent's name, such as *Claude:* or *Copilot:*. A session matches when every word is in its name, prompts, folder or replies. Subagents' messages and tool calls don't count. Typing again, or **Refresh**, drops those results. When your search matches nothing, `Enter` in the search box does the same.
 
 ## A session's details
-
-{% include unreleased.html %}
 
 Click a session to select it, and its details show beside the list: its agent and branch, its folder, which machine last used it and when, its first three prompts, the agent's last reply, and where it's kept when that's worth saying, such as *In the session library (312 MB), so your other machines list it too.* With your session library in a synced folder, a GitHub Copilot session says it stays on this machine: Copilot's sessions aren't kept in the library.
 
@@ -73,8 +69,6 @@ Double-click a session, press `Enter`, or click **Resume in a new tab** to resum
 - If another machine is using the session right now, or this machine can't tell where its project is, History asks first. [Picking up on another machine](picking-up-on-another-machine.md) explains each question.
 
 ## Deleting a session
-
-{% include unreleased.html %}
 
 **Delete…** asks first, in place, then moves the session to the Recycle Bin (the Trash on a Mac), where you can put it back from:
 

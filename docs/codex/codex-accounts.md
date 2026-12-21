@@ -7,8 +7,6 @@ summary: "Codex tabs can run under an OpenAI API key or another ChatGPT sign-in 
 
 # Codex accounts
 
-{% include unreleased.html %}
-
 Codex tabs run under your own Codex sign-in, **Default**, unless you give them another account: an **OpenAI API key**, billed by the token with no plan limits, or **Another ChatGPT sign-in**, a second plan such as a work account, with its own limits. A folder remembers which account its new Codex tabs use, as it does for Claude Code's [accounts](../accounts/index.md), and each tab can move to another.
 
 ## Adding an account

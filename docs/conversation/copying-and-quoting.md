@@ -37,8 +37,6 @@ Elsewhere a control keeps its own menu.
 
 ## Copy inline code
 
-{% include unreleased.html %}
-
 Right-click a piece of code in a reply, such as a command like `/reload`, a file name or a setting, and the menu starts with **Copy “/reload”**, over the message's own entries. It copies just that code, without its backticks, so you can paste a command Claude gave you without selecting it. A long piece of code is cut short in the menu, but copied whole.
 
 ## Code blocks

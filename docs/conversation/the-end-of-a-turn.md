@@ -22,8 +22,6 @@ A turn that changed many files has a big card. Click anywhere on its header line
 ## Turn
 A **Turn** card, one quiet line, comes next: how long the turn took, tokens in and out, what it cost, the model, how much came from the prompt cache, and how many tool calls every agent made. For example: *1m 04s · 75.2k in · 904 out · $0.12 · Opus 5.5 · 62k from cache · 7 tool calls*. The time the turn ended is at the right.
 
-{% include unreleased.html %}
-
 The card's label has the turn's number, *Turn 9*, as the tab's [token breakdown](../usage/token-breakdown.md) numbers it, and a thin bar after its statistics shows its tokens by kind, beside **Breakdown ›**. When the turn was sent after the [prompt cache](../usage/the-prompt-cache.md) had expired, a warning in the caution color says what reading the whole conversation again cost. **Breakdown ›** opens the breakdown on the turn. A tab Deventry restores after a restart shows its earlier turns without their cards, as Claude Code's transcript doesn't keep them; the tab's [token breakdown](../usage/token-breakdown.md) has them.
 
 ## Tasks

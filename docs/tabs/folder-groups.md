@@ -142,8 +142,6 @@ To take a session you're done with off the sidebar, point at it and click the **
 
 The **+** at the group's right opens a tab in its folder without the picker, with the folder's usual agent, account and model: what its last new tab started with ([Choosing the agent, account and model](opening-tabs.md#choosing-the-agent-account-and-model)).
 
-{% include unreleased.html %}
-
 While more than one agent is set up, rest the pointer on the **+** for a moment and a tray appears beside it, with an icon for each agent that can start a tab, the folder's usual first and highlighted:
 
 - Click an agent's icon for a tab of that agent in the folder. It becomes the folder's usual, so the **+** starts it next time.

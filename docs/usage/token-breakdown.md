@@ -7,8 +7,6 @@ summary: "What a tab's tokens went on, turn by turn and call by call, in tokens 
 
 # A tab's token breakdown
 
-{% include unreleased.html %}
-
 A tab's token breakdown says what its tokens went on: what kind they were, turn by turn and call by call, by model, by agent and by tool, and what cost more than it needed to, such as a turn sent after the prompt cache had expired. It's a window of its own, one for each tab.
 
 {% include shot.html name="guide/usage/token-breakdown" alt="The token breakdown of the Grappling hook tab: tiles with its tokens, estimated cost, share of the session limit, cache, model calls and tool calls; the tokens and cost of each kind as bars; a column for each turn with the context after it; and its findings, models, agents and tools" %}

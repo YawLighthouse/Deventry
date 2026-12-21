@@ -11,8 +11,6 @@ When Deventry starts it shows *Looking for your agents…* while it finds Claude
 
 ## The start screen
 
-{% include unreleased.html %}
-
 {% include shot.html name="guide/getting-started/sign-in" alt="Deventry's start screen: Choose an agent to start with, the Agent list with Claude Code chosen and Sign-in needed, and Claude Code's Sign in, I've already signed in and More options under it" %}
 
 The start screen says *Choose an agent to start with*. Its **Agent** list has every agent Deventry can run: Claude Code, Codex and GitHub Copilot CLI, each with who makes it, the version Deventry found, and where it stands:
@@ -70,8 +68,6 @@ It runs on the start screen rather than in a terminal, and shows what the instal
 The Claude desktop app keeps a copy of Claude Code for its own use, but Deventry doesn't use it: the app replaces that copy whenever it updates, and doesn't make a `claude` you can run. If you have the desktop app and not Claude Code, Claude Code's part of the start screen says so above **Install Claude Code**. The two live side by side: installing Claude Code doesn't change the desktop app.
 
 ## Codex and GitHub Copilot CLI
-
-{% include unreleased.html %}
 
 Choose **Codex** in the list for **Install Codex**, then **Sign in to Codex**: see [Adding Codex](../codex/adding-codex.md). Choose **GitHub Copilot** for the command that installs Copilot CLI on your system, which you run in a terminal, then **Look again** and **Sign in**: see [GitHub Copilot](../copilot/index.md). Either one ready is enough for Deventry to open, without Claude Code.
 

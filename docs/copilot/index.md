@@ -7,8 +7,6 @@ summary: "GitHub Copilot CLI as a third agent, in tabs of its own beside Claude 
 
 # GitHub Copilot
 
-{% include unreleased.html %}
-
 Deventry can run GitHub Copilot CLI beside Claude Code and Codex, a tab at a time, through Copilot's own Agent Client Protocol endpoint. A Copilot tab works as a Claude Code tab does for the conversation and its cards, Changed files, permission prompts, the model and effort, stopping a turn, its plan as the to-do list, subagents and History. Claude Code stays the default: nothing changes for someone who never adds Copilot.
 
 ## Adding Copilot

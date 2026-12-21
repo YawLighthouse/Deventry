@@ -17,8 +17,6 @@ Click the usage header, or its charts when [the detailed header](the-detailed-he
 
 ## Each agent
 
-{% include unreleased.html %}
-
 The window opens on the agent the selected tab runs. Once you use more than one agent, such as Claude Code and [Codex](../codex/index.md), an **Agent** list at the window's top right chooses whose usage it shows: **All agents**, then each agent you're signed in to, have a tab of, or have used in the last 30 days. With one agent there's no list, and the window is that agent's.
 
 - **One agent**: its own session, week and past windows, and only its turns in every section from **Tokens over** on. Each agent's limits reset on a 5-hour window of its own, so *Codex: this session (5-hour window)* is Codex's window, not Claude's. An agent that doesn't report limits, such as [GitHub Copilot](../copilot/index.md), says so in their place.
@@ -36,8 +34,6 @@ The session's percent and reset, the line that says where it's heading, and a ch
 
 ## Tokens over
 
-{% include unreleased.html %}
-
 Every section from here to **Tools** covers the period you pick beside **Tokens over**:
 
 - **This session window**, since the current 5-hour window started, where it starts
@@ -48,15 +44,11 @@ Deventry remembers your choice on this computer.
 
 ## Where the tokens went
 
-{% include unreleased.html %}
-
 A line with the period's tokens, estimated cost and turns, then two bars of the four kinds of token, one in tokens and one in cost, and each kind's numbers and share: cache read, cache write, fresh input and output. Counted in tokens, cache reads are nearly everything; counted in cost, which is closer to what uses your limits, output and cache writes are a good share. See [What the tokens were](token-breakdown.md#what-the-tokens-were).
 
 When turns were sent after the [prompt cache](the-prompt-cache.md) had expired, a line in the caution color says how many and what reading their conversations again cost: *4 turns began after the cache expired: $2.73 to read their conversations again.*
 
 ## Tabs
-
-{% include unreleased.html %}
 
 Each tab's tokens over the period, the costliest first: its name, its project, a bar of its cost by kind, its tokens, estimated cost and turns, and how many of its turns found the cache expired. It answers which session is burning your limit fastest. Click a tab, or its **›**, for its [token breakdown](token-breakdown.md).
 
@@ -83,13 +75,9 @@ Only turns under your Default account count in the header's charts and busiest t
 
 ## Models
 
-{% include unreleased.html %}
-
 Each model's calls over the period, the costliest first, with its cache reads, cache writes, output and estimated cost.
 
 ## Tools
-
-{% include unreleased.html %}
 
 Each tool's calls over the period, with what their results added to the conversation, how much later calls read again because of them, and what that cost. A result stays in the conversation until it's compacted or cleared, so a big file or log is read again by every call after it. The tools read again the most come first.
 

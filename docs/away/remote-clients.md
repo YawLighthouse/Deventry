@@ -114,8 +114,6 @@ Buttons belong to the Deventry that sent them. After Deventry restarts, an old b
 
 ## Claude's thinking
 
-{% include unreleased.html %}
-
 A bot can send you Claude's thinking while a turn works, so you can follow how Claude is going about it, and stop it or send it a message if it's going the wrong way, without going back to the desk. It's off for each bot until you turn it on: Settings → Remote clients → **Telegram** or **Discord** → **Thinking** → **Send Claude's thinking**.
 
 - **What comes.** Each block of thinking as soon as Claude has finished it, not the pieces as they stream in, with the tab's name and how long Claude thought, *Thought for 12s*, as its row in the conversation says, then the thinking itself. Thinking too long for a message (4,096 characters in Telegram, 2,000 in Discord) comes as a Markdown file. Reply to it to send the tab a message, as with any of its messages.
@@ -125,8 +123,6 @@ A bot can send you Claude's thinking while a turn works, so you can follow how C
 Claude's thinking can quote your code and the files it read, and the service sees it as it sees Claude's replies ([Privacy](#privacy)).
 
 ## Media Claude makes
-
-{% include unreleased.html %}
 
 A bot can send you the images, videos and sounds Claude makes as they show in the tab's [Media](../conversation/media.md) window, so you see the screenshot a browser tool took or the chart a script drew while the turn is still working, without going back to the desk. It's off for each bot until you turn it on: Settings → Remote clients → **Telegram** or **Discord** → **Media** → **Send the media Claude makes**.
 
@@ -149,8 +145,6 @@ The bot answers *Sent to Grappling hook.*, and that message then shows what the 
 Your message reaches Claude as if you'd typed it at the desk: it waits its turn while Claude is working, and its card says *You, from Telegram* (or Discord). What's in the tab's message box at the desk is left alone.
 
 ## Sending images and files
-
-{% include unreleased.html %}
 
 Send a tab a screenshot, a log or a PDF with your message, as you'd attach it at the desk: to show Claude what's wrong, from wherever you are. In Telegram, send a photo or a file with a caption; in Discord, attach files to your message. It goes to the tab your message would, and the bot says what went with it: *Sent to Grappling hook, with 2 images.*
 
@@ -226,8 +220,6 @@ Settings → Remote clients → All clients → **What they can do** sets it for
 Some things are only at the desk, whatever you choose: saving an **Always allow** rule, changing a tab's mode, model, account or settings, rewinding, closing a tab, and an MCP server's form.
 
 ## Keeping a tab from them
-
-{% include unreleased.html %}
 
 For a tab whose work shouldn't leave your computer, such as a client's project or a session with secrets in it, right-click it and check **Keep from remote clients**, in the menu's **Other devices** section. Your bots then hear nothing of it and can't reach it, as if it weren't open:
 

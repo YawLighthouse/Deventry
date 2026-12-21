@@ -7,8 +7,6 @@ summary: "Installing Codex, signing in to it, and what Deventry sets up for it."
 
 # Adding Codex
 
-{% include unreleased.html %}
-
 Deventry runs the Codex you have installed, signed in with your own ChatGPT account. It can install Codex for you, and sign you in the way Codex's own `codex login` does.
 
 {% include shot.html name="guide/codex/settings-codex" alt="Settings → Agents → Codex: Found, with Codex's version and where it is, and Look again; Path to codex; Accounts, with Default signed in using ChatGPT and Sign out, and Add an account; and New Codex tabs, with their Model and Mode." %}

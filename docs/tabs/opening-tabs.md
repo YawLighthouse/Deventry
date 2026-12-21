@@ -32,8 +32,6 @@ At the bottom of the picker:
 
 ## Choosing the agent, account and model
 
-{% include unreleased.html %}
-
 The **Start with** bar under the folders says what the new tab starts with:
 
 - **Agent**: Claude Code, Codex or GitHub Copilot. One that isn't set up is listed greyed; its tip says to set it up in Settings → Agents.

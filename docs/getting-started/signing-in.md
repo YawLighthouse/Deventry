@@ -47,8 +47,6 @@ If you signed in from a terminal, choose **I've already signed in**. Deventry as
 
 **Try the demo**, at the foot of the start screen, opens Deventry on made-up projects, with a stand-in for Claude, in a window of its own: see [Trying the demo](trying-the-demo.md).
 
-{% include unreleased.html %}
-
 **More options** → **Use Ollama or llama.cpp instead, without a Claude account…** runs Claude Code on a model your own computer serves, with no Claude account: fill in its form and click **Add it and open Deventry**. While you have such an account, Deventry opens without asking you to sign in. See [Ollama and llama.cpp accounts](../accounts/ollama-and-llama-cpp-accounts.md).
 
 Or choose another agent from the **Agent** list: Codex or GitHub Copilot CLI ready is enough for Deventry to open, and Claude Code can wait until you need it.
