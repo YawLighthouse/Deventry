@@ -9,7 +9,7 @@ summary: "About Deventry says which Deventry you have, where it is on the web, w
 
 About Deventry is a window of its own. It says which Deventry you have and where to find it on the web, who has contributed to it, whose names and logos it uses, and the open-source libraries, font and artwork it's built with, each with its license. It opens over the window you opened it from, and `Esc` closes it.
 
-{% include shot.html name="guide/settings/about" alt="About Deventry, its own window: Deventry's logo and name, the version, On the web with Website, Source code, Changelog and Privacy policy, Deventry's MIT License, and the Trademarks section with a row for each name and its owner's notice" %}
+{% include shot.html name="guide/settings/about" alt="About Deventry, its own window: Deventry's logo and name, the version, On the web with Website, Source code, Changelog and Privacy policy, Deventry's MIT License, and the Contributors, Steklorez and Nick Helish, each with what they brought and links to their GitHub profile and pull requests" %}
 
 ## Opening it
 

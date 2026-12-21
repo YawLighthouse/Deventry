@@ -49,4 +49,4 @@ A Copilot tab picks up where it left off: when Deventry restarts, or from Histor
 - Its usage is premium requests, not tokens: its meter is the month's premium requests, which warn at the same levels as a session ([Alerts](../usage/alerts.md)). [The Usage window](../usage/the-usage-window.md) and the tab's [Tokens tool window](../usage/token-breakdown.md#the-tokens-tool-window) count its tokens and turns with no cost, and the Tokens window has a **Premium requests** tile.
 - What only Claude Code has, such as the Claude app's Remote Control, usage credits and Ultracode, isn't offered.
 
-Copilot support is based on work by Nicholas Helish.
+Copilot support is based on work by Nick Helish.

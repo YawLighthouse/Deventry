@@ -5327,7 +5327,7 @@ On 2026-11-17, against Codex 0.169.0 installed from npm into a folder of its own
 
 ### GitHub Copilot CLI, a third agent
 
-Built 2026-12-02 as step 7 of [Agents as plugins](#agents-as-plugins), from GitHub Copilot CLI support by Nicholas Helish (pull request #152), whose Core Deventry kept and whose App changes it didn't take. GitHub Copilot CLI is the third agent, and the first built as a plugin from the start: `src/Deventry.Agents.Copilot` goes through Core's contracts alone, and its App half (`Agents/Copilot/`) is its Settings page and little else. Claude Code stays the default; nothing changes for someone who never adds Copilot.
+Built 2026-12-02 as step 7 of [Agents as plugins](#agents-as-plugins), from GitHub Copilot CLI support by Nick Helish (pull request #152), whose Core Deventry kept and whose App changes it didn't take. GitHub Copilot CLI is the third agent, and the first built as a plugin from the start: `src/Deventry.Agents.Copilot` goes through Core's contracts alone, and its App half (`Agents/Copilot/`) is its Settings page and little else. Claude Code stays the default; nothing changes for someone who never adds Copilot.
 
 #### What people see
 

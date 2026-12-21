@@ -41,7 +41,7 @@ public sealed class CopilotSignInRequiredException(Exception inner)
 /// One tab's GitHub Copilot CLI (DESIGN.md §18, "GitHub Copilot CLI, a third agent"): its ACP endpoint's process and
 /// conversation. ACP streams a reply as chunks, names no tools (<see cref="CopilotToolCalls"/> reads them), and replays a
 /// loaded session's conversation before it answers <c>session/load</c>, which <see cref="ReadTurnsAsync"/> hands back.
-/// Adapted from GitHub Copilot CLI support by Nicholas Helish (pull request #152).
+/// Adapted from GitHub Copilot CLI support by Nick Helish (pull request #152).
 /// </summary>
 public sealed class CopilotSession : IAgentSession, IReplaysConversation
 {

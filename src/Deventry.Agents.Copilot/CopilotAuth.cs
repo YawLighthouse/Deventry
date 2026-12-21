@@ -32,7 +32,7 @@ public sealed record CopilotAccountStatus(bool SignedIn, IReadOnlyList<ModelInfo
 /// <summary>
 /// GitHub Copilot CLI's own sign-in (DESIGN.md §18, "GitHub Copilot CLI, a third agent"): its <c>login</c> command, and
 /// its headless endpoint (<c>--headless --stdio</c>) for the account and to sign out. Deventry never reads or keeps its
-/// credentials. Adapted from GitHub Copilot CLI support by Nicholas Helish (pull request #152).
+/// credentials. Adapted from GitHub Copilot CLI support by Nick Helish (pull request #152).
 /// </summary>
 /// <param name="host">The GitHub host Settings names, or null for github.com, read as each command starts.</param>
 public sealed class CopilotAuth(

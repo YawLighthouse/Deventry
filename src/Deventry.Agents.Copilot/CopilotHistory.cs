@@ -13,7 +13,7 @@ namespace Deventry.Agents.Copilot;
 /// Copilot's past sessions for History (DESIGN.md §18, "GitHub Copilot CLI, a third agent"): a folder for each in its
 /// folder's <c>session-state</c>, named by the session's id, with its events in <c>events.jsonl</c> and its name and folder
 /// in <c>workspace.yaml</c>. Only summaries are read; Copilot replays a conversation itself when its session is loaded.
-/// Adapted from GitHub Copilot CLI support by Nicholas Helish (pull request #152).
+/// Adapted from GitHub Copilot CLI support by Nick Helish (pull request #152).
 /// </summary>
 public static class CopilotHistory
 {
