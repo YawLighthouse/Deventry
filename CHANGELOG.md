@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
 ### Added
 
 - **Give Claude a video.** Claude can't watch video, so drop one on the message box, paste it or pick it with the paper clip, and Deventry makes it into frames with your ffmpeg before the message goes: a chip shows how far it is, and **Send** waits for it. Claude gets a line naming a summary to read first, with the video's length, how the frames were chosen and where each one changed, and a contact sheet of every frame, labeled with its time, then looks only at the frames it needs, so the pictures cost nothing until it does. Frames that barely change are left out, so a screen recording comes down to the moments something happened. The frames go in the project's `.deventry/attachments`, which git ignores. Settings → Attachments, a new page, finds ffmpeg or installs it with WinGet or Homebrew, and chooses how often to take a frame, how many to keep and how large. **Keep files sent to tabs** moved there from All clients, as **Keep attachments**. See [Videos](https://deventry.app/composer/videos/).
@@ -446,7 +448,8 @@ The first public release.
 - The Standard and Claude styles, in light and dark, with compact density, zoom, reduced motion and screen readers' announcements.
 - Packages for Windows (MSIX) and macOS (`.dmg`), for x64 and Arm.
 
-[Unreleased]: https://github.com/dotBunny/Deventry/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/dotBunny/Deventry/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/dotBunny/Deventry/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/dotBunny/Deventry/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dotBunny/Deventry/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/dotBunny/Deventry/compare/v0.6.0...v0.7.0
