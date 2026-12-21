@@ -44,7 +44,7 @@ Deventry remembers which account each conversation began under. If one would car
 - **New chat with a digest** does the same, and puts a short digest of the earlier conversation in the composer: your prompts and Claude's answers, without tool calls or thinking. Trim it as you like; nothing of it goes until you send it.
 - **Cancel** leaves the tab as it was, without starting Claude Code. A message you sent while it asked is back in the composer.
 
-Moving a tab with **Account ▸** has asked already, so it doesn't ask again. Deventry only knows the conversations it saw begin on this computer: one begun in a terminal, on another computer, or before this version doesn't ask.
+Moving a tab with **Account ▸** has asked already, so it doesn't ask again. Deventry only knows the conversations it saw begin on this computer: one begun in a terminal, on another computer, or before this version doesn't ask. Claude Code 2.1.341 and later checks those itself, and won't carry one on under another account than it began under: the tab doesn't start, and says what Claude Code said. Move the tab back to that account, or start a new conversation.
 
 ## Settings
 

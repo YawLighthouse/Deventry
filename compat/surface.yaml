@@ -14,7 +14,7 @@
 
 versions:
   minimum: 2.1.284     # ClaudeLocator.MinimumVersion, and docs/_config.yml for the user guide
-  lastTested: 2.1.332  # ClaudeLocator.LastTestedVersion and docs/_config.yml; bump when a compatibility report is handled
+  lastTested: 2.1.353  # ClaudeLocator.LastTestedVersion and docs/_config.yml; bump when a compatibility report is handled
 
 items:
   # --- Launch flags ------------------------------------------------------------------------------------
@@ -521,7 +521,7 @@ items:
     usedIn: src/Deventry.Core/Sessions/StartupFailure.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#startup_failure_reason
     test: ClaudeSessionTests, AccountAndSignInTests, RealCliTests
-    fallback: Read from the error_during_execution result written before exiting, with its errors. Each known reason is put in words; an unknown one shows the errors. Without the result, the start error is the last line of the error output, as before.
+    fallback: Read from the error_during_execution result written before exiting, with its errors. Each known reason is put in words (the Consumer Terms, an ended organization sign-in and a session to resume that isn't found since 2.1.353); an unknown one shows the errors. Without the result, the start error is the last line of the error output, as before.
   - id: "CLAUDE_CODE_STARTUP_FAILURE_RESULTS"
     kind: env
     status: documented
@@ -802,6 +802,13 @@ items:
     usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, RealCliTests, RewindAndBranchTests
+  - id: "--allow-account-switch"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/Agents/ClaudeCode/TabViewModel.ClaudeCode.cs
+    docs: https://code.claude.com/docs/en/cli-reference
+    test: ClaudeEnvironmentTests, OtherAccountTests
+    fallback: "From 2.1.341, claude -p stops before carrying on a session started under another account or API key (since 2.1.348 a Claude plan's on an API key too). A tab passes it when it resumes a session Deventry saw begin under another account than the tab's now, which the tab has asked about (DESIGN.md §4, \"Continuing under another account\"), and only to 2.1.341 or later, as an older claude refuses the flag. A session Deventry didn't see begin is left to Claude Code's own check."
 
   # --- Rewind and branch, hook rows, MCP servers, fallback model (DESIGN.md §4, §5, §7) ------------------------
   - id: "--resume-session-at"

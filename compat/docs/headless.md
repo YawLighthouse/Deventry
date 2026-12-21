@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://code.claude.com/docs/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -30,15 +38,17 @@ This example asks Claude a question about your codebase and prints the response:
 claude -p "What does the auth module do?"
 ```
 
-Claude Code exits with code 0 on success and a non-zero code when the run fails, so your scripts can branch on the exit status. If you pass an invalid flag, Claude Code reports the error to stderr before the run starts. When a failure happens inside the run, such as missing authentication, Claude Code prints the failure as the result on stdout.
+Claude Code exits with code 0 on success and a non-zero code when the run fails. If you pass an invalid flag, Claude Code reports the error to stderr before the run starts. Some failures inside the run, such as missing authentication, print as the result on stdout.
 
 ### Start faster with bare mode
 
-Add `--bare` to reduce startup time by skipping auto-discovery of your hooks, skills, custom commands, [subagents](https://code.claude.com/docs/en/sub-agents.md), installed plugins, MCP servers, auto memory, and CLAUDE.md. Without it, `claude -p` discovers and loads them as an interactive session would, including anything configured in the working directory or `~/.claude`.
+Add `--bare` to reduce startup time by skipping auto-discovery of your hooks, skills, custom commands, [subagents](https://code.claude.com/docs/en/sub-agents.md), MCP servers, auto memory, and CLAUDE.md. Without it, `claude -p` discovers and loads them as an interactive session would, including anything configured in the working directory or `~/.claude`.
 
 In bare mode, Claude Code still reads settings files and their [permission rules](https://code.claude.com/docs/en/permissions.md#what-runs-before-you-trust-a-folder), but a hook in `~/.claude/settings.json` or an MCP server in the project's `.mcp.json` won't run. A directory you name with `--add-dir` is a special case: bare mode loads skills from its `.claude/skills/` folder, but still skips its `.claude/commands/` and `.claude/agents/` folders. [Skills from additional directories](https://code.claude.com/docs/en/skills.md#skills-from-additional-directories) covers what does and doesn't load.
 
-Without `--bare`, a `-p` session runs the hooks in a project's `.claude/settings.json` and connects the servers in its `.mcp.json`, even in a folder you've never trusted. A `-p` session shows no workspace trust dialog and no per-server approval prompt. [What runs before you trust a folder](https://code.claude.com/docs/en/permissions.md#what-runs-before-you-trust-a-folder) covers each kind of repository content under `-p` and how to keep it out.
+> [!WARNING]
+>
+> If you omit `--bare`, `claude -p` runs the hooks in a project's `.claude/settings.json` and connects the MCP servers in its `.mcp.json`, even in a folder you've never trusted. You see no workspace trust dialog and no per-server approval prompt. To limit what a repository can run in a `-p` session, see [What runs before you trust a folder](https://code.claude.com/docs/en/permissions.md#what-runs-before-you-trust-a-folder).
 
 This example runs a one-off summarize task in bare mode and pre-approves the Read tool so the call completes without a permission prompt. Set `ANTHROPIC_API_KEY` before running it, because bare mode doesn't use your subscription login:
 
@@ -46,7 +56,7 @@ This example runs a one-off summarize task in bare mode and pre-approves the Rea
 claude --bare -p "Summarize README.md" --allowedTools "Read"
 ```
 
-In bare mode, Claude Code never reads OAuth credentials or the system keychain. For the Anthropic API, set `ANTHROPIC_API_KEY` in the environment, with a key created in the [Claude Console](https://platform.claude.com), or supply an `apiKeyHelper` in the `--settings` JSON. Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry continue to read their own provider credentials as usual.
+To use the Anthropic API in bare mode, set `ANTHROPIC_API_KEY` in the environment, with a key created in the [Claude Console](https://platform.claude.com), or supply an `apiKeyHelper` in the `--settings` JSON. In this mode, Claude Code doesn't use your claude.ai login, your Console login, or the [`CLAUDE_CODE_OAUTH_TOKEN`](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token) variable. Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry continue to read their own provider credentials as usual.
 
 In bare mode Claude has access to the Bash, file read, and file edit tools. Pass the context you need with a flag:
 
@@ -87,9 +97,31 @@ The run waits for background work such as background commands, subagents and wor
 
 When stderr is a terminal and the run has waited five seconds, Claude Code prints a line to stderr that starts with `Waiting for background work to finish` and names the work. With [`json` or `stream-json` output](#get-structured-output), the line prints only when stdout isn't a terminal, so the JSON your script reads never carries it.
 
-If the run reaches its [`--max-budget-usd`](https://code.claude.com/docs/en/cli-reference#cli-flags) cap, Claude Code stops the remaining background work instead of waiting.
+Background work can stop before it finishes or times out, for example:
 
-When background work starts another turn, the run prints each turn's result with the default `text` output and the last turn's result with `json` output. Before v2.1.295, the run printed only the last turn's result with `text` output too.
+* **Closed stdout**: if your program passes the `--input-format stream-json` flag and closes both stdin and stdout, background commands and Monitor watches can stop, with `Nothing reads the output any more` on stderr. To let them finish, keep reading stdout until the run exits.
+* **Budget cap**: if you set a [`--max-budget-usd`](https://code.claude.com/docs/en/cli-reference#cli-flags) cap and the run reaches it, Claude Code stops the remaining background work instead of waiting.
+
+#### Read answers when background work starts another turn
+
+When background work starts another turn, the `result` field in `json` output contains only the last turn's text. On Claude Code v2.1.353 or later, the `earlier_results` array lists Claude's answers from earlier turns as strings, oldest first. Claude Code includes the array only when Claude answered in an earlier turn.
+
+This command uses [jq](https://jqlang.org/) to print the earlier answers, then the last turn's text:
+
+```bash theme={null}
+claude -p "Run the test suite in the background and report the result" \
+  --allowedTools "Bash" \
+  --output-format json \
+  | jq -r '.earlier_results[]?, .result'
+```
+
+With the default `text` output, Claude Code prints each turn's result. Before v2.1.295, it printed only the last turn's result.
+
+#### Check whether `claude -p` stopped waiting for a subagent
+
+If a `claude -p` run exits with code 0 but its answer is missing a background subagent's work, check stderr for a line that starts with `Background tasks still running`. That line means that Claude Code reached the [10-minute cap on waiting for background work](#background-tasks-at-exit) and stopped the work that the line names.
+
+To make the run wait longer, raise the [`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`](https://code.claude.com/docs/en/env-vars) environment variable, for example `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=1800000 claude -p "<prompt>"` for 30 minutes.
 
 #### Give a long subagent command more time
 
@@ -119,9 +151,15 @@ When you [resume the session](#continue-conversations), Claude Code leaves the i
 
 If the working directory of a `claude -p` or Agent SDK session is deleted mid-session, the session keeps running. When a turn starts while the directory is missing, Claude Code emits a [warning message](https://code.claude.com/docs/en/agent-sdk/typescript.md#sdkinformationalmessage) in `stream-json` output, and shell commands fail until the directory exists again.
 
+### If a sandboxed command can't find your credentials
+
+With the [Bash sandbox](https://code.claude.com/docs/en/sandboxing.md) on, commands such as `aws` or an SSH-signed `git commit` can fail in a `claude -p` run. In Claude Code v2.1.341 or later, the sandbox [hides common credential locations by default](https://code.claude.com/docs/en/sandbox-reference.md#credentials-hidden-by-default). If [retrying the command outside the sandbox](https://code.claude.com/docs/en/sandbox-setup.md#the-unsandboxed-retry-escape-hatch) needs approval and nobody is there to give it, the retry is denied.
+
+To give the command access to your credentials, follow [A command says you aren't logged in](https://code.claude.com/docs/en/sandbox-troubleshooting.md#a-command-says-you-arent-logged-in) on the machine that runs the script.
+
 ## Examples
 
-These examples highlight common CLI patterns. Where a command names a file such as `auth.py` or `build-error.txt`, substitute a file from your own project. In CI or other scripted environments, add [`--bare`](#start-faster-with-bare-mode) so Claude Code starts without loading the host's hooks, plugins, auto memory, or `CLAUDE.md`.
+These examples highlight common CLI patterns. Where a command names a file such as `auth.py` or `build-error.txt`, substitute a file from your own project. In CI or other scripted environments, add [`--bare`](#start-faster-with-bare-mode) so Claude Code starts without loading your hooks, auto memory, or `CLAUDE.md`.
 
 ### Pipe data through Claude
 
@@ -171,6 +209,10 @@ This example returns a project summary as JSON with session metadata, with the t
 claude -p "Summarize this project" --output-format json
 ```
 
+To avoid treating an error as Claude's answer, check the `is_error` field before you use the `result` field. If an [API error](https://code.claude.com/docs/en/agent-sdk/agent-loop.md#handle-the-result) such as a failed sign-in or a rate limit ends the run, `is_error` is `true`. The `subtype` field is still `"success"`.
+
+The `result` field can contain a short follow-up when [background work](#background-tasks-at-exit) starts another turn. In Claude Code v2.1.353 or later, look for Claude's earlier answer in the [`earlier_results`](#read-answers-when-background-work-starts-another-turn) array.
+
 To get output conforming to a specific schema, use `--output-format json` with `--json-schema` and a [JSON Schema](https://json-schema.org/) definition. The response includes metadata about the request (session ID, usage, etc.) with the structured output in the `structured_output` field.
 
 This example extracts function names and returns them as an array of strings:
@@ -210,7 +252,7 @@ claude -p "Explain recursion" --output-format stream-json --verbose --include-pa
 
 Find each [`result` message](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage) by `type`, because a message such as a task notification can follow a result and start another turn. A successful `result` message holds any final response text, the running cost total, and session metadata.
 
-If your consumer reads the stream slowly, Claude Code waits for the queued output to drain before exiting, scaling the wait with how much is still queued, capped at 30 seconds.
+If your program reads the stream slowly, Claude Code waits up to 30 seconds for queued output to drain before exiting.
 
 The following example uses [jq](https://jqlang.org/) to filter for text deltas and display only the streaming text. The `-r` flag outputs raw strings (no quotes) and `-j` joins without newlines so tokens stream continuously:
 
@@ -225,14 +267,16 @@ For programmatic streaming with callbacks and message objects, see [Stream respo
 
 Messages from [subagents](https://code.claude.com/docs/en/sub-agents.md) and from skills that [run in a subagent](https://code.claude.com/docs/en/skills.md#run-skills-in-a-subagent) appear in the stream as `assistant` and `user` messages. Their `parent_tool_use_id` field says which run each one belongs to. Messages from the main conversation carry `null` in that field.
 
-The first message from a forked skill, or from a subagent running in the [foreground](https://code.claude.com/docs/en/sub-agents.md#run-subagents-in-foreground-or-background), is a `user` message carrying the prompt or skill content that drives it. After that first message, Claude Code emits:
+The first message from a forked skill, or from a [foreground](https://code.claude.com/docs/en/sub-agents.md#run-subagents-in-foreground-or-background) subagent other than a [fork](https://code.claude.com/docs/en/sub-agents.md#fork-the-current-conversation), is a `user` message with the subagent's prompt or the skill's content. After that first message, Claude Code emits:
 
 * **By default**: the run's `tool_use` and `tool_result` blocks.
 * **With [`--forward-subagent-text`](https://code.claude.com/docs/en/cli-reference#cli-flags) or [`CLAUDE_CODE_FORWARD_SUBAGENT_TEXT`](https://code.claude.com/docs/en/env-vars)**: the run's text and thinking blocks too, so you can reconstruct each run's transcript.
 
 When you enable either option, Claude Code forwards messages from [subagents at every nesting depth](https://code.claude.com/docs/en/sub-agents.md#let-subagents-spawn-their-own-subagents), whether each one was spawned with the Agent tool or started as a forked skill. In `parent_tool_use_id`, the nested subagent's messages carry the ID of the Agent or Skill tool call that started it, so you can rebuild the full nesting tree by following those IDs.
 
-A run that Claude starts with a tool call carries that tool call's ID. A forked skill that you start by passing `/<skill-name>` as the prompt has no tool call, so its messages carry a `forked-command-` value instead and arrive after it finishes. Find how the run started in the first column:
+A run that Claude starts with a tool call carries that tool call's ID. A forked skill that you start by passing `/<skill-name>` as the prompt has no tool call, so its messages carry a `forked-command-` value instead and arrive after it finishes.
+
+The following table lists ways a run starts, with the `parent_tool_use_id` value and when messages arrive:
 
 | How the run starts | `parent_tool_use_id` | When its messages arrive |
 | :- | :- | :- |
@@ -261,6 +305,7 @@ When an API request fails with a retryable error, Claude Code emits a `system/ap
 | `retry_delay_ms` | integer | milliseconds until the next attempt |
 | `error_status` | integer or null | HTTP status code of the failed attempt, or `null` when the attempt got no HTTP response from the API |
 | `no_response` | object, optional | present only when the failed attempt got [no response headers in time](https://code.claude.com/docs/en/errors.md#no-response-from-api). `waited_ms` is how long that attempt waited and `retry_wait_ms` is how long the retry will wait. Requires Claude Code v2.1.261 or later |
+| `usage_limit` | object, optional | present only while the retry waits for a [usage limit](https://code.claude.com/docs/en/errors.md#youve-hit-your-session-limit) to reset, with [`CLAUDE_CODE_RETRY_WATCHDOG`](https://code.claude.com/docs/en/errors#tune-retry-behavior) set. `resets_at` is the reset time in Unix seconds. The optional `rate_limit_type` names the limit, such as `seven_day`. Requires Claude Code v2.1.348 or later |
 | `error` | string | error category: `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `billing_error`, `rate_limit`, `overloaded`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `cloud_credential_error`, or `unknown` |
 | `uuid` | string | unique event identifier |
 | `session_id` | string | session the event belongs to |
@@ -285,7 +330,7 @@ Use the plugin fields in the `system/init` event to catch a plugin that didn't l
 
 When a `--plugin-dir` directory or archive itself fails to load, its `plugin_errors` entry includes the resolved absolute path as `path`. Use it to tell which of several `--plugin-dir` values failed. The `path` field requires Claude Code v2.1.283 or later.
 
-Use the MCP server fields the same way. When you pass [`--mcp-config`](https://code.claude.com/docs/en/cli-reference#cli-flags) with `-p`, Claude Code waits for still-pending servers before running the first turn, up to the [`MCP_TIMEOUT`](https://code.claude.com/docs/en/env-vars) startup timeout, 30 seconds by default. A remote server with a [cached tool list](https://code.claude.com/docs/en/agent-sdk/mcp.md#connection-timing) skips the wait, shows `pending` in `system/init`, and connects on its first tool call. In a [self-hosted environment](https://code.claude.com/docs/en/self-hosted-environments-configuration.md#connection-timing), a shorter wait applies instead. The wait requires Claude Code v2.1.221 or later.
+Use the MCP server fields the same way. When you pass [`--mcp-config`](https://code.claude.com/docs/en/cli-reference#cli-flags) with `-p`, Claude Code waits for still-pending servers before running the first turn, up to the [`MCP_TIMEOUT`](https://code.claude.com/docs/en/env-vars) startup timeout, 30 seconds by default. A remote server with a [cached tool list](https://code.claude.com/docs/en/agent-sdk/mcp.md#connection-timing) skips the wait and shows `pending` in `system/init`. In a [self-hosted environment](https://code.claude.com/docs/en/self-hosted-environments-configuration.md#connection-timing), a shorter wait applies instead. The wait requires Claude Code v2.1.221 or later.
 
 Claude Code validates each `--mcp-config` entry at startup and skips entries that fail validation, for example a `url` entry with no `type`. The run continues and exits cleanly, so check these fields to catch a server that never loaded:
 
@@ -363,20 +408,20 @@ With `--output-format stream-json`, denials appear as `permission_denied` system
 
 ### Create a commit
 
-This example reviews staged changes and creates a commit with an appropriate message:
+This example commits your staged changes with only a `git commit` rule in the `--allowedTools` flag, because Claude can run the [read-only command](https://code.claude.com/docs/en/permissions.md#read-only-commands) `git diff --staged` without one:
 
 ```bash theme={null}
 claude -p "Look at my staged changes and create an appropriate commit" \
-  --allowedTools "Bash(git diff *),Bash(git log *),Bash(git status *),Bash(git commit *)"
+  --allowedTools "Bash(git commit *)"
 ```
 
-The `--allowedTools` flag uses [permission rule syntax](https://code.claude.com/docs/en/settings-reference.md#permission-rule-syntax). With the trailing ` *`, `Bash(git diff *)` matches `git diff` with or without arguments. The space before `*` is important: without it, `Bash(git diff*)` would also match `git diff-index`.
+The `--allowedTools` flag uses [permission rule syntax](https://code.claude.com/docs/en/settings-reference.md#permission-rule-syntax). With the trailing ` *`, `Bash(git commit *)` matches `git commit` with or without arguments. The space before `*` is important: without it, `Bash(git commit*)` would also match `git commit-tree`.
 
 > [!NOTE]
 >
 > Command support differs in `-p` mode:
 >
-> * User-invoked [skills](https://code.claude.com/docs/en/skills.md) and custom commands work. Include `/skill-name` in the prompt string and Claude Code expands it before running.
+> * User-invoked [skills](https://code.claude.com/docs/en/skills.md) and custom commands work. To run one, start the prompt with `/skill-name`.
 > * [Skills from MCP servers](https://code.claude.com/docs/en/mcp.md#requirements-for-skills-from-mcp-servers) aren't supported.
 > * Built-in commands that only run in the terminal interface, such as `/login`, aren't available.
 > * `/model`, `/effort`, `/fast`, `/color`, and `/rename` accept the value as an argument, for example `/model sonnet`, and `/mcp` with no argument prints a text summary of server status. These forms follow each command's [availability notes](https://code.claude.com/docs/en/commands.md#all-commands).
@@ -420,6 +465,10 @@ claude -p "Continue that review" --resume "$session_id"
 You can run the two commands from different directories: Claude Code [finds the session by its ID](https://code.claude.com/docs/en/sessions.md#where-the-session-picker-looks) in any project on this machine.
 
 In place of the session ID, you can pass `--resume` the absolute path to a session's `.jsonl` [transcript file](https://code.claude.com/docs/en/sessions.md#where-transcripts-are-stored), and Claude Code continues the conversation stored in that file.
+
+### Change when a session compacts
+
+If you haven't set an auto-compact window, `claude -p` and Agent SDK sessions use `auto`, a size that Anthropic tunes per model. For the size on current models, see [Compaction near 400K on a 1M model](https://code.claude.com/docs/en/model-config.md#compaction-near-400k-on-a-1m-model). To opt out of `auto`, [set the auto-compact window](https://code.claude.com/docs/en/model-config.md#set-the-auto-compact-window) in your settings.
 
 ## Next steps
 

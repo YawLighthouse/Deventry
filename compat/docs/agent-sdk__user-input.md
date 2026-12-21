@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://code.claude.com/docs/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -257,8 +265,11 @@ The `ask_user` and `askUser` helpers in the following snippets stand in for your
 >
 > ```python Python theme={null}
 > async def can_use_tool(tool_name, input_data, context):
+>     if not await ask_user(f"Allow {tool_name}?"):
+>         return PermissionResultDeny(message="User declined")
+>
 >     if tool_name == "Bash":
->         # User approved, but scope all commands to sandbox
+>         # User approved, but change /tmp paths to /tmp/sandbox
 >         sandboxed_input = {**input_data}
 >         sandboxed_input["command"] = input_data["command"].replace(
 >             "/tmp", "/tmp/sandbox"
@@ -269,11 +280,15 @@ The `ask_user` and `askUser` helpers in the following snippets stand in for your
 >
 > ```typescript TypeScript theme={null}
 > canUseTool: async (toolName, input) => {
+>   if (!(await askUser(`Allow ${toolName}?`))) {
+>     return { behavior: "deny", message: "User declined" };
+>   }
+>
 >   if (toolName === "Bash") {
->     // User approved, but scope all commands to sandbox
+>     // User approved, but change /tmp to /tmp/sandbox in the command
 >     const sandboxedInput = {
 >       ...input,
->       command: input.command.replace("/tmp", "/tmp/sandbox")
+>       command: (input.command as string).replace(/\/tmp/g, "/tmp/sandbox")
 >     };
 >     return { behavior: "allow", updatedInput: sandboxedInput };
 >   }
@@ -359,23 +374,28 @@ The `ask_user` and `askUser` helpers in the following snippets stand in for your
 >
 > ```python Python theme={null}
 > async def can_use_tool(tool_name, input_data, context):
->     if tool_name == "Bash" and "rm" in input_data.get("command", ""):
+>     if tool_name == "Bash" and input_data.get("command", "").startswith("rm "):
 >         # User doesn't want to delete, suggest archiving instead
 >         return PermissionResultDeny(
 >             message="User doesn't want to delete files. They asked if you could compress them into an archive instead."
 >         )
+>     if not await ask_user(f"Allow {tool_name}?"):
+>         return PermissionResultDeny(message="User declined")
 >     return PermissionResultAllow(updated_input=input_data)
 > ```
 >
 > ```typescript TypeScript theme={null}
 > canUseTool: async (toolName, input) => {
->   if (toolName === "Bash" && input.command.includes("rm")) {
+>   if (toolName === "Bash" && (input.command as string).startsWith("rm ")) {
 >     // User doesn't want to delete, suggest archiving instead
 >     return {
 >       behavior: "deny",
 >       message:
 >         "User doesn't want to delete files. They asked if you could compress them into an archive instead."
 >     };
+>   }
+>   if (!(await askUser(`Allow ${toolName}?`))) {
+>     return { behavior: "deny", message: "User declined" };
 >   }
 >   return { behavior: "allow", updatedInput: input };
 > };
@@ -618,10 +638,7 @@ For multi-select questions, pass an array of labels or join them with `", "`. Fo
 
 #### Support free-text input
 
-Claude's predefined options won't always cover what users want. To let users type their own answer:
-
-* Display an additional "Other" choice after Claude's options that accepts text input
-* Use the user's custom text as the answer value (not the word "Other")
+Claude's predefined options won't always cover what users want. To let users type their own answer, display an additional "Other" choice after Claude's options that accepts text input. Use the user's custom text as the answer value (not the word "Other").
 
 See the [complete example](#complete-example) below for a full implementation.
 

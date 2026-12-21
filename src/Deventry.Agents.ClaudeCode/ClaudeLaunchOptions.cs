@@ -26,6 +26,16 @@ public sealed record ClaudeLaunchOptions
     public bool ForkSession { get; init; }
 
     /// <summary>
+    /// With <see cref="Resume"/>: <c>--allow-account-switch</c>, so the session carries on under the account the tab runs
+    /// under now, though it was started under another. The user has said to go on (DESIGN.md §4, "Continuing under another
+    /// account"); without it, <c>claude -p</c> stops. Only for <see cref="AllowAccountSwitchSince"/> or later.
+    /// </summary>
+    public bool AllowAccountSwitch { get; init; }
+
+    /// <summary>The first Claude Code that knows <c>--allow-account-switch</c>: an older one doesn't stop, and refuses the flag.</summary>
+    public static readonly Version AllowAccountSwitchSince = new(2, 1, 341);
+
+    /// <summary>
     /// With <see cref="Resume"/>: resume only up to and including this transcript entry (its <c>uuid</c>), dropping what
     /// came after, to rewind the conversation or branch from a message (DESIGN.md §5, "Rewind and branch").
     /// </summary>
@@ -173,6 +183,10 @@ public static class ClaudeArguments
         if (options.ForkSession && options.Resume is not null)
         {
             args.Add("--fork-session");
+        }
+        if (options.AllowAccountSwitch && options.Resume is not null)
+        {
+            args.Add("--allow-account-switch");
         }
         if (options.Resume is not null)
         {

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
@@ -104,6 +105,41 @@ public sealed class OtherAccountTests
     }
 
     [Fact]
+    public async Task Continue_here_tells_Claude_Code_to_carry_the_session_on_under_the_new_account()
+    {
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(ClaudeLaunchOptions.AllowAccountSwitchSince));
+        var tab = Restore(h, Origin("me@home.com", "Home"));
+        await TabTestHarness.Eventually(() => tab.IsAskingOtherAccount, "the question");
+
+        await tab.ContinueUnderOtherAccountCommand.ExecuteAsync(null);
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the start");
+
+        // claude -p stops before carrying on another account's session otherwise.
+        Assert.True(h.Factory.Launches.Single().AllowAccountSwitch);
+    }
+
+    [Fact]
+    public async Task The_same_account_an_unknown_origin_and_an_older_Claude_Code_resume_without_switching()
+    {
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 353)));
+        var same = Restore(h, Origin("me@work.com", "Work"));
+        await TabTestHarness.Eventually(() => same.Status == TabStatus.Idle && same.IsSettled, "the start");
+        Assert.False(h.Factory.Launches.Single().AllowAccountSwitch);
+
+        // Claude Code checks a session Deventry didn't see begin itself.
+        await using var unknown = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 353)));
+        var unknownTab = Restore(unknown, null);
+        await TabTestHarness.Eventually(() => unknownTab.Status == TabStatus.Idle && unknownTab.IsSettled, "the start");
+        Assert.False(unknown.Factory.Launches.Single().AllowAccountSwitch);
+
+        // One before the flag would refuse it, and doesn't stop.
+        await using var older = new TabTestHarness(s => s.Accounts.WarnBeforeOtherAccount = false, new FakeClaudeUpdater(new Version(2, 1, 340)));
+        var olderTab = Restore(older, Origin("me@home.com", "Home"));
+        await TabTestHarness.Eventually(() => olderTab.Status == TabStatus.Idle && olderTab.IsSettled, "the start");
+        Assert.False(older.Factory.Launches.Single().AllowAccountSwitch);
+    }
+
+    [Fact]
     public async Task Cancel_leaves_the_tab_not_started()
     {
         await using var h = new TabTestHarness();
@@ -198,7 +234,7 @@ public sealed class OtherAccountTests
     [Fact]
     public async Task Moving_the_tab_with_its_account_menu_doesnt_ask_again()
     {
-        await using var h = new TabTestHarness();
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 353)));
         h.Services.Accounts.Credentials = new FakeCredentialStore();
         var work = await h.Services.Accounts.AddApiKeyAccountAsync("Work", "sk-ant-work");
         h.Services.RemoteControl.UseAccount(Signed("me@home.com", "Home"));
@@ -213,6 +249,8 @@ public sealed class OtherAccountTests
 
         Assert.False(tab.IsAskingOtherAccount);
         Assert.Equal("s1", h.Factory.Launches[1].Resume);
+        Assert.True(h.Factory.Launches[1].AllowAccountSwitch);
+        Assert.False(h.Factory.Launches[0].AllowAccountSwitch);
     }
 
     [Fact]

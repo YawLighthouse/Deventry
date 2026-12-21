@@ -59,7 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Prompts held back while messages were quiet come when it ends.** Once `/quiet` or the header's **Quiet for an hour** ends, on its own or when you turn it off, your bots send the prompts still waiting that it held back. Other messages it held back still aren't sent later. See [When messages come](https://deventry.app/away/remote-clients/#when-messages-come).
 - **A closed to-do list stays closed.** When Claude adds tasks to the to-do list pinned at the top of the conversation, or starts a new list after finishing one, a list you'd closed stays closed, its line counting the tasks; it opens by itself only for a tab's first list. It used to open again for each new list.
 - **The collapsed sidebar shows only your tabs.** Each group on the rail is its color, then its tabs' squares: the project's icon, and the squares for its Files and Tickets tabs, are gone from under the color. Right-click the group's color for them: **Project tools…** opens the project's menu beside it, and **Open project files** and **Tickets** open or select those tabs. See [The sidebar](https://deventry.app/tabs/the-sidebar/#resizing-and-collapsing).
-- Tested with Claude Code 2.1.332.
+- Tested with Claude Code 2.1.353.
 
 ### Fixed
 
@@ -79,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Refresh in a project's menu stays as it is when the menu opens.** It greyed out for a moment while the menu looked at the project's files again, and pointing at it then left **Actions** or **Links** open beside it.
 - **A tool window's title isn't cut off when it opens.** Opening a tool window after the panel had been hidden could leave its title cut short at the last window's width, such as *Medi* for **Media**, until you resized the window. It now has its whole title.
 - **An API-key account's tabs use its key** even when your Claude Code settings turn on a cloud provider, such as after `/setup-bedrock`, or set a key of their own. Those used to take over from the account's key. See [API-key accounts](https://deventry.app/accounts/api-key-accounts/#what-an-accounts-tabs-share).
+- **A tab moved to another account starts with the latest Claude Code.** From version 2.1.341, Claude Code stops before carrying on a conversation started under another account or API key, so a tab moved with **Account ▸**, or told **Continue here** when Deventry asked, couldn't start. Deventry has asked you already, so it now tells Claude Code to go on. A conversation Deventry didn't see begin still stops with what Claude Code says. See [A conversation started under another account](https://deventry.app/accounts/moving-a-tab-to-another-account/#a-conversation-started-under-another-account).
 - **Change state on a ticket changes it.** Picking a state in a ticket's **Change state** list closed the list and did nothing else. It now changes the ticket's state, asking first before closing or resolving it. See [Change a ticket](https://deventry.app/project-tools/tickets/#change-a-ticket).
 
 ### Security

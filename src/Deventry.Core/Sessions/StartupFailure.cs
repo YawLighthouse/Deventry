@@ -52,6 +52,10 @@ public sealed record StartupFailure(string Reason, string Errors)
         "org_config_refused" => "Anthropic refused your organization's policy and settings for this sign-in: it expired or was revoked, or your organization doesn't allow Claude Code for this account. Sign in again, or ask an admin.",
         "config_file_invalid" => "One of Claude Code's configuration files isn't valid JSON, and Claude Code won't start until it's repaired. What Claude Code said names the file, and how to restore it. Fix it, then restart the tab.",
         "sandbox_required_unavailable" => "Your settings require Claude Code's sandbox, and it can't run here, for example because bubblewrap isn't installed or this system isn't supported. Make it available, or have the requirement changed, then restart the tab.",
+        "consumer_terms_review_in_terminal" => "Anthropic's Consumer Terms have changed, and Claude Code can only ask you about them in a terminal. Run claude in a terminal and answer them, then restart the tab.",
+        "consumer_terms_accept_on_web" => "Anthropic's Consumer Terms have changed, and you haven't accepted them yet. Accept them on claude.ai, then restart the tab.",
+        "org_signin_ended" => "Your organization's sign-in has ended, and Claude Code has signed you out. Sign in again, then restart the tab.",
+        "resume_target_not_found" => "Claude Code couldn't find this conversation to resume. Start a new session, or open it again from History.",
         _ => null,
     };
 

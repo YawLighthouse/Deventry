@@ -98,6 +98,9 @@ public partial class TabViewModel
             // A worktree tab's first start makes its worktree, or opens it again (DESIGN.md §4, "Worktree tabs").
             Worktree = State.NewWorktree,
             DisallowedTools = accountLaunch?.DisallowedTools ?? [],
+            // Claude Code stops before carrying on another account's session, which the tab has asked about already.
+            AllowAccountSwitch = start.Resume is not null && _services.InstalledClaudeVersion >= ClaudeLaunchOptions.AllowAccountSwitchSince
+                && ContinuesUnderOtherAccount(State.SessionId),
             AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
         };
         return launch with

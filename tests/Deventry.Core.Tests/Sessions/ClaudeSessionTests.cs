@@ -566,6 +566,8 @@ public class ClaudeSessionTests
     [InlineData("org_config_refused", StartupFailureFix.None, "Anthropic refused your organization's policy and settings for this sign-in: it expired or was revoked, or your organization doesn't allow Claude Code for this account. Sign in again, or ask an admin.")]
     [InlineData("config_file_invalid", StartupFailureFix.None, "One of Claude Code's configuration files isn't valid JSON, and Claude Code won't start until it's repaired. What Claude Code said names the file, and how to restore it. Fix it, then restart the tab.")]
     [InlineData("sandbox_required_unavailable", StartupFailureFix.None, "Your settings require Claude Code's sandbox, and it can't run here, for example because bubblewrap isn't installed or this system isn't supported. Make it available, or have the requirement changed, then restart the tab.")]
+    [InlineData("consumer_terms_review_in_terminal", StartupFailureFix.None, "Anthropic's Consumer Terms have changed, and Claude Code can only ask you about them in a terminal. Run claude in a terminal and answer them, then restart the tab.")]
+    [InlineData("org_signin_ended", StartupFailureFix.None, "Your organization's sign-in has ended, and Claude Code has signed you out. Sign in again, then restart the tab.")]
     [InlineData("something_new", StartupFailureFix.None, "It went wrong")]
     public void Each_reason_is_explained(string reason, StartupFailureFix fix, string summary)
     {

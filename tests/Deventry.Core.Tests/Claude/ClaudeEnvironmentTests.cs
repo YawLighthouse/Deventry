@@ -104,6 +104,16 @@ public class ClaudeEnvironmentTests
     }
 
     [Fact]
+    public void A_session_carried_on_under_another_account_is_allowed_to_switch_only_as_it_resumes()
+    {
+        var args = ClaudeArguments.ForStreamingSession(new ClaudeLaunchOptions { WorkingDirectory = ".", Resume = "abc", AllowAccountSwitch = true });
+        var without = ClaudeArguments.ForStreamingSession(new ClaudeLaunchOptions { WorkingDirectory = ".", AllowAccountSwitch = true });
+
+        Assert.Equal(["--resume", "abc", "--allow-account-switch"], args.SkipWhile(a => a != "--resume"));
+        Assert.DoesNotContain("--allow-account-switch", without);
+    }
+
+    [Fact]
     public void A_name_is_what_other_sessions_message_it_by()
     {
         var args = ClaudeArguments.ForStreamingSession(new ClaudeLaunchOptions { WorkingDirectory = ".", Resume = "abc", Name = "Art page" });
