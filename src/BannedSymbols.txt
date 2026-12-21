@@ -39,3 +39,22 @@ M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boo
 # Child processes get their environment from ClaudeEnvironment or UserEnvironment, never from Deventry's own.
 M:System.Environment.SetEnvironmentVariable(System.String,System.String);Pass an environment to the process instead
 M:System.Environment.SetEnvironmentVariable(System.String,System.String,System.EnvironmentVariableTarget);Pass an environment to the process instead
+
+# Files open through .NET, whose handles the processes Deventry starts don't inherit. Skia's own open by path is
+# inheritable on Windows: a git started while a video's frame was open kept it open, and it couldn't be deleted.
+T:SkiaSharp.SKFileStream;Read the file through .NET and give Skia its bytes or the stream
+T:SkiaSharp.SKFileWStream;Write the file through .NET
+M:SkiaSharp.SKCodec.Create(System.String);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKCodec.Create(System.String,SkiaSharp.SKCodecResult@);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKBitmap.Decode(System.String);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKBitmap.Decode(System.String,SkiaSharp.SKImageInfo);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKBitmap.DecodeBounds(System.String);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKImage.FromEncodedData(System.String);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKData.Create(System.String);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKTypeface.FromFile(System.String,System.Int32);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKFontManager.CreateTypeface(System.String,System.Int32);Read the file through .NET and give Skia its bytes or the stream
+M:SkiaSharp.SKDocument.CreatePdf(System.String);Write the file through .NET
+M:SkiaSharp.SKDocument.CreatePdf(System.String,System.Single);Write the file through .NET
+M:SkiaSharp.SKDocument.CreatePdf(System.String,SkiaSharp.SKDocumentPdfMetadata);Write the file through .NET
+M:SkiaSharp.SKDocument.CreateXps(System.String);Write the file through .NET
+M:SkiaSharp.SKDocument.CreateXps(System.String,System.Single);Write the file through .NET

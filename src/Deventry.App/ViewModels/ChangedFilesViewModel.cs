@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Diffs;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Git;
 using Deventry.Core.ProjectFiles;
@@ -316,9 +316,9 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
         switch (sessionEvent)
         {
             case AssistantMessageReceived { Message: var message }:
-                foreach (var toolUse in message.Content.OfType<ToolUseBlock>().Where(t => ChangedFiles.IsFileTool(t.Name)))
+                foreach (var toolUse in message.Content.OfType<ToolUseBlock>().Where(t => t.Call.IsFileChange))
                 {
-                    Changes.RecordToolUse(toolUse.Id, toolUse.Name, toolUse.Input);
+                    Changes.RecordToolCall(toolUse.Id, toolUse.Call, toolUse.Input);
                 }
                 break;
             case ToolResultsReceived { Message: var results }:
@@ -401,6 +401,59 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
         summary.Files = rows;
         _turns.Add(summary);
         _ = CountTurnAsync(rows);
+    }
+
+    /// <summary>
+    /// Puts the files the turns of <paramref name="footers"/> changed back as they were before the earliest of them, or
+    /// with <paramref name="dryRun"/> says which they are (DESIGN.md §18, "Rewind and branch"): how a Codex tab puts files
+    /// back, as Codex keeps no copies of them. A file a turn created is deleted. Only the turns this tab saw count, as
+    /// only they have footers with what the files held.
+    /// </summary>
+    internal async Task<RewindResult> RewindFilesAsync(IEnumerable<TurnSummaryItem> footers, bool dryRun)
+    {
+        var earliest = new Dictionary<string, TurnFileChange>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in footers.SelectMany(f => f.Files ?? []))
+        {
+            earliest.TryAdd(row.Change.Path, row.Change);
+        }
+        var unknown = earliest.Values.Where(c => !c.IsNew && !c.BeforeKnown).Select(c => c.Path).ToList();
+        var restorable = earliest.Values.Where(c => c.IsNew || c.BeforeKnown).ToList();
+        string? Error(IReadOnlyList<string> paths) => paths.Count == 0 ? null
+            : $"Deventry didn't see what {(paths.Count == 1 ? Path.GetFileName(paths[0]) : $"{paths.Count} files")} held before then";
+        if (dryRun || restorable.Count == 0)
+        {
+            return new RewindResult(restorable.Count > 0 || unknown.Count == 0, Error(unknown), [.. restorable.Select(c => c.Path)], 0, 0, 0);
+        }
+        var failed = await Task.Run(() =>
+        {
+            var couldNot = new List<string>(unknown);
+            foreach (var change in restorable)
+            {
+                try
+                {
+                    if (!Revert.Write(change.Path, ReadText(change.Path), change.IsNew ? null : change.Before))
+                    {
+                        couldNot.Add(change.Path);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    couldNot.Add(change.Path);
+                }
+            }
+            return couldNot;
+        });
+        CheckDisk();
+        return new RewindResult(true, Error(failed), [.. restorable.Select(c => c.Path).Except(failed)], 0, 0, 0);
+
+        static string? ReadText(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            return Core.Files.TextFileEncoding.TryRead(File.ReadAllBytes(path), out _, out var text) ? text : null;
+        }
     }
 
     /// <summary>The footer's counts, against the files as the turn left them: on disk, as it has just ended.</summary>
@@ -660,10 +713,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             var claudeChanges = Changes.Find(row.Path);
             row.LatestChange = ReviewedFiles.LatestChange(claudeChanges);
             row.IsReviewed = Reviewed.IsReviewed(row.Path, claudeChanges);
-            // Changed since by another tab's Claude: which one.
+            // Changed since by another tab's agent: which one.
             if (row is { Since: { } since, IsGone: false } && claudeChanges is not null && _host.ChangedSinceBy(row.Path, claudeChanges.LastChanged) is { } by)
             {
-                row.Since = $"{since}, by Claude in {by}";
+                row.Since = $"{since}, by {by}";
             }
         }
         UpdateWatches();
@@ -734,7 +787,7 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
     /// The PreToolUse hook every tab registers on the file tools: a subagent's Edit or Write comes without what the file
     /// held before, live and in its transcript (checked with 2.1.302 and 2.1.308), so the hook reads it first.
     /// </summary>
-    internal HookRegistration BeforeHook() => new("PreToolUse", FileToolMatcher, OnFileToolCallAsync);
+    internal ToolGate BeforeGate() => new(ToolGateKind.FileChange, OnFileToolCallAsync);
 
     /// <summary>
     /// A file tool's call, before it runs: Claude Code waits for the answer, so the file is as the call found it. A
@@ -742,14 +795,12 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
     /// a file with Windows line endings with <c>\n</c>, so the hook reads its line endings (DESIGN.md §8, "What the
     /// lines don't show"). Called off the UI thread.
     /// </summary>
-    private Task<JsonObject> OnFileToolCallAsync(HookInput input, CancellationToken cancellationToken)
+    private Task<GateDecision> OnFileToolCallAsync(PendingToolCall call, CancellationToken cancellationToken)
     {
-        if (input.ToolUseId is { } id
-            && (input.ToolInput?.GetString("file_path") ?? input.ToolInput?.GetString("notebook_path")) is { Length: > 0 } path
-            && Path.IsPathFullyQualified(path))
+        if (call.ToolUseId is { } id && call.Files is [var path] && Path.IsPathFullyQualified(path))
         {
             // Posted before the answer goes, so before the tool's result comes.
-            if (input.Raw["agent_id"] is not null)
+            if (call.FromSubagent)
             {
                 var (before, known) = ChangedFiles.ReadFromDisk(path);
                 _services.Dispatcher.Post(() => Changes.NoteBefore(id, path, before, known));
@@ -759,7 +810,7 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
                 _services.Dispatcher.Post(() => Changes.NoteLineEndings(id, lineEndings));
             }
         }
-        return Task.FromResult(HookOutputs.Continue());
+        return Task.FromResult(GateDecision.Allow);
     }
 
     // ---- Following the disk (DESIGN.md §8) ---------------------------------------------------------------------------
@@ -1092,10 +1143,10 @@ public sealed partial class ChangedFilesViewModel : ViewModelBase
             row.DisplayPath,
             before,
             row.FromGit ? "compared with HEAD"
-                : !beforeKnown ? "what it held before Claude's first change isn't known, so there's nothing to compare it with"
+                : !beforeKnown ? $"what it held before {_host.AgentShortName}'s first change isn't known, so there's nothing to compare it with"
                 : before is null ? row.Since is null ? "new in this session" : "new in this session, against the file now, with the changes since"
-                : row.Since is null ? "compared with before Claude's first change in this session"
-                : "from before Claude's first change in this session to the file now, with the changes since",
+                : row.Since is null ? $"compared with before {_host.AgentShortName}'s first change in this session"
+                : $"from before {_host.AgentShortName}'s first change in this session to the file now, with the changes since",
             inDiffTool,
             () => OpenFromDiffAsync(row, inDiffTool),
             () => RevealFileAsync(row),

@@ -45,7 +45,8 @@ public class ServiceStatusTests
 
         public ServiceStatusService Service => harness.Services.ServiceStatus;
 
-        public ServiceStatusViewModel Status => main.ServiceStatus;
+        /// <summary>Claude's: the default agent's provider.</summary>
+        public ServiceStatusViewModel Status => main.ServiceStatus.Default;
 
         public int Requests
         {
@@ -59,9 +60,9 @@ public class ServiceStatusTests
         }
 
         /// <summary>The status page answers with <paramref name="json"/> from now on.</summary>
-        public void Answer(string json) => page.OnJson(StatusFeed.SummaryUrl, json);
+        public void Answer(string json) => page.OnJson(ClaudeSummary, json);
 
-        public void Fail() => page.On(StatusFeed.SummaryUrl, _ => new HttpResponseMessage(HttpStatusCode.BadGateway) { ReasonPhrase = "Bad Gateway" });
+        public void Fail() => page.On(ClaudeSummary, _ => new HttpResponseMessage(HttpStatusCode.BadGateway) { ReasonPhrase = "Bad Gateway" });
 
         /// <summary>Waits for the <paramref name="count"/>th request, and for its check to finish.</summary>
         public async Task CheckedAsync(int count)
@@ -78,9 +79,12 @@ public class ServiceStatusTests
         }
     }
 
+    /// <summary>Claude's status page's summary (Claude Code's <c>StatusPage</c>).</summary>
+    private const string ClaudeSummary = "https://status.claude.com/api/v2/summary.json";
+
     private static Setup Create(string? summary = null, Action<AppSettings>? configure = null)
     {
-        var page = new FakeHttpHandler().OnJson(StatusFeed.SummaryUrl, summary ?? Summary());
+        var page = new FakeHttpHandler().OnJson(ClaudeSummary, summary ?? Summary());
         var h = new TabTestHarness(configure, http: page);
         return new Setup(h, page, new MainWindowViewModel(h.Services));
     }

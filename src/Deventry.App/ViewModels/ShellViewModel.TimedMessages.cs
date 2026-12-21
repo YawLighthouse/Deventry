@@ -9,9 +9,10 @@ namespace Deventry.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     /// <summary>
-    /// A new tab for <paramref name="message"/>, in its folder or a worktree named after it (in the folder when it isn't
-    /// in a git repository), with its mode, model and effort, without taking the selection from the tab the user is in;
-    /// started. Null when it couldn't be opened.
+    /// A new tab for <paramref name="message"/> of its agent, in its folder or a worktree named after it (in the folder
+    /// when it isn't in a git repository, or its agent doesn't make worktrees), with its mode, model and effort, without
+    /// taking the selection from the tab the user is in, nor making its agent the folder's usual; started. Null when it
+    /// couldn't be opened.
     /// </summary>
     internal async Task<TabViewModel?> OpenTimedMessageTabAsync(TimedMessage message)
     {
@@ -19,16 +20,18 @@ public sealed partial class ShellViewModel
         {
             return null;
         }
+        var agent = AgentsService.Find(message.Agent);
         var overrides = new TabOverrides { PermissionMode = message.PermissionMode, Model = message.Model, Effort = message.Effort };
         TabViewModel? opened = null;
         void Opened(TabViewModel tab) => opened = tab;
-        if (message.InWorktree && await _services.Git.GetRepositoryRootAsync(FolderHistory.Normalize(message.Folder)) is not null)
+        if (message.InWorktree && agent.Features.HasFlag(Core.Agents.AgentFeatures.Worktrees)
+            && await _services.Git.GetRepositoryRootAsync(FolderHistory.Normalize(message.Folder)) is not null)
         {
             await OpenWorktreeTabAsync(message.Folder, Opened, message.WorktreeName, overrides, select: false);
         }
         else
         {
-            await OpenFolderAsync(message.Folder, Opened, overrides, select: false);
+            await OpenFolderAsync(message.Folder, Opened, overrides, select: false, agent: agent, remember: false);
         }
         return opened;
     }

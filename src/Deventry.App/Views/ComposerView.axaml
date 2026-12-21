@@ -4,6 +4,7 @@
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:conv="using:Deventry.App.Conversation"
              xmlns:core="using:Deventry.Core.Sessions"
+             xmlns:agents="using:Deventry.Core.Agents"
              xmlns:settings="using:Deventry.Core.Settings"
              xmlns:md="clr-namespace:LiveMarkdown.Avalonia;assembly=LiveMarkdown.Avalonia"
              xmlns:controls="using:Deventry.App.Controls"
@@ -57,7 +58,7 @@
          A tab that doesn't use usage credits waits the same way, and can start using them ("Tabs that don't use usage credits"). -->
     <Border Classes="codeblock" IsVisible="{Binding HasLimitWait}">
       <!-- The text with the game's link under it, and the buttons in the middle of the bar's height -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
         <StackPanel Spacing="4" VerticalAlignment="Center">
           <TextBlock TextWrapping="Wrap" Text="{Binding LimitWaitText}" />
           <!-- Something to do until it resets (DESIGN.md §18, "Games with Joulene") -->
@@ -79,7 +80,33 @@
         <Button Grid.Column="2" Content="Don't continue" Command="{Binding DontContinueCommand}" IsVisible="{Binding CanStopContinuing}" VerticalAlignment="Center"
                 ToolTip.Tip="Leave the task stopped. Send a message to go on yourself." />
         <Button Grid.Column="2" Content="{Binding ContinueAfterLimitText}" Command="{Binding ContinueAfterLimitCommand}" IsVisible="{Binding CanContinueAfterLimit}" VerticalAlignment="Center" />
-        <Button Grid.Column="3" Classes="flat" Padding="4" ToolTip.Tip="Close" AutomationProperties.Name="Close" VerticalAlignment="Center"
+        <!-- The work carried on in another agent, while Settings → All agents offers it (DESIGN.md §18, "Agents side by
+             side"): the button is the agent with the most room; its arrow lists each other agent with its room, and those
+             that can't take it greyed with why. Either opens what the work carries before the tab opens. -->
+        <SplitButton Grid.Column="3" Content="{Binding ContinueInOtherAgentText}" Command="{Binding ContinueInOtherAgentCommand}" IsVisible="{Binding OffersOtherAgent}"
+                     VerticalAlignment="Center" ToolTip.Tip="{Binding ContinueInOtherAgentTip}" AutomationProperties.Name="{Binding ContinueInOtherAgentText}">
+          <SplitButton.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedRight" ItemsSource="{Binding HandoverAgents}">
+              <MenuFlyout.ItemContainerTheme>
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:HandoverAgentItem">
+                  <Setter Property="IsEnabled" Value="{Binding CanTake}" />
+                  <Setter Property="Command" Value="{Binding Pick}" />
+                  <Setter Property="CommandParameter" Value="{Binding Agent}" />
+                </ControlTheme>
+              </MenuFlyout.ItemContainerTheme>
+              <MenuFlyout.ItemTemplate>
+                <DataTemplate DataType="vm:HandoverAgentItem">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conv:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </MenuFlyout.ItemTemplate>
+            </MenuFlyout>
+          </SplitButton.Flyout>
+        </SplitButton>
+        <Button Grid.Column="4" Classes="flat" Padding="4" ToolTip.Tip="Close" AutomationProperties.Name="Close" VerticalAlignment="Center"
                 Command="{Binding DismissLimitWaitCommand}" IsVisible="{Binding CanDismissLimitWait}">
           <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
         </Button>
@@ -113,31 +140,54 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <!-- What the folder's own configuration would run, before Claude Code first starts there (DESIGN.md §7, "Folder trust") -->
+    <!-- What the folder's own configuration would make each agent run, the tab's own first, before a tab first starts
+         there (DESIGN.md §7, "Folder trust"; §18, "Agents side by side") -->
     <Border Classes="codeblock" IsVisible="{Binding IsAskingTrust}">
       <StackPanel Spacing="8">
         <TextBlock FontWeight="SemiBold" Text="Trust this folder?" />
         <TextBlock TextWrapping="Wrap" Text="{Binding TrustText}" />
         <!-- A long list scrolls, so the choices under it stay on screen -->
         <ScrollViewer x:Name="TrustList" MaxHeight="320">
-          <ItemsControl ItemsSource="{Binding TrustRows}">
+          <ItemsControl ItemsSource="{Binding TrustGroups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:TrustRow">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                  <TextBlock Classes="muted small" Text="{Binding Kind}" MinWidth="110" />
-                  <StackPanel Grid.Column="1">
-                    <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Text}" />
-                    <TextBlock Classes="muted small" Text="{Binding File}" />
+              <DataTemplate DataType="vm:TrustGroup">
+                <StackPanel Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conv:ToolIcons.Geometry}}" />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding AgentName}" />
                   </StackPanel>
-                </Grid>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:TrustRow">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                          <TextBlock Classes="muted small" Text="{Binding Kind}" MinWidth="110" />
+                          <StackPanel Grid.Column="1">
+                            <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Text}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Classes="small warning" Text="New" IsVisible="{Binding IsNew}" />
+                              <TextBlock Classes="muted small" Text="{Binding File}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+        <!-- Where the tab's agent has no way to start without them, it says so rather than offering it -->
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding CantStartWithoutText}"
+                   IsVisible="{Binding CantStartWithoutText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
-          <Button Classes="accent" Content="Trust this folder" Command="{Binding TrustFolderCommand}" />
-          <Button Content="Start without it" Command="{Binding StartWithoutFolderSettingsCommand}"
-                  ToolTip.Tip="Claude Code starts without this folder's own settings, MCP servers and CLAUDE.md" />
+          <Button Classes="accent" Content="Trust this folder" Command="{Binding TrustFolderCommand}"
+                  ToolTip.Tip="Every agent's tabs start here with the folder's own configuration, and ask again only if it gets something new" />
+          <Button Content="Start without it" Command="{Binding StartWithoutFolderSettingsCommand}" IsVisible="{Binding OffersStartWithout}"
+                  ToolTip.Tip="{Binding StartWithoutTip}" />
           <Button Content="{Binding CloseMissingText}" Command="{Binding UnpinAndCloseCommand}" />
         </WrapPanel>
       </StackPanel>
@@ -172,7 +222,7 @@
     <!-- The transcript is gone from here and the library (DESIGN.md §9, "Old sessions") -->
     <Border Classes="codeblock" IsVisible="{Binding IsSessionMissing}">
       <StackPanel Spacing="8">
-        <TextBlock Classes="warning" TextWrapping="Wrap" Text="{x:Static vm:TabViewModel.SessionMissingText}" />
+        <TextBlock Classes="warning" TextWrapping="Wrap" Text="{Binding SessionMissingMessage}" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button Classes="accent" Content="Start a new session" Command="{Binding StartNewSessionCommand}" />
           <Button Content="{Binding CloseMissingText}" Command="{Binding UnpinAndCloseCommand}" />
@@ -187,12 +237,15 @@
 
     <!-- Bypass mode warning -->
     <TextBlock Classes="small error" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding IsBypassMode}"
-               Text="Bypass permissions: Claude won't ask before running commands or changing files in this session." />
+               Text="{Binding BypassWarning}" />
 
-    <!-- Why a dropped or pasted file wasn't attached -->
-    <Grid ColumnDefinitions="*,Auto" Margin="4,0" IsVisible="{Binding HasAttachmentError}">
+    <!-- Why a dropped or pasted file wasn't attached, and the way out when there's one, such as Set up ffmpeg -->
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="4,0" IsVisible="{Binding HasAttachmentError}">
       <TextBlock Classes="small error" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AttachmentError}" />
-      <Button Grid.Column="1" Classes="flat" Padding="4" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" Command="{Binding DismissAttachmentErrorCommand}">
+      <Button Grid.Column="1" Padding="8,2" Content="{Binding AttachmentErrorAction}" VerticalAlignment="Center"
+              IsVisible="{Binding AttachmentErrorAction, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Command="{Binding OpenSettingCommand}" CommandParameter="{Binding AttachmentErrorSetting}" />
+      <Button Grid.Column="2" Classes="flat" Padding="4" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" Command="{Binding DismissAttachmentErrorCommand}">
         <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
       </Button>
     </Grid>
@@ -226,6 +279,29 @@
                     <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Center" />
                     <Button Classes="flat" Padding="3" ToolTip.Tip="Remove" AutomationProperties.Name="Remove pasted text"
                             Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).RemovePastedTextCommand}" CommandParameter="{Binding}">
+                      <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Videos made into frames, or being made (DESIGN.md §18, "Videos as frames") -->
+          <ItemsControl x:Name="VideoList" ItemsSource="{Binding Videos}" IsVisible="{Binding Videos.Count}" Margin="0,4,0,2">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:VideoAttachment">
+                <Border Classes="chip" ToolTip.Tip="{Binding Tip}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Data="{StaticResource IconVideo}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Height="9" Stretch="Uniform"
+                          VerticalAlignment="Center" />
+                    <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Center" />
+                    <Button Classes="flat" Padding="3" ToolTip.Tip="Remove" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                            Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).RemoveVideoCommand}" CommandParameter="{Binding}">
                       <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="7" Height="7" Stretch="Uniform" />
                     </Button>
                   </StackPanel>
@@ -395,12 +471,12 @@
                 </Button.Flyout>
               </Button>
   
-              <Button Classes="flat" ToolTip.Tip="Effort, Ultracode and output style">
-                <TextBlock Classes="muted small" Text="{Binding EffortName, StringFormat='{}{0} ▾'}" />
+              <Button Classes="flat" ToolTip.Tip="{Binding EffortKindName}">
+                <TextBlock Classes="muted small" Text="{Binding EffortLevelName, StringFormat='{}{0} ▾'}" />
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <StackPanel MinWidth="160" MaxWidth="340">
-                      <Button Classes="flat row" Content="Default" Click="OnFlyoutItemPicked" Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
+                      <Button Classes="flat row" Content="{Binding DefaultEffortLabel}" Click="OnFlyoutItemPicked" Command="{Binding ChooseEffortCommand}" CommandParameter="{x:Null}" />
                       <ItemsControl ItemsSource="{Binding EffortLevels}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EffortChoice">
@@ -409,29 +485,6 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <!-- DESIGN.md §5, "Model and effort": ultracode and the output style -->
-                      <Separator Margin="0,4" />
-                      <ToggleButton Classes="flat row" IsChecked="{Binding IsUltracode, Mode=OneWay}" Command="{Binding ToggleUltracodeCommand}">
-                        <StackPanel>
-                          <TextBlock Text="Ultracode" />
-                          <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                     Text="Claude can run workflows of subagents on its own for big tasks. Uses more of your plan." />
-                        </StackPanel>
-                      </ToggleButton>
-                      <StackPanel IsVisible="{Binding HasOutputStyles}">
-                        <Separator Margin="0,4" />
-                        <TextBlock Classes="muted small" Margin="8,2" Text="Output style, for this folder" />
-                        <ItemsControl ItemsSource="{Binding OutputStyleChoices}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:OutputStyleChoice">
-                              <Button Classes="flat row" Click="OnFlyoutItemPicked"
-                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseOutputStyleCommand}" CommandParameter="{Binding}">
-                                <TextBlock Text="{Binding Label}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:Converters.BoldIfTrue}}" />
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
@@ -444,7 +497,7 @@
                   <Flyout Placement="TopEdgeAlignedLeft">
                     <ItemsControl ItemsSource="{Binding PermissionModeChoices}" MinWidth="280">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:PermissionModeChoice">
+                        <DataTemplate DataType="agents:AgentMode">
                           <Button Classes="flat row" Click="OnFlyoutItemPicked"
                                   Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseModeCommand}" CommandParameter="{Binding}">
                             <StackPanel>
@@ -458,6 +511,40 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+
+              <!-- What only some agents have, after a divider beside the model and the mode, and not there on the others
+                   (DESIGN.md §18, "Agents side by side", F): Ultracode and the output style (DESIGN.md §5, "Model and
+                   effort"), and the prompt cache's countdown (DESIGN.md §6, "Prompt cache") -->
+              <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding HasAgentOwnControls}">
+                <Border Classes="composerdivider" />
+                <Button Classes="flat" Command="{Binding ToggleUltracodeCommand}" IsVisible="{Binding OffersUltracode}"
+                        ToolTip.Tip="{Binding UltracodeTip}" AutomationProperties.Name="Ultracode">
+                  <TextBlock Classes="muted small ultracode" Classes.on="{Binding IsUltracode}" Text="Ultracode" />
+                </Button>
+                <Button Classes="flat" IsVisible="{Binding HasOutputStyles}" ToolTip.Tip="Output style, for this folder">
+                  <TextBlock Classes="muted small" Text="{Binding OutputStyleName, StringFormat='{}{0} ▾'}" />
+                  <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                      <StackPanel MinWidth="160" MaxWidth="340">
+                        <TextBlock Classes="muted small" Margin="8,2" Text="Output style, for this folder" />
+                        <ItemsControl ItemsSource="{Binding OutputStyleChoices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OutputStyleChoice">
+                              <Button Classes="flat row" Click="OnFlyoutItemPicked"
+                                      Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ChooseOutputStyleCommand}" CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Label}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:Converters.BoldIfTrue}}" />
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <!-- How long the next message reads the conversation from the prompt cache -->
+                <TextBlock x:Name="PromptCacheChip" Classes="muted small infochip" Classes.warning="{Binding IsPromptCacheEnding}"
+                           Text="{Binding PromptCacheText}" ToolTip.Tip="{Binding PromptCacheTip}" IsVisible="{Binding IsPromptCacheShown}" />
+              </StackPanel>
             </WrapPanel>
 
             <!-- In a pane too narrow even for these on their own line, they wrap onto another, Send still last at the right -->
@@ -539,10 +626,6 @@
                 </Button.Flyout>
               </Button>
 
-              <!-- The prompt cache (DESIGN.md §6, "Prompt cache"): how long the next message reads the conversation from it -->
-              <TextBlock x:Name="PromptCacheChip" Classes="muted small infochip" Classes.warning="{Binding IsPromptCacheEnding}"
-                         Text="{Binding PromptCacheText}" ToolTip.Tip="{Binding PromptCacheTip}" IsVisible="{Binding IsPromptCacheShown}" />
-  
               <Button Classes="flat" ToolTip.Tip="Tokens used by this tab">
                 <TextBlock Classes="muted small" Text="{Binding Context.TokensShort}" />
                 <Button.Flyout>
@@ -572,12 +655,23 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <TextBlock Classes="muted small" Text="{Binding Context.TokenSummary}" TextWrapping="Wrap" MaxWidth="420" />
+                      <!-- The kinds, in tokens and cost (DESIGN.md §18, "A turn's card, the popup and the info card") -->
+                      <Grid ColumnDefinitions="48,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                        <TextBlock Classes="muted small" Text="Tokens" VerticalAlignment="Center" />
+                        <controls:KindsBar Grid.Column="1" Height="8" Values="{Binding Tokens.TokenValues}" />
+                        <TextBlock Grid.Row="1" Classes="muted small" Text="Cost" VerticalAlignment="Center" />
+                        <controls:KindsBar Grid.Row="1" Grid.Column="1" Height="8" Values="{Binding Tokens.CostValues}" />
+                      </Grid>
                       <TextBlock Classes="small" Text="{Binding Context.TokenWindowText}" IsVisible="{Binding Context.TokenWindowText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                      <StackPanel Spacing="2" IsVisible="{Binding Context.TurnPoints.Count}">
-                        <TextBlock Classes="muted small" Text="Tokens per turn" />
-                        <controls:UsageChart Height="48" Points="{Binding Context.TurnPoints}" Maximum="{Binding Context.TurnChartMaximum}"
-                                             LineBrush="{DynamicResource MeterBrush}" />
+                      <StackPanel Spacing="2" IsVisible="{Binding Tokens.Columns.Count}">
+                        <TextBlock Classes="muted small" Text="Turns, by kind" />
+                        <controls:TurnsChart Height="72" IsCompact="True" Columns="{Binding Tokens.Columns}" SelectCommand="{Binding Tokens.ShowTurnCommand}" />
                       </StackPanel>
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Open breakdown" Command="{Binding Tokens.OpenBreakdownCommand}"
+                                ToolTip.Tip="What this tab's tokens went on, turn by turn, in a window of its own" />
+                        <TextBlock Classes="muted small" Text="{Binding Tokens.LastTurnText}" VerticalAlignment="Center" />
+                      </DockPanel>
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
@@ -627,6 +721,12 @@
                               AutomationProperties.Name="{Binding Label, StringFormat='Copy {0}'}"
                               Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).CopyInfoRowCommand}" CommandParameter="{Binding}">
                         <TextBlock Classes="small" Text="Copy" />
+                      </Button>
+                      <!-- The Tokens row's way to the tab's token breakdown (DESIGN.md §18, "Opening it") -->
+                      <Button Grid.Column="2" Classes="flat" Padding="4,0" VerticalAlignment="Top" IsVisible="{Binding OpensBreakdown}"
+                              ToolTip.Tip="What this tab's tokens went on, turn by turn, in a window of its own"
+                              Command="{Binding $parent[UserControl].((vm:TabViewModel)DataContext).ShowTokenBreakdownCommand}">
+                        <TextBlock Classes="small" Text="Breakdown ›" />
                       </Button>
                     </Grid>
                   </DataTemplate>

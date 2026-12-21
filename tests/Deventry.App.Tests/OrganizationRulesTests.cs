@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels.Settings;
+using Deventry.Core.Agents;
 using Deventry.Core.Auth;
 using Deventry.Core.RemoteControl;
 using Deventry.Core.Settings;
@@ -11,7 +12,7 @@ namespace Deventry.App.Tests;
 
 /// <summary>
 /// What an account's organization has turned off, kept as a rule so Deventry stops trying (DESIGN.md §18, "Remote
-/// Control"), and listed in Settings → Accounts with a way to remove it.
+/// Control"), and listed in Settings → Claude Code → Accounts with a way to remove it.
 /// </summary>
 public class OrganizationRulesTests
 {
@@ -119,7 +120,7 @@ public class OrganizationRulesTests
     [Fact]
     public async Task A_tab_on_a_ruled_account_doesnt_connect_or_warn_and_its_switch_says_why()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.ConnectNewTabsToClaudeApp = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp = true);
         h.Services.State.OrganizationRules.Add(new OrganizationRule
         {
             Feature = OrganizationRule.RemoteControl, Email = "me@example.com", Organization = "Example", Reason = Reason, AddedAt = h.Time.GetUtcNow(),
@@ -142,7 +143,7 @@ public class OrganizationRulesTests
     public async Task Settings_lists_the_rules_and_removes_one()
     {
         await using var h = new TabTestHarness();
-        using var page = new AccountsPage(new SettingsContext(h.Services));
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
         Assert.False(page.HasOrganizationRules);
 
         h.Services.RemoteControl.UseAccount(Account("me@example.com", "Example"));

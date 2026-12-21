@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
@@ -223,7 +224,7 @@ public class NotificationTests
     [Fact]
     public async Task An_update_is_announced_once_per_version()
     {
-        var updater = new FakeClaudeUpdater(new Version(2, 1, 284)) { Kind = Core.Installation.ClaudeUpdateKind.Homebrew, Available = new Version(2, 1, 290) };
+        var updater = new FakeClaudeUpdater(new Version(2, 1, 284)) { Kind = ClaudeUpdateKind.Homebrew, Available = new Version(2, 1, 290) };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = new ClaudeUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions);
 

@@ -25,9 +25,27 @@ This uses your real account, so messages cost usage as they do in any tab. To op
 dotnet run --project src/Deventry.App -- --folder <path>
 ```
 
+## With a script
+
+{% include unreleased.html %}
+
+The checkout's root has a script for each system that builds Deventry in Release, optimized as a release is, and starts it:
+
+```sh
+run-windows.bat     # Windows, where you can double-click it too
+./run-macos.sh      # macOS
+./run-linux.sh      # Linux
+```
+
+The first build fetches Deventry's packages and takes a few minutes. After that only what's changed is built again, which takes a few seconds, so the script is also the quick way to start the build you have. Anything after the script's name goes to Deventry, such as `--folder <path>`, and a relative path is taken from the folder you ran the script in.
+
+The script builds with the first `dotnet` that has the SDK `global.json` names: the one in `DOTNET_ROOT`, the one on your `PATH`, then the one in `~/.dotnet` (`.dotnet` in your user folder on Windows). Deventry runs on that .NET too. When none has the SDK, the script says which one it needs and how to install it. Double-clicked on Windows, its window waits for a key when something goes wrong, so you can read why.
+
+While Deventry is running, the script's launch goes to it, as starting Deventry a second time does. A Deventry the script started before offers **New build ready** once the build has changed ([below](#when-a-new-build-is-ready)).
+
 ## Running from a copy
 
-A source build copies its build output to a `builds` folder in Deventry's data folder and runs from there. That lets you rebuild while it runs: on Windows a running program's files are locked, and elsewhere replacing them can crash it. `dotnet run` returns as soon as the copy has started.
+A source build copies its build output to a `builds` folder in Deventry's data folder and runs from there. That lets you rebuild while it runs: on Windows a running program's files are locked, and elsewhere replacing them can crash it. `dotnet run`, and the scripts, return as soon as the copy has started.
 
 To run in place instead, set `DEVENTRY_RUN_IN_PLACE=1`, or attach a debugger. Deventry counts as a source build when its program is in a `bin` folder below a checkout that holds `Deventry.slnx`.
 
@@ -52,7 +70,7 @@ The build is `dotnet build` of the app, in the configuration you built it in, su
 
 Deventry checks the build output every two seconds. Once a build's files have stopped changing, **New build ready** appears at the foot of the sidebar. A failed build writes nothing, so it's never offered. Choose the badge to see when the build was made:
 
-- **Restart now** restarts into it.
+- **Restart now** restarts into it. A card over the window says *Restarting into the new build…* while the tabs stop and the new build starts.
 - **Restart when idle** waits until no tab is starting, working or waiting on you. **Don't restart** cancels the wait.
 - **Restart into new builds by itself when no tab is working** does that every time. It's remembered on this machine.
 
@@ -77,7 +95,7 @@ See [Command line and environment](../reference/command-line-and-environment.md)
 
 ## Try it without an account
 
-`tools/Deventry.Demo` makes a demo: three game projects (Unreal in C++, Unity in C#, and Godot), seven tabs including a thread with two sub-threads, past sessions for History, and a usage history, with a stand-in for Claude Code. It needs no account and spends no tokens.
+`tools/Deventry.Demo` makes a demo: three game projects (Unreal in C++, Unity in C#, and Godot), eight tabs including a thread with two sub-threads and one on Codex, past sessions for History, and a usage history, with stand-ins for Claude Code and Codex. It needs no account and spends no tokens.
 
 ```sh
 dotnet run --project tools/Deventry.Demo -- <empty folder>

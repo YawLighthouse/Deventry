@@ -10,8 +10,11 @@ namespace Deventry.App.Services;
 /// </summary>
 public static class HelpLinks
 {
+    /// <summary>The site the guide is on, where each page is a folder: <c>conversation/rewind-and-branch/</c>.</summary>
+    public const string SiteUrl = "https://deventry.app/";
+
     /// <summary>Deventry's user guide on the web (DESIGN.md §2, "User Guide").</summary>
-    public const string GuideUrl = "https://deventry.app/guide/";
+    public const string GuideUrl = SiteUrl + "guide/";
 
     /// <summary>
     /// dotBunny's Discord, through the guide's site, which forwards to the invite (<c>docs/discord.md</c>): a new invite

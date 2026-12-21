@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Sessions;
 using Deventry.Core.Tests.Support;
 

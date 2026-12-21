@@ -3,7 +3,7 @@ using Deventry.Core.Settings;
 namespace Deventry.Core.Subagents;
 
 /// <summary>
-/// What Deventry tells Claude about subagents, as Settings → Tabs → Subagents or the tab's own setting says
+/// What Deventry tells Claude about subagents, as Settings → All agents → Subagents or the tab's own setting says
 /// (DESIGN.md §5, "Subagents"): the note Claude Code starts with, the note on the next message when the setting changes
 /// in a running tab, and the answer to an <c>Agent</c> call Deventry's hook refuses.
 /// </summary>
@@ -19,34 +19,40 @@ public static class SubagentMessages
     /// The note Claude Code starts with (<c>--append-system-prompt</c>), which lasts through compaction; null when Claude
     /// decides, as Claude Code has it.
     /// </summary>
-    public static string? StartNote(SubagentUse use) => use switch
+    /// <param name="tool">The tool that starts a subagent, as the agent knows it: Claude Code's Agent tool, Codex's spawn_agent.</param>
+    public static string? StartNote(SubagentUse use, string tool = ClaudeTool) => use switch
     {
         SubagentUse.Discourage =>
             "The user prefers that you don't delegate to subagents. Do the work yourself, in this conversation, with your own tools, "
-            + "rather than calling the Agent tool. Use a subagent only when the user asks for one.",
+            + $"rather than calling {tool}. Use a subagent only when the user asks for one.",
         SubagentUse.DontAllow =>
-            "Subagents are turned off for this session: don't call the Agent tool, because Deventry refuses every call. "
+            $"Subagents are turned off for this session: don't call {tool}, because Deventry refuses every call. "
             + "Do the work yourself, in this conversation, with your own tools. If the user asks for a subagent, "
             + "tell them subagents are turned off in Deventry's settings.",
         _ => null,
     };
 
+    /// <summary>Claude Code's tool that starts a subagent, as the notes name it.</summary>
+    public const string ClaudeTool = "the Agent tool";
+
+
     /// <summary>The note on the user's next message after the tab's setting changed while its Claude Code ran.</summary>
-    public static string ChangeNote(SubagentUse use) => use switch
+    public static string ChangeNote(SubagentUse use, string tool = ClaudeTool) => use switch
     {
         SubagentUse.Discourage => "[Deventry] From now on, the user prefers that you don't delegate to subagents. "
             + "Do the work yourself, in this conversation, with your own tools, and use a subagent only when the user asks for one.",
-        SubagentUse.DontAllow => "[Deventry] Subagents are now turned off: don't call the Agent tool, because Deventry refuses every call. "
+        SubagentUse.DontAllow => $"[Deventry] Subagents are now turned off: don't call {tool}, because Deventry refuses every call. "
             + "Do the work yourself, in this conversation, with your own tools.",
-        _ => "[Deventry] Subagents are allowed again: use the Agent tool whenever handing work to a subagent helps.",
+        _ => $"[Deventry] Subagents are allowed again: use {tool} whenever handing work to a subagent helps.",
     };
 
     /// <summary>The line under a message that carried <see cref="ChangeNote"/>, with the note as its tip.</summary>
-    public static string ChangeNoteLine(SubagentUse use) => use switch
+    /// <param name="agent">What the tab calls its agent: "Claude", "Codex".</param>
+    public static string ChangeNoteLine(SubagentUse use, string agent = "Claude") => use switch
     {
-        SubagentUse.Discourage => "Told Claude to avoid subagents",
-        SubagentUse.DontAllow => "Told Claude it can't use subagents",
-        _ => "Told Claude it can use subagents again",
+        SubagentUse.Discourage => $"Told {agent} to avoid subagents",
+        SubagentUse.DontAllow => $"Told {agent} it can't use subagents",
+        _ => $"Told {agent} it can use subagents again",
     };
 
     /// <summary>

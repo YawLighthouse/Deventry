@@ -56,7 +56,7 @@ public sealed partial class PerforcePage : SettingsPage
         [
             Setting("perforce.enabled", "Keep Perforce logins fresh", s => s.Perforce.Enabled, (s, v) => s.Perforce.Enabled = v,
                 "In a workspace, log in again before the ticket expires, so p4 commands keep working.",
-                "Deventry tells Claude the tab is in a Perforce workspace. Claude never sees the password. Applies to tabs started after the change.",
+                "Deventry tells the agent the tab is in a Perforce workspace. The agent never sees the password. Applies to tabs started after the change.",
                 ["p4", "ticket", "login"]),
             Setting("perforce.passwordSource", "Password source", s => s.Perforce.PasswordSource, (s, v) => s.Perforce.PasswordSource = v,
                 keywords: ["p4passwd", "password"]),
@@ -72,7 +72,7 @@ public sealed partial class PerforcePage : SettingsPage
         [
             Setting("perforce.checkOutBeforeChanges", "Check out files before they're changed",
                 s => s.Perforce.CheckOutBeforeChanges, (s, v) => s.Perforce.CheckOutBeforeChanges = v,
-                "As you start editing one in a Files tab, and before Claude's Edit or Write changes one.",
+                "As you start editing one in a Files tab, and before Claude Code or Codex changes one. GitHub Copilot's changes aren't checked out first yet.",
                 "A file Perforce hasn't checked out is read-only, so it couldn't be saved or written otherwise. It goes in the changelist the tab is working in, or the default one.",
                 ["p4 edit", "check out", "checkout", "read-only"]),
             Setting("perforce.addNewFiles", "Add new files", s => s.Perforce.AddNewFiles, (s, v) => s.Perforce.AddNewFiles = v,
@@ -80,7 +80,7 @@ public sealed partial class PerforcePage : SettingsPage
                 "Perforce's own ignore rules (P4IGNORE) still apply.", ["p4 add", "mark for add"]),
             Setting("perforce.deleteRemovedFiles", "Mark deleted files for delete", s => s.Perforce.DeleteRemovedFiles, (s, v) => s.Perforce.DeleteRemovedFiles = v,
                 "Files and folders deleted from a Files tab's explorer are marked for delete.",
-                "Files Claude deletes with a command aren't seen: Claude uses p4 delete for those, as its note asks.", ["p4 delete", "mark for delete"]),
+                "Files an agent deletes with a command aren't seen: its note asks it to use p4 delete for those.", ["p4 delete", "mark for delete"]),
             Setting("perforce.moveRenamedFiles", "Rename with p4 move", s => s.Perforce.MoveRenamedFiles, (s, v) => s.Perforce.MoveRenamedFiles = v,
                 "Renaming in a Files tab's explorer moves the file in Perforce too.", keywords: ["p4 move", "rename"]),
             Setting("perforce.showFileState", "Show Perforce state in the Files tab", s => s.Perforce.ShowFileState, (s, v) => s.Perforce.ShowFileState = v,

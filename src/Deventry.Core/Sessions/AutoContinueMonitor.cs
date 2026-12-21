@@ -56,8 +56,11 @@ public enum LimitWaitCause
 /// <param name="Hold">Why the tab won't continue by itself, or <see cref="LimitWaitHold.None"/> when it will.</param>
 /// <param name="HasReset">The limit has reset, and the tab didn't continue by itself.</param>
 /// <param name="Cause">Why it waits: the limit stopped the turn, or the tab doesn't use usage credits.</param>
+/// <param name="Since">
+/// When it began, for the icon's bar filling up to the reset (DESIGN.md §10); null in a wait saved before it was kept.
+/// </param>
 public sealed record LimitWait(DateTimeOffset ResetsAt, string? LimitType, DateTimeOffset ContinueAt, LimitWaitHold Hold, bool HasReset = false,
-    LimitWaitCause Cause = LimitWaitCause.Limit)
+    LimitWaitCause Cause = LimitWaitCause.Limit, DateTimeOffset? Since = null)
 {
     /// <summary>The tab waits because it doesn't use usage credits, not because the limit stopped it.</summary>
     [JsonIgnore]
@@ -201,7 +204,7 @@ public sealed class AutoContinueMonitor : IDisposable
         }
         var now = _time.GetUtcNow();
         var hold = resetsAt - now > MaxWait ? LimitWaitHold.TooFar : LimitWaitHold.None;
-        return SetWait(new LimitWait(resetsAt, limitType, ContinueAt(resetsAt, now), hold, Cause: LimitWaitCause.MessageHeld));
+        return SetWait(new LimitWait(resetsAt, limitType, ContinueAt(resetsAt, now), hold, Cause: LimitWaitCause.MessageHeld, Since: now));
     });
 
     /// <summary>The messages a <see cref="LimitWaitCause.MessageHeld"/> wait was for were taken back: it ends.</summary>
@@ -386,7 +389,7 @@ public sealed class AutoContinueMonitor : IDisposable
             : _repeats > MaxRepeats ? LimitWaitHold.Repeated
             : resetsAt - now > MaxWait ? LimitWaitHold.TooFar
             : LimitWaitHold.None;
-        return SetWait(new LimitWait(resetsAt, limitType, ContinueAt(resetsAt, now), hold, Cause: cause));
+        return SetWait(new LimitWait(resetsAt, limitType, ContinueAt(resetsAt, now), hold, Cause: cause, Since: now));
     }
 
     /// <summary>A reset already past (a clock that runs ahead, say) continues shortly rather than straight away.</summary>

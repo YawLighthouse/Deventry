@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 using Deventry.Core.Tickets;
 using CommunityToolkit.Mvvm.Input;
@@ -149,7 +150,11 @@ public sealed partial class ShellViewModel
     /// an attachment in its composer with <i>Work on this ticket.</i> typed, nothing sent; the tab named after the ticket
     /// as Settings says, and remembering it.
     /// </summary>
-    internal Task StartWorkOnTicketAsync(TabGroupViewModel group, TicketDetailViewModel detail, bool inWorktree)
+    /// <param name="agent">
+    /// The agent chosen from <b>Work on it</b>'s arrow, which becomes the folder's usual as the picker's choice does; null
+    /// for the folder's usual. A worktree's tab is always an agent that makes worktrees.
+    /// </param>
+    internal Task StartWorkOnTicketAsync(TabGroupViewModel group, TicketDetailViewModel detail, bool inWorktree, IAgentType? agent = null)
     {
         var settings = _services.Settings.Tickets;
         var type = _services.Tickets.FindType(detail.Source.Provider);
@@ -172,7 +177,7 @@ public sealed partial class ShellViewModel
         }
         return inWorktree
             ? OpenWorktreeTabAsync(group.Folder, Opened, WorktreeNameFor(detail.Ticket))
-            : OpenFolderAsync(group.Folder, Opened);
+            : OpenFolderAsync(group.Folder, Opened, agent: agent);
     }
 
     /// <summary>A ticket's worktree's name: <c>issue-142</c> for GitHub's <c>#142</c>, <c>no-42</c> for YouTrack's <c>NO-42</c>.</summary>

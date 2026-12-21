@@ -45,7 +45,12 @@ public class TabMarkUiTests
         Assert.True(Math.Abs(InRow(mark, row).Center.X - InRow(status, row).Center.X) < 0.5, "The mark isn't under the status icon.");
         Assert.Equal(height, row.Bounds.Height, precision: 3);
 
-        // Each mark has its own icon; the star is filled.
+        // Each mark has its own icon; the star is filled, and so is the coordinator's hub.
+        tab.SetMark(TabMark.Coordinator);
+        UiText.Settle(window);
+        Assert.Equal(Brush(window, "MarkCoordinatorBrush"), (icon.Fill as ISolidColorBrush)?.Color);
+        Assert.Equal("Marked as a coordinator", ToolTip.GetTip(mark));
+        AssertLevelWithTheRing(mark, row);
         tab.SetMark(TabMark.Star);
         UiText.Settle(window);
         Assert.Equal(Brush(window, "MarkStarBrush"), (icon.Fill as ISolidColorBrush)?.Color);
@@ -195,7 +200,7 @@ public class TabMarkUiTests
         UiText.Settle(window);
 
         var items = Items(menu);
-        Assert.Equal(["Check", "Cross", "Question mark", "Star", "Flag", "Pause"], items.Select(Name));
+        Assert.Equal(["Check", "Cross", "Question mark", "Star", "Flag", "Pause", "Coordinator"], items.Select(Name));
         Assert.All(items, i => Assert.False(i.IsChecked));
         Assert.All(items, i => Assert.True(i.IsEffectivelyEnabled));
         // Each item shows its mark's icon beside its name.
@@ -208,7 +213,7 @@ public class TabMarkUiTests
         Assert.True(clear.IsVisible);
         menu.Open();
         UiText.Settle(window);
-        Assert.Equal([false, false, true, false, false, false], Items(menu).Select(i => i.IsChecked));
+        Assert.Equal([false, false, true, false, false, false, false], Items(menu).Select(i => i.IsChecked));
 
         // The ticked one takes it off.
         Click(window, Items(menu)[2]);

@@ -2,13 +2,13 @@
 
 > This was made for our own usage, it's not meant for everyone and is opinionated. The core pillar is to minimize token usage by default.
 
-**An agentic development environment (ADE) for your desktop**, formerly Claudette. Deventry is made for [Claude Code](https://code.claude.com/docs) first, with more agents to come, and puts it in a real desktop window: every session in its own tab, every change ready to review, and your plan's usage on screen the whole time, so you never have to run `/usage` again. It's light on tokens out of the box: it asks Claude for little on its own, and whatever else would spend them waits for you to turn it on.
+**An agentic development environment (ADE) for your desktop**, formerly Claudette. Deventry is made for [Claude Code](https://code.claude.com/docs) first, with OpenAI's [Codex](https://deventry.app/codex/) beside it, and puts them in a real desktop window: every session in its own tab, every change ready to review, and your plan's usage on screen the whole time, so you never have to run `/usage` again. It's light on tokens out of the box: it asks Claude for little on its own, and whatever else would spend them waits for you to turn it on.
 
-It isn't a reimplementation. Each tab runs the real `claude` CLI, with your settings, `CLAUDE.md`, MCP servers, hooks and permissions, and Deventry draws it as proper native UI instead of a terminal. It runs on Windows, macOS and Linux (from source for now), and every change is built and tested on all three. Built with .NET 10 and Avalonia.
+It isn't a reimplementation. Each tab runs the real `claude` CLI, with your settings, `CLAUDE.md`, MCP servers, hooks and permissions, or the real `codex`, and Deventry draws it as proper native UI instead of a terminal. It runs on Windows, macOS and Linux (from source for now), and every change is built and tested on all three. Built with .NET 10 and Avalonia.
 
 **[deventry.app](https://deventry.app)** · [Download](https://deventry.app/downloads/) · [The user guide](https://deventry.app/guide/) · [Changelog](CHANGELOG.md)
 
-![Deventry: seven tabs over three game projects, a C++ conversation with tool calls and a code block, the Changed files panel, the plan usage header, and Joulene, the mascot, standing on the message box](docs/screenshots/standard-dark.png)
+![Deventry: eight tabs over three game projects, one of them Codex's, a C++ conversation with tool calls and a code block, the Changed files panel, the plan usage header, and Joulene, the mascot, standing on the message box](docs/screenshots/standard-dark.png)
 
 ## What it does
 
@@ -24,15 +24,19 @@ The Tasks page follows Claude's plan as it writes it and every task it makes fro
 
 ![A thread moving a Unity game to the Input System: its two sub-threads under it in the sidebar, the plan it approved (v2, with Changes from v1), its tasks two of seven done with who has each, and the SendMessage calls that handed work to the sub-threads](docs/screenshots/tasks-standard-dark.png)
 
+### Codex beside Claude Code
+
+Open a tab on Codex, signed in with your own ChatGPT account, beside your Claude Code tabs. Its replies, plans, subagents, threads and rewind work as a Claude Code tab's do, the header shows Codex's limits while its tab is selected, and a tab stopped at one agent's limit can offer to carry the work on in the other. [Codex →](https://deventry.app/codex/)
+
 ### Know how fast you're burning your plan
 
-Live meters for the session, the week and each model's limit, with a projection: *"At this rate you'll hit the limit in 1h 05m"*. Open the header up for the charts, your burn rate and the tabs burning the most. Hit the limit mid-task, and the tab carries on by itself when it resets. [Usage and limits →](https://deventry.app/usage/)
+Live meters for the session, the week and each model's limit, with a projection: *"At this rate you'll hit the limit in 1h 05m"*. Open the header up for the charts, your burn rate and the tabs burning the most. Hit the limit mid-task, and the tab carries on by itself when it resets. And see where a tab's tokens went, turn by turn and call by call, what cost more than it needed to, and what your next message will cost. [Usage and limits →](https://deventry.app/usage/)
 
 ![The detailed usage header: the session chart heading for 90% just before the reset, the week with Fable's own line, the burn rate per hour, and the busiest tabs](docs/screenshots/header-standard-dark.png)
 
 ### Your plan for your projects, their API key for theirs
 
-Run a project's tabs on an API key kept in your OS's credential store, and see what it's spending today, this week and this month. [Accounts →](https://deventry.app/accounts/)
+Run a project's tabs on an API key kept in your OS's credential store, and see what it's spending today, this week and this month. Or run them on a model your own computer serves, through Ollama or llama.cpp, for nothing and without a Claude account. [Accounts →](https://deventry.app/accounts/)
 
 ### Review every change Claude makes
 
@@ -56,9 +60,9 @@ Each setting has a line saying what it does, and the search finds it by what you
 
 - **A conversation built for code:** cards in their own colors, tool calls side by side as tiles, permission prompts and plans as cards, rewind and branch, find and export. [The conversation →](https://deventry.app/conversation/) · [The composer →](https://deventry.app/composer/)
 - **Pick up anywhere:** History searches Claude's replies too, the session library syncs sessions between your machines, and Remote Control carries a tab on in the Claude app on your phone. [History and syncing →](https://deventry.app/history/)
-- **Your tabs from Telegram or Discord:** a bot of your own tells you when a tab needs you or finishes, answers its prompts with a tap and passes on your replies, at no cost in tokens. [Remote clients →](https://deventry.app/away/remote-clients/)
+- **Your tabs from Telegram or Discord:** a bot of your own tells you when a tab needs you or finishes, answers its prompts with a tap and passes on your replies, with your screenshots and files, at no cost in tokens. [Remote clients →](https://deventry.app/away/remote-clients/)
 - **It knows your project:** tools for Unreal Engine, Unity and Godot, the processes a tab started, MCP servers, and Perforce. [Project tools →](https://deventry.app/project-tools/)
-- **Two looks, light and dark:** Standard, dense and calm, and Claude, after the Claude apps. [Styles and themes →](https://deventry.app/settings/styles-and-themes/)
+- **Three looks, light and dark:** Standard, dense and calm, Claude, after the Claude apps, and Codex, after the ChatGPT and Codex apps. [Styles and themes →](https://deventry.app/settings/styles-and-themes/)
 
 <table>
   <tr>
@@ -84,15 +88,19 @@ You need [Claude Code](https://code.claude.com/docs) installed. Deventry finds `
 - **Windows:** the MSIX from the [Downloads page](https://deventry.app/downloads/).
 - **macOS:** the `.dmg` from the [Downloads page](https://deventry.app/downloads/).
 - **Linux:** build it from source, as below. [Installing on Linux](https://deventry.app/getting-started/installing-on-linux/) goes step by step, from installing .NET to a launcher in your app menu.
-- **From source** (Windows, macOS or Linux), with the .NET SDK that `global.json` names:
+- **From source** (Windows, macOS or Linux), with the .NET SDK that `global.json` names: run the script for your system, at the checkout's root. It builds Deventry in Release, again only where something has changed, and starts it. Anything after its name goes to Deventry, such as `--folder <path>` to open a tab there.
 
   ```sh
-  dotnet run --project src/Deventry.App
+  run-windows.bat     # Windows, or double-click it
+  ./run-macos.sh      # macOS
+  ./run-linux.sh      # Linux
   ```
+
+  `dotnet run --project src/Deventry.App` builds and starts it in Debug instead. [Running from source](https://deventry.app/getting-started/running-from-source/) has the details.
 
 ### Try it without an account
 
-`tools/Deventry.Demo` builds a demo, the one in these screenshots: three game projects (Unreal in C++, Unity in C#, and Godot), seven tabs including a thread with two sub-threads and two on a studio's API key, past sessions for History, and a usage history, with a stand-in for Claude Code. It needs no account and spends no tokens.
+`tools/Deventry.Demo` builds a demo, the one in these screenshots: three game projects (Unreal in C++, Unity in C#, and Godot), eight tabs including a thread with two sub-threads, two on a studio's API key and one on Codex, past sessions for History, and a usage history, with stand-ins for Claude Code and Codex. It needs no account and spends no tokens.
 
 ```sh
 dotnet run --project tools/Deventry.Demo -- <empty folder>
@@ -112,6 +120,30 @@ The [user guide](https://deventry.app/guide/) shows how to use every part of Dev
 dotnet build Deventry.slnx
 dotnet test Deventry.slnx --filter "Category!=Live"
 ```
+
+### Working with a coding agent
+
+Open the repository root, or attach the repository to a cloud coding session. [AGENTS.md](AGENTS.md) is a short index to the contributor rules and the three project skills. Claude Code still uses [CLAUDE.md](CLAUDE.md), its original skills and its existing web setup.
+
+| Client | Where to start |
+|---|---|
+| Claude Code | Use `/issues`, `/review-pr` or `/ci-failures` as before. |
+| GitHub Copilot | The CLI and app can discover project skills. In Rider and other IDEs, [Copilot instructions](.github/copilot-instructions.md) point to the same rules. In the CLI, `copilot instruction list` and `copilot skill list` show what was found. |
+| Codex | Use `/skills` or type `$` in the CLI or IDE extension. In a ChatGPT desktop coding project, use the skill picker where available. |
+| Antigravity | Open the workspace or attach the repository to a remote agent. Look for `AGENTS.md` and the skills in `.agents/skills`. |
+| Gemini CLI | In a trusted workspace, [project settings](.gemini/settings.json) include `AGENTS.md` alongside `GEMINI.md`. Check `/memory show` and request a skill by name. |
+
+Review the workspace before granting trust. Discovery varies by client, version and cloud environment. If a skill isn't listed, ask the agent to read `AGENTS.md` and the original [issues](.claude/skills/issues/SKILL.md), [review-pr](.claude/skills/review-pr/SKILL.md) or [ci-failures](.claude/skills/ci-failures/SKILL.md) file. The `.agents/skills` entries point to those same workflows. Use just one entry per task. A chat without repository access needs the files supplied explicitly.
+
+For a manual setup, run `dotnet --version` at the repository root to check the SDK against [global.json](global.json). If it's missing, stop and report it rather than changing the pin or installing tools without permission. Restore packages when needed, then build and test without an agent CLI:
+
+```sh
+dotnet restore Deventry.slnx --locked-mode
+dotnet build Deventry.slnx --no-restore
+dotnet test Deventry.slnx --no-build --filter "Category!=RealCli&Category!=Live"
+```
+
+If a cloud environment can't reach the package feed and lacks cached dependencies, report the blocked restore. No new startup hooks or automatic installs are required.
 
 ## License
 

@@ -40,6 +40,8 @@ The marks:
 | **✕** | Failed |
 | **■** | Stopped |
 
+The marks are Settings → Appearance → **Tab activity**'s **Status dots**. With **Colored rows**, the default, the rows have no marks, as the sidebar's rows have none: a soft highlight runs across a running agent's row, a done one's is pale green and a failed one's pale red, and one waiting on you keeps its orange highlight ([The sidebar](../tabs/the-sidebar.md)).
+
 The main agent's row shows whether a turn is running and its latest tool call.
 
 ## Details

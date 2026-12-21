@@ -16,6 +16,11 @@ namespace Deventry.MockApi;
 /// <param name="LastUserImages">The images in the latest user message, in order.</param>
 /// <param name="ApiKey">The <c>x-api-key</c> the request came with: which key Claude Code used.</param>
 /// <param name="System">The text of the request's system prompt, so tests can see what Claude was told.</param>
+/// <param name="Authorization">
+/// The <c>Authorization</c> header: a bearer token, or a cloud provider's signature, such as AWS's, which names the
+/// access key it signed with.
+/// </param>
+/// <param name="WorkspaceId">The <c>anthropic-workspace-id</c> header that Claude Platform on AWS sends.</param>
 public sealed record RecordedRequest(
     string Method,
     string Path,
@@ -28,7 +33,9 @@ public sealed record RecordedRequest(
     string LastToolResultText = "",
     IReadOnlyList<RecordedImage>? LastUserImages = null,
     string? ApiKey = null,
-    string System = "");
+    string System = "",
+    string? Authorization = null,
+    string? WorkspaceId = null);
 
 /// <summary>An image that reached the API: its media type, size, and for a PNG its dimensions.</summary>
 public sealed record RecordedImage(string MediaType, int Bytes, int? Width, int? Height);
@@ -54,7 +61,7 @@ public sealed record RecordedImage(string MediaType, int Bytes, int? Width, int?
 /// <c>touch agent-marker.txt</c>, which asks for permission from inside the subagent; "Delegate a deeper look" starts
 /// a nested Explore subagent that replies "Found 3 matches in src/.". Then done.
 /// </item>
-/// <item><c>LONG_AGENT</c>: one subagent that runs <c>sleep 30</c>, for stopping it; in the background with <c>BACKGROUND</c>.</item>
+/// <item><c>LONG_AGENT</c>: one subagent that runs a command for 30 seconds (<c>timeout 30 tail -f /dev/null</c>, as Claude Code refuses a standalone <c>sleep</c>), for stopping it; in the background with <c>BACKGROUND</c>.</item>
 /// <item>
 /// <c>SUBAGENT_WRITE &lt;path&gt;</c> and <c>SUBAGENT_EDIT &lt;path&gt;</c>: one subagent that does <c>WRITE_FILE</c> or
 /// <c>EDIT_FILE</c> on the path, in a worktree of its own (<c>isolation: worktree</c>) with <c>ISOLATED</c> after it.
@@ -269,7 +276,9 @@ public sealed partial class MockAnthropicApi : IAsyncDisposable
             LastToolResultText(body),
             LastUserImages(body),
             request.Headers["x-api-key"].FirstOrDefault(),
-            SystemText(body)));
+            SystemText(body),
+            request.Headers.Authorization.FirstOrDefault(),
+            request.Headers["anthropic-workspace-id"].FirstOrDefault()));
     }
 
     /// <summary>The system prompt's text: its blocks' text, one after another, or the string it is.</summary>
@@ -403,7 +412,7 @@ public sealed partial class MockAnthropicApi : IAsyncDisposable
             }
             if (text.Contains("LONG_AGENT", StringComparison.Ordinal))
             {
-                return new Plan("long-agent", [ToolUse(agentTool, AgentInput("Long job", "general-purpose", "RUN_BASH sleep 30", background: text.Contains("BACKGROUND", StringComparison.Ordinal)))]);
+                return new Plan("long-agent", [ToolUse(agentTool, AgentInput("Long job", "general-purpose", "RUN_BASH timeout 30 tail -f /dev/null", background: text.Contains("BACKGROUND", StringComparison.Ordinal)))]);
             }
         }
         if (AgentReplyPattern().Match(text) is { Success: true } reply)

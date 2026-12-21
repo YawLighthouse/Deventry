@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 using Deventry.Core.Tests.Support;
 
@@ -7,15 +8,19 @@ namespace Deventry.Core.Tests.Settings;
 
 public sealed class SettingsSyncTests : IDisposable
 {
-    private static readonly string[] Synced = ["appearance", "checkIns", "quickSuffixes", "newTabs.defaultModel", "newTabs.defaultEffort"];
+    private static readonly string[] Synced = ["appearance", "checkIns", "quickSuffixes", "agents.claude-code.newTabs.model", "agents.claude-code.newTabs.effort"];
     private static readonly DateTimeOffset T0 = new(2026, 9, 28, 12, 0, 0, TimeSpan.Zero);
 
     private readonly TempFolder _root = new("deventry-settings-sync");
 
     public void Dispose() => _root.Dispose();
 
-    private static JsonObject ToJson(AppSettings settings) =>
-        JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
+    /// <summary>The settings as the App saves them, with Claude Code's own among them.</summary>
+    private static JsonObject ToJson(AppSettings settings)
+    {
+        settings.Agents.ClaudeCode();
+        return JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
+    }
 
     private static Dictionary<string, JsonNode?> Flat(AppSettings settings) => SettingsSync.Flatten(ToJson(settings), Synced);
 
@@ -30,8 +35,8 @@ public sealed class SettingsSyncTests : IDisposable
         Assert.Equal("system", flat["appearance.theme"]!.GetValue<string>());
         Assert.Equal(15, flat["checkIns.runTimeMinutes"]!.GetValue<int>());
         Assert.Equal(5, Assert.IsType<JsonArray>(flat["quickSuffixes"]).Count);
-        Assert.True(flat.ContainsKey("newTabs.defaultModel"));
-        Assert.Null(flat["newTabs.defaultModel"]);
+        Assert.True(flat.ContainsKey("agents.claude-code.newTabs.model"));
+        Assert.Null(flat["agents.claude-code.newTabs.model"]);
         Assert.DoesNotContain("newTabs.recentFolderLimit", flat.Keys);
         Assert.DoesNotContain(flat.Keys, k => k.StartsWith("claudeCode", StringComparison.Ordinal) || k.StartsWith("sessions", StringComparison.Ordinal));
         Assert.DoesNotContain(flat.Keys, k => k.StartsWith("quickSuffixes.", StringComparison.Ordinal));
@@ -54,7 +59,7 @@ public sealed class SettingsSyncTests : IDisposable
         var source = new AppSettings();
         source.Appearance.Theme = ThemeChoice.Dark;
         source.CheckIns.RunTimeMinutes = 30;
-        source.NewTabs.DefaultModel = "sonnet";
+        source.Agents.ClaudeCode().NewTabs.Model = "sonnet";
         source.QuickSuffixes.RemoveAt(0);
         var flat = Flat(source);
 
@@ -69,7 +74,7 @@ public sealed class SettingsSyncTests : IDisposable
         var applied = Deserialize(target);
         Assert.Equal(ThemeChoice.Dark, applied.Appearance.Theme);
         Assert.Equal(30, applied.CheckIns.RunTimeMinutes);
-        Assert.Equal("sonnet", applied.NewTabs.DefaultModel);
+        Assert.Equal("sonnet", applied.Agents.ClaudeCode().NewTabs.Model);
         Assert.Equal(4, applied.QuickSuffixes.Count);
         Assert.Equal(3, target["brandNew"]!["section"]!["value"]!.GetValue<int>());
 

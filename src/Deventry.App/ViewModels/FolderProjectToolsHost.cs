@@ -1,6 +1,6 @@
 using Deventry.App.Conversation;
 using Deventry.Core;
-using Deventry.Core.Sessions;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;
@@ -21,9 +21,12 @@ internal sealed class FolderProjectToolsHost(ShellViewModel shell, TabGroupViewM
 
     public string Folder => group.Folder;
 
+    /// <summary>No agent runs here: what the tools would tell one is Deventry's first agent's to hear.</summary>
+    public string AgentShortName => Services.AgentsService.AllTypes[0].ShortName;
+
     public TabState State => _state;
 
-    public ClaudeSession? Session => null;
+    public IAgentSession? Session => null;
 
     public string FolderName => Formats.FolderName(group.Folder);
 
@@ -74,6 +77,11 @@ internal sealed class FolderProjectToolsHost(ShellViewModel shell, TabGroupViewM
     }
 
     public void ProjectLaunched()
+    {
+    }
+
+    // It runs no jobs (CanRunJobs).
+    public void JobRunningChanged()
     {
     }
 }

@@ -1,3 +1,5 @@
+using Deventry.Core.Power;
+
 namespace Deventry.Core.Remote;
 
 /// <summary>
@@ -25,16 +27,20 @@ public abstract record RemoteEvent
 /// <summary>A tab's status, what it's doing or its name changed.</summary>
 public sealed record RemoteTabChanged(RemoteTab Tab) : RemoteEvent;
 
-/// <summary>A tab closed.</summary>
-public sealed record RemoteTabClosed(string TabId, string Name) : RemoteEvent;
+/// <summary>A tab closed, or the user kept it from remote clients: either way, it's gone from them.</summary>
+public sealed record RemoteTabClosed(string TabId, string Name) : RemoteEvent
+{
+    /// <summary>It's open still, but kept from remote clients (<b>Keep from remote clients</b>, in its menu).</summary>
+    public bool Kept { get; init; }
+}
 
 /// <summary>
 /// A prompt is waiting. Raised again for the prompts already waiting when the user goes away, so walking off with one
-/// open still reaches the phone (<see cref="Again"/>).
+/// open still reaches the phone, and when quiet ends, so one it held back still does (<see cref="Again"/>).
 /// </summary>
 public sealed record RemotePromptWaiting(RemoteTab Tab, RemotePrompt Prompt) : RemoteEvent
 {
-    /// <summary>It was waiting before: the user just went away. A client that already sent it doesn't again.</summary>
+    /// <summary>It was waiting before: the user just went away, or quiet ended. A client that already sent it doesn't again.</summary>
     public bool Again { get; init; }
 }
 
@@ -59,6 +65,22 @@ public sealed record RemotePromptClosed(string TabId, string PromptId, RemotePro
 /// <param name="Files">The files the turn changed.</param>
 public sealed record RemoteTurnFinished(RemoteTab Tab, TimeSpan? Took, string? Tasks, string? Reply, IReadOnlyList<RemoteFileChange> Files) : RemoteEvent;
 
+/// <summary>
+/// The agent showed images, videos or sounds in a tab's Media window, within a few seconds of each other (DESIGN.md §18,
+/// "Remote clients", "Media"). Raised only while a client that's on sends what Claude makes or reads
+/// (<see cref="IRemoteDesk.SendsImages"/>, <see cref="IRemoteDesk.SendsReadImages"/>), and read only when a client is
+/// going to send it: <paramref name="ReadyAsync"/> reads its files once, however many clients ask.
+/// </summary>
+public sealed record RemoteMediaShown(RemoteTab Tab, Func<Task<RemoteMedia>> ReadyAsync) : RemoteEvent;
+
+/// <summary>
+/// A tab's agent finished a block of thinking in a turn still going: its own, not a subagent's. Raised only while a
+/// client that's on sends thinking (<see cref="IRemoteDesk.SendsThinking"/>), so nothing is told to nobody.
+/// </summary>
+/// <param name="Text">The thinking, as the agent wrote it.</param>
+/// <param name="Took">How long it thought, when it's known.</param>
+public sealed record RemoteThinking(RemoteTab Tab, string Text, TimeSpan? Took) : RemoteEvent;
+
 /// <summary>A tab's agent stopped with an error, or couldn't start, or needs a sign-in.</summary>
 public sealed record RemoteTabFailed(RemoteTab Tab, string Message, bool NeedsSignIn = false) : RemoteEvent;
 
@@ -70,3 +92,28 @@ public sealed record RemoteProjectAction(string? TabId, string Title, string Bod
 
 /// <summary>Deventry is closing: its tabs are kept, and it answers again when it's back.</summary>
 public sealed record RemoteDeskClosing : RemoteEvent;
+
+/// <summary>
+/// Claude is done, and the computer shuts down or goes to sleep at <paramref name="At"/> unless the user cancels it,
+/// at the desk or with a client's <b>Cancel</b> (DESIGN.md §9, "When Claude is done"). Always sent: silently at the desk.
+/// </summary>
+/// <param name="Done">Who is done, at a sentence's start, as the tabs' agents are: "Claude is done", "The agents are done".</param>
+public sealed record RemoteWhenDoneCounting(WhenDone Action, DateTimeOffset At, string Done = "Claude is done") : RemoteEvent;
+
+/// <summary>How the minute before shutting down or sleeping ended.</summary>
+public enum RemoteWhenDoneEnd
+{
+    CancelledAtDesk,
+    CancelledFromClient,
+
+    /// <summary>Claude has work again: it waits for that to finish, and counts down again then.</summary>
+    WorkStarted,
+
+    /// <summary>It's shutting down or going to sleep now.</summary>
+    Now,
+}
+
+/// <summary>The minute before shutting down or sleeping ended.</summary>
+/// <param name="Client">The client it was cancelled from, by name ("Discord"), when one was.</param>
+/// <param name="Has">Who has work again, as the tabs' agents are: "Claude has", "the agents have".</param>
+public sealed record RemoteWhenDoneEnded(WhenDone Action, RemoteWhenDoneEnd How, string? Client, DateTimeOffset At, string Has = "Claude has") : RemoteEvent;

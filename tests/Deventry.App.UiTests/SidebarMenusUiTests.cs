@@ -104,7 +104,8 @@ public class SidebarMenusUiTests
     /// <summary>Each entry has an icon, check items too (their tick goes before it), but those that follow their main one.</summary>
     private static void AssertIcons(ContextMenu menu)
     {
-        var entries = menu.Items.OfType<MenuItem>().Where(m => !m.Classes.Contains("menusection")).ToList();
+        // A section's title and a note of words (what the tab's agent can't do) aren't entries
+        var entries = menu.Items.OfType<MenuItem>().Where(m => !m.Classes.Contains("menusection") && !m.Classes.Contains("menunote")).ToList();
         Assert.NotEmpty(entries);
         Assert.All(entries, m => Assert.True(m.Icon is null == Secondary.Contains(m.Header as string), $"{m.Header} has {(m.Icon is null ? "no icon" : "an icon")}"));
     }

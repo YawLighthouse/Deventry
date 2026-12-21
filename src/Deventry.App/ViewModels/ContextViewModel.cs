@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -142,9 +143,17 @@ public sealed partial class ContextViewModel : ObservableObject
     /// </summary>
     public long? Tokens { get; private set; }
 
-    private void Show(ContextIndicator indicator, ContextBreakdown breakdown, long tokens)
+    /// <summary>The context window's size, as the indicator last had it: the Tokens window's context bar.</summary>
+    public long? Window { get; private set; }
+
+    /// <summary>Where Claude Code compacts by itself, in tokens; null when it won't, or it isn't known.</summary>
+    public long? AutoCompactAt { get; private set; }
+
+    private void Show(ContextIndicator indicator, ContextBreakdown breakdown, long tokens, long window, long? autoCompactAt)
     {
         Tokens = tokens;
+        Window = window;
+        AutoCompactAt = autoCompactAt;
         Text = indicator.Text;
         Detail = indicator.Detail;
         IsHigh = indicator.IsHigh;
@@ -155,12 +164,19 @@ public sealed partial class ContextViewModel : ObservableObject
         Breakdown = breakdown.KeepingExpanded(Breakdown);
     }
 
+    /// <summary>How many times <c>get_context_usage</c> has been asked, numbering each ask.</summary>
+    private int _usageAsked;
+
+    /// <summary>The latest ask whose answer showed: an answer that a later ask's has overtaken is dropped.</summary>
+    private int _usageShown;
+
     /// <summary>
-    /// Asks Claude Code what fills the context window (<c>get_context_usage</c>), as the session starts and after each
-    /// turn. Without it, the indicator is estimated from each call.
+    /// Asks Claude Code what fills the context window (<c>get_context_usage</c>), as the session starts, after each
+    /// turn and after a compaction. Without it, the indicator is estimated from each call.
     /// </summary>
-    internal async Task RefreshUsageAsync(ClaudeSession session)
+    internal async Task RefreshUsageAsync(IAgentSession session)
     {
+        var ask = Interlocked.Increment(ref _usageAsked);
         ContextUsage usage;
         try
         {
@@ -171,7 +187,7 @@ public sealed partial class ContextViewModel : ObservableObject
             // Not offered by this Claude Code, or it failed: estimate from the last call instead.
             _services.Dispatcher.Post(() =>
             {
-                if (ReferenceEquals(session, _host.Session))
+                if (IsLatest(session, ask))
                 {
                     _usageUnavailable = true;
                     ShowEstimate();
@@ -181,14 +197,26 @@ public sealed partial class ContextViewModel : ObservableObject
         }
         _services.Dispatcher.Post(() =>
         {
-            if (!ReferenceEquals(session, _host.Session))
+            if (!IsLatest(session, ask))
             {
                 return;
             }
             _usageUnavailable = false;
-            Show(ContextIndicator.From(usage.TotalTokens, usage.MaxTokens, usage.Percentage, usage.AutoCompactEnabled ? usage.AutoCompactThreshold : null, estimated: false),
-                ContextBreakdown.From(usage), usage.TotalTokens);
+            var autoCompactAt = usage.AutoCompactEnabled ? usage.AutoCompactThreshold : null;
+            Show(ContextIndicator.From(usage.TotalTokens, usage.MaxTokens, usage.Percentage, autoCompactAt, estimated: false),
+                ContextBreakdown.From(usage), usage.TotalTokens, usage.MaxTokens, autoCompactAt);
         });
+    }
+
+    /// <summary>On the UI thread: the answer is for the tab's session, and no later ask's answer has shown.</summary>
+    private bool IsLatest(IAgentSession session, int ask)
+    {
+        if (!ReferenceEquals(session, _host.Session) || ask < _usageShown)
+        {
+            return false;
+        }
+        _usageShown = ask;
+        return true;
     }
 
     /// <summary>
@@ -202,12 +230,13 @@ public sealed partial class ContextViewModel : ObservableObject
             return;
         }
         var tokens = _callUsage.ContextTokens ?? 0;
-        Show(ContextIndicator.From(tokens, window, percentage, _autocompact is { Enabled: true, Threshold: { } threshold } ? threshold : null, estimated: true),
-            ContextBreakdown.Estimated(tokens, window), tokens);
+        var autoCompactAt = _autocompact is { Enabled: true, Threshold: { } threshold } ? threshold : (long?)null;
+        Show(ContextIndicator.From(tokens, window, percentage, autoCompactAt, estimated: true),
+            ContextBreakdown.Estimated(tokens, window), tokens, window, autoCompactAt);
     }
 
     /// <summary>Each session event, on the UI thread, before the tab's own handling saves the tab.</summary>
-    internal void OnSessionEvent(ClaudeSession session, SessionEvent sessionEvent)
+    internal void OnSessionEvent(IAgentSession session, SessionEvent sessionEvent)
     {
         switch (sessionEvent)
         {
@@ -231,6 +260,12 @@ public sealed partial class ContextViewModel : ObservableObject
                 break;
             case ConversationReset:
                 _callUsage.ContextReset();
+                break;
+            case SystemNotice { Message.CompactBoundary: not null }:
+                // What fills the window is the summary now. Claude Code compacts by itself partway through a turn, and on
+                // a 1M-token window the turn can run on for an hour: ask now rather than show it nearly full till then.
+                _callUsage.ContextReset();
+                _ = RefreshUsageAsync(session);
                 break;
         }
     }
@@ -275,19 +310,14 @@ public sealed partial class ContextViewModel : ObservableObject
     }
 
     /// <summary>
-    /// This tab's tokens since the current 5-hour window started, the part that counts against the session limit, and
-    /// its recent turns for the popover's chart (DESIGN.md §4, "Token stats per tab"). From the usage history.
+    /// This tab's tokens since the current 5-hour window started, the part that counts against the session limit
+    /// (DESIGN.md §4, "Token stats per tab"). From the usage history; the popover's chart is the tab's token breakdown's
+    /// (<see cref="TabTokensViewModel"/>).
     /// </summary>
     [ObservableProperty]
     public partial string? TokenWindowText { get; set; }
 
-    [ObservableProperty]
-    public partial IReadOnlyList<Controls.ChartPoint> TurnPoints { get; set; } = [];
-
-    [ObservableProperty]
-    public partial double TurnChartMaximum { get; set; } = 1;
-
-    /// <summary>The tokens flyout is open: the only place its window and chart show, so they're read only then.</summary>
+    /// <summary>The tokens flyout is open: the only place its window's tokens show, so they're read only then.</summary>
     public bool IsTokenDetailsOpen
     {
         get;
@@ -301,7 +331,7 @@ public sealed partial class ContextViewModel : ObservableObject
         }
     }
 
-    /// <summary>Reads the window's tokens and the chart from the usage history, while the tokens flyout shows them.</summary>
+    /// <summary>Reads the window's tokens from the usage history, while the tokens flyout shows them.</summary>
     public void RefreshTokenWindow()
     {
         if (IsTokenDetailsOpen)
@@ -324,22 +354,8 @@ public sealed partial class ContextViewModel : ObservableObject
         var id = _host.Id;
         try
         {
-            var (inWindow, turns) = await Task.Run(() =>
-            {
-                // One query: the session window is inside the week.
-                var week = usage.Store.GetTurns(now - TimeSpan.FromDays(7), now, id);
-                var window = week.Where(t => t.Timestamp >= windowStart).Sum(t => t.Total);
-                var recent = week
-                    .GroupBy(t => t.Timestamp)
-                    .Select(g => new Controls.ChartPoint(g.Key, g.Sum(t => t.Total)))
-                    .OrderBy(p => p.Time)
-                    .TakeLast(40)
-                    .ToArray();
-                return (window, recent);
-            });
+            var inWindow = await Task.Run(() => usage.Store.GetTurns(windowStart, now, id).Sum(t => t.Total));
             TokenWindowText = $"This session window: {TokenTotals.Short(inWindow)}";
-            TurnPoints = turns;
-            TurnChartMaximum = turns.Length > 0 ? turns.Max(p => p.Value) : 1;
         }
         catch (Exception)
         {

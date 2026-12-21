@@ -1,5 +1,6 @@
 using System.Globalization;
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -56,16 +57,28 @@ public sealed partial class TabViewModel
     [ObservableProperty]
     public partial bool IsPromptCacheExpired { get; private set; }
 
-    /// <summary>How long the cache lasts for the tab's next request, and why; null when Claude Code doesn't cache its prompts.</summary>
-    internal PromptCacheTtl? PromptCacheLifetime =>
+    /// <summary>The next message would read the conversation from the cache, which a switch to another model loses.</summary>
+    private bool IsPromptCacheWarm => PromptCacheLifetime is { } lifetime && PromptCacheClock.Countdown(lifetime.Lifetime) is { IsExpired: false };
+
+    /// <summary>
+    /// How long the cache lasts for the tab's next request, and why; null when Claude Code doesn't cache its prompts, the
+    /// tab's model runs on a local server, which keeps its prompt as long as it likes (DESIGN.md §18), or the tab's agent
+    /// isn't one whose cache follows Anthropic's lifetimes (<see cref="AgentFeatures.PromptCacheTimer"/>).
+    /// </summary>
+    internal PromptCacheTtl? PromptCacheLifetime => IsOnLocalModel || !Offers(AgentFeatures.PromptCacheTimer) ? null :
         PromptCache.Resolve(_promptCacheConfig, _modelId, PromptCacheClock.ReportedLifetime, PromptCacheBilling);
 
-    private ClaudeBilling PromptCacheBilling =>
-        PromptCache.BillingOf(Account?.IsApiKey == true, _apiKeySource, _promptCacheConfig, _services.RemoteControl.Account);
+    private ClaudeBilling PromptCacheBilling => Account?.IsCloudProvider == true
+        ? ClaudeBilling.CloudProvider
+        : PromptCache.BillingOf(Account?.IsApiKey == true, _apiKeySource, _promptCacheConfig, _services.RemoteControl.Account);
 
     /// <summary>Follows the main agent's requests, which refresh the cache, and what makes it no use.</summary>
     private void TrackPromptCache(SessionEvent sessionEvent)
     {
+        if (!Offers(AgentFeatures.PromptCacheTimer))
+        {
+            return;
+        }
         switch (sessionEvent)
         {
             case TurnStarted started:
@@ -150,6 +163,8 @@ public sealed partial class TabViewModel
     /// </summary>
     private void RefreshPromptCache()
     {
+        // What the next message will cost goes by the cache's time (DESIGN.md §18, "The Tokens tool window").
+        Tokens.RefreshNextMessage();
         var lifetime = PromptCacheLifetime;
         var countdown = lifetime is null ? null : PromptCacheClock.Countdown(lifetime.Lifetime);
         var shown = _services.Settings.Appearance.ShowPromptCacheExpiry && countdown is not null && Status != TabStatus.Working;

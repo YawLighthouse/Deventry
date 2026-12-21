@@ -2,8 +2,10 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Deventry.Agents.Copilot;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
+using Deventry.App.ViewModels;
 using Deventry.App.Views;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -16,13 +18,59 @@ namespace Deventry.App.UiTests;
 public class ComposerMenuUiTests
 {
     [AvaloniaFact]
+    public async Task The_Auto_menu_offers_the_same_tiers_as_Settings_and_changes_the_running_tab()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        await h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance);
+        var tab = h.Shell.SelectedTab!;
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        await UiText.SettleUntilAsync(window, () => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab");
+
+        var (flyout, item) = await OpenAndFindAsync(window, "Tier", b => b.Content as string == "Max");
+        var buttons = ((Control)flyout.Content!).GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible);
+        Assert.Equal(["The default tier", "Standard", "High", "Max"], buttons.Select(b => b.Content as string));
+        Pick(item);
+        await UiText.SettleUntilAsync(window, () => tab.Status == TabStatus.Idle && tab.Effort == "max" && tab.IsSettled, "the new tier");
+        Assert.False(flyout.IsOpen);
+        Assert.Equal(ScriptedTransport.CopilotSession, h.CopilotFactory.Launches[1].Start.Resume);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Max ▾");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Autopilot_names_Copilot_before_and_after_confirmation()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        h.Services.Settings.Agents.Copilot().NewTabs.Mode = CopilotModes.Plan;
+        await h.Shell.OpenFolderAsync(h.WorkFolder, agent: CopilotAgent.Instance);
+        var tab = h.Shell.SelectedTab!;
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        await UiText.SettleUntilAsync(window, () => tab.Status == TabStatus.Idle && tab.IsSettled, "the Copilot tab");
+        var (_, item) = await OpenAndFindAsync(window, "Permission mode for this session",
+            b => b.DataContext is Core.Agents.AgentMode { Value: CopilotModes.Autopilot });
+        Pick(item);
+        UiText.Settle(window);
+
+        var visible = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible);
+        Assert.Contains(visible, t => t.Text == "Enable Autopilot?");
+        Assert.Contains(visible, t => t.Text == tab.BypassMessage && t.Text.Contains("Copilot will run commands", StringComparison.Ordinal));
+        Assert.DoesNotContain("Claude", tab.BypassMessage, StringComparison.Ordinal);
+        Assert.Equal("Plan", tab.PermissionModeName);
+        Pick(window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content as string == "Enable Autopilot"));
+        await UiText.SettleUntilAsync(window, () => visible.Any(t => t.Text != null && t.Text.StartsWith("Autopilot: Copilot won't ask", StringComparison.Ordinal)), "the Autopilot warning");
+        var request = h.Transport.Sent.Last(m => m["method"]?.GetValue<string>() == "session/set_mode");
+        Assert.Equal(CopilotModes.Autopilot, request["params"]!["modeId"]!.GetValue<string>());
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Picking_an_effort_level_changes_the_effort()
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
         var tab = await h.OpenTabAsync();
         var window = UiText.Show(new ShellView { DataContext = h.Shell });
 
-        var (flyout, item) = await OpenAndFindAsync(window, "Effort, Ultracode and output style", b => b.Content as string == "High");
+        var (flyout, item) = await OpenAndFindAsync(window, "Effort", b => b.Content as string == "High");
         Pick(item);
         await UiText.SettleUntilAsync(window, () => tab.Effort == "high", "the effort to change");
 
@@ -55,7 +103,7 @@ public class ComposerMenuUiTests
         var window = UiText.Show(new ShellView { DataContext = h.Shell });
 
         var (flyout, item) = await OpenAndFindAsync(window, "Permission mode for this session",
-            b => b.DataContext is ViewModels.PermissionModeChoice { Label: "Plan" });
+            b => b.DataContext is Core.Agents.AgentMode { Label: "Plan" });
         Pick(item);
         await UiText.SettleUntilAsync(window, () => tab.PermissionMode == "plan", "the mode to change");
 

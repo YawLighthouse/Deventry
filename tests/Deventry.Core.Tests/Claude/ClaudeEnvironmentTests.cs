@@ -1,6 +1,6 @@
 using System.Collections;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Claude;
-using Deventry.Core.Sessions;
 
 namespace Deventry.Core.Tests.Claude;
 
@@ -101,6 +101,16 @@ public class ClaudeEnvironmentTests
 
         Assert.Equal(["--resume", "abc", "--fork-session"], args.SkipWhile(a => a != "--resume"));
         Assert.DoesNotContain("--fork-session", without);
+    }
+
+    [Fact]
+    public void A_session_carried_on_under_another_account_is_allowed_to_switch_only_as_it_resumes()
+    {
+        var args = ClaudeArguments.ForStreamingSession(new ClaudeLaunchOptions { WorkingDirectory = ".", Resume = "abc", AllowAccountSwitch = true });
+        var without = ClaudeArguments.ForStreamingSession(new ClaudeLaunchOptions { WorkingDirectory = ".", AllowAccountSwitch = true });
+
+        Assert.Equal(["--resume", "abc", "--allow-account-switch"], args.SkipWhile(a => a != "--resume"));
+        Assert.DoesNotContain("--allow-account-switch", without);
     }
 
     [Fact]

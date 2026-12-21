@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -345,6 +346,18 @@ public partial class ShellView : UserControl
     });
 
     /// <summary>
+    /// <b>Project tools…</b> in the rail's group menu: the project's menu, which its icon on the group's row opens in the
+    /// full sidebar, beside the group's color (DESIGN.md §4, "Sidebar").
+    /// </summary>
+    private void OnShowProjectMenu(object? sender, RoutedEventArgs e) => ShowBesideGroupLabel(sender, (_, group, flyout) =>
+    {
+        flyout.FlyoutPresenterClasses.Add("sectioned");
+        flyout.Opened += OnProjectMenuOpened;
+        flyout.Closed += OnProjectMenuClosed;
+        return new ContentControl { Content = group.ProjectTools, ContentTemplate = (IDataTemplate)Resources["ProjectMenu"]! };
+    });
+
+    /// <summary>
     /// Opens what <paramref name="content"/> makes in a flyout beside the label of the group whose menu
     /// <paramref name="sender"/> is in. Posted, so the menu has closed before it opens.
     /// </summary>
@@ -369,19 +382,21 @@ public partial class ShellView : UserControl
         });
     }
 
-    /// <summary>The project's menu open, from a group's row or the rail, for its entries to close.</summary>
+    /// <summary>The project's menu open, from a group's row or the rail's group menu, for its entries to close.</summary>
     private Flyout? _projectMenu;
 
     /// <summary>
     /// A group's project menu opened: look at the project's files again, so what's enabled is current (a solution
-    /// generated from a terminal, say). The menu updates in place when that's done (DESIGN.md §18).
+    /// generated from a terminal, say). The menu updates in place when that's done (DESIGN.md §18). Not through
+    /// <b>Refresh</b>'s command, which is disabled while it runs: the entry greyed out as the menu opened, and took no
+    /// pointer, so pointing at it didn't close the submenu open beside it.
     /// </summary>
     private void OnProjectMenuOpened(object? sender, EventArgs e)
     {
         _projectMenu = sender as Flyout;
         if (_projectMenu?.Target?.DataContext is TabGroupViewModel { ProjectTools: { } tools })
         {
-            tools.RefreshCommand.Execute(null);
+            _ = tools.RefreshAsync();
         }
     }
 
@@ -887,6 +902,62 @@ public partial class ShellView : UserControl
         {
             ViewModel?.ClosePalette();
         }
+    }
+
+    // ---- A group's tray of agents (DESIGN.md §4, "Opening a tab") ------------------------------------------
+
+    /// <summary>How long the pointer rests on a group's <b>+</b> before its tray of agents shows.</summary>
+    private static readonly TimeSpan TrayDelay = TimeSpan.FromMilliseconds(350);
+
+    private IDisposable? _trayWait;
+    private Flyout? _tray;
+
+    /// <summary>The tray showing, for tests: a flyout isn't in the window's visual tree.</summary>
+    internal Flyout? OpenTray => _tray;
+
+    private void OnNewTabPlusEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is not Button { DataContext: TabGroupViewModel group } plus || ViewModel is not { } shell)
+        {
+            return;
+        }
+        _trayWait?.Dispose();
+        _trayWait = Avalonia.Threading.DispatcherTimer.RunOnce(() => ShowTray(plus, group, shell), TrayDelay);
+    }
+
+    private void OnNewTabPlusExited(object? sender, PointerEventArgs e)
+    {
+        _trayWait?.Dispose();
+        _trayWait = null;
+    }
+
+    /// <summary>The + itself opens the usual agent's tab: the tray goes.</summary>
+    private void OnNewTabPlusClicked(object? sender, RoutedEventArgs e)
+    {
+        _trayWait?.Dispose();
+        _trayWait = null;
+        _tray?.Hide();
+    }
+
+    /// <summary>The agents that can start a tab, the folder's usual first, while the pointer is still on the +; none with one.</summary>
+    private void ShowTray(Button plus, TabGroupViewModel group, ShellViewModel shell)
+    {
+        _trayWait = null;
+        if (!plus.IsPointerOver || shell.NewTabTray(group) is not { Count: > 0 } items)
+        {
+            return;
+        }
+        _tray?.Hide();
+        var tray = _tray = new Flyout { Placement = PlacementMode.RightEdgeAlignedTop, ShowMode = FlyoutShowMode.TransientWithDismissOnPointerMoveAway };
+        tray.Content = new NewTabTrayView(shell, items, plus, () => tray.Hide());
+        tray.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_tray, tray))
+            {
+                _tray = null;
+            }
+        };
+        tray.ShowAt(plus);
     }
 
     /// <summary>A click outside History closes it without opening anything.</summary>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Git;
 using Deventry.Core.Library;
@@ -99,7 +100,7 @@ internal sealed class SessionOpener
             var library = _services.Library;
             await Task.Run(() => library.Leases.TakeOver(entry.SessionId, library.Library.GetSessionFolder(entry.SessionId)));
         }
-        _host.OpenSession(NewState(entry, folder, transcriptPath: null, fork, _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp));
+        _host.OpenSession(NewState(entry, folder, transcriptPath: null, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp));
     }
 
     /// <summary>
@@ -134,16 +135,32 @@ internal sealed class SessionOpener
     private async Task ResumeFromLibraryAsync(HistoryEntry entry, string folder, bool fork, bool takeOver)
     {
         var library = _services.Library;
+        // An agent that finds its sessions by their id in a folder of its own, as Codex does (DESIGN.md §18, "The session
+        // library"); null for one that resumes a transcript wherever it is.
+        var store = _services.Agents.For(entry.AgentType).Store;
+        var now = _services.Time.GetUtcNow();
         string transcript;
+        string? copyId = null;
         try
         {
-            if (entry.IsConflictCopy && entry.LibraryTranscript is { } copy)
+            if (entry.IsConflictCopy && entry.LibraryTranscript is { } copy && store is not null)
+            {
+                // A session of its own in the agent's folder, with an id of its own: resuming the conflict copy by the
+                // session's id would resume the session it was copied from.
+                (copyId, transcript) = await store.TakeInAsCopyAsync(copy, now);
+            }
+            else if (entry.IsConflictCopy && entry.LibraryTranscript is { } conflictCopy)
             {
                 // A conflict copy gets its own folder, so it can't overwrite the working copy of the original.
                 var separate = Path.Combine(_services.Paths.LocalSessionsDirectory, $"copy-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(separate);
                 transcript = Path.Combine(separate, $"{entry.SessionId}.jsonl");
-                await Task.Run(() => File.Copy(copy, transcript, overwrite: true));
+                await Task.Run(() => File.Copy(conflictCopy, transcript, overwrite: true));
+            }
+            else if (store is not null)
+            {
+                // Into the agent's own folder, where it finds the session by its id: over this machine's file of it, if any.
+                transcript = await library.PickUpAsync(entry.SessionId, await Task.Run(() => store.Find(entry.SessionId)) ?? store.PlaceFor(entry.SessionId, now));
             }
             else
             {
@@ -159,7 +176,14 @@ internal sealed class SessionOpener
         {
             await Task.Run(() => library.Leases.TakeOver(entry.SessionId, library.Library.GetSessionFolder(entry.SessionId)));
         }
-        _host.OpenSession(NewState(entry, folder, transcript, fork, _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp));
+        var state = NewState(entry, folder, transcript, fork, _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp);
+        if (copyId is not null)
+        {
+            // Already a session of its own: it resumes as itself, not as a copy of the one it was copied from.
+            state.SessionId = copyId;
+            state.ForkOnNextStart = false;
+        }
+        _host.OpenSession(state);
     }
 
     /// <summary>
@@ -196,12 +220,14 @@ internal sealed class SessionOpener
     }
 
     /// <param name="remoteControl">Settings → Claude Code → <b>Connect new tabs to the Claude app</b> (DESIGN.md §18).</param>
-    private static TabState NewState(HistoryEntry entry, string folder, string? transcriptPath, bool fork, bool remoteControl)
+    private TabState NewState(HistoryEntry entry, string folder, string? transcriptPath, bool fork, bool remoteControl)
     {
         var record = entry.Record;
         var state = new TabState
         {
             Folder = FolderHistory.Normalize(folder),
+            // A session is resumed by the agent that ran it (DESIGN.md §18, "Codex, a second agent").
+            Agent = entry.Agent,
             SessionId = entry.SessionId,
             AutoName = record?.AutoName ?? entry.Title,
             UserName = fork ? null : record?.UserName,
@@ -212,8 +238,12 @@ internal sealed class SessionOpener
             // A session someone synced keeps syncing wherever it's opened, a copy of one too; one that only ever lived
             // on this machine stays here (DESIGN.md §9, "Session library").
             SyncToLibrary = record is not null,
-            // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record.
-            RemoteControl = remoteControl,
+            // A tab opened from History is a new tab here; the phone connection belongs to this machine, not the record, and
+            // the Claude app reaches only an agent that has it (DESIGN.md §18, "Remote Control").
+            RemoteControl = remoteControl && AgentsService.Find(entry.Agent).Features.HasFlag(AgentFeatures.RemoteControl),
+            // The account whose own folder the session is in, for an agent that keeps one a folder (DESIGN.md §18, "Agents
+            // side by side", step 8); otherwise the folder's, as any new tab.
+            AccountId = AgentsService.Ui(AgentsService.Find(entry.Agent)).AccountForSession(_services, entry.LocalTranscript ?? transcriptPath),
         };
         if (record is not null)
         {

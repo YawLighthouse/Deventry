@@ -1,15 +1,9 @@
 ﻿"Accounts"
 "This computer"
-"Accounts tabs can run under besides Claude Code's own sign-in."
-"Accounts"
 [button] Reset to defaults
-"Tabs run under Default, Claude Code's own sign-in, unless their folder group's Account menu, or the tab's own, picks another."
-"New folders use"
-"Which account a folder opened for the first time runs under."
-[choice] "Default"
-"Warn before continuing a session under another account"
-"Ask first when a session started under one account is about to carry on under another.  "
-[toggle on] Warn before continuing a session under another account
+"Tabs run under Default, your own sign-in, unless their folder group's Account menu, or the tab's own, picks another."
+"Default"
+"Signed in as me@example.com"
 [field] "Work"
 [choice] "Blue"
 "API key"
@@ -23,17 +17,19 @@
 [field] ""
 [button] Change key…
 [button] Remove…
-"Add an API key"
-"Each key is kept in Test Keychain, never in Deventry's files, and never synced. Claude Code asks Deventry for it when a tab starts, so it's never in a command line or the environment."
+"New folders use"
+"Which account a folder opened for the first time runs under."
+[choice] "Default"
+"Warn before continuing a session under another account"
+"Ask first when a session started under one account is about to carry on under another.  "
+[toggle on] Warn before continuing a session under another account
+"Add an account"
+"Keys are kept in Test Keychain, never in Deventry's files, and never synced. A cloud provider's account can sign in without one, through its own tools."
 "Name"
 [field] "for example: Work"
+"Kind"
+[choice] "Anthropic API key"
 "API key"
 [field] "sk-ant-…"
+"Kept in Test Keychain. Claude Code asks Deventry for it when a tab starts, so it's never in a command line or the environment."
 [button] Add account
-"What an organization has turned off"
-"When an account's organization turns a feature off, Deventry stops trying it for that account. Remove a rule if that has changed."
-"Nothing. If an organization turns a feature off for your account, it's listed here."
-[button] Line up
-[button] Page up
-[button] Page down
-[button] Line down

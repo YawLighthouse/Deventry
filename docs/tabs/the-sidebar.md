@@ -9,7 +9,7 @@ summary: "The sidebar lists your tabs down the left of the window, grouped by wo
 
 The sidebar lists your tabs down the left of the window, grouped by working folder, so long session names, a status line and many tabs all fit. Each tab is one row with two lines.
 
-{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and seven tabs, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
+{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each group with its usual agent's icon and a tab of another agent with its own, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
 
 ## A tab's row
 
@@ -85,6 +85,10 @@ Small icons before the name and bordered badges at the right of the second line 
 
 The ring is hidden until the tab has context data, so a tab that hasn't started has none.
 
+## Agent icons
+
+Once more than one agent is set up, such as Claude Code and Codex, a folder group's label shows its usual agent's icon before its name: the agent its **+** opens, which is the one its last new tab used. A tab's row shows its agent's icon before its name only when it isn't its group's usual, so a Claude Code tab in a folder that now opens Codex stands out, and the rest stay plain. Hover an icon for its agent's name. With one agent, rows have no agent icons. See [Opening tabs](opening-tabs.md#choosing-the-agent-account-and-model).
+
 ## Account tags
 
 Once you've added an API-key account, a folder group whose new tabs use an account other than Default has a small tag with the account's name beside its label, and a tab whose account differs from its group's has the tag on its row. See [A folder's account](../accounts/a-folders-account.md).
@@ -119,7 +123,7 @@ At the top, over a line, **New tab** opens the [picker](opening-tabs.md), the ma
 ## Resizing and collapsing
 
 - **Resize** the sidebar by dragging its edge. It's at least 180 pixels wide and 248 by default, and it always leaves the conversation room. Double-click the edge for the default width. The width is remembered.
-- **Collapse** it to a rail with the button at its top or `Ctrl/Cmd+B`. The rail shows each group's color, then a square per tab with the first letter of its name, a small status icon at its top right and the tab's mark at its bottom left. Hover a square for the info card. Right-click a group's color bar for the group's menu. The rail doesn't show the context ring, editor logs or project runs. Whether the sidebar is collapsed is remembered.
+- **Collapse** it to a rail with the button at its top or `Ctrl/Cmd+B`. The rail shows each group's color, then a square per tab with the first letter of its name, a small status icon at its top right and the tab's mark at its bottom left. Hover a square for the info card. Right-click a group's color bar for the group's menu, where **Project tools…**, **Open project files** and **Tickets** take the place of the project's icon and its Files and Tickets tabs, which the rail doesn't show. Nor does it show the context ring, editor logs or project runs. Whether the sidebar is collapsed is remembered.
 - **Narrow windows.** Below 900 pixels wide the sidebar collapses to the rail by itself, and expands again when the window is wider. If you expand it by hand in a narrow window, it stays open until the window is widened.
 
 ## Settings

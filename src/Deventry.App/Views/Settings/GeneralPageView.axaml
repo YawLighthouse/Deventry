@@ -62,7 +62,7 @@
           </StackPanel>
         </c:SettingRow.Details>
       </c:SettingRow>
-      <c:SettingRow Key="claudeCode.keepAwakeWhileConnected">
+      <c:SettingRow Key="agents.claude-code.keepAwakeWhileConnected">
         <ToggleSwitch IsChecked="{Binding KeepAwakeWhileConnected}" />
       </c:SettingRow>
       <c:SettingRow Key="remoteClients.keepAwake">

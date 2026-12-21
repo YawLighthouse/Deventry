@@ -1,18 +1,5 @@
 namespace Deventry.Core.Status;
 
-/// <summary>The parts of Claude that Deventry relies on, and so watches on the status page.</summary>
-public enum WatchedService
-{
-    /// <summary>Claude Code itself: every tab.</summary>
-    ClaudeCode,
-
-    /// <summary>The Claude API (api.anthropic.com), which Claude Code calls.</summary>
-    ClaudeApi,
-
-    /// <summary>claude.ai: sign-in, and Remote Control (DESIGN.md §18).</summary>
-    ClaudeAi,
-}
-
 /// <summary>
 /// One level for everything watched, for the header's dot (DESIGN.md §18, "Service status"). Ordered from least to
 /// most serious after <see cref="Unknown"/>, so a higher value is worse.
@@ -27,15 +14,12 @@ public enum ServiceLevel
     Outage,
 }
 
-/// <summary>One watched service and its status; <see cref="ComponentStatus.Unknown"/> when the page doesn't list it.</summary>
-public sealed record WatchedServiceStatus(WatchedService Service, ComponentStatus Status)
-{
-    public string Name => ServiceStatusReport.NameOf(Service);
-}
+/// <summary>One watched part and its status; <see cref="ComponentStatus.Unknown"/> when the page doesn't list it.</summary>
+public sealed record WatchedServiceStatus(string Name, ComponentStatus Status);
 
 /// <summary>
-/// What the status page says about the watched services (DESIGN.md §18, "Service status"): each one's status, one
-/// overall level, the open incidents that concern them, and maintenance under way on them.
+/// What a provider's status page says about the parts Deventry watches (DESIGN.md §18, "Service status"): each one's
+/// status, one overall level, the open incidents that concern them, and maintenance under way on them.
 /// </summary>
 /// <param name="Incidents">
 /// Incidents that aren't resolved and name a watched service, or name no components at all; the most recently updated
@@ -50,8 +34,6 @@ public sealed record ServiceStatusReport(
     IReadOnlyList<StatusMaintenance> Maintenances,
     DateTimeOffset AsOf)
 {
-    public static readonly IReadOnlyList<WatchedService> Watched = [WatchedService.ClaudeCode, WatchedService.ClaudeApi, WatchedService.ClaudeAi];
-
     /// <summary>The newest incident, for the banner and the dot's tooltip.</summary>
     public StatusIncident? LatestIncident => Incidents.Count > 0 ? Incidents[0] : null;
 
@@ -68,33 +50,6 @@ public sealed record ServiceStatusReport(
 
     /// <summary>What the banner is about, for dismissing it: the incidents' ids, then the maintenances'.</summary>
     public IReadOnlyList<string> BannerIds => [.. Incidents.Select(i => i.Id), .. Maintenances.Select(m => m.Id)];
-
-    /// <summary>The name Deventry shows for a watched service.</summary>
-    public static string NameOf(WatchedService service) => service switch
-    {
-        WatchedService.ClaudeCode => "Claude Code",
-        WatchedService.ClaudeApi => "Claude API",
-        _ => "claude.ai",
-    };
-
-    /// <summary>
-    /// Which watched service a component is, by name, tolerantly: "Claude Code"; a name containing "Claude API" or
-    /// "api.anthropic.com" (today "Claude API (api.anthropic.com)"); and "claude.ai". Case and surrounding spaces don't
-    /// matter. Null for anything else, such as "Claude Console (platform.claude.com)".
-    /// </summary>
-    public static WatchedService? Match(string componentName)
-    {
-        var name = componentName.Trim();
-        if (name.Equals("Claude Code", StringComparison.OrdinalIgnoreCase))
-        {
-            return WatchedService.ClaudeCode;
-        }
-        if (name.Contains("Claude API", StringComparison.OrdinalIgnoreCase) || name.Contains("api.anthropic.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return WatchedService.ClaudeApi;
-        }
-        return name.Equals("claude.ai", StringComparison.OrdinalIgnoreCase) ? WatchedService.ClaudeAi : null;
-    }
 
     /// <summary>A component's status as a level: a partial outage is an outage for whoever it hits.</summary>
     public static ServiceLevel LevelOf(ComponentStatus status) => status switch
@@ -116,9 +71,9 @@ public sealed record ServiceStatusReport(
         _ => ServiceLevel.Unknown,
     };
 
-    /// <summary>Nothing is known: the page couldn't be read.</summary>
-    public static ServiceStatusReport Unknown(DateTimeOffset asOf) =>
-        new(ServiceLevel.Unknown, [.. Watched.Select(s => new WatchedServiceStatus(s, ComponentStatus.Unknown))], [], [], asOf);
+    /// <summary>Nothing is known: <paramref name="page"/> couldn't be read, or has no summary Deventry can read.</summary>
+    public static ServiceStatusReport Unknown(StatusPage page, DateTimeOffset asOf) =>
+        new(ServiceLevel.Unknown, [.. page.Watched.Select(w => new WatchedServiceStatus(w.Name, ComponentStatus.Unknown))], [], [], asOf);
 
     /// <summary>
     /// Works out the report from the page. The level is the worst of the watched services' statuses; with none of them
@@ -126,13 +81,13 @@ public sealed record ServiceStatusReport(
     /// makes it at least <see cref="ServiceLevel.Degraded"/>, and maintenance under way at least
     /// <see cref="ServiceLevel.Maintenance"/>.
     /// </summary>
-    public static ServiceStatusReport From(StatusSummary summary, DateTimeOffset asOf)
+    public static ServiceStatusReport From(StatusSummary summary, StatusPage page, DateTimeOffset asOf)
     {
         var watchedIds = new HashSet<string>(StringComparer.Ordinal);
-        var worst = new Dictionary<WatchedService, ComponentStatus>();
+        var worst = new Dictionary<WatchedComponent, ComponentStatus>();
         foreach (var component in summary.Components)
         {
-            if (Match(component.Name) is not { } service)
+            if (page.Match(component.Name) is not { } service)
             {
                 continue;
             }
@@ -146,10 +101,10 @@ public sealed record ServiceStatusReport(
                 worst[service] = component.Status;
             }
         }
-        var services = Watched.Select(s => new WatchedServiceStatus(s, worst.GetValueOrDefault(s, ComponentStatus.Unknown))).ToList();
+        var services = page.Watched.Select(w => new WatchedServiceStatus(w.Name, worst.GetValueOrDefault(w, ComponentStatus.Unknown))).ToList();
 
         bool Concerns(IReadOnlyList<StatusComponent> components) =>
-            components.Count == 0 || components.Any(c => watchedIds.Contains(c.Id) || Match(c.Name) is not null);
+            components.Count == 0 || components.Any(c => watchedIds.Contains(c.Id) || page.Match(c.Name) is not null);
 
         var incidents = summary.Incidents
             .Where(i => !i.IsResolved && Concerns(i.Components))

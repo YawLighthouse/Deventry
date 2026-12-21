@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             x:Class="Deventry.App.Views.ClaudeSignInPanel"
+             x:DataType="vm:SignInViewModel">
+  <!-- Claude Code's sign-in (DESIGN.md §11, "Signing in"): in its panel on the start screen, and in the dialog the sign-in
+       banner opens (SignInView). -->
+  <StackPanel Spacing="10">
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+    <TextBlock Classes="muted small" Text="{Binding MethodText}" TextWrapping="Wrap"
+               IsVisible="{Binding MethodText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <SelectableTextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+
+    <!-- Not started, or failed: "Try again" repeats the same kind of sign-in -->
+    <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsIdle}">
+      <Button Classes="accent" Content="{Binding SignInText}" Command="{Binding SignInCommand}" />
+      <Button Content="I've already signed in" Command="{Binding CheckAgainCommand}" />
+      <Button Content="More options">
+        <Button.Flyout>
+          <MenuFlyout>
+            <MenuItem Header="Sign in with an Anthropic Console account (API usage billing)" Command="{Binding SignInWithConsoleCommand}" />
+            <MenuItem Header="Sign in with SSO" Command="{Binding SignInWithSsoCommand}" />
+            <!-- An Ollama or llama.cpp account in place of a sign-in (DESIGN.md §18, "Without a Claude account") -->
+            <Separator IsVisible="{Binding LocalAccount, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <MenuItem Header="{x:Static vm:LocalAccountOfferViewModel.MenuText}" Command="{Binding LocalAccount.OpenCommand, FallbackValue={x:Null}}"
+                      IsVisible="{Binding LocalAccount, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+      <Button Content="Close" Command="{Binding CloseCommand}" IsVisible="{Binding CanClose}" />
+    </WrapPanel>
+
+    <!-- Waiting for the browser -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsWaiting}">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding !ShowCodeEntry}" />
+      <StackPanel Spacing="8" IsVisible="{Binding ShowCodeEntry}">
+        <TextBox Text="{Binding Code}" PlaceholderText="Paste the code from the browser" FontFamily="{DynamicResource MonoFont}"
+                 AutomationProperties.Name="Code from the browser" />
+        <Button Classes="accent" Content="Submit code" Command="{Binding SubmitCodeCommand}" />
+      </StackPanel>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Content="Open browser again" Command="{Binding OpenBrowserAgainCommand}" />
+        <Button Content="Enter a code instead" Command="{Binding EnterCodeInsteadCommand}" IsVisible="{Binding !ShowCodeEntry}" />
+        <Button Content="More options">
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="Sign in with a Claude subscription instead" Command="{Binding SignInCommand}" />
+              <MenuItem Header="Sign in with an Anthropic Console account (API usage billing)" Command="{Binding SignInWithConsoleCommand}" />
+              <MenuItem Header="Sign in with SSO" Command="{Binding SignInWithSsoCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <Button Content="Cancel" Command="{Binding CancelCommand}" />
+      </WrapPanel>
+      <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding IsUsingCommand}"
+                 Text="Signing in with claude auth login. It opens your browser itself." />
+    </StackPanel>
+
+    <!-- An Ollama or llama.cpp account, once More options opened it -->
+    <StackPanel Spacing="8" IsVisible="{Binding LocalAccount.IsOpen, FallbackValue=False}">
+      <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,4" />
+      <TextBlock Classes="setupstate" Text="{x:Static vm:LocalAccountOfferViewModel.OfferText}" />
+      <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding LocalAccount.Note, FallbackValue=''}" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <ComboBox ItemsSource="{Binding LocalAccount.Kinds, FallbackValue={x:Null}}" SelectedItem="{Binding LocalAccount.Kind, FallbackValue={x:Null}}" MinWidth="160"
+                  AutomationProperties.Name="Server" />
+        <TextBox Text="{Binding LocalAccount.Name, FallbackValue=''}" PlaceholderText="Account name (optional)" MinWidth="200"
+                 AutomationProperties.Name="Account name" />
+      </WrapPanel>
+      <ScrollViewer MaxHeight="420">
+        <ContentControl Content="{Binding LocalAccount.Form, FallbackValue={x:Null}}" />
+      </ScrollViewer>
+      <TextBlock Classes="small error" TextWrapping="Wrap" Text="{Binding LocalAccount.Status, FallbackValue=''}"
+                 IsVisible="{Binding LocalAccount.Status, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="accent" Content="Add it and open Deventry" Command="{Binding LocalAccount.AddCommand, FallbackValue={x:Null}}"
+                IsEnabled="{Binding !LocalAccount.IsAdding, FallbackValue=False}" />
+        <Button Content="Cancel" Command="{Binding LocalAccount.CloseCommand, FallbackValue={x:Null}}" />
+      </WrapPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

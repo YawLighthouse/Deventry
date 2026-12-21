@@ -70,18 +70,21 @@
                       <TextBox Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
                                PlaceholderText="What Claude is asked, as you'd type it" AutomationProperties.Name="Message" />
                     </c:SettingRow>
+                    <c:SettingRow Title="Agent" Padding="8,4" IsVisible="{Binding ShowsAgents}">
+                      <ComboBox ItemsSource="{Binding AgentChoices}" SelectedItem="{Binding SelectedAgent}" MinWidth="200" AutomationProperties.Name="Agent" />
+                    </c:SettingRow>
                     <c:SettingRow Title="Opens in" Padding="8,4">
                       <StackPanel Orientation="Horizontal" Spacing="16">
                         <RadioButton GroupName="TimedOpensIn" Content="A new tab" IsChecked="{Binding InFolder}" />
-                        <RadioButton GroupName="TimedOpensIn" Content="A new tab in a worktree" IsChecked="{Binding InWorktree}"
-                                     ToolTip.Tip="A worktree of its own, named after the message, so its changes don't meet the main checkout's" />
+                        <RadioButton GroupName="TimedOpensIn" Content="A new tab in a worktree" IsChecked="{Binding InWorktree}" IsVisible="{Binding OffersWorktree}"
+                                     ToolTip.Tip="A worktree of its own, named after the message, so its changes don't meet the main checkout's. Claude Code makes it as it starts." />
                       </StackPanel>
                     </c:SettingRow>
                     <c:SettingRow Title="Mode" Padding="8,4">
                       <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding SelectedMode}" MinWidth="200" AutomationProperties.Name="Mode" />
                     </c:SettingRow>
                     <TextBlock Classes="small warning" TextWrapping="Wrap" IsVisible="{Binding IsBypass}" Margin="8,0"
-                               Text="Bypass permissions: Claude won't ask before running commands or changing files, and nobody may be there to stop it." />
+                               Text="This mode won't ask before running commands or changing files, and nobody may be there to stop it." />
                     <c:SettingRow Title="Model" Padding="8,4">
                       <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding SelectedModel}" MinWidth="200" AutomationProperties.Name="Model" />
                     </c:SettingRow>

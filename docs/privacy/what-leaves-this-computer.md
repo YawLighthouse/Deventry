@@ -17,7 +17,8 @@ What Claude Code sends is Claude Code's. Each tab runs the real `claude`, which 
 |---|---|---|---|
 | The update check | GitHub, for Deventry's releases | At launch and every 6 hours. It sends nothing but the request, and doesn't sign in. | Settings → General → **Check for Deventry updates automatically** |
 | Downloading an update | GitHub | Only when you choose to download. | Don't download |
-| Claude's status | status.claude.com | At launch, then every 5 minutes, and sooner when a tab's request fails on Anthropic's side. A plain request, with Deventry's name and version. | Settings → General → **Show Claude's service status** |
+| Claude's status | status.claude.com | At launch, then every 5 minutes, and sooner when a tab's request fails on Anthropic's side. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
+| GitHub Copilot's status | githubstatus.com | Every 5 minutes while you're signed in to Copilot or have a Copilot tab open. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
 | A web image in a reply | The image's own address | Only when you click **Load image**. | Don't click it |
 | A source build's check for new commits | The git remote its checkout tracks | At launch and every hour, instead of the update check. It's `git fetch`, with your git and its credentials. | Settings → General → **Check for Deventry updates automatically** |
 
@@ -44,7 +45,7 @@ While a tab is connected to the [Claude app](../away/the-claude-app.md), its tra
 
 ## Through a Telegram or Discord bot
 
-While you use a bot with [Remote clients](../away/remote-clients.md), Deventry talks to its service to read your messages to the bot and send its own: Telegram (api.telegram.org), or Discord (discord.com, and its Gateway, gateway.discord.gg). Telegram can read bot chats and Discord its direct messages, which aren't end-to-end encrypted, so the service sees what the bot sends you: your tabs' and projects' names, Claude's replies, and the commands and files Claude asks about. Settings → Remote clients → All clients → **What they say** → **Just what happened** keeps the messages to a tab's name and what happened. Each is off until you turn it on, and a bot's token stays in your computer's credential store.
+While you use a bot with [Remote clients](../away/remote-clients.md), Deventry talks to its service to read your messages to the bot and send its own: Telegram (api.telegram.org), or Discord (discord.com, its Gateway, gateway.discord.gg, and for the images and files you send the bot, its file servers, cdn.discordapp.com and media.discordapp.net). What you send a tab from a bot comes to this computer: an image goes to Claude with the message, and a PDF or long log is saved in the project's `.deventry/attachments` folder. Telegram can read bot chats and Discord its direct messages, which aren't end-to-end encrypted, so the service sees what the bot sends you: your tabs' and projects' names, Claude's replies, and the commands and files Claude asks about; Claude's thinking, if you turn on a bot's **Send Claude's thinking** ([Claude's thinking](../away/remote-clients.md#claudes-thinking)); and, if you turn on its **Send the media Claude makes**, the images, videos and sounds Claude makes, such as a tool's screenshots, or its **Send the media Claude reads**, the media files Claude opened ([Media Claude makes](../away/remote-clients.md#media-claude-makes)). Settings → Remote clients → All clients → **What they say** → **Just what happened** keeps the messages to a tab's name and what happened. Each is off until you turn it on, and a bot's token stays in your computer's credential store.
 
 ## What stays here
 

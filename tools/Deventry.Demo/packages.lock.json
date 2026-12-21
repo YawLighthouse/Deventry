@@ -42,6 +42,29 @@
           "SQLitePCLRaw.core": "2.1.13"
         }
       },
+      "deventry.agents.claudecode": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
+      "deventry.agents.codex": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Usage": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
+      "deventry.agents.copilot": {
+        "type": "Project",
+        "dependencies": {
+          "Deventry.Core": "[1.2.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
+        }
+      },
       "deventry.core": {
         "type": "Project",
         "dependencies": {
@@ -51,12 +74,15 @@
       "deventry.usage": {
         "type": "Project",
         "dependencies": {
-          "Deventry.Core": "[1.1.0, )",
+          "Deventry.Core": "[1.2.0, )",
           "Microsoft.Data.Sqlite": "[10.0.14, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )"
         }
       },
       "fake-claude": {
+        "type": "Project"
+      },
+      "fake-codex": {
         "type": "Project"
       },
       "Microsoft.Data.Sqlite": {

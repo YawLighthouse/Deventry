@@ -67,7 +67,11 @@ public partial class AboutWindow : Window
         AboutFoot.IsVisible = demo is { IsOffered: true } && (_holdingCtrl || demo.IsStarting || demo.HasNote);
     }
 
-    /// <summary>Shows it over <paramref name="owner"/> until it's closed, or brings the one open forward.</summary>
+    /// <summary>
+    /// Shows it until it's closed, or brings the one open forward: over the window of Deventry's in front, which may not
+    /// be <paramref name="owner"/>, fitted to its screen, and in front itself, since the window under it takes no clicks
+    /// while it's open (<see cref="ScreenRoom"/>).
+    /// </summary>
     public static Task ShowAsync(AppServices services, Window owner)
     {
         if (_open is { } open)
@@ -78,6 +82,9 @@ public partial class AboutWindow : Window
         var window = new AboutWindow { DataContext = new AboutPage(new SettingsContext(services)) };
         _open = window;
         window.Closed += (_, _) => _open = null;
-        return window.ShowDialog(owner);
+        var over = ScreenRoom.InFront(owner);
+        ScreenRoom.FitTo(window, over);
+        window.Opened += (_, _) => UnfocusedWindows.Activate(window);
+        return window.ShowDialog(over);
     }
 }

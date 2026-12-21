@@ -1,6 +1,9 @@
 using System.Collections;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Demo;
 using Deventry.Core.Processes;
 using Deventry.Platform;
@@ -36,7 +39,7 @@ public static class DemoLaunch
     /// of driving it.
     /// </summary>
     private static readonly string[] NotPassedOn =
-        ["DEVENTRY_HOME", "CLAUDE_CONFIG_DIR", "DEVENTRY_AUTOMATION_PIPE", "DEVENTRY_UNFOCUSED", StandInClaude.Variable, DemoMode.Variable];
+        ["DEVENTRY_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "DEVENTRY_AUTOMATION_PIPE", "DEVENTRY_UNFOCUSED", StandInClaude.Variable, StandInCodex.Variable, DemoMode.Variable];
 
     /// <summary>Writes a demo under <paramref name="temporary"/> and starts <paramref name="app"/> on it; returns its folder.</summary>
     public static async Task<string> StartAsync(AppServices services, string app, string temporary)
@@ -44,14 +47,19 @@ public static class DemoLaunch
         RemoveLeftovers(temporary);
         var folder = Path.Combine(temporary, FolderPrefix + Guid.NewGuid().ToString("N")[..8]);
         var now = services.Time.GetLocalNow();
-        var options = new DemoOptions { ClaudePath = app, Theme = services.Settings.Appearance.Theme, Style = services.Settings.Appearance.Style };
-        // Off the UI thread: it writes a few hundred files.
-        var written = await Task.Run(async () =>
+        // Each other agent's part, as its App half says (DESIGN.md §13, "Agents as plugins").
+        var demos = AgentsService.AllUis.Select(ui => ui.Demo(app)).OfType<AgentDemoChoice>().ToList();
+        var options = new DemoOptions
         {
-            var demo = await DemoHome.WriteAsync(folder, Path.Combine(folder, "projects"), now, options, DemoContent.EmptyFolder).ConfigureAwait(false);
-            DemoUsage.Write(demo.Paths.UsageDatabase, Path.Combine(demo.ClaudeConfig, StandInClaude.UsageFile), now.ToUniversalTime(), demo.Tabs);
-            return demo;
-        }).ConfigureAwait(false);
+            ClaudePath = app,
+            Agents = [.. demos],
+            WithoutStandIn = [.. AgentsService.AllUis.Skip(1).Where(ui => ui.Demo(app) is null).Select(ui => ui.Type)],
+            Theme = services.Settings.Appearance.Theme,
+            Style = services.Settings.Appearance.Style,
+            WriteUsage = (paths, config, tabs) => DemoUsage.Write(paths.UsageDatabase, Path.Combine(config, StandInClaude.UsageFile), now.ToUniversalTime(), tabs),
+        };
+        // Off the UI thread: it writes a few hundred files.
+        var written = await Task.Run(() => DemoHome.WriteAsync(folder, Path.Combine(folder, "projects"), now, options, DemoContent.EmptyFolder)).ConfigureAwait(false);
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
         {
@@ -62,6 +70,13 @@ public static class DemoLaunch
         }
         environment["DEVENTRY_HOME"] = Path.GetDirectoryName(written.Paths.DataDirectory)!;
         environment["CLAUDE_CONFIG_DIR"] = written.ClaudeConfig;
+        foreach (var (demo, _) in options.Agents)
+        {
+            if (demo.HomeVariable is { } variable)
+            {
+                environment[variable] = written.Homes[demo.Type.Kind];
+            }
+        }
         environment[DemoMode.Variable] = folder;
         // A source build would copy itself into the demo's folder first (DESIGN.md §9, "Working on Deventry").
         environment["DEVENTRY_RUN_IN_PLACE"] = "1";

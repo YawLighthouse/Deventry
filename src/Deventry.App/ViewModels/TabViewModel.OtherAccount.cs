@@ -68,6 +68,15 @@ public partial class TabViewModel
         return true;
     }
 
+    /// <summary>
+    /// The session resumes under another account than it was started under, as far as Deventry knows, and the tab didn't
+    /// ask (<see cref="AskOtherAccount"/>): the user moved it, said to go on, or turned the warning off. The agent is told
+    /// to go on too.
+    /// </summary>
+    internal bool ContinuesUnderOtherAccount(string? sessionId) =>
+        sessionId is not null && _services.State.SessionOrigins.TryGetValue(sessionId, out var origin) && CurrentOrigin() is { } current
+        && !origin.IsSameAs(current);
+
     private void CloseOtherAccountCard()
     {
         OtherAccountText = null;

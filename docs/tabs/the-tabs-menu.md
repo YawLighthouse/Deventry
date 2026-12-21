@@ -40,8 +40,10 @@ In the order the menu has them.
 | **Thread ▸** | Makes the tab a thread, or a sub-thread of one. See the list below. | [Making a thread](../threads/making-a-thread.md) |
 | **Account ▸** | Moves the tab to another account. Shown once there's an account besides Default. | [Moving a tab to another account](../accounts/moving-a-tab-to-another-account.md) |
 | **Use usage credits** | A check item: once a limit is used up, the tab carries on with your plan's usage credits. Unticked, it stops and waits for the limit to reset. Not on an API-key account. | [Tabs that don't use usage credits](../usage/tabs-that-dont-use-usage-credits.md) |
+| **Check in on long turns** | A check item: when the tab's turn runs long or goes quiet, Deventry asks Claude how it's going. Unticked, the tab gets no check-ins. It's ticked as Settings → Tabs says until you change it. | [Check-ins on long turns](../composer/check-ins-on-long-turns.md#for-one-tab) |
 | **Trust this folder** | Starts Claude Code again with the folder's own settings, MCP servers and `CLAUDE.md`. Shown for a tab that started without them. | [Folder trust](../permissions/folder-trust.md) |
 | **Export conversation…** | Saves the conversation as a Markdown file or a web page. | [Exporting](../conversation/exporting.md) |
+| **Token breakdown…** | Opens the tab's token breakdown in a window of its own: what its tokens went on, turn by turn. | [A tab's token breakdown](../usage/token-breakdown.md) |
 | **Copy session ID** | Copies the session's ID. Shown once the tab has a session. | [Below](#copy-session-id) |
 
 ### Other devices
@@ -52,6 +54,7 @@ In the order the menu has them.
 | **Sync now** | Copies the session to the library straight away. Shown while the tab syncs. | [Syncing a tab](../history/syncing-a-tab.md) |
 | **Connect to the Claude app** | A check item: connects the tab to the Claude app whenever its session runs. Greyed out, with the reason as its tip, when the account can't use it. | [The Claude app](../away/the-claude-app.md) |
 | **Open in the Claude app** | Opens the tab's session in the Claude app. Shown while the tab is connected. | [The Claude app](../away/the-claude-app.md) |
+| **Keep from remote clients** | A check item: your Telegram and Discord bots hear nothing of the tab and can't reach it. | [Keeping a tab from them](../away/remote-clients.md#keeping-a-tab-from-them) |
 
 ### Closing
 
@@ -62,10 +65,14 @@ Under a line at the foot of the menu.
 | **Close** | Closes the tab, asking first when something would be lost. | [Closing and restoring](closing-and-restoring.md) |
 | **Close other tabs** | Closes every other tab except pinned ones. | [Closing and restoring](closing-and-restoring.md) |
 
+### What its agent can't do
+
+The menu leaves out what the tab's agent can't do: a Codex tab has no **Connect to the Claude app** or **Use usage credits**, and a GitHub Copilot tab, besides those, no **Duplicate tab**, **Sync to other machines** or **Thread ▸ Make this tab a thread**, and its messages have no **Edit and resend…** or **Branch from here**. Below another line, the menu ends by saying so, such as *Codex can't connect to the Claude app or use usage credits.*, then **What each agent can do**, which opens Settings → Agents → All agents at its table ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)). A Claude Code tab's menu has neither.
+
 The **Thread ▸** submenu offers whichever of these apply to the tab:
 
 - **Make this tab a thread**
-- **New sub-thread** and **New sub-thread in a worktree**, on a thread
+- **New sub-thread**, **New sub-thread with ▸** (each agent that's set up) and **New sub-thread in a worktree**, on a thread
 - **Assign to thread ▸**, listing the group's threads
 - **Go to thread**, on a sub-thread
 - **Show with its sub-threads**, on a thread

@@ -1,4 +1,5 @@
 using Avalonia;
+using Deventry.Agents.Codex;
 using Deventry.App.Services;
 using Deventry.Core;
 using Deventry.Core.Processes;
@@ -22,6 +23,16 @@ internal sealed class Program
         if (Core.Accounts.ApiKeyHelper.TryGetAccountId(args, out var accountId))
         {
             return ApiKeyHelperLaunch.Run(accountId);
+        }
+        // Codex running a tab's hook before a patch (DESIGN.md §18, "Perforce"): the same.
+        if (CodexHooks.IsHookLaunch(args))
+        {
+            return CodexHookLaunch.Run();
+        }
+        // The demo's codex, which Deventry stands in for too (DESIGN.md §18, "Codex, a second agent").
+        if (Demo.StandInCodexLaunch.IsStandIn)
+        {
+            return Demo.StandInCodexLaunch.Run(args);
         }
         // The demo's claude, which Deventry stands in for (DESIGN.md §11, "Demo mode"): the same, before anything else.
         if (Demo.StandInClaudeLaunch.IsStandIn)

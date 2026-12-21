@@ -1,6 +1,6 @@
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
-using Deventry.Core.Sessions;
 using Deventry.Platform.Processes;
 
 namespace Deventry.App.ViewModels;
@@ -14,7 +14,7 @@ public sealed partial class TabViewModel : IProcessMonitorHost, IChangedFilesHos
 {
     // ---- Every area ------------------------------------------------------------------------------------------------
 
-    ClaudeSession? ITabAreaHost.Session => _session;
+    IAgentSession? ITabAreaHost.Session => _session;
 
     void ITabAreaHost.AddNote(string text, NoteKind kind, string? link) => _conversation.AddNote(text, kind, link);
 
@@ -88,6 +88,8 @@ public sealed partial class TabViewModel : IProcessMonitorHost, IChangedFilesHos
     void IProjectToolsHost.ProjectChanged() => _shell.FollowEditorLogs();
 
     void IProjectToolsHost.ProjectLaunched() => _shell.OnProjectLaunched(this);
+
+    void IProjectToolsHost.JobRunningChanged() => _shell.OnTabWorkChanged();
 
     /// <summary>
     /// Whether this tab started <paramref name="pid"/>, through its <c>claude</c> (Claude running a commandlet) or its

@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -19,14 +20,14 @@ public sealed class ConversationPage : SettingsPage
         Section("steps", "Steps and replies",
         [
             Setting("appearance.quietSteps", "Quieter in-between steps", s => s.Appearance.QuietSteps, (s, v) => s.Appearance.QuietSteps = v,
-                "So your prompts, Claude's answers and the files it changed stand out.",
-                "Tool calls, thinking, hooks, notes and the replies Claude carried on after are drawn without their card's tint and outline. Pointing at one brings it back.",
+                "So your prompts, the agent's answers and the files it changed stand out.",
+                "Tool calls, thinking, hooks, notes and the replies the agent carried on after are drawn without their card's tint and outline. Pointing at one brings it back.",
                 ["cards", "tint", "outline", "quiet"]),
             Setting("appearance.indentYourMessages", "Indent your messages", s => s.Appearance.IndentYourMessages, (s, v) => s.Appearance.IndentYourMessages = v,
-                "Your messages stand far in from the left, and Claude's replies at the left edge, so you can tell whose turn it is at a glance.",
+                "Your messages stand far in from the left, and the agent's replies at the left edge, so you can tell whose turn it is at a glance.",
                 keywords: ["cards", "you", "margin", "offset", "indent"]),
-            Setting("appearance.indentClaudesSteps", "Indent Claude's steps", s => s.Appearance.IndentClaudesSteps, (s, v) => s.Appearance.IndentClaudesSteps = v,
-                "Claude's thinking, tool calls and subagents start a little in from its replies, so the replies stand out.",
+            Setting("appearance.indentClaudesSteps", "Indent the agent's steps", s => s.Appearance.IndentClaudesSteps, (s, v) => s.Appearance.IndentClaudesSteps = v,
+                "The agent's thinking, tool calls and subagents start a little in from its replies, so the replies stand out.",
                 keywords: ["cards", "thinking", "tools", "subagents", "margin", "offset", "indent"]),
             Setting("appearance.collapseToolCalls", "Show tool calls collapsed", s => s.Appearance.CollapseToolCalls, (s, v) => s.Appearance.CollapseToolCalls = v,
                 "Each Tool calls card starts as its header line, rather than with its tiles open.",
@@ -37,8 +38,8 @@ public sealed class ConversationPage : SettingsPage
                 "A click on a card's header line, or the chevron after its count, opens it. Right-click a card for Collapse all modified files or Expand all modified files, which changes every card in that tab and the ones to come.",
                 ["files", "changed", "tiles", "fold", "expand", "collapse", "turn"]),
             Setting("appearance.foldChains", "Fold each chain of steps", s => s.Appearance.FoldChains, (s, v) => s.Appearance.FoldChains = v,
-                "Claude's thinking and tool calls between two messages fold into one, such as “7 steps · 18m 43s” on Claude's reply, which opens them inside the card.",
-                "A click on the line opens a list of the steps, a line each, which scrolls once it's long; each line opens to what Claude thought or what the call did. While Claude works, the last step stays under the line. Each tab can fold its steps or show them all for itself, from Steps in its menu or the message box's bar.",
+                "The agent's thinking and tool calls between two messages fold into one, such as “7 steps · 18m 43s” on its reply, which opens them inside the card.",
+                "A click on the line opens a list of the steps, a line each, which scrolls once it's long; each line opens to what the agent thought or what the call did. While it works, the last step stays under the line. Each tab can fold its steps or show them all for itself, from Steps in its menu or the message box's bar.",
                 ["chain", "steps", "thinking", "tools", "fold", "compact", "collapse"], TabOverrideKeys.FoldChains),
             Setting("appearance.expandThinking", "Show thinking expanded", s => s.Appearance.ExpandThinking, (s, v) => s.Appearance.ExpandThinking = v,
                 "Claude's thinking opens by itself, rather than as a line to click.", keywords: ["reasoning"]),
@@ -46,7 +47,7 @@ public sealed class ConversationPage : SettingsPage
                 "Where each subagent's work shows.",
                 "Under the tab: each has a row of its own under its tab in the sidebar, and selecting it shows its work in the tab, read-only: Claude Code doesn't let you write to a subagent. In the conversation, each is a card that opens to show what it did. The Agents page lists them either way.",
                 ["agents", "sidebar"]),
-            Setting("claudeCode.showAllHookRuns", "Show every hook run", s => s.ClaudeCode.ShowAllHookRuns, (s, v) => s.ClaudeCode.ShowAllHookRuns = v,
+            Setting("agents.claude-code.showAllHookRuns", "Show every hook run", s => s.Agents.ClaudeCode().ShowAllHookRuns, (s, v) => s.Agents.ClaudeCode().ShowAllHookRuns = v,
                 "Off, only hooks that fail, or print something while they run, get a row.", keywords: ["hooks"]),
         ]);
         Section("scrollMarks", "Marks in the scroll bar",
@@ -76,7 +77,7 @@ public sealed class ConversationPage : SettingsPage
                 "A count in the message box's bar, such as “Cache 52m”.",
                 "How long your next message can read the conversation from the prompt cache, for much less than reading it all again. It turns amber in the last 3 minutes.",
                 ["cache", "cost"]),
-            Setting("claudeCode.promptSuggestions", "Suggest my next prompt", s => s.ClaudeCode.PromptSuggestions, (s, v) => s.ClaudeCode.PromptSuggestions = v,
+            Setting("agents.claude-code.promptSuggestions", "Suggest my next prompt", s => s.Agents.ClaudeCode().PromptSuggestions, (s, v) => s.Agents.ClaudeCode().PromptSuggestions = v,
                 "After Claude replies, the empty message box shows a guess at what you'll send next.",
                 "Tab or → puts it in the box. Each guess is a small extra model call, which counts toward your usage. Prompt suggestions turned off in Claude Code's /config stay off. Applies to tabs started after the change.",
                 ["autocomplete", "suggestion"]),
@@ -180,8 +181,8 @@ public sealed class ConversationPage : SettingsPage
     /// <summary><b>Show every hook run</b> in the conversation.</summary>
     public bool ShowAllHookRuns
     {
-        get => Settings.ClaudeCode.ShowAllHookRuns;
-        set => Set(value, v => Settings.ClaudeCode.ShowAllHookRuns = v);
+        get => Settings.Agents.ClaudeCode().ShowAllHookRuns;
+        set => Set(value, v => Settings.Agents.ClaudeCode().ShowAllHookRuns = v);
     }
 
     // ---- While Claude works (DESIGN.md §5, "Working line", "Queued messages") ----------------------------------
@@ -250,8 +251,8 @@ public sealed class ConversationPage : SettingsPage
     /// <summary><b>Suggest my next prompt</b> (DESIGN.md §5, "Prompt suggestions").</summary>
     public bool PromptSuggestions
     {
-        get => Settings.ClaudeCode.PromptSuggestions;
-        set => Set(value, v => Settings.ClaudeCode.PromptSuggestions = v);
+        get => Settings.Agents.ClaudeCode().PromptSuggestions;
+        set => Set(value, v => Settings.Agents.ClaudeCode().PromptSuggestions = v);
     }
 
     // ---- Tab rows (DESIGN.md §4, "Sidebar") ---------------------------------------------------------------------------

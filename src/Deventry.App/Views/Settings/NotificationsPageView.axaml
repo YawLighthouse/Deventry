@@ -38,8 +38,8 @@
       <c:SettingRow Key="notifications.badge">
         <ToggleSwitch IsChecked="{Binding ShowBadge}" />
       </c:SettingRow>
-      <c:SettingRow Key="notifications.animateIcon">
-        <ToggleSwitch IsChecked="{Binding AnimateIcon}" />
+      <c:SettingRow Key="notifications.iconStyle">
+        <ComboBox ItemsSource="{Binding IconStyleChoices}" SelectedItem="{Binding IconStyle}" />
       </c:SettingRow>
     </c:SettingsSection>
   </StackPanel>

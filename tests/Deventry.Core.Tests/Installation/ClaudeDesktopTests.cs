@@ -1,4 +1,4 @@
-using Deventry.Core.Installation;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.ProjectTools;
 using Deventry.Core.Tests.Support;
 

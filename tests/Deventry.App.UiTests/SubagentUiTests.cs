@@ -3,11 +3,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Deventry.App.Controls;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.App.ViewModels.ToolWindows;
 using Deventry.App.Views;
 using Deventry.Core.Settings;
 
@@ -102,6 +104,41 @@ public class SubagentUiTests
         Assert.Contains("Explore the auth code", SubagentCardText(window), StringComparison.Ordinal);
         tab.OpenSubagentCommand.Execute(card);
         Assert.True(tab.IsViewingAgent);
+    }
+
+    [AvaloniaFact]
+    public async Task The_Agents_windows_rows_follow_Tab_activity_washes_with_colored_rows_and_marks_with_dots()
+    {
+        await using var h = new TabTestHarness(InConversation, dispatcher: new AvaloniaUiDispatcher());
+        var tab = await h.OpenTabAsync();
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Agent("a1", "Explore the auth code", "Find it", "Explore"));
+        h.Transport.Emit(Wire.Result("a1", "Tokens are checked in the middleware."));
+        h.Transport.Emit(Wire.Agent("a2", "Fix the middleware", "Fix it"));
+        await UiText.SettleUntilAsync(window, () => tab.Agents.Find("a1")?.IsDone == true && tab.Agents.Find("a2")?.IsRunning == true, "the agents");
+        h.ShowToolWindow(ToolWindowKinds.Agents);
+        // Found each time: a change in Settings can build the window's page again.
+        AgentTree Tree() => window.GetVisualDescendants().OfType<AgentTree>().Single(t => t.IsEffectivelyVisible);
+        Panel Row(string id) => Tree().GetVisualDescendants().OfType<Panel>().First(p => p.Parent is ShownWidth && p.DataContext is AgentNode node && node.ToolUseId == id);
+        bool Shows<T>(string id, string glow) where T : Control => Row(id).Children.OfType<T>().Any(c => c.Classes.Contains(glow) && c.IsVisible);
+        bool Marked(string id) => Row(id).GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("status")).IsVisible;
+        await UiText.SettleUntilAsync(window, () => Tree().GetVisualDescendants().OfType<ShownWidth>().Count() >= 3, "the agents' rows");
+
+        // Colored rows, the default: no marks; the running one's highlight, and the done one's green.
+        Assert.False(Marked("a1") || Marked("a2"));
+        Assert.True(Shows<WorkBar>("a2", "agentglow"));
+        Assert.False(Shows<WorkBar>("a1", "agentglow"));
+        Assert.True(Shows<Border>("a1", "doneglow"));
+        Assert.False(Shows<Border>("a2", "doneglow"));
+
+        // Status dots: the marks again, and no washes.
+        h.Services.Settings.Appearance.TabActivity = TabActivity.Dots;
+        h.Services.SaveSettings();
+        UiText.Settle(window);
+        Assert.True(Marked("a1") && Marked("a2"));
+        Assert.False(Shows<WorkBar>("a2", "agentglow"));
+        Assert.False(Shows<Border>("a1", "doneglow"));
     }
 
     private static void InSidebar(AppSettings settings) => settings.Appearance.ShowSubagents = SubagentDisplay.InSidebar;

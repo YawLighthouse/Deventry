@@ -2,16 +2,18 @@
 title: Folder trust
 parent: Permissions and prompts
 nav_order: 6
-summary: "A folder can carry its own Claude Code configuration: hooks, commands, environment variables, MCP servers."
+summary: "A folder can carry its own configuration for its agents: hooks, commands, environment variables, MCP servers."
 ---
 
 # Folder trust
 
-A folder can carry its own Claude Code configuration: hooks, commands, environment variables, MCP servers. In a terminal, Claude Code asks before it works in a folder for the first time. When another app starts Claude Code, as Deventry does, it doesn't ask ([its permissions docs](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) explain), and a cloned repository could run anything as its tab starts. So Deventry asks first, before Claude Code starts in a folder you haven't trusted.
+A folder can carry its own configuration for its agents: hooks, commands, environment variables, MCP servers. In a terminal, Claude Code asks before it works in a folder for the first time. When another app starts Claude Code, as Deventry does, it doesn't ask ([its permissions docs](https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder) explain), and a cloned repository could run anything as its tab starts. A tab never shows any agent's own question about a folder, so Deventry asks first, once for every agent, before a tab of any agent starts in a folder you haven't trusted.
 
 ## The question
 
-The tab shows a card above the composer, *Trust this folder?*, listing what the folder's configuration would run, each item with the file that says so:
+The tab shows a card above the composer, *Trust this folder?*, listing what the folder's configuration would make each agent run, under the agent's name: the tab's own agent first, then each other agent you've set up. Each item has the file that says so.
+
+For Claude Code:
 
 | Row | What it is |
 |---|---|
@@ -23,15 +25,31 @@ The tab shows a card above the composer, *Trust this folder?*, listing what the 
 | **Skill with hooks** | A project skill with hooks in its frontmatter. |
 | **Allowed without asking** | Allow rules in the folder's `.claude/settings.local.json`. |
 
-The tab's row says it needs input while the card is up, and a message you send meanwhile goes once you've answered. A folder with nothing to list starts without asking. A folder that gains something later, say from a pull, is asked about at its next start.
+For GitHub Copilot:
+
+| Row | What it is |
+|---|---|
+| **Hook** | A hook in the repository's `.github/hooks` folder, with its event and the command it runs on your system. |
+| **MCP server** | A server in a `.mcp.json` or `.github/mcp.json` in the repository, with the command it starts or its address. |
+
+Codex has nothing on the card: it uses a project's own `.codex` configuration only once you've trusted the project in Codex itself, and runs a hook only once you've reviewed it there.
+
+The tab's row says it needs input while the card is up, and a message you send meanwhile goes once you've answered. A folder with nothing to list starts without asking.
+
+A folder you trusted that gains something later, say an MCP server from a pull, asks again at its next tab of any agent. The card then says what's new since you trusted it, and marks those lines **New**.
 
 ## Answering
 
-- **Trust this folder** starts Claude Code as usual and remembers the folder. Folders inside it are trusted too.
-- **Start without it** starts Claude Code without the folder's own settings, its `.mcp.json` servers and its `CLAUDE.md`. A note in the conversation says so, and Deventry remembers the choice for the tab.
+- **Trust this folder** starts the tab as usual and remembers the folder, for every agent: a Codex tab after a Claude Code tab doesn't ask again. Folders inside it are trusted too.
+- **Start without it** starts the tab without the folder's configuration, each agent in its own way:
+  - Claude Code starts without the folder's own settings, its `.mcp.json` servers and its `CLAUDE.md`.
+  - An agent with nothing of its own on the card, such as Codex in a folder with Claude Code's hooks, starts without your trusting the folder, and runs none of it.
+  - GitHub Copilot has no way to start without a repository's hooks and servers, so a Copilot tab doesn't offer it, and the card says so.
+
+  A note in the conversation says what it did, and Deventry remembers the choice for the tab.
 - **Close tab** closes it. For a pinned tab the button says **Unpin and close**.
 
-To use the folder's configuration after **Start without it**, open the tab's menu and choose **Trust this folder**. Claude Code starts again with it.
+To use the folder's configuration after **Start without it**, open the tab's menu and choose **Trust this folder**. A Claude Code tab starts again with it.
 
 ## Which folders are trusted
 
@@ -41,7 +59,9 @@ Claude Code's own trust, the one it records when you accept its terminal dialog,
 
 ## Settings
 
-Settings → Claude Code → **Ask before using a new folder's own configuration** (on by default). Turn it off and Claude Code starts in every folder without asking.
+Settings → Agents → All agents → **Ask before using a new folder's own configuration** (on by default). Turn it off and every agent's tabs start in every folder without asking.
+
+Under it, **Trusted folders** lists the folders you've trusted. **Remove** forgets one, and its next tab asks again.
 
 ## See also
 

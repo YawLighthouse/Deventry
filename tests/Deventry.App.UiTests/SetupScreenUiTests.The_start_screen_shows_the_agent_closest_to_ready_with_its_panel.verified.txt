@@ -1,0 +1,26 @@
+﻿[image] "Deventry"
+"Choose an agent to start with"
+"Deventry runs coding agents in tabs of their own. Set one up to start; you can add the others any time in Settings → Agents."
+"Agent"
+[choice] "Claude Code, Sign-in needed"
+"Claude Code needs you to sign in."
+[button] Sign in
+[button] I've already signed in
+[button] More options
+[button] Try the demo
+"Not sure yet? Look around first, with made-up projects."
+
+---- Codex chosen ----
+[image] "Deventry"
+"Choose an agent to start with"
+"Deventry runs coding agents in tabs of their own. Set one up to start; you can add the others any time in Settings → Agents."
+"Agent"
+[choice] "Codex, Not installed"
+"Codex isn't installed."
+"Install Codex runs Codex's own installer, the command from its install page, and shows what it prints:"
+"irm https://chatgpt.com/codex/install.ps1 | iex"
+[button] Install Codex
+[button] Look again
+[button] Install instructions
+[button] Try the demo
+"Not sure yet? Look around first, with made-up projects."

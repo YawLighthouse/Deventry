@@ -15,7 +15,7 @@ A tab can do things for the project in its folder: launch the editor, generate p
 
 Each folder's group in the sidebar has its project's icon on its row, before the **Project files** button: its kind's icon (Unreal Engine's logo, a cube for Unity, Godot's logo for Godot). Its tooltip has the project's name, version and kind, such as *NightOwl · UE 5.4 (Unreal Engine)*, and the main action's shortcut. It's there for every group, whatever the folder holds. When no project is recognized, it's a folder icon, and its tooltip has the folder's path.
 
-It's for the group's tab you used last: that tab runs its jobs, and while one runs a busy dot replaces the icon and the job's name leads its tooltip. When the sidebar is collapsed to its rail, the icon is under the group's color.
+It's for the group's tab you used last: that tab runs its jobs, and while one runs a busy dot replaces the icon and the job's name leads its tooltip. When the sidebar is collapsed to its rail, the icon isn't there: right-click the group's color and choose **Project tools…** for the same menu.
 
 Click the icon to open its menu. Under a header, its entries are in sections, each under a small title and with an icon before each entry, as a group's and a tab's menus are. From the top, it has:
 
@@ -87,7 +87,7 @@ The page's tab shows a busy dot while a job runs. It's there when the tab has pr
 
 ## Telling Claude about the project
 
-For Unreal, Unity and Godot projects, Deventry adds a short note to the session when a tab starts: the engine's version and folder, how to build or check the project without the editor, and not to open the editor unless asked. Each engine has its own switch on its page in Settings → Project tools, such as **Tell Claude about Unreal Engine projects**. The tab's [info card](../tabs/the-tab-info-card.md) has a **Project** row that says whether Claude was told.
+For Unreal, Unity and Godot projects, Deventry adds a short note to the session when a tab starts: the engine's version and folder, how to build or check the project without the editor, and not to open the editor unless asked. Each engine has its own switch on its page in Settings → Project tools, such as **Tell the agents about Unreal Engine projects**. The tab's [info card](../tabs/the-tab-info-card.md) has a **Project** row that says whether Claude was told.
 
 ## A project action finishes
 
@@ -103,9 +103,9 @@ When a job finishes or fails while Deventry isn't in front, a notification says 
   - **Solutions** → **Open solutions with**: the IDE a solution opens in. See [Unreal Engine](unreal-engine.md#open-solution-and-open-in-rider).
   - **Editor logs** → **Show editor logs under the tab**: the rows for the logs the editor writes. See [Editor logs](editor-logs.md).
 - **Unreal Engine**, **Unity** and **Godot** have a page each, with the engine's icon. Each starts with **Recognize Unreal Engine projects** (or Unity, or Godot), on by default. Turn it off and Deventry treats that engine's projects as plain folders: the project row shows the folder, with no engine actions, editor logs or note to Claude, though the folder's own actions and links still work. The sidebar then says *Off* beside the engine's page, which you can still open to switch it back on. The rest of each page is explained on its engine's page in this guide:
-  - **Unreal Engine**: **Tell Claude about Unreal Engine projects**, then under **Defaults**, **Default editor configuration** and **Project files for**. See [Unreal Engine](unreal-engine.md).
-  - **Unity**: **Tell Claude about Unity projects**, then **Default code optimization**. See [Unity](unity.md).
-  - **Godot**: **Tell Claude about Godot projects**, then **Godot executable**. See [Godot](godot.md).
+  - **Unreal Engine**: **Tell the agents about Unreal Engine projects**, then under **Defaults**, **Default editor configuration** and **Project files for**. See [Unreal Engine](unreal-engine.md).
+  - **Unity**: **Tell the agents about Unity projects**, then **Default code optimization**. See [Unity](unity.md).
+  - **Godot**: **Tell the agents about Godot projects**, then **Godot executable**. See [Godot](godot.md).
 - **Perforce** is the last page in the group. See [Perforce](perforce.md).
 
 After the pages in the Settings window, a group headed by the selected tab's project has four pages: **Links**, **Actions**, **Tools** and **Group**. The group follows the tab selected in the main window, even while Settings stays open, and each page says which tab in a line at the top.

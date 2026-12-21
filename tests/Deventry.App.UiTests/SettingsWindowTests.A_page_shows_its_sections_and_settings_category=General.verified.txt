@@ -10,15 +10,15 @@
 "Pinned tabs always come back."
 [toggle on] Also restore unpinned tabs when Deventry starts
 "Unload idle tabs to save memory"
-"A tab left idle stops its Claude Code. Its conversation stays, and your next message starts it again where it was.  "
+"A tab left idle stops its agent. Its conversation stays, and your next message starts it again where it was.  "
 [toggle] Unload idle tabs to save memory
 "After being idle for (minutes)"
 [button] (icon)
 [button] (icon)
 [field] "60"
-"Confirm before closing a tab where Claude is working"
-"Closing one stops Claude mid-turn."
-[toggle on] Confirm before closing a tab where Claude is working
+"Confirm before closing a tab where its agent is working"
+"Closing one stops the agent mid-turn."
+[toggle on] Confirm before closing a tab where its agent is working
 "Keeping the computer awake"
 [button] Reset to defaults
 "Keep this computer awake"
@@ -36,9 +36,9 @@
 [toggle on] Also while a remote client is on
 "Updates and status"
 [button] Reset to defaults
-"Show Claude's service status"
-"A dot in the header, and a banner while Claude has an incident.  "
-[toggle on] Show Claude's service status
+"Show the agents' service status"
+"A dot on each agent in the header, and a banner while its provider has an incident.  "
+[toggle on] Show the agents' service status
 "Check for Deventry updates automatically"
 "From Deventry's releases on GitHub, at launch and every few hours."
 [toggle on] Check for Deventry updates automatically

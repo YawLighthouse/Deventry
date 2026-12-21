@@ -19,9 +19,9 @@ Every switch is on by default. They're under **Notify me when** in Settings → 
 |---|---|---|
 | **A tab finishes its turn** | A tab's turn ended normally. A turn you stopped, or that ended with an error, doesn't count. | The first line of Claude's reply. After a turn that changed Claude's task list, it starts with where the list stands: *All 7 tasks done · Fixed the config and the tests pass.* or *4 of 7 tasks left · …* |
 | **A tab needs permission or an answer** | A permission prompt, question, plan, or an MCP server's request for input is waiting. A Perforce login that needs you counts too. | What's waiting: *Allow this command? npm test*, *Claude has a question: Which database?*, *Claude has a plan for you to review.* |
-| **A tab's Claude Code stops with an error** | A tab's Claude Code exited unexpectedly or couldn't start. | Why, such as *Claude Code stopped unexpectedly (exit code 3).* |
+| **A tab's agent stops with an error** | A tab's Claude Code exited unexpectedly or couldn't start. | Why, such as *Claude Code stopped unexpectedly (exit code 3).* |
 | **Usage crosses a warning level, is on pace to run out, or resets** | A [usage alert](../usage/alerts.md). | The alert's own text. |
-| **Claude Code needs me to sign in** | Claude Code asks to sign in again. | *Your tabs are waiting until you sign in again.* |
+| **An agent needs me to sign in** | Claude Code asks to sign in again. | *Your tabs are waiting until you sign in again.* |
 | **A Claude Code update is ready** | An update to Claude Code has been installed or is waiting for you ([Claude Code's updates](../updates/claude-codes-updates.md)). | The version, and what to do. It comes once for each version. |
 | **A project action finishes** | A long [project action](../project-tools/using-project-tools.md), such as a build, ended or failed. | *Build editor failed (exit code 6).* A job you stopped doesn't notify. |
 | **A timed message is sent or skipped** | A [timed message](timed-messages.md) was sent to its tab, is waiting for you to trust the folder, couldn't be sent, or was skipped because the computer slept through its time. | *Timed message sent: Morning triage in starfall*, or why it wasn't. |
@@ -33,7 +33,7 @@ A tab's notification carries the tab's name as its title.
 ## When they're skipped
 
 - While Deventry is in front and the tab is on screen, selected or beside the one that is, a notification about that tab doesn't come. You're looking at it.
-- Notifications that aren't about one tab, such as usage alerts, sign-in and updates, are skipped while Deventry is in front, because the header, the sign-in banner or the sign-in screen already shows them.
+- Notifications that aren't about one tab, such as usage alerts, sign-in and updates, are skipped while Deventry is in front, because the header, the sign-in banner or the start screen already shows them.
 - A finished project action comes whichever tab is showing, and is skipped only while Deventry is in front, since the sidebar already shows the job.
 - A kind whose switch is off never comes.
 
@@ -60,9 +60,9 @@ These are the notifications on this computer. Pushes to a phone are separate: th
 |---|---|---|
 | **A tab finishes its turn** | On | Settings → Notifications |
 | **A tab needs permission or an answer** | On | Settings → Notifications |
-| **A tab's Claude Code stops with an error** | On | Settings → Notifications |
+| **A tab's agent stops with an error** | On | Settings → Notifications |
 | **Usage crosses a warning level, is on pace to run out, or resets** | On | Settings → Notifications |
-| **Claude Code needs me to sign in** | On | Settings → Notifications |
+| **An agent needs me to sign in** | On | Settings → Notifications |
 | **A Claude Code update is ready** | On | Settings → Notifications |
 | **A project action finishes** | On | Settings → Notifications |
 | **A timed message is sent or skipped** | On | Settings → Notifications |

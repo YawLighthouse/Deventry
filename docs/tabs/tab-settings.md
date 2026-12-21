@@ -11,7 +11,7 @@ Some settings can be different for one tab. They replace the defaults from Setti
 
 ## Opening the dialog
 
-Right-click the tab and choose **Tab settings…**, or use **Tab settings…** in the [command palette](the-command-palette.md) for the selected tab. The dialog is titled *Settings for "‹the tab's name›"*.
+Right-click the tab and choose **Tab settings…**, or use **Tab settings…** in the [command palette](the-command-palette.md) for the selected tab. The dialog is titled with the tab's name and its agent, such as *Settings for "Lore notes" · GitHub Copilot*.
 
 Each change applies as you make it. **Done**, or `Esc`, closes the dialog.
 
@@ -21,12 +21,14 @@ Each change applies as you make it. **Done**, or `Esc`, closes the dialog.
 
 Each one starts at **Default**, which says what the default is, such as *Default (Opus)*. Pick something else to give the tab its own.
 
+The dialog shows only what applies to the tab's agent. **Continue tasks when a usage limit resets** is for an agent whose limits Deventry knows, Claude Code or Codex; **Use usage credits** and **Connect to the Claude app** are Claude Code's; and **Sync to other machines** is Claude Code's and Codex's. For the rest, a line under the last section says what isn't the agent's, such as *Usage credits and the Claude app aren't Codex's.*, with **What each agent can do**, which closes the dialog and opens Settings at that table ([What each agent can do](../settings/every-setting.md#what-each-agent-can-do)).
+
 | Section | Setting | Choices | The default comes from |
 |---|---|---|---|
-| **Model and mode** | **Model** | Default, or a model | Settings → Tabs → New tabs start with → **Model** |
-| | **Effort** | Default, or an effort level | Settings → Tabs → New tabs start with → **Effort** |
-| | **Permission mode** | Default, or a mode | Settings → Tabs → New tabs start with → **Permission mode** |
-| | **Subagents** | Default, **Claude decides**, **Discourage them**, **Don't allow them** | Settings → Tabs → **Subagents** |
+| **Model and mode** | **Model** | Default, or a model | Settings → Claude Code → New Claude Code tabs → **Model** |
+| | **Effort** | Default, or an effort level | Settings → Claude Code → New Claude Code tabs → **Effort** |
+| | **Permission mode** | Default, or a mode | Settings → Claude Code → New Claude Code tabs → **Permission mode** |
+| | **Subagents** | Default, **The agent decides**, **Discourage them**, **Don't allow them** | Settings → Agents → All agents → **Subagents** |
 | **At a usage limit** | **Continue tasks when a usage limit resets** | Default, **On**, **Off** | Settings → Tabs → At a usage limit → **Continue tasks when a usage limit resets** |
 | | **Use usage credits** | Default, **On**, **Off** | Settings → Tabs → At a usage limit → **Use usage credits once a limit is used up** |
 | **Process monitor** | **Show the process monitor** | Default, **On**, **Off** | Settings → Tabs → Process monitor → **Show the process monitor** |
@@ -41,7 +43,7 @@ Each one starts at **Default**, which says what the default is, such as *Default
 
 ### Check-ins on long turns
 
-Turn on **Use different check-ins for this tab** to set its own: **Check in on long turns**, **After the turn has run (minutes)**, **After no output for (minutes)**, the **Message**, and **Notify me when a check-in is sent**. Leave it off to use Settings → Tabs → Check-ins on long turns. See [Check-ins on long turns](../composer/check-ins-on-long-turns.md).
+Turn on **Use different check-ins for this tab** to set its own: **Check in on long turns**, **After the turn has run (minutes)**, **After no output for (minutes)**, the **Message**, and **Notify me when a check-in is sent**. Leave it off to use Settings → Tabs → Check-ins on long turns. **Check in on long turns** in the tab's menu turns them on or off too, and unticking it there turns this on, with the rest as Settings has them. See [Check-ins on long turns](../composer/check-ins-on-long-turns.md).
 
 ### Going back to the defaults
 

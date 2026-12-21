@@ -1,10 +1,11 @@
 using System.Collections.ObjectModel;
-using Deventry.App.Services;
-using Deventry.App.ViewModels.Settings;
-using Deventry.Core.Sessions;
-using Deventry.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.App.Services;
+using Deventry.App.ViewModels.Settings;
+using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
+using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;
 
@@ -15,7 +16,7 @@ public sealed record Choice(string? Value, string Label)
 }
 
 /// <summary>
-/// "Tab settings…": settings for one tab that replace the defaults from Settings → Tabs (DESIGN.md §14, "Per-tab
+/// "Tab settings…": settings for one tab that replace the defaults from Settings (DESIGN.md §14, "Per-tab
 /// overrides"), and the tab's own switches. Each change applies as it's made, as in Settings, and each section has
 /// <b>Use defaults</b>. The extra folders apply when it closes, since Claude Code starts again to use them. The folder's
 /// custom project actions are in Settings, on the tab's Actions page, which a button here opens.
@@ -44,38 +45,34 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         var overrides = tab.State.Overrides;
         var defaults = services.Settings;
 
-        // What the tab's Claude Code offers, else what Claude Code last offered on this machine (DESIGN.md §14).
-        IReadOnlyList<ModelInfo> models = tab.Models.Count > 0 ? tab.Models : services.State.KnownModels;
-        var defaultModel = defaults.NewTabs.DefaultModel is { } modelId ? models.FirstOrDefault(m => m.Value == modelId)?.DisplayName ?? modelId : "Claude Code's default";
+        // What the tab's agent offers, else what it last offered on this machine (DESIGN.md §14).
+        IReadOnlyList<ModelInfo> models = tab.Models.Count > 0 ? tab.Models : services.KnownModels(tab.Agent);
+        var defaultModel = tab.DefaultModelSetting is { } modelId ? models.FirstOrDefault(m => m.Value == modelId)?.DisplayName ?? modelId
+            : !tab.IsClaudeCode ? models.FirstOrDefault(m => m.IsDefault)?.DisplayName ?? $"{tab.Agent.Name}'s default"
+            : "Claude Code's default";
         ModelChoices = [new Choice(null, $"Default ({defaultModel})"), .. models.Select(m => new Choice(m.Value, m.DisplayName))];
         if (overrides.Model is { } model && ModelChoices.All(c => c.Value != model))
         {
             ModelChoices = [.. ModelChoices, new Choice(model, model)];
         }
-        var levels = models.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
-        if (levels.Count == 0)
-        {
-            levels = ["low", "medium", "high", "xhigh", "max"];
-        }
-        if (overrides.Effort is { } effort && !levels.Contains(effort))
-        {
-            levels.Add(effort);
-        }
-        var defaultEffort = defaults.NewTabs.DefaultEffort is { } level ? Core.Formats.Capitalize(level) : "the model's default";
-        EffortChoices = [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
-        // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7).
-        var defaultMode = defaults.NewTabs.DefaultPermissionMode ?? tab.ClaudeCodeStartingMode;
+        EffortChoices = EffortsForModel(models);
+        // Claude Code's default is known once the tab has started and read its settings files (DESIGN.md §7). Another
+        // agent's tab has its modes, and its Settings page's default (DESIGN.md §18, "Modes").
+        var agentMode = tab.Agent.SettingsIn(defaults.Agents).NewTabs.Mode;
+        var defaultMode = !tab.IsClaudeCode ? tab.Agent.Modes.Label(tab.Agent.Modes.Normalize is { } normalize ? normalize(agentMode) : agentMode)
+            : (defaults.Agents.ClaudeCode().NewTabs.Mode ?? tab.ClaudeCodeStartingMode) is { } claudeMode ? PermissionModeInfo.Label(claudeMode)
+            : "Claude Code's default";
         ModeChoices =
         [
-            new Choice(null, $"Default ({(defaultMode is null ? "Claude Code's default" : PermissionModeInfo.Label(defaultMode))})"),
-            .. PermissionModeInfo.Choices.Select(m => new Choice(m.Value, m.Label)),
+            new Choice(null, $"Default ({defaultMode})"),
+            .. tab.Agent.Modes.Choices.Select(m => new Choice(m.Value, m.Label)),
         ];
         MonitorChoices = [new Choice(null, $"Default ({(defaults.Processes.ShowMonitor ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         AutoContinueChoices = [new Choice(null, $"Default ({(defaults.Usage.ContinueAfterLimitReset ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         UsageCreditsChoices = [new Choice(null, $"Default ({(defaults.Usage.UseUsageCredits ? "on" : "off")})"), new Choice(On, "On"), new Choice(Off, "Off")];
         SubagentChoices =
         [
-            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.ClaudeCode.Subagents))})"),
+            new Choice(null, $"Default ({InSentence(SubagentUseChoice.Label(defaults.Agents.Subagents))})"),
             .. Enum.GetValues<SubagentUse>().Select(use => new Choice(use.ToString(), SubagentUseChoice.Label(use))),
         ];
         StepsChoices = [new Choice(null, $"Default ({(defaults.Appearance.FoldChains ? "folded" : "all")})"), new Choice(On, "Folded"), new Choice(Off, "All")];
@@ -144,7 +141,67 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         RefreshItems();
     }
 
-    public string Title => $"Settings for \"{_tab.DisplayName}\"";
+    /// <summary>"Settings for "Lore notes" · GitHub Copilot": what applies depends on the tab's agent.</summary>
+    public string Title => $"Settings for \"{_tab.DisplayName}\" · {_tab.Agent.Name}";
+
+    // ---- What applies to the tab's agent (DESIGN.md §18, "Agents side by side", G) ---------------------------------
+
+    /// <summary><b>Continue when a limit resets</b>: for an agent whose plan has limits Deventry knows of.</summary>
+    public bool ShowsContinueAfterLimitReset => _tab.Offers(AgentFeatures.PlanLimits);
+
+    /// <summary>The section of limits, while either of its rows applies.</summary>
+    public bool ShowsLimits => ShowsContinueAfterLimitReset || ShowsUsageCredits;
+
+    public bool ShowsSyncToLibrary => _tab.Offers(AgentFeatures.SessionLibrary);
+
+    public bool ShowsRemoteControl => _tab.Offers(AgentFeatures.RemoteControl);
+
+    /// <summary>
+    /// The line under the rows for those that don't apply to the tab's agent, as a tab's menu has: "Limits, usage credits,
+    /// syncing and the Claude app aren't GitHub Copilot's."; null for an agent that has them all.
+    /// </summary>
+    public string? MissingFeaturesLine
+    {
+        get
+        {
+            var missing = new List<string>();
+            if (!ShowsContinueAfterLimitReset)
+            {
+                missing.Add("limits");
+            }
+            if (!_tab.Offers(AgentFeatures.UsageCredits))
+            {
+                missing.Add("usage credits");
+            }
+            if (!ShowsSyncToLibrary)
+            {
+                missing.Add("syncing");
+            }
+            if (!ShowsRemoteControl)
+            {
+                missing.Add("the Claude app");
+            }
+            if (missing.Count == 0)
+            {
+                return null;
+            }
+            var list = AgentFeatureList.Join(missing, "and");
+            return $"{char.ToUpperInvariant(list[0])}{list[1..]} {(missing.Count == 1 ? "isn't" : "aren't")} {_tab.Agent.Name}'s.";
+        }
+    }
+
+    public bool HasMissingFeatures => MissingFeaturesLine is not null;
+
+    /// <summary><b>What each agent can do</b>: closes this, then shows the table in Settings → Agents → All agents.</summary>
+    [RelayCommand]
+    private async Task ShowAgentFeaturesAsync()
+    {
+        await DoneAsync();
+        if (_shell is { } shell)
+        {
+            await shell.ShowAgentFeaturesCommand.ExecuteAsync(null);
+        }
+    }
 
     /// <summary>A choice's label inside a sentence, "Default (discourage them)": lowercase, but Claude keeps its capital.</summary>
     private static string InSentence(string label) =>
@@ -152,7 +209,28 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
 
     public IReadOnlyList<Choice> ModelChoices { get; }
 
-    public IReadOnlyList<Choice> EffortChoices { get; }
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice> EffortChoices { get; private set; }
+
+    private IReadOnlyList<Choice> EffortsForModel(IReadOnlyList<ModelInfo> models)
+    {
+        var overrides = _tab.State.Overrides;
+        if (_tab.EffortModel is { EffortAtLaunch: true } model)
+        {
+            return [new Choice(null, _tab.DefaultEffortLabel), .. model.SupportedEffortLevels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
+        }
+        var levels = models.Where(m => !m.EffortAtLaunch).SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
+        if (levels.Count == 0)
+        {
+            levels = ["low", "medium", "high", "xhigh", "max"];
+        }
+        if (overrides.Effort is { } effort && !levels.Contains(effort))
+        {
+            levels.Add(effort);
+        }
+        var defaultEffort = _tab.DefaultEffortSetting is { } level ? Core.Formats.Capitalize(level) : "the model's default";
+        return [new Choice(null, $"Default ({defaultEffort})"), .. levels.Select(e => new Choice(e, Core.Formats.Capitalize(e)))];
+    }
 
     public IReadOnlyList<Choice> ModeChoices { get; }
 
@@ -327,9 +405,43 @@ public sealed partial class TabSettingsViewModel : ViewModelBase, ISettingsSourc
         {
             return;
         }
-        var previous = _tab.State.Overrides;
-        _tab.State.Overrides = Overrides();
-        Applying = After(Applying, () => _tab.ApplyOverridesAsync(previous));
+        var requested = Overrides();
+        var model = SelectedModel;
+        var effort = SelectedEffort;
+        Applying = After(Applying, async () =>
+        {
+            // Don't replace the settings a restart is still reading.
+            var previous = _tab.State.Overrides;
+            _tab.State.Overrides = requested;
+            await _tab.ApplyOverridesAsync(previous);
+            var refreshLevels = previous.Model != requested.Model && _tab.Models.Any(m => m.EffortAtLaunch);
+            if (!refreshLevels && requested.Model == model.Value && requested.Effort == effort.Value)
+            {
+                return;
+            }
+            // A tier can pin its model, or a reset can be refused. Don't undo a later choice in the meantime.
+            _holding = true;
+            try
+            {
+                if (SelectedModel == model)
+                {
+                    SelectedModel = ModelChoices.First(c => c.Value == requested.Model);
+                }
+                if (SelectedEffort == effort)
+                {
+                    if (refreshLevels)
+                    {
+                        EffortChoices = EffortsForModel(_tab.Models);
+                    }
+                    SelectedEffort = EffortChoices.FirstOrDefault(c => c.Value == requested.Effort) ?? EffortChoices[0];
+                }
+            }
+            finally
+            {
+                _holding = false;
+            }
+            RefreshItems();
+        });
         RefreshItems();
     }
 

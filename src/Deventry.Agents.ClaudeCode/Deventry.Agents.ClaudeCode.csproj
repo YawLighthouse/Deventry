@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Claude Code, the agent Deventry is made for, as a plugin: its session over stream-json, its control channel, its
+       sign-in, finding, installing and updating it, behind Deventry.Core.Agents' contracts (DESIGN.md §13, "Agents as
+       plugins"). What every agent shares, the messages and events among it, stays in Core. It references Core and Usage,
+       never another agent and never the App. -->
+  <PropertyGroup>
+    <RootNamespace>Deventry.Agents.ClaudeCode</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Deventry.Core\Deventry.Core.csproj" />
+    <ProjectReference Include="..\Deventry.Usage\Deventry.Usage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Deventry" />
+    <InternalsVisibleTo Include="Deventry.Core.Tests" />
+    <InternalsVisibleTo Include="Deventry.App.Tests" />
+    <InternalsVisibleTo Include="Deventry.App.UiTests" />
+    <InternalsVisibleTo Include="Deventry.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Takes the user guide's screenshots (Windows): the demo from deventry-demo in the Standard style, dark and light, each
 picture cropped to the part of Deventry the page describes.
@@ -9,7 +9,7 @@ to crop to, from the control's UI Automation bounds with a margin; it's saved as
 Each shot is taken in every theme at the same moment: Deventry's theme is switched between them (the command channel's
 appearance), so the steps to it run once. It starts Deventry on the demo (fake-claude as Claude Code, so no account and
 no tokens) four times:
-- signed out (FAKE_CLAUDE_LOGGED_IN=0), for the sign-in screen;
+- with no agent ready (Claude Code and Codex signed out, no Ollama account, no Copilot), for the start screen;
 - as the demo is, after visiting every tab so each shows its model and any reviewed icon, for the shots that leave it
   alone: the new tab picker, the sidebar, a tab's info card, the command palette, a Tool calls card, the composer, the
   Changed files, Scratch pad, Media and Project tool windows, a Files tab, the Usage window, the Settings window on General,
@@ -108,7 +108,7 @@ function Shot([string] $name, [scriptblock] $steps) {
 function Show-Tabs {
     Set-Step 'visiting the tabs'
     $tabs = 'Stamina drains twice on clients', 'Inventory loses items on save', 'Move to the Input System', 'UI on the Input System',
-        'Gamepad rumble', 'Pool particle emitters', 'Grappling hook'
+        'Gamepad rumble', 'Pool particle emitters', 'Load older inventory saves', 'Grappling hook'
     foreach ($text in $tabs) {
         Invoke-ByText $window $text
         Wait-Settled $window
@@ -168,21 +168,31 @@ function Show-SidePage([string] $tab, [string] $kind, [string] $title) {
 
 Write-Host "standard $($Themes -join ', ')"
 
-# Signed out.
+# No agent ready: the start screen, with Claude Code's sign-in (DESIGN.md §11, "The start screen"). Claude Code and Codex
+# start signed out, and the demo's Ollama account would open the tabs without a sign-in, so it goes. The demo has no
+# Copilot (DemoOptions.WithoutStandIn), so a copilot on this machine doesn't count.
+function Remove-ReadyAgents {
+    $statePath = Join-Path $Work 'home\data\state.json'
+    $state = Get-Content $statePath -Raw | ConvertFrom-Json
+    $state.accounts = @($state.accounts | Where-Object { $_.kind -notin 'ollama', 'llamaCpp' })
+    $state | ConvertTo-Json -Depth 64 | Set-Content $statePath -Encoding utf8
+}
+
 if (Test-Wanted 'getting-started/sign-in') {
-    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0' } {
+    Use-Deventry @{ FAKE_CLAUDE_LOGGED_IN = '0'; FAKE_CODEX_LOGGED_IN = '0' } {
         Shot 'getting-started/sign-in' {
             param($path)
-            Wait-Until { Find-ByText $window 'Sign in' -Optional } 'the sign-in screen' 30
+            Wait-Until { Find-ByText $window 'Choose an agent to start with' -Optional } 'the start screen' 30
+            Wait-Until { Find-ByText $window 'Sign in' -Optional } "Claude Code's sign-in" 30
             Save-Window $window $path
         }
-    }
+    } { Remove-ReadyAgents }
 }
 
 # As the demo is.
 if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'tabs/command-palette', 'conversation/tool-calls',
-    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window',
-    'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/about', 'accounts/settings-accounts', 'away/remote-clients', 'away/remote-clients-discord',
+    'conversation/scratch-pad', 'conversation/media', 'conversation/media-cleared', 'composer/composer', 'changes/changed-files', 'project-tools/project-page', 'tabs/tool-windows', 'usage/usage-window', 'usage/usage-window-agents', 'usage/token-breakdown', 'usage/header-agents', 'usage/agent-details',
+    'usage/tokens-window', 'settings/settings-window', 'settings/appearance', 'settings/search', 'settings/project-tools', 'settings/attachments', 'settings/about', 'accounts/settings-accounts', 'accounts/ollama-account', 'away/remote-clients', 'away/remote-clients-discord',
     'tabs/tab-settings', 'project-files/files-tab', 'project-files/markdown-preview') {
     Use-Deventry @{} {
         Show-Tabs
@@ -244,12 +254,70 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             Save-Elements $window $path @((Find-ByText $window 'Tool window at the right'), (Find-ByText $window 'Tool window at the right, below'), (Find-ByText $window 'Tool windows')) @(8, 8, 0, 8)
         }
 
+        # The header's agents (DESIGN.md §6, "The header's agents"): Claude Code's line, marked as the selected tab's agent,
+        # and Codex's under it.
+        Shot 'usage/header-agents' {
+            param($path)
+            Invoke-ByText $window 'Grappling hook'
+            Save-Element $window $path (Find-ById $window 'HeaderAgents') @(14, 10, 14, 10)
+        }
+
+        # Claude Code's details, from its line: its plan, limits, other accounts, tabs and version.
+        Shot 'usage/agent-details' {
+            param($path)
+            Invoke-Element (Find-ByPrefix $window 'Claude Code:') "Claude Code's line"
+            $details = Get-OtherWindow $deventry $window "Claude Code's details"
+            Wait-Settled $details
+            Save-Window $details $path
+            Send-WindowKey $details 'Escape'
+        }
+
         Shot 'usage/usage-window' {
             param($path)
             Invoke-ByText $window 'Usage details'
             $usage = Get-OtherWindow $deventry $window 'the Usage window'
             Save-Window $usage $path
             Close-Other $usage
+        }
+
+        # All agents (DESIGN.md §6, "Each agent's usage"): a card for each agent and By agent. The list is above the
+        # window's agent, so Up chooses it, without the list's popup, which would be a window of its own.
+        Shot 'usage/usage-window-agents' {
+            param($path)
+            Invoke-ByText $window 'Usage details'
+            $usage = Get-OtherWindow $deventry $window 'the Usage window'
+            Send-ElementCommand 'focus' (Find-ById $usage 'AgentChoice') | Out-Null
+            Send-Keys $usage 'Up'
+            Wait-Until { Find-ByText $usage "Every agent's limits" -Optional } 'All agents' 20
+            Wait-Settled $usage
+            Save-Window $usage $path
+            Close-Other $usage
+        }
+
+        # The grappling hook's tab's breakdown, from its menu (DESIGN.md §18, "Token breakdown"): its third turn was sent
+        # after the cache expired, with an Explore subagent, and its fourth compacted first.
+        Shot 'usage/token-breakdown' {
+            param($path)
+            Send-RightClick (Find-ByText $window 'Grappling hook')
+            $menu = Get-OtherWindow $deventry $window 'the tab menu'
+            Send-Click (Find-ByText $menu "Token breakdown$([char] 0x2026)")
+            $breakdown = Get-OtherWindow $deventry $window 'the Token breakdown window'
+            Wait-Until { Find-ByText $breakdown 'What the tokens were' -Optional } 'the breakdown' 20
+            Wait-Settled $breakdown
+            Save-Window $breakdown $path
+            Close-Other $breakdown
+        }
+
+        # The same tab's Tokens tool window (DESIGN.md §18, "The Tokens tool window"): its tiles and kinds, its latest
+        # turns, the third's dot for its expired cache, and its costliest findings.
+        Shot 'usage/tokens-window' {
+            param($path)
+            Hide-ToolWindows $window
+            Show-SidePage 'Grappling hook' 'Tokens' 'Tokens'
+            Wait-Until { Find-ByText $window 'Latest turns' -Optional } 'the latest turns' 20
+            Wait-Settled $window 1000
+            $panel = Find-ByText $window 'Tool window at the right'
+            Save-Rect $window $path (Get-PanelRect (Find-Lowest $panel)) 0
         }
 
         Shot 'settings/settings-window' {
@@ -321,6 +389,25 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
             Close-Other $settings
         }
 
+        # Attachments, in Your work: making videos into frames, the ffmpeg found, and Keep attachments (DESIGN.md §18,
+        # "Videos as frames").
+        Shot 'settings/attachments' {
+            param($path)
+            $settings = Open-Settings
+            Send-ElementCommand 'scroll' (Find-ById $settings 'SidebarList') @{ lines = 10 } | Out-Null
+            Wait-Until { Find-ByType $settings 'ListItem' 'Attachments' } 'Attachments in the sidebar' 10
+            Select-ListItem $settings 'Attachments'
+            # Its check of ffmpeg runs as the page shows.
+            Wait-Until { (Find-ByText $settings 'ffmpeg' -Optional) -or (Find-ByText $settings 'Get ffmpeg' -Optional) } 'the ffmpeg check' 20
+            Wait-Settled $settings
+            Save-Window $settings $path
+            # Settings opens where it was left: back on General, at the top, for the shots after.
+            Send-ElementCommand 'scroll' (Find-ById $settings 'SidebarList') @{ lines = -40 } | Out-Null
+            Wait-Until { Find-ByType $settings 'ListItem' 'General' } 'General in the sidebar' 10
+            Select-ListItem $settings 'General'
+            Close-Other $settings
+        }
+
         # About: the version, its links and license, and the trademarks.
         # About Deventry, a window of its own, from the header's menu.
         Shot 'settings/about' {
@@ -337,7 +424,38 @@ if (Test-Wanted 'getting-started/new-tab', 'tabs/sidebar', 'tabs/info-card', 'ta
         Shot 'accounts/settings-accounts' {
             param($path)
             $settings = Open-Settings
-            Select-ListItem $settings 'Accounts'
+            Select-ListItem $settings 'Claude Code'
+            Wait-Settled $settings
+            # Claude Code's page, scrolled down to its Accounts: Default's Sign out… sits under the section's heading and
+            # line, which a template draws and UI Automation doesn't see.
+            $scroller = Find-ById $settings 'PageScroller'
+            $default = Find-ByText $settings "Sign out$([char] 0x2026)"
+            $gap = 100 * [WindowShot]::Scale($settings)
+            for ($step = 0; $step -lt 100 -and $default.Current.BoundingRectangle.Top - $scroller.Current.BoundingRectangle.Top -gt $gap; $step++) {
+                Send-ElementCommand 'scroll' $scroller @{ lines = 1 } | Out-Null
+            }
+            Wait-Settled $settings
+            Save-Window $settings $path
+            Close-Other $settings
+        }
+
+        # The demo's Ollama account, Workstation, its Change settings… open in place (DESIGN.md §18, "Ollama and llama.cpp
+        # accounts"): its line, what an Ollama account is, the address, the model and the window. Render farm's comes first.
+        Shot 'accounts/ollama-account' {
+            param($path)
+            $settings = Open-Settings
+            Select-ListItem $settings 'Claude Code'
+            Wait-Settled $settings
+            Invoke-Element (Find-ByText $settings "Change settings$([char] 0x2026)#2") 'Workstation''s Change settings'
+            Wait-Until { Find-ByText $settings 'Check the window' -Optional } 'Workstation''s settings' 20
+            # Its line at the top: what it is, beside its name, which its box holds.
+            $scroller = Find-ById $settings 'PageScroller'
+            $line = Find-ByPrefix $settings "Ollama $([char] 0x00B7) "
+            $gap = 60 * [WindowShot]::Scale($settings)
+            for ($step = 0; $step -lt 200 -and $line.Current.BoundingRectangle.Top - $scroller.Current.BoundingRectangle.Top -gt $gap; $step++) {
+                Send-ElementCommand 'scroll' $scroller @{ lines = 1 } | Out-Null
+            }
+            Wait-Settled $settings
             Save-Window $settings $path
             Close-Other $settings
         }
@@ -536,7 +654,8 @@ if (Test-Wanted 'usage/limit', 'conversation/turn-end', 'permissions/permission-
             Save-Elements $window $path ((Find-ByText $window 'LIMIT 30'), (Find-ById $window 'ComposerPanel')) @(20, 40, 12, 4)
         }
 
-        # A turn that changed files ends with the Modified files card and the Turn card under it: an Edit on two files.
+        # A turn that changed files ends with the Modified files card and the Turn card under it: an Edit on two files. The
+        # Turn card's foot is its Breakdown ›, the only one in the tab: the cards restored with it have none.
         Shot 'conversation/turn-end' {
             param($path)
             Select-Tab 'Grappling hook'
@@ -546,7 +665,7 @@ if (Test-Wanted 'usage/limit', 'conversation/turn-end', 'permissions/permission-
             Wait-Until { Find-ByPrefix $window '5.2k in' } 'the Turn card' 30
             Wait-Settled $window
             $tiles = Get-Parent (Find-ByPrefix $window 'What this turn changed in')
-            Save-Elements $window $path @($tiles, (Find-ByPrefix $window '5.2k in')) @(19, 36, 12, 8)
+            Save-Elements $window $path @($tiles, (Find-ByText $window "Breakdown $([char] 0x203A)")) @(19, 36, 12, 8)
         }
 
         # The card's edge isn't a control's: its text and buttons, with room around them.
@@ -595,6 +714,9 @@ if (Test-Wanted 'away/timed-messages', 'away/timed-messages-cup') {
             Set-ElementText (Find-ByType $settings 'Edit' 'Message') 'Triage the issues filed overnight: label each, and say which need me first.'
             Wait-Settled $settings
             Save-Window $settings $path
+            # In view first: the editor is taller than the window, and a click on a button at its bottom edge can miss.
+            Show-Element $settings (Find-ByText $settings 'Add')
+            Wait-Settled $settings
             Invoke-ByText $settings 'Add'
             Wait-Until { -not (Find-ByText $settings 'New timed message' -Optional) } 'the message added' 20
             Close-Other $settings
@@ -608,6 +730,42 @@ if (Test-Wanted 'away/timed-messages', 'away/timed-messages-cup') {
             Wait-Settled $menu
             Save-Window $menu $path
             Send-WindowKey $menu 'Escape'
+        }
+    }
+}
+
+# Codex (DESIGN.md §18, "Codex, a second agent"), with fake-codex as the demo's Codex: its tab in tidepool's group, with
+# Codex's usage in the header and each row's agent's icon, a group's menu opening either agent's tab, and its page in
+# Settings.
+if (Test-Wanted 'codex/codex-tab', 'codex/new-codex-tab', 'codex/settings-codex') {
+    Use-Deventry @{} {
+        Shot 'codex/codex-tab' {
+            param($path)
+            Select-Tab 'Load older inventory saves'
+            # Started as it's shown, which reads its conversation back from Codex and its usage into the header.
+            Wait-Until { Find-ByText $window "Review the inventory save code for anything that would break a player's older save files." -Optional } 'its conversation' 30
+            Wait-Settled $window
+            Save-Window $window $path
+        }
+
+        Shot 'codex/new-codex-tab' {
+            param($path)
+            Send-RightClick (Find-ByText $window 'tidepool')
+            $menu = Get-OtherWindow $deventry $window "the group's menu"
+            Wait-Until { Find-ByText $menu 'New Codex tab here' -Optional } 'New Codex tab here' 20
+            Wait-Settled $menu
+            Save-Window $menu $path
+            Send-WindowKey $menu 'Escape'
+        }
+
+        Shot 'codex/settings-codex' {
+            param($path)
+            $settings = Open-Settings
+            Select-ListItem $settings 'Codex'
+            Wait-Until { Find-ByText $settings 'Logged in using ChatGPT' -Optional } "Codex's sign-in" 20
+            Wait-Settled $settings
+            Save-Window $settings $path
+            Close-Other $settings
         }
     }
 }

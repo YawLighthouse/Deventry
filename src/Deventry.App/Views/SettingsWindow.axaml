@@ -100,7 +100,7 @@
   </Window.Resources>
 
   <!-- DESIGN.md §14: a sidebar of pages in groups; changes apply immediately; the window isn't modal. -->
-  <controls:AppearanceScope Classes.claude="{Binding IsClaudeStyle}">
+  <controls:AppearanceScope Classes.rounded="{Binding IsRoundedStyle}">
     <DockPanel>
       <!-- The window's title bar, while it draws its own (DESIGN.md §3, "Window frame"): its title -->
       <controls:TitleBar DockPanel.Dock="Top" />
@@ -243,8 +243,14 @@
                 <DataTemplate DataType="settings:ClaudeCodePage">
                   <pages:ClaudeCodePageView />
                 </DataTemplate>
-                <DataTemplate DataType="settings:AccountsPage">
-                  <pages:AccountsPageView />
+                <DataTemplate DataType="settings:CodexPage">
+                  <pages:CodexPageView />
+                </DataTemplate>
+                <DataTemplate DataType="settings:CopilotPage">
+                  <pages:CopilotPageView />
+                </DataTemplate>
+                <DataTemplate DataType="settings:AllAgentsPage">
+                  <pages:AllAgentsPageView />
                 </DataTemplate>
                 <DataTemplate DataType="settings:TabsPage">
                   <pages:TabsPageView />
@@ -257,6 +263,9 @@
                 </DataTemplate>
                 <DataTemplate DataType="settings:FilesPage">
                   <pages:FilesPageView />
+                </DataTemplate>
+                <DataTemplate DataType="settings:AttachmentsPage">
+                  <pages:AttachmentsPageView />
                 </DataTemplate>
                 <DataTemplate DataType="settings:TimedMessagesPage">
                   <pages:TimedMessagesPageView />

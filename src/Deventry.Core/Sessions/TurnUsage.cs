@@ -48,6 +48,17 @@ public sealed class ModelUsageTotals
     public double CostUsd => Models.Values.Sum(m => m.CostUsd);
 
     /// <summary>
+    /// The model a <c>modelUsage</c> key or a call names, without the context window Claude Code adds to a key:
+    /// <c>claude-opus-5-5</c> for <c>claude-opus-5-5[1m]</c>. A result names the 1M-context model so, and its calls'
+    /// <c>assistant</c> messages don't, so a turn's calls are matched to its usage by this.
+    /// </summary>
+    public static string ModelOf(string model)
+    {
+        var bracket = model.IndexOf('[', StringComparison.Ordinal);
+        return bracket > 0 && model.EndsWith(']') ? model[..bracket] : model;
+    }
+
+    /// <summary>
     /// Reads a <c>modelUsage</c> object: a result's, or the one Claude Code saves in a transcript's <c>cost-state</c>
     /// entry. A model with nothing counted is left out; a field that's missing or isn't a number reads as zero.
     /// </summary>

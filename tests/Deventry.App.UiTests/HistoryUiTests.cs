@@ -69,23 +69,35 @@ public class HistoryUiTests
         double Top() => list.TranslatePoint(default, window)!.Value.Y;
         var top = Top();
 
+        // A refresh under way. Set rather than started: reading one session can end before a started refresh is looked at.
         var loading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Reading your sessions…");
-        var refresh = history.RefreshCommand.ExecuteAsync(null);
-        Assert.True(history.IsLoading);
+        history.IsLoading = true;
+        UiText.Settle(window);
         // The list stays; nothing appears above it to push it down.
         Assert.False(loading.IsVisible);
+        Assert.Equal(top, Top());
+        history.IsLoading = false;
+        // Nor once a refresh has read them again.
+        await history.RefreshCommand.ExecuteAsync(null);
         UiText.Settle(window);
         Assert.Equal(top, Top());
-        await refresh;
 
+        // A search of the replies under way, set for the same reason, with its line beside its button.
         history.Search = "nothing-matches-this";
-        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Search Claude's replies too");
-        var search = history.SearchRepliesCommand.ExecuteAsync(null);
-        Assert.True(history.IsSearchingReplies);
-        Assert.True(button.IsVisible);
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Search the replies too");
+        history.IsSearchingReplies = true;
+        history.ReplySearchText = "Searching the replies in 1 session…";
         UiText.Settle(window);
+        // Disabled rather than hidden.
+        Assert.True(button.IsVisible);
+        Assert.False(button.IsEffectivelyEnabled);
         Assert.Equal(top, Top());
-        await search;
+        history.IsSearchingReplies = false;
+        // Nor once a search has said what it found.
+        await history.SearchRepliesCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.Equal("The replies in the other sessions don't mention that either.", history.ReplySearchText);
+        Assert.Equal(top, Top());
     }
 
     [AvaloniaFact]
@@ -112,7 +124,7 @@ public class HistoryUiTests
         Click(window, title.TranslatePoint(new Point(title.Bounds.Width + 40, title.Bounds.Height / 2), window)!.Value);
         Assert.True(h.Shell.IsHistoryOpen);
 
-        // History is 760 wide, centred in the 1100 window: the right edge is outside it.
+        // History is 1040 wide at most, centred in the 1100 window: the right edge is outside it.
         Click(window, new Point(1080, 400));
         Assert.False(h.Shell.IsHistoryOpen);
         Assert.Equal(tabs, h.Shell.AllTabs.Count());
@@ -169,8 +181,10 @@ public class HistoryUiTests
             chips.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("chipname")).Select(t => t.Text));
         Assert.Equal(["Prompt in project 7"], ShownTitles(view));
 
+        // The list's rows, not the selected session's details beside them.
         static IEnumerable<string?> ShownTitles(HistoryView view) =>
-            view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Prompt in", StringComparison.Ordinal) == true).Select(t => t.Text);
+            view.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "HistoryRows").GetVisualDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Prompt in", StringComparison.Ordinal) == true).Select(t => t.Text);
     }
 
     /// <summary>Enter on a button runs its click: the Click handlers, then its command, as a mouse click does.</summary>

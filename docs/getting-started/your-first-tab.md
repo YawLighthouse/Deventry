@@ -53,8 +53,9 @@ Click the message box, which says *Message Claude…*, and type. `Enter` sends t
 
 ## Settings
 
-- Settings → Tabs: the **Model**, **Effort** and **Permission mode** a new tab starts with, **Recent folders to keep**, **Clear recent folders**, and your **Favorite folders**.
-- Settings → Claude Code → **Ask before using a new folder's own configuration** turns the trust question off.
+- Settings → Claude Code → New Claude Code tabs: the **Model**, **Effort** and **Permission mode** a new tab starts with.
+- Settings → Tabs: **Recent folders to keep**, **Clear recent folders**, and your **Favorite folders**.
+- Settings → Agents → All agents → **Ask before using a new folder's own configuration** turns the trust question off.
 
 ## See also
 

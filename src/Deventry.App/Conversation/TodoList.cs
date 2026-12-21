@@ -210,8 +210,10 @@ public enum PlanState
 /// <summary>One version of the plan: a draft, a plan put up for review, or a reply chosen as the plan.</summary>
 public sealed partial class PlanVersion : ObservableObject
 {
-    internal PlanVersion(int number, PlanState state, string text, DateTimeOffset? at, PlanVersion? previous)
+    /// <param name="agentName">What its words call the tab's agent: "Claude", "Codex".</param>
+    internal PlanVersion(int number, PlanState state, string text, DateTimeOffset? at, PlanVersion? previous, string agentName = "Claude")
     {
+        AgentName = agentName;
         Number = number;
         State = state;
         Text = text;
@@ -221,6 +223,9 @@ public sealed partial class PlanVersion : ObservableObject
 
     /// <summary>Its number in the session, from 1.</summary>
     public int Number { get; }
+
+    /// <summary>What its words call the tab's agent: "Claude", "Codex".</summary>
+    public string AgentName { get; }
 
     /// <summary>The version before it, which <see cref="Changes"/> compares it with.</summary>
     public PlanVersion? Previous { get; }
@@ -265,8 +270,8 @@ public sealed partial class PlanVersion : ObservableObject
         (PlanState.SentBack, { } at) => $"Sent back {at.ToLocalTime():t}",
         (PlanState.SentBack, null) => "Sent back",
         (PlanState.Unanswered, _) => "Not answered",
-        (PlanState.Reply, { } at) => $"From Claude's reply at {at.ToLocalTime():t}",
-        _ => "From Claude's reply",
+        (PlanState.Reply, { } at) => $"From {AgentName}'s reply at {at.ToLocalTime():t}",
+        _ => $"From {AgentName}'s reply",
     };
 
     public bool HasPrevious => Previous is not null;
@@ -284,6 +289,9 @@ public sealed partial class PlanVersion : ObservableObject
 /// </summary>
 public sealed partial class TodoList : ObservableObject
 {
+    /// <summary>What the plan's words call the tab's agent: "Claude", "Codex". The tab sets it.</summary>
+    public string AgentName { get; set; } = "Claude";
+
     /// <summary><c>TaskCreate</c> calls whose results haven't come, with the list's <see cref="Version"/> as each was made.</summary>
     private readonly Dictionary<string, (TodoItem Item, long MadeAt)> _pendingCreates = [];
 
@@ -480,7 +488,7 @@ public sealed partial class TodoList : ObservableObject
     private PlanVersion AddPlan(PlanState state, string text, DateTimeOffset? at)
     {
         var following = ShownPlan is null || ReferenceEquals(ShownPlan, NewestPlan);
-        var version = new PlanVersion(Plans.Count + 1, state, text, at, NewestPlan);
+        var version = new PlanVersion(Plans.Count + 1, state, text, at, NewestPlan, AgentName);
         Plans.Add(version);
         if (following)
         {
@@ -520,8 +528,8 @@ public sealed partial class TodoList : ObservableObject
 
     /// <summary>"Use Claude's reply from 14:03 as the plan?"</summary>
     public string SuggestionText => SuggestedReply?.SentAt is { } at
-        ? $"Use Claude's reply from {at.ToLocalTime():t} as the plan?"
-        : "Use Claude's latest reply as the plan?";
+        ? $"Use {AgentName}'s reply from {at.ToLocalTime():t} as the plan?"
+        : $"Use {AgentName}'s latest reply as the plan?";
 
     internal void Suggest(AssistantTextItem reply) => SuggestedReply = reply;
 
@@ -613,8 +621,9 @@ public sealed partial class TodoList : ObservableObject
     public TodoItem? Current => Items.FirstOrDefault(i => i.IsActive);
 
     /// <summary>
-    /// The pinned list shows its tasks, not just its line (DESIGN.md §5, "Tasks"). It opens when a list starts, or work on
-    /// a finished one starts again, and closes once every task is done; in between it stays as the user left it.
+    /// The pinned list shows its tasks, not just its line (DESIGN.md §5, "Tasks"). It opens when the tab's first list
+    /// starts, and closes once every task is done; otherwise it stays as it is, open or closed, however Claude changes
+    /// the list: tasks added to a closed list, or work on a finished one starting again, leave it closed.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ClosedLineTask), nameof(ToggleTip))]
@@ -622,6 +631,9 @@ public sealed partial class TodoList : ObservableObject
 
     /// <summary>Whether the list had tasks left at its last change: it opens or closes by itself only when that changes.</summary>
     private bool _hadTasksLeft;
+
+    /// <summary>The tab has had a list with tasks left: after the first, a list never opens by itself.</summary>
+    private bool _hadAList;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void ToggleExpanded() => IsExpanded = !IsExpanded;
@@ -1004,12 +1016,20 @@ public sealed partial class TodoList : ObservableObject
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(HasStatus));
         OnPropertyChanged(nameof(ClosedLineTask));
-        // Open for a new list and closed once it's done, so a finished list doesn't take up room; a list the user closed
-        // stays closed as Claude works through it.
+        // Open for the tab's first list, and closed once a list is done, so a finished list doesn't take up room. Otherwise
+        // it's as the user has it: a closed list stays closed as Claude adds tasks or starts on it again, its line counting.
         if (HasTasksLeft != _hadTasksLeft)
         {
             _hadTasksLeft = HasTasksLeft;
-            IsExpanded = _hadTasksLeft;
+            if (!_hadTasksLeft)
+            {
+                IsExpanded = false;
+            }
+            else if (!_hadAList)
+            {
+                IsExpanded = true;
+            }
+            _hadAList |= _hadTasksLeft;
         }
     }
 

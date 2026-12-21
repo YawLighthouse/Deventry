@@ -2,12 +2,12 @@
 title: Signing in
 parent: Troubleshooting
 nav_order: 2
-summary: "Signing in describes the sign-in screen."
+summary: "Signing in describes Claude Code's sign-in."
 ---
 
 # Signing in
 
-[Signing in](../getting-started/signing-in.md) describes the sign-in screen. This page is for when it doesn't work. A sign-in that fails shows Claude Code's own message and a **Try again** button, which repeats the same kind of sign-in.
+[Signing in](../getting-started/signing-in.md) describes Claude Code's sign-in. This page is for when it doesn't work. A sign-in that fails shows Claude Code's own message and a **Try again** button, which repeats the same kind of sign-in.
 
 ## The browser didn't open, or opened the wrong one
 

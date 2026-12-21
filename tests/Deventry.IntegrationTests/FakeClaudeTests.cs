@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
-using Deventry.Core.Auth;
-using Deventry.Core.Installation;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;

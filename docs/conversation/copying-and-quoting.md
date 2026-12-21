@@ -2,12 +2,12 @@
 title: Copying and quoting
 parent: The conversation
 nav_order: 7
-summary: "You can copy a whole message, copy a selection, quote part of a reply back to Claude, or keep a piece of it on the project's scratch pad."
+summary: "You can copy a whole message, copy a selection or a piece of code in a reply, quote part of a reply back to Claude, or keep a piece of it on the project's scratch pad."
 ---
 
 # Copying and quoting
 
-You can copy a whole message, copy a selection, quote part of a reply back to Claude, or keep a piece of it on the project's scratch pad.
+You can copy a whole message, copy a selection or a piece of code in a reply, quote part of a reply back to Claude, or keep a piece of it on the project's scratch pad.
 
 ## Copy a message
 
@@ -34,6 +34,12 @@ Right-click a message with nothing selected and the menu is about the whole mess
 - **Show as the plan**, on a finished reply, which makes the reply the plan on the Tasks page ([The Tasks page](../plans/the-tasks-page.md))
 
 Elsewhere a control keeps its own menu.
+
+## Copy inline code
+
+{% include unreleased.html %}
+
+Right-click a piece of code in a reply, such as a command like `/reload`, a file name or a setting, and the menu starts with **Copy “/reload”**, over the message's own entries. It copies just that code, without its backticks, so you can paste a command Claude gave you without selecting it. A long piece of code is cut short in the menu, but copied whole.
 
 ## Code blocks
 

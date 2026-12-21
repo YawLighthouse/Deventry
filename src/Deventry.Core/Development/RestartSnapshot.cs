@@ -91,14 +91,15 @@ public sealed class RestartSnapshot
 public sealed record AppUpdateHandover(string From, string To);
 
 /// <summary>
-/// A tab's unsent message: the text, the one-off quick suffixes added to it, its attached images and the large pastes
-/// kept as attachments (DESIGN.md §5, "Drafts and the stash").
+/// A tab's unsent message: the text, the one-off quick suffixes added to it, its attached images, the large pastes
+/// kept as attachments and the videos made into frames (DESIGN.md §5, "Drafts and the stash"; §18, "Videos as frames").
 /// </summary>
-public sealed record TabDraft(string Text, IReadOnlyList<string> SuffixIds, IReadOnlyList<DraftImage>? Images = null, IReadOnlyList<string>? PastedTexts = null)
+public sealed record TabDraft(string Text, IReadOnlyList<string> SuffixIds, IReadOnlyList<DraftImage>? Images = null, IReadOnlyList<string>? PastedTexts = null,
+    IReadOnlyList<Media.VideoFrames>? Videos = null)
 {
-    /// <summary>Nothing to send: no text, suffixes, images or pastes.</summary>
+    /// <summary>Nothing to send: no text, suffixes, images, pastes or videos.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsEmpty => Text.Trim().Length == 0 && SuffixIds.Count == 0 && Images is null or [] && PastedTexts is null or [];
+    public bool IsEmpty => Text.Trim().Length == 0 && SuffixIds.Count == 0 && Images is null or [] && PastedTexts is null or [] && Videos is null or [];
 }
 
 /// <summary>An image attached to an unsent message, with the name its thumbnail shows (DESIGN.md §5, "Attachments").</summary>

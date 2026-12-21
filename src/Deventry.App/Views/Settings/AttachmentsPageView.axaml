@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.AttachmentsPageView" ClipToBounds="False"
+             x:DataType="settings:AttachmentsPage">
+  <!-- Attachments, in Your work (DESIGN.md §14; §18, "Videos as frames") -->
+  <StackPanel Spacing="32">
+    <!-- Videos made into frames, and the ffmpeg that makes them -->
+    <c:SettingsSection Key="videos">
+      <c:SettingRow Key="attachments.videoFrames">
+        <ToggleSwitch IsChecked="{Binding VideoFrames}" />
+      </c:SettingRow>
+      <c:SettingRow Key="attachments.ffmpegPath" IsStacked="True">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Classes="mono" Text="{Binding FfmpegPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to ffmpeg" />
+          <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseFfmpegPathCommand}" />
+        </Grid>
+        <c:SettingRow.Details>
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding FfmpegFoundText}"
+                       IsVisible="{Binding FfmpegFoundText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="small warning" TextWrapping="Wrap" Text="{Binding FfmpegProblem}"
+                       IsVisible="{Binding FfmpegProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Look again" Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsInstalling}" />
+              <Button Content="Install ffmpeg" Command="{Binding InstallFfmpegCommand}" IsVisible="{Binding CanInstall}" />
+              <Button Content="Copy the command" Command="{Binding CopyInstallCommandCommand}" IsVisible="{Binding CanCopyInstall}" />
+              <Button Content="Get ffmpeg" Command="{Binding GetFfmpegCommand}" ToolTip.Tip="ffmpeg.org's downloads, for each system" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding FfmpegProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding InstallText}"
+                         IsVisible="{Binding InstallText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock Classes="small mono" TextWrapping="Wrap" Text="{Binding InstallOutput}"
+                         IsVisible="{Binding InstallOutput, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </StackPanel>
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="attachments.frameEverySeconds">
+        <ComboBox ItemsSource="{Binding FrameEveryChoices}" SelectedItem="{Binding FrameEvery}" MinWidth="160" AutomationProperties.Name="One frame every" />
+      </c:SettingRow>
+      <c:SettingRow Key="attachments.mostFrames">
+        <ComboBox ItemsSource="{Binding MostFramesChoices}" SelectedItem="{Binding MostFrames}" MinWidth="160" AutomationProperties.Name="At most" />
+      </c:SettingRow>
+      <c:SettingRow Key="attachments.largestSide">
+        <ComboBox ItemsSource="{Binding LargestSideChoices}" SelectedItem="{Binding LargestSide}" MinWidth="160" AutomationProperties.Name="Largest side" />
+      </c:SettingRow>
+      <c:SettingRow Key="attachments.skipSimilarFrames">
+        <ToggleSwitch IsChecked="{Binding SkipSimilarFrames}" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <!-- How long what's saved in each project's .deventry/attachments is kept -->
+    <c:SettingsSection Key="keeping">
+      <c:SettingRow Key="remoteClients.keepAttachments">
+        <ComboBox ItemsSource="{Binding AttachmentRetentionChoices}" SelectedItem="{Binding KeepAttachments}" MinWidth="160" AutomationProperties.Name="Keep attachments" />
+      </c:SettingRow>
+    </c:SettingsSection>
+  </StackPanel>
+</UserControl>

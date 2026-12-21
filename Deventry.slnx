@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Deventry.App/Deventry.App.csproj" />
+    <Project Path="src/Deventry.Agents.ClaudeCode/Deventry.Agents.ClaudeCode.csproj" />
+    <Project Path="src/Deventry.Agents.Codex/Deventry.Agents.Codex.csproj" />
+    <Project Path="src/Deventry.Agents.Copilot/Deventry.Agents.Copilot.csproj" />
     <Project Path="src/Deventry.Core/Deventry.Core.csproj" />
     <Project Path="src/Deventry.Platform/Deventry.Platform.csproj" />
     <Project Path="src/Deventry.Usage/Deventry.Usage.csproj" />
@@ -16,6 +19,7 @@
   <Folder Name="/tools/">
     <Project Path="tools/Deventry.Demo/Deventry.Demo.csproj" />
     <Project Path="tools/Deventry.FakeClaude/Deventry.FakeClaude.csproj" />
+    <Project Path="tools/Deventry.FakeCodex/Deventry.FakeCodex.csproj" />
     <Project Path="tools/Deventry.Fixtures/Deventry.Fixtures.csproj" />
     <Project Path="tools/Deventry.MockApi/Deventry.MockApi.csproj" />
   </Folder>

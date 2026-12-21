@@ -1,4 +1,5 @@
 using System.Net;
+using Deventry.Core.Media;
 using Deventry.Core.Remote;
 using Deventry.Core.Remote.Chat;
 using Deventry.Core.Remote.Discord;
@@ -295,13 +296,51 @@ public sealed class DiscordClientTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_file_is_only_text_for_now()
+    public async Task A_sticker_isnt_taken()
     {
         await StartAsync();
 
-        _gateway.Message(Me, "", attachment: true);
+        _gateway.Message(Me, "", sticker: true);
 
-        Assert.Equal("Only text for now.", Text(await NextSentAsync(1)));
+        Assert.Equal("Only text, images and files for now.", Text(await NextSentAsync(1)));
+    }
+
+    // ---- Images and files from the user (DESIGN.md §18, "Attachments from a client") -----------------------------
+
+    /// <summary><c>/to</c> the grappling hook's tab, so the DM's messages go to it, and the bot saying so.</summary>
+    private async Task TargetAsync()
+    {
+        _gateway.Message(Me, "/to Grappling");
+        await NextSentAsync(1);
+    }
+
+    [Fact]
+    public async Task Attachments_come_from_Discords_file_server_with_the_message_and_without_the_token()
+    {
+        _discord.Files["/attachments/1/2/shot.png"] = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        _discord.Files["/attachments/1/2/notes.md"] = "# The rope\nIt snaps."u8.ToArray();
+        await StartAsync();
+        await TargetAsync();
+
+        _gateway.Message(Me, "Look at these", attachments: [("shot.png", FakeDiscord.FileUrl("shot.png")), ("notes.md", FakeDiscord.FileUrl("notes.md"))]);
+
+        await Waiting.UntilAsync(() => _desk.Sent.Count == 1, "the message");
+        Assert.Equal(("t1", "Look at these"), (_desk.Sent[0].TabId, _desk.Sent[0].Text));
+        Assert.Equal(["shot.png", "notes.md"], _desk.Sent[0].Attachments.Select(a => a.Name));
+        Assert.All(_discord.Of("GET", "/attachments/"), c => Assert.Null(c.Authorization));
+    }
+
+    [Fact]
+    public async Task An_attachment_anywhere_but_Discords_file_server_isnt_downloaded()
+    {
+        await StartAsync();
+        await TargetAsync();
+
+        _gateway.Message(Me, "And this", attachments: [("evil.png", "https://example.com/evil.png")]);
+
+        await Waiting.UntilAsync(() => _desk.Sent.Count == 1, "the words");
+        Assert.Empty(_desk.Sent[0].Attachments);
+        Assert.Contains(_discord.Sent, s => Text(s).Contains("isn't on Discord's file servers", StringComparison.Ordinal));
     }
 
     // ---- Prompts ----------------------------------------------------------------------------------------------------
@@ -403,6 +442,71 @@ public sealed class DiscordClientTests : IAsyncLifetime
             "**Grappling hook** · Game (main)\nFinished in 2m · 3 of 5 tasks done\n\nThe rope **swings** now.\nSee `Hook.cs`.\n\nChanged Hook.cs +12 −3, Rope.cs (new, +4)",
             Text(sent));
         Assert.Equal(["Whole reply", "Changed files"], FakeDiscord.Buttons(sent).Select(b => b.Label));
+    }
+
+    [Fact]
+    public async Task Thinking_goes_silently_as_its_done_in_Discords_Markdown()
+    {
+        _desk.SendThinking.Add(DiscordClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(new RemoteThinking(_desk.Tabs[0], "The rope is **too short**.", TimeSpan.FromSeconds(75)) { Notice = RemoteNotice.Sound });
+
+        var sent = await NextSentAsync(1);
+        Assert.Equal("**Grappling hook** · Game (main)\n*Thought for 1m 15s*\n\nThe rope is **too short**.", Text(sent));
+        Assert.True(Silent(sent));
+    }
+
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ----------------------------------------------------------
+
+    private RemoteMediaShown Shown(RemoteMedia media) => new(_desk.Tabs[0], () => Task.FromResult(media)) { Notice = RemoteNotice.Sound };
+
+    [Fact]
+    public async Task What_Claude_shows_goes_as_it_shows_in_one_message_under_the_tabs_name_silently()
+    {
+        _desk.SendImages.Add(DiscordClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(Shown(new RemoteMedia([new RemoteImage("chart.png", "image/png", [1, 2, 3], 800, 600), new RemoteImage("photo.jpg", "image/jpeg", [4, 5], 800, 600)], 0, [], [])));
+
+        var images = await NextSentAsync(1);
+        Assert.Equal("**Grappling hook** · Game (main)\n*2 images Claude made*", Text(images));
+        Assert.Equal(["chart.png image/png", "photo.jpg image/jpeg"], images.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal(["chart.png", "photo.jpg"], images.Body["attachments"]!.AsArray().Select(a => (string)a!["filename"]!));
+        Assert.Null(images.Body["message_reference"]);
+        Assert.True(Silent(images));
+    }
+
+    [Fact]
+    public async Task Images_larger_together_than_one_message_takes_go_in_several_the_caption_over_the_first()
+    {
+        _desk.SendImages.Add(DiscordClient.ClientKind);
+        await StartAsync();
+        var big = new byte[6 * 1024 * 1024];
+
+        _desk.Raise(Shown(new RemoteMedia([new RemoteImage("a.png", "image/png", big, 800, 600), new RemoteImage("b.png", "image/png", big, 800, 600),
+            new RemoteImage("c.png", "image/png", [1], 800, 600)], 0, [], [])));
+
+        var first = await NextSentAsync(1);
+        var second = await NextSentAsync(2);
+        Assert.Equal(["a.png image/png"], first.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("**Grappling hook** · Game (main)\n*3 images Claude made*", Text(first));
+        Assert.Equal(["b.png image/png", "c.png image/png"], second.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("", Text(second));
+    }
+
+    [Fact]
+    public async Task A_video_goes_as_a_file_Discord_plays()
+    {
+        _desk.SendImages.Add(DiscordClient.ClientKind);
+        await StartAsync();
+
+        _desk.Raise(Shown(new RemoteMedia([], 0, [new RemoteMediaFile("rain.mp4", MediaKind.Video, "video/mp4", [1, 2])], [])));
+
+        var video = await NextSentAsync(1);
+        Assert.Equal(["rain.mp4 video/mp4"], video.Body["files"]!.AsArray().Select(f => (string)f!));
+        Assert.Equal("**Grappling hook** · Game (main)\n*The video Claude made*", Text(video));
+        Assert.True(Silent(video));
     }
 
     [Fact]

@@ -1,10 +1,11 @@
 using System.Globalization;
-using Deventry.App.Services;
-using Deventry.Core;
-using Deventry.Core.Settings;
-using Deventry.Core.TimedMessages;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deventry.App.Services;
+using Deventry.Core;
+using Deventry.Core.Agents;
+using Deventry.Core.Settings;
+using Deventry.Core.TimedMessages;
 
 namespace Deventry.App.ViewModels.Settings;
 
@@ -23,11 +24,12 @@ public sealed partial class DayToggle(DayOfWeek day, string label, bool isOn, Ac
 
 /// <summary>
 /// The editor of a timed message in Settings → Timed messages (DESIGN.md §18, "Timed messages"): its name, project,
-/// message, where it opens, its mode, model and effort, and when, with the next times it will be sent. Saves through
-/// <see cref="TimedMessagesService.Save"/>.
+/// message, its agent, where it opens, its mode, model and effort, which are its agent's, and when, with the next times it
+/// will be sent. Saves through <see cref="TimedMessagesService.Save"/>.
 /// </summary>
 public sealed partial class TimedMessageEditor : ObservableObject
 {
+    private readonly AppServices _services;
     private readonly TimedMessagesService _service;
     private readonly TimedMessage _message;
     private readonly Func<string, Task<string?>> _pickFolder;
@@ -40,6 +42,7 @@ public sealed partial class TimedMessageEditor : ObservableObject
     /// <param name="closed">Saved or cancelled: the page closes the editor.</param>
     public TimedMessageEditor(AppServices services, TimedMessage message, Func<string, Task<string?>> pickFolder, Action closed)
     {
+        _services = services;
         _service = services.TimedMessages;
         _time = services.Time;
         _message = message;
@@ -53,26 +56,14 @@ public sealed partial class TimedMessageEditor : ObservableObject
         InWorktree = message.InWorktree;
         FolderChoices = Folders(services, message.Folder);
 
-        var models = services.State.KnownModels;
-        ModelChoices = [new Choice(null, "Project default"), .. models.Select(m => new Choice(m.Value, m.DisplayName))];
-        if (message.Model is { } model && ModelChoices.All(c => c.Value != model))
-        {
-            ModelChoices = [.. ModelChoices, new Choice(model, model)];
-        }
-        var levels = models.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
-        if (levels.Count == 0)
-        {
-            levels = ["low", "medium", "high", "xhigh", "max"];
-        }
-        if (message.Effort is { } effort && !levels.Contains(effort))
-        {
-            levels.Add(effort);
-        }
-        EffortChoices = [new Choice(null, "Project default"), .. levels.Select(e => new Choice(e, Formats.Capitalize(e)))];
-        ModeChoices = [new Choice(null, "Project default"), .. PermissionModeInfo.Choices.Select(m => new Choice(m.Value, m.Label))];
-        SelectedModel = ModelChoices.FirstOrDefault(c => c.Value == message.Model) ?? ModelChoices[0];
-        SelectedEffort = EffortChoices.FirstOrDefault(c => c.Value == message.Effort) ?? EffortChoices[0];
-        SelectedMode = ModeChoices.FirstOrDefault(c => c.Value == message.PermissionMode) ?? ModeChoices[0];
+        // A new message starts with its folder's usual agent; one saved keeps its own, Claude Code's before agents.
+        var agent = IsNew && message.Agent is null && message.Folder.Length > 0
+            ? AgentsService.ForFolder(services.State, message.Folder, services.NewTabAgent)
+            : AgentsService.Find(message.Agent);
+        AgentChoices = [.. AgentsService.AllTypes.Where(a => a.Kind == agent.Kind || AgentsService.CanStart(services, a)).Select(a => new Choice(a.Kind, a.Name))];
+        _agent = agent;
+        FillChoices(agent, message.Model, message.Effort, message.PermissionMode, keepUnknown: true);
+        SelectedAgent = AgentChoices.First(c => c.Value == agent.Kind);
 
         var culture = CultureInfo.CurrentCulture;
         Days = [.. TimedSchedule.EveryDay.Select(d => new DayToggle(d, culture.DateTimeFormat.GetAbbreviatedDayName(d), _schedule.Days.Contains(d), DaysChanged))];
@@ -114,11 +105,46 @@ public sealed partial class TimedMessageEditor : ObservableObject
         set => InWorktree = !value;
     }
 
-    public IReadOnlyList<Choice> ModelChoices { get; }
+    /// <summary>The agents a message can start: each that's set up, and its own.</summary>
+    public IReadOnlyList<Choice> AgentChoices { get; }
 
-    public IReadOnlyList<Choice> EffortChoices { get; }
+    /// <summary><b>Agent</b> shows while there's more than one to choose from.</summary>
+    public bool ShowsAgents => AgentChoices.Count > 1;
 
-    public IReadOnlyList<Choice> ModeChoices { get; }
+    private IAgentType _agent;
+
+    /// <summary>The agent the message's tab runs: its mode, model and effort are that agent's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersWorktree), nameof(IsBypass))]
+    public partial Choice SelectedAgent { get; set; }
+
+    partial void OnSelectedAgentChanged(Choice value)
+    {
+        var agent = AgentsService.Find(value.Value);
+        if (agent.Kind == _agent.Kind)
+        {
+            return;
+        }
+        _agent = agent;
+        // What the other agent also has stays chosen; the rest goes back to the default.
+        FillChoices(agent, SelectedModel.Value, SelectedEffort.Value, SelectedMode.Value, keepUnknown: false);
+        if (!OffersWorktree)
+        {
+            InWorktree = false;
+        }
+    }
+
+    /// <summary><b>A new tab in a worktree</b>: only an agent that makes worktrees, Claude Code, can start in one.</summary>
+    public bool OffersWorktree => _agent.Features.HasFlag(AgentFeatures.Worktrees);
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice> ModelChoices { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice> EffortChoices { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Choice> ModeChoices { get; private set; }
 
     [ObservableProperty]
     public partial Choice SelectedModel { get; set; }
@@ -130,8 +156,44 @@ public sealed partial class TimedMessageEditor : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsBypass))]
     public partial Choice SelectedMode { get; set; }
 
-    /// <summary>Bypass permissions: the editor warns as Tab settings does.</summary>
-    public bool IsBypass => SelectedMode.Value == PermissionModeInfo.Bypass;
+    /// <summary>A mode that asks nothing: the editor warns as Tab settings does.</summary>
+    public bool IsBypass => SelectedMode is { Value: { } mode } && _agent.Modes.IsBypass(mode);
+
+    /// <summary>
+    /// The agent's models, effort levels and modes, as it last offered them on this machine, with <paramref name="model"/>,
+    /// <paramref name="effort"/> and <paramref name="mode"/> chosen where it has them. <paramref name="keepUnknown"/> keeps
+    /// one it doesn't list, as a saved message's own.
+    /// </summary>
+    private void FillChoices(IAgentType agent, string? model, string? effort, string? mode, bool keepUnknown)
+    {
+        var models = _services.KnownModels(agent);
+        IReadOnlyList<Choice> modelChoices = [new Choice(null, "Project default"), .. models.Select(m => new Choice(m.Value, m.DisplayName))];
+        if (keepUnknown && model is not null && modelChoices.All(c => c.Value != model))
+        {
+            modelChoices = [.. modelChoices, new Choice(model, model)];
+        }
+        var levels = models.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
+        if (levels.Count == 0)
+        {
+            levels = ["low", "medium", "high", "xhigh", "max"];
+        }
+        if (keepUnknown && effort is not null && !levels.Contains(effort))
+        {
+            levels.Add(effort);
+        }
+        var modeValue = agent.Modes.NormalizeMode(mode);
+        IReadOnlyList<Choice> modeChoices = [new Choice(null, "Project default"), .. agent.Modes.Choices.Select(m => new Choice(m.Value, m.Label))];
+        if (keepUnknown && modeValue is not null && modeChoices.All(c => c.Value != modeValue))
+        {
+            modeChoices = [.. modeChoices, new Choice(modeValue, agent.Modes.Label(modeValue))];
+        }
+        ModelChoices = modelChoices;
+        EffortChoices = [new Choice(null, "Project default"), .. levels.Select(e => new Choice(e, Formats.Capitalize(e)))];
+        ModeChoices = modeChoices;
+        SelectedModel = ModelChoices.FirstOrDefault(c => c.Value == model) ?? ModelChoices[0];
+        SelectedEffort = EffortChoices.FirstOrDefault(c => c.Value == effort) ?? EffortChoices[0];
+        SelectedMode = ModeChoices.FirstOrDefault(c => c.Value == modeValue) ?? ModeChoices[0];
+    }
 
     // ---- When ---------------------------------------------------------------------------------------------------------
 
@@ -303,7 +365,8 @@ public sealed partial class TimedMessageEditor : ObservableObject
         message.Name = Name.Trim();
         message.Folder = FolderHistory.Normalize(Folder.Trim());
         message.Text = Text.Trim();
-        message.InWorktree = InWorktree;
+        message.Agent = AgentsService.StateKind(_agent);
+        message.InWorktree = InWorktree && OffersWorktree;
         message.Model = SelectedModel.Value;
         message.Effort = SelectedEffort.Value;
         message.PermissionMode = SelectedMode.Value;

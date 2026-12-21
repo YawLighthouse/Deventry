@@ -1,0 +1,37 @@
+﻿"Attachments"
+"This computer"
+"Videos made into frames for Claude, and how long attachments are kept."
+"Videos"
+[button] Reset to defaults
+"Claude can't watch video. Deventry makes a video you attach into frames for it."
+"Make frames from videos"
+"A video you attach becomes frames Claude can look at, with a summary it reads first, since Claude can't watch video.  "
+[toggle on] Make frames from videos
+"Path to ffmpeg"
+"Empty uses the first ffmpeg on your PATH, or one where WinGet, Homebrew or a package manager put it.  "
+[field] "Found by itself"
+[button] Browse…
+"ffmpeg 7.1-fake at {ffmpeg}"
+[button] Look again
+[button] Get ffmpeg
+"One frame every"
+"A long video's frames are spread further apart, so no more than five times At most are looked at."
+[choice] "1 second"
+"At most"
+"Frames for each video. Past it, they're thinned evenly, keeping the first and the last."
+[choice] "40 frames"
+"Largest side"
+"Of each frame. A larger frame shows more, and costs Claude more tokens to look at. A smaller video isn't enlarged."
+[choice] "1280 pixels"
+"Skip frames that barely change"
+"So a screen recording, which is mostly still, comes down to the moments something happened.  "
+[toggle on] Skip frames that barely change
+"Keeping them"
+[button] Reset to defaults
+"Keep attachments"
+"Videos' frames, and the PDFs and long logs remote clients send tabs, are saved in each project's .deventry/attachments, which git ignores. Older ones are deleted as a tab opens in the project."
+[choice] "1 month"
+[button] Line up
+[button] Page up
+[button] Page down
+[button] Line down

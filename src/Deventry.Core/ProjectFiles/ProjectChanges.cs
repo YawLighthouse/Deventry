@@ -3,16 +3,18 @@ using Deventry.Core.Diffs;
 namespace Deventry.Core.ProjectFiles;
 
 /// <summary>One open tab's changed files, as the Project Files tab gathers them.</summary>
-public sealed record TabChanges(string TabId, string TabName, IReadOnlyList<ChangedFile> Files);
+/// <param name="AgentName">What the tab's words call its agent: "Claude", "Codex".</param>
+public sealed record TabChanges(string TabId, string TabName, IReadOnlyList<ChangedFile> Files, string AgentName = "Claude");
 
 /// <summary>A tab that changed a file, and its latest change to it.</summary>
-public sealed record ChangeAuthor(string TabId, string TabName, DateTimeOffset LastChanged, string? LatestChange);
+/// <param name="AgentName">What the tab's words call its agent: "Claude", "Codex".</param>
+public sealed record ChangeAuthor(string TabId, string TabName, DateTimeOffset LastChanged, string? LatestChange, string AgentName = "Claude");
 
 /// <summary>
-/// A file Claude changed in one or more of the project's open tabs, with what it held before the earliest of their
+/// A file an agent changed in one or more of the project's open tabs, with what it held before the earliest of their
 /// changes to it.
 /// </summary>
-/// <param name="Before">The file before Claude's first change in any of them; null for a new file, or when not known.</param>
+/// <param name="Before">The file before the first change in any of them; null for a new file, or when not known.</param>
 /// <param name="Authors">The tabs that changed it, latest first.</param>
 public sealed record ProjectFileChange(string Path, string? Before, bool BeforeKnown, bool IsNew, IReadOnlyList<ChangeAuthor> Authors)
 {
@@ -23,6 +25,14 @@ public sealed record ProjectFileChange(string Path, string? Before, bool BeforeK
         1 => Authors[0].TabName,
         2 => $"{Authors[0].TabName} and {Authors[1].TabName}",
         _ => $"{string.Join(", ", Authors.Take(Authors.Count - 1).Select(a => a.TabName))} and {Authors[^1].TabName}",
+    };
+
+    /// <summary>The agents that changed it, latest first: <c>Claude</c>, or <c>Codex and Claude</c> when tabs of both did.</summary>
+    public string AgentNames => Authors.Select(a => a.AgentName).Distinct(StringComparer.Ordinal).ToList() switch
+    {
+        [] => "",
+        [var one] => one,
+        var several => $"{string.Join(", ", several.Take(several.Count - 1))} and {several[^1]}",
     };
 
     public DateTimeOffset LastChanged => Authors.Count == 0 ? default : Authors.Max(a => a.LastChanged);
@@ -54,7 +64,7 @@ public static class ProjectChanges
                 {
                     authors[path] = list = [];
                 }
-                list.Add(new ChangeAuthor(tab.TabId, tab.TabName, file.LastChanged, ReviewedFiles.LatestChange(file)));
+                list.Add(new ChangeAuthor(tab.TabId, tab.TabName, file.LastChanged, ReviewedFiles.LatestChange(file), tab.AgentName));
             }
         }
         var merged = new Dictionary<string, ProjectFileChange>(comparer);

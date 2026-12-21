@@ -1,7 +1,7 @@
 ---
 title: Sharing usage across machines
 parent: Usage and limits
-nav_order: 11
+nav_order: 13
 summary: "Your plan's limits belong to your account, so every machine signed in to it sees the same usage."
 ---
 
@@ -15,7 +15,7 @@ Settings → Usage → **Share usage with my other machines**. It's off by defau
 
 ## What's shared
 
-- **Plan readings** from the last 8 days: the session, weekly and model percentages, their reset times and when each was taken.
+- **Plan readings** from the last 8 days: the session, weekly and model percentages, their reset times and when each was taken. Another agent's readings, such as Codex's, are shared beside them, and only machines signed in to that agent's same account take them in.
 - **Turns of tabs that sync to the library** ([Syncing a tab](../history/syncing-a-tab.md)): each turn's time, model, tokens, estimated cost, project and tab name, and the account it ran under. Turns from before turns could be shared, and turns of a tab that doesn't sync, stay on their machine.
 
 Your prompts, replies and code aren't part of it. The usage database itself never goes into the library: each machine writes its own readings as a small file there, and each synced session carries its turns.
@@ -24,7 +24,7 @@ Your prompts, replies and code aren't part of it. The usage database itself neve
 
 - **Other machines' readings** appear in the header's trendline and projection, the detailed header and the Usage window. Only machines signed in to the same plan account count, so your email isn't written to the library. When the newest reading is newer than this machine's, the header shows it.
 - **Projects** in [the Usage window](the-usage-window.md) add up every machine's turns in a project, matched by the repository and the folder inside it. Hover over a row for what each machine spent.
-- **Tabs in this session window** and the busiest tabs list another machine's tabs as *Fix the loader · Laptop*.
+- **Tabs** shows another machine's tabs with the machine's name, such as *starfall · Laptop*, and opens their token breakdowns from the turns they shared. The busiest tabs list them as *Fix the loader · Laptop*.
 - **Accounts** counts another machine's API-key turns with this machine's account of the same name. See [Spend and its warnings](../accounts/spend-and-its-warnings.md).
 
 Machines look for each other's usage at launch and once a minute. If another machine runs a newer Deventry whose shared files this one can't read yet, it leaves them out until you update, and says so in its log.

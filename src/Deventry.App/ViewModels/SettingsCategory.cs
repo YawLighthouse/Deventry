@@ -1,7 +1,7 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using Deventry.Core.ProjectTools;
 using Deventry.Core.Remote;
 using Deventry.Core.Tickets;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Deventry.App.ViewModels;
 
@@ -25,17 +25,23 @@ public static class SettingsCategory
     public const string Keyboard = "Keyboard";
 
 
-    public const string ClaudeCode = "Claude Code";
-
-    public const string Accounts = "Accounts";
-
     public const string Tabs = "Tabs";
 
     public const string Usage = "Usage";
 
+    public const string AllAgents = "All agents";
+
+    public const string ClaudeCode = "Claude Code";
+
+    public const string Codex = "Codex";
+
+    public const string Copilot = "GitHub Copilot";
+
     public const string Sessions = "Sessions";
 
     public const string Files = "Files and diffs";
+
+    public const string Attachments = "Attachments";
 
     public const string TimedMessages = "Timed messages";
 
@@ -54,11 +60,15 @@ public static class SettingsCategory
 
 /// <summary>
 /// The Settings sidebar's groups (DESIGN.md §14), in order: a heading and its categories. About Deventry is a window of
-/// its own (DESIGN.md §14, "About"); Claude ends with Advanced, which is mostly about running Claude Code; Project tools has All tools,
-/// then a page for each project type Deventry knows, in its order; Source control has Git, then Perforce.
+/// its own (DESIGN.md §14, "About"); Deventry ends with Advanced; Agents has All agents, then a page for each agent, as
+/// Project tools has All tools, then a page for each project type Deventry knows, in its order; Source control has Git,
+/// then Perforce.
 /// </summary>
 public static class SettingsSidebar
 {
+    /// <summary>What every agent shares, then each agent's page, Claude Code's first (DESIGN.md §18, "Codex, a second agent").</summary>
+    public const string Agents = "Agents";
+
     public const string ProjectTools = "Project tools";
 
     public const string SourceControl = "Source control";
@@ -72,9 +82,10 @@ public static class SettingsSidebar
     public static IReadOnlyList<(string Heading, IReadOnlyList<string> Categories)> Groups(IEnumerable<IProjectType> types, IEnumerable<IRemoteClientType> clients,
         IEnumerable<ITicketProviderType> providers) =>
     [
-        ("Deventry", [SettingsCategory.General, SettingsCategory.Appearance, SettingsCategory.Conversation, SettingsCategory.Notifications, SettingsCategory.Keyboard]),
-        ("Claude", [SettingsCategory.ClaudeCode, SettingsCategory.Accounts, SettingsCategory.Tabs, SettingsCategory.Usage, SettingsCategory.Advanced]),
-        ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.TimedMessages]),
+        ("Deventry", [SettingsCategory.General, SettingsCategory.Appearance, SettingsCategory.Conversation, SettingsCategory.Notifications, SettingsCategory.Keyboard,
+            SettingsCategory.Tabs, SettingsCategory.Usage, SettingsCategory.Advanced]),
+        (Agents, [SettingsCategory.AllAgents, SettingsCategory.ClaudeCode, SettingsCategory.Codex, SettingsCategory.Copilot]),
+        ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.Attachments, SettingsCategory.TimedMessages]),
         (ProjectTools, [SettingsCategory.AllTools, .. types.Select(t => t.Name)]),
         (SourceControl, [SettingsCategory.Git, SettingsCategory.Perforce]),
         (Tickets, [SettingsCategory.AllTicketProviders, .. providers.Select(p => p.Name)]),
@@ -94,6 +105,7 @@ public static class SettingsSidebar
         SourceControl => [SourceControl, "version control", "vcs"],
         RemoteClients => [RemoteClients, "remote", "phone", "mobile"],
         Tickets => [Tickets, "issues", "tracker", "bug tracker"],
+        Agents => [Agents, "provider"],
         _ => [],
     };
 }

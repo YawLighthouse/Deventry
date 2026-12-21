@@ -50,6 +50,22 @@
   <Style Selector="MenuItem.menusection:disabled /template/ ContentPresenter#PART_HeaderPresenter">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
+  <!-- A line of words at a menu's foot, such as what a tab's agent can't do (DESIGN.md §18, "Agents side by side"):
+       small and muted, in line with the entries' labels, wrapping rather than widening the menu. -->
+  <Style Selector="MenuItem.menunote">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="12,4,12,4" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="MenuItem.menunote TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="260" />
+  </Style>
+  <Style Selector="MenuItem.menunote /template/ ContentPresenter#PART_HeaderPresenter, MenuItem.menunote:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
   <Style Selector="Path.menuicon">
     <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
     <Setter Property="StrokeThickness" Value="1.3" />

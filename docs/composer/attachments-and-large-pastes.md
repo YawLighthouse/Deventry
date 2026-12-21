@@ -34,6 +34,10 @@ Files and folders aren't uploaded. They become `@path` mentions at the caret, re
 
 A file Claude can't read, such as an executable, and an image in another format, such as BMP, are refused with a note under the box: *Claude can't read app.exe. Attach text files, PDFs, folders or images (PNG, JPEG, GIF or WebP).*
 
+## Videos
+
+Claude can't watch video, so a video you attach is made into frames, with a summary Claude reads first. See [Videos](videos.md).
+
 ## Paste
 
 - Copied **files** are attached.
@@ -55,7 +59,7 @@ In the conversation, a long message of your own, over 4,000 characters or 40 lin
 
 ## Attachments and drafts
 
-Images and large pastes stay with the message until you send it. If you quit first, they're kept with the tab's draft ([Earlier prompts, drafts and the stash](earlier-prompts-drafts-and-the-stash.md)).
+Images, large pastes and videos' frames stay with the message until you send it. If you quit first, they're kept with the tab's draft ([Earlier prompts, drafts and the stash](earlier-prompts-drafts-and-the-stash.md)).
 
 ## Shortcuts
 

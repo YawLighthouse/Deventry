@@ -51,6 +51,27 @@ public sealed partial class RemoteClientPage : SettingsPage, IDisposable
             Info($"state.remoteClients.{kind}.paired", "Paired with", "Only these accounts are answered; anyone else gets no answer at all.",
                 keywords: ["pair", "phone", "qr", "unpair", "account"]),
         ]);
+        Section(ThinkingSectionKey, "Thinking",
+        [
+            Setting(ThinkingKey, ThinkingTitle, s => s.RemoteClients.SendsThinking(kind), (s, v) => s.RemoteClients.SetSendThinking(kind, v),
+                "Each block of Claude's thinking goes as soon as Claude finishes it, while the turn is still working, without a sound: what Claude worked out on the way, which can quote your code and the files it read. Not the pieces as they stream in, nor its subagents' thinking. It goes whenever a finished turn's message would, and never while All clients → What they say is Just what happened. One longer than a message comes as a Markdown file.",
+                keywords: ["thinking", "thought", "thoughts", "reasoning", "think"]),
+        ]);
+        Section(ImagesSectionKey, "Media",
+        [
+            Setting(ImagesKey, ImagesTitle, s => s.RemoteClients.SendsImages(kind), (s, v) => s.RemoteClients.SetSendImages(kind, v),
+                "As they show in the tab's Media window, the images, videos and sounds Claude and its subagents make go without a sound, a few seconds' worth together: a screenshot or another tool's picture, or a file written during the turn, such as a chart a script drew or a clip it recorded. A video or a sound larger than 10 MB is named instead. They go whenever a finished turn's message would, and never while All clients → What they say is Just what happened. Not one Claude only read, which the switch below sends, and not the same file twice.",
+                keywords: ["image", "images", "screenshot", "picture", "photo", "chart", "media", "video", "sound", "audio", "clip"]),
+            Setting(ReadImagesKey, ReadImagesTitle, s => s.RemoteClients.SendsReadImages(kind), (s, v) => s.RemoteClients.SetSendReadImages(kind, v),
+                "What Claude and its subagents read goes too: images, videos and sounds that were there before the turn, which Claude opened or named, such as a render, a test's output or a picture another program wrote. Any media file on this computer Claude reads goes, so it's off unless you turn it on.",
+                keywords: ["image", "images", "read", "opened", "picture", "photo", "render", "output", "media", "video", "sound"]),
+        ]);
+        Section(AttachmentsSectionKey, "Images and files from you",
+        [
+            Setting(HoldKey, HoldTitle, s => s.RemoteClients.HoldsAttachments(kind), (s, v) => s.RemoteClients.SetHoldAttachments(kind, v),
+                $"An image or file you send {type.Name} with no words waits for your next message and goes with it, with Send now and Discard, or on its own after 10 minutes. Off, it goes to the tab at once.",
+                keywords: ["attachment", "image", "file", "photo", "hold", "wait", "send"]),
+        ], description: "You can send a tab images, text files and PDFs with a message, as you'd attach them at the desk.");
         _pairingTicker = new UiTicker(Services.Time, Services.Dispatcher, TimeSpan.FromSeconds(1), OnPairingTick);
         Remote.Changed += OnRemoteChanged;
         RefreshAccounts();
@@ -136,6 +157,70 @@ public sealed partial class RemoteClientPage : SettingsPage, IDisposable
     }
 
     public string SwitchTitle => Type.SwitchTitle;
+
+    // ---- Thinking (DESIGN.md §18, "Remote clients", "Thinking") ------------------------------------------------------
+
+    /// <summary>The thinking section's key, and its switch's in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendThinking</c>.</summary>
+    public string ThinkingSectionKey => $"{Kind}Thinking";
+
+    public string ThinkingKey => $"remoteClients.clients.{Kind}.sendThinking";
+
+    public string ThinkingTitle => "Send Claude's thinking";
+
+    /// <summary><b>Send Claude's thinking</b>, off by default.</summary>
+    public bool SendsThinking
+    {
+        get => Settings.RemoteClients.SendsThinking(Kind);
+        set => Set(value, v => Settings.RemoteClients.SetSendThinking(Kind, v));
+    }
+
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ------------------------------------------------------------
+
+    /// <summary>The media section's key, and its switch's in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendImages</c>.</summary>
+    public string ImagesSectionKey => $"{Kind}Images";
+
+    public string ImagesKey => $"remoteClients.clients.{Kind}.sendImages";
+
+    public string ImagesTitle => "Send the media Claude makes";
+
+    /// <summary><b>Send the media Claude makes</b>, off by default.</summary>
+    public bool SendsImages
+    {
+        get => Settings.RemoteClients.SendsImages(Kind);
+        set => Set(value, v => Settings.RemoteClients.SetSendImages(Kind, v));
+    }
+
+    // ---- Images and files from you (DESIGN.md §18, "Attachments from a client") -----------------------------------
+
+    public string AttachmentsSectionKey => $"{Kind}Attachments";
+
+    /// <summary>Holding's switch's key in <c>settings.json</c>: <c>remoteClients.clients.telegram.holdAttachments</c>.</summary>
+    public string HoldKey => $"remoteClients.clients.{Kind}.holdAttachments";
+
+    public string HoldTitle => "Hold an image or file sent on its own";
+
+    /// <summary><b>Hold an image or file sent on its own</b>, on by default.</summary>
+    public bool HoldsAttachments
+    {
+        get => Settings.RemoteClients.HoldsAttachments(Kind);
+        set => Set(value, v => Settings.RemoteClients.SetHoldAttachments(Kind, v));
+    }
+
+    /// <summary>The read media's switch's key in <c>settings.json</c>: <c>remoteClients.clients.telegram.sendReadImages</c>.</summary>
+    public string ReadImagesKey => $"remoteClients.clients.{Kind}.sendReadImages";
+
+    public string ReadImagesTitle => "Send the media Claude reads";
+
+    /// <summary><b>Send the media Claude reads</b>, off by default.</summary>
+    public bool SendsReadImages
+    {
+        get => Settings.RemoteClients.SendsReadImages(Kind);
+        set => Set(value, v => Settings.RemoteClients.SetSendReadImages(Kind, v));
+    }
+
+    /// <summary>What sending media means, in the caution colors above its switch: it leaves for a service Deventry doesn't control.</summary>
+    public string ImagesPrivacy =>
+        $"This sends data to {Type.Name}, a service Deventry doesn't control. The images, videos and sounds go to {Type.Name}'s servers, where they aren't end-to-end encrypted, and stay in the chat as long as {Type.Name} keeps it; Deventry can't take them back. A screenshot or a recording shows whatever was on the screen or the page Claude captured, your code and anything private in it included.";
 
     public string Privacy => Type.Privacy;
 

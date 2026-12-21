@@ -11,7 +11,7 @@ Several tabs in one folder edit the same files, so one tab's changes can trip an
 
 ## Opening one
 
-1. Right-click a folder group's label and choose **New tab in a worktree**, or use **New tab in a worktree** in the [command palette](the-command-palette.md) for the selected tab.
+1. Right-click a folder group's label and choose **New tab in a worktree**, or use **New tab in a worktree** in the [command palette](the-command-palette.md) for the selected tab. A tab in a worktree is always a Claude Code tab, as Claude Code makes the worktree: the group offers it while its folder's new tabs are Claude Code's, and the palette for a Claude Code tab.
 2. The tab opens in that folder. Claude Code makes the worktree when it starts, at `.claude/worktrees/<name>` in the repository, on the branch `worktree-<name>`.
 
 Deventry picks the name, two words such as `brisk-otter`, that no other folder, tab or leftover branch there has. The item shows only for a folder in a git repository.

@@ -8,12 +8,15 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Deventry.Agents.Copilot;
 using Deventry.App.Controls;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.ViewModels.Settings;
 using Deventry.App.Views;
+using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.UiTests;
@@ -26,6 +29,7 @@ public class SettingsWindowTests
     [InlineData("Tabs")]
     [InlineData("Appearance")]
     [InlineData("Sessions")]
+    [InlineData("All agents")]
     public async Task A_page_shows_its_sections_and_settings(string category)
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
@@ -271,7 +275,7 @@ public class SettingsWindowTests
     public async Task A_text_setting_takes_effect_when_the_box_loses_focus_not_on_each_keystroke()
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
-        var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = "Advanced" };
+        var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.ClaudeCode };
         var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
         window.Show();
         UiText.Settle(window);
@@ -287,7 +291,49 @@ public class SettingsWindowTests
         window.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText == "Search settings").Focus();
         UiText.Settle(window);
         Assert.Equal(1, changes);
-        Assert.Equal("--verbose", settings.Advanced.ExtraArguments);
+        Assert.Equal("--verbose", settings.ClaudeCode.ExtraArguments);
+    }
+
+    /// <summary>
+    /// The Model of a new Copilot tab is a dropdown of the account's models (DESIGN.md §14, "New tabs"): the first choice is
+    /// Copilot's own default, and picking one saves it at once. A model that's saved but isn't offered is in the list too, so
+    /// the box shows what a new tab starts with.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_new_tabs_model_is_picked_from_a_dropdown_of_the_models_offered()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        h.Services.State.Agents.Get<AgentState>(CopilotAgent.KindName).KnownModels =
+        [
+            new ModelInfo("auto", "auto", "Auto (Fusion)", null, true, ["standard", "high", "max"]) { EffortLabel = "Tier" },
+            new ModelInfo("sonnet", "sonnet", "Claude Sonnet", null, true, ["low", "high"]),
+        ];
+        h.Services.Settings.Agents.Copilot().NewTabs.Model = "claude-new";
+        var settings = new SettingsViewModel(h.Services, null) { SelectedCategory = SettingsCategory.Copilot };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        var newTabs = h.Services.Settings.Agents.Copilot().NewTabs;
+        var box = window.GetVisualDescendants().OfType<ComboBox>().Single(b => AutomationProperties.GetName(b) == "Model");
+
+        Assert.Equal(["Copilot's default", "Auto (Fusion)", "Claude Sonnet", "claude-new"], box.Items.Cast<Choice>().Select(c => c.Label));
+        Assert.Equal("claude-new", ((Choice)box.SelectedItem!).Value);
+
+        box.SelectedItem = box.Items.Cast<Choice>().Single(c => c.Label == "Auto (Fusion)");
+        UiText.Settle(window);
+        Assert.Equal("auto", newTabs.Model);
+        Assert.Equal("auto", ((Choice)box.SelectedItem!).Value);
+
+        box.SelectedItem = box.Items.Cast<Choice>().First();
+        UiText.Settle(window);
+        Assert.Null(newTabs.Model);
+
+        // Typing a name's start on the focused box picks the model, as it does in any dropdown.
+        box.Focus();
+        window.KeyTextInput("Claude S");
+        UiText.Settle(window);
+        Assert.Equal("sonnet", newTabs.Model);
+        window.Close();
     }
 
     /// <summary>
@@ -350,6 +396,33 @@ public class SettingsWindowTests
         }
         Assert.Equal(["https://github.com/Steklorez", "https://github.com/dotBunny/Deventry/pulls?q=is%3Apr+author%3ASteklorez"], h.Platform.OpenedUrls);
         window.Close();
+    }
+
+    /// <summary>
+    /// About opens over the window in front, in front itself (DESIGN.md §14, "About"): the macOS app menu asks for it over
+    /// the main window while Settings, which that owns, may be in front, and opened over the main window it was out of
+    /// sight behind Settings, with only Esc to close it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task About_opens_over_the_window_in_front_and_in_front_itself()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        var main = new Window { Width = 1200, Height = 800 };
+        main.Show();
+        var settings = new Window { Width = 800, Height = 600 };
+        settings.Show(main);
+        UiText.Settle(settings);
+        Assert.True(settings.IsActive);
+
+        _ = AboutWindow.ShowAsync(h.Services, main);
+        UiText.Settle(settings);
+
+        var about = Assert.Single(settings.OwnedWindows.OfType<AboutWindow>());
+        Assert.True(about.IsActive);
+        Assert.Empty(main.OwnedWindows.OfType<AboutWindow>());
+        about.Close();
+        settings.Close();
+        main.Close();
     }
 
     /// <summary>

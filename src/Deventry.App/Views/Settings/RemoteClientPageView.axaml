@@ -110,5 +110,35 @@
         </StackPanel>
       </c:SettingRow>
     </c:SettingsSection>
+
+    <!-- Thinking: each block of the agent's thinking as it's done (DESIGN.md §18, "Remote clients", "Thinking") -->
+    <c:SettingsSection Key="{Binding ThinkingSectionKey}">
+      <c:SettingRow Key="{Binding ThinkingKey}">
+        <ToggleSwitch IsChecked="{Binding SendsThinking}" AutomationProperties.Name="{Binding ThinkingTitle}" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <!-- Media: the switch, under what sending it means, since it leaves for a service Deventry doesn't control -->
+    <c:SettingsSection Key="{Binding ImagesSectionKey}">
+      <c:SettingRow Key="{Binding ImagesKey}" IsStacked="True">
+        <StackPanel Spacing="10">
+          <Border Classes="settingsnote caution">
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding ImagesPrivacy}" />
+          </Border>
+          <ToggleSwitch IsChecked="{Binding SendsImages}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding ImagesTitle}" />
+        </StackPanel>
+      </c:SettingRow>
+      <!-- What Claude only read, its own switch: it can be any media file on the computer -->
+      <c:SettingRow Key="{Binding ReadImagesKey}">
+        <ToggleSwitch IsChecked="{Binding SendsReadImages}" AutomationProperties.Name="{Binding ReadImagesTitle}" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <!-- Images and files sent to a tab from the client (DESIGN.md §18, "Attachments from a client") -->
+    <c:SettingsSection Key="{Binding AttachmentsSectionKey}">
+      <c:SettingRow Key="{Binding HoldKey}">
+        <ToggleSwitch IsChecked="{Binding HoldsAttachments}" AutomationProperties.Name="{Binding HoldTitle}" />
+      </c:SettingRow>
+    </c:SettingsSection>
   </StackPanel>
 </UserControl>

@@ -86,6 +86,13 @@ public sealed record RemoteReply(string TabId, string TabName, string Markdown, 
 /// <summary>A folder a tab can be opened in: a favorite, or one used lately (DESIGN.md §4, "Opening a tab").</summary>
 public sealed record RemoteFolder(string Path, string Name, bool IsFavorite);
 
+/// <summary>
+/// An agent a tab can be opened with, for <c>/new</c>'s second question (DESIGN.md §18, "Agents side by side").
+/// </summary>
+/// <param name="Kind">Its kind, which <see cref="IRemoteDesk.OpenTabAsync"/> takes back.</param>
+/// <param name="IsUsual">The folder's next new tab starts it anyway.</param>
+public sealed record RemoteAgent(string Kind, string Name, bool IsUsual);
+
 /// <summary>One of the plan's usage meters (DESIGN.md §6): "Session", 42% used, resetting at 15:00.</summary>
 public sealed record RemoteUsageMeter(string Name, double Percent, DateTimeOffset? ResetsAt);
 

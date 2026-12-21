@@ -196,12 +196,17 @@ public sealed partial class ShellViewModel
             {
                 Command(tab.CollapseMenuText, () => tab.ToggleRowsCollapsedCommand.Execute(null));
             }
-            AsyncCommand("Duplicate tab", () => DuplicateTabAsync(tab));
+            if (tab.OffersCopies)
+            {
+                AsyncCommand("Duplicate tab", () => DuplicateTabAsync(tab));
+            }
             if (CanOpenWorktreeTab(tab))
             {
                 AsyncCommand("New tab in a worktree", () => OpenWorktreeTabAsync(tab.GroupFolder));
             }
             AsyncCommand("Export conversation…", () => tab.ExportConversationCommand.ExecuteAsync(null));
+            // DESIGN.md §18, "Token breakdown".
+            Command("Show token breakdown", () => tab.ShowTokenBreakdownCommand.Execute(null));
             // DESIGN.md §18, "Threads".
             if (tab.CanMakeThread)
             {
@@ -210,6 +215,12 @@ public sealed partial class ShellViewModel
             if (tab.IsThread)
             {
                 AsyncCommand("New sub-thread", () => NewSubThreadAsync(tab));
+                // Each other agent by name (DESIGN.md §18, "Agents side by side"); the plain one starts the thread's usual.
+                var next = SubThreadAgentFor(tab);
+                foreach (var agent in SubThreadAgentChoices().Where(a => a.Kind != next.Kind))
+                {
+                    AsyncCommand($"New {agent.Name} sub-thread", () => NewSubThreadWithAsync(tab, agent));
+                }
                 if (CanOpenWorktreeTab(tab))
                 {
                     AsyncCommand("New sub-thread in a worktree", () => NewSubThreadInWorktreeAsync(tab));

@@ -1,8 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.App.ViewModels.Settings;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Composer;
 using Deventry.Core.Development;
@@ -15,8 +20,6 @@ using Deventry.Core.Settings;
 using Deventry.Core.Status;
 using Deventry.Core.Threads;
 using Deventry.Core.Transcripts;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using LiveMarkdown.Avalonia;
 using Microsoft.Extensions.Logging;
 
@@ -65,7 +68,8 @@ public sealed record EffortChoice(string Value)
 
 /// <summary>One row of the tab info card (DESIGN.md §4).</summary>
 /// <param name="CanCopy">The tab info's card has <b>Copy</b> for it: an ID or name to paste elsewhere.</param>
-public sealed record InfoRow(string Label, string Value, bool CanCopy = false);
+/// <param name="OpensBreakdown">The Tokens row: <b>Breakdown ›</b> beside it opens the tab's token breakdown (DESIGN.md §18).</param>
+public sealed record InfoRow(string Label, string Value, bool CanCopy = false, bool OpensBreakdown = false);
 
 /// <summary>A row of the token breakdown popover.</summary>
 /// <summary>
@@ -78,7 +82,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     private readonly ShellViewModel _shell;
     private readonly ConversationBuilder _conversation;
     private readonly CheckInMonitor _checkIns;
-    private ClaudeSession? _session;
+    private IAgentSession? _session;
     private Task? _pump;
     private Task? _starting;
     /// <summary>Cancelled when the tab closes: a start under way stops there, and no new one begins.</summary>
@@ -103,15 +107,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _services = services;
         _shell = shell;
         State = state;
-        // A new tab runs under its group's account (DESIGN.md §4, "Accounts").
+        // A new tab runs under its group's account for its agent (DESIGN.md §4, "Accounts").
         if (!isRestored && state.AccountId is null)
         {
-            state.AccountId = services.Accounts.ForFolder(GroupFolder);
+            state.AccountId = AgentsService.Ui(Agent).AccountForFolder(services, GroupFolder);
         }
         TodoList.Time = services.Time;
         ProcessMonitor = new ProcessMonitorViewModel(services, this);
         ChangedFiles = new ChangedFilesViewModel(services, this);
-        McpServers = new McpServersViewModel(() => _session, url => _services.Platform.OpenUrlAsync(url));
+        McpServers = new McpServersViewModel(() => _session as IHasMcpServers, url => _services.Platform.OpenUrlAsync(url));
         ReplyImages = new ReplyImages(new ReplyImageLoader(services.Http, services.Time), () => Folder);
         ProjectTools = new ProjectToolsViewModel(services, this);
         WatchRunsUnder();
@@ -134,8 +138,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             CollapseModifiedFiles = state.CollapseModifiedFiles ?? services.Settings.Appearance.CollapseModifiedFiles,
             FoldChains = state.Overrides.FoldChains ?? services.Settings.Appearance.FoldChains,
             ShowUnsupportedMessages = services.Settings.Advanced.LogProtocol,
-            ShowAllHookRuns = services.Settings.ClaudeCode.ShowAllHookRuns,
+            ShowAllHookRuns = services.Settings.Agents.ClaudeCode().ShowAllHookRuns,
+            ThinkingDone = TellRemoteThinking,
             OpenUrl = services.Platform.OpenUrlAsync,
+            OpenUrlAnyway = services.Platform.OpenUrlAnywayAsync,
             Agents = Agents,
             Tasks = Tasks,
             Media = Media,
@@ -143,6 +149,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         };
         // A prompt the phone answered is withdrawn by Claude Code (DESIGN.md §18, "Remote Control").
         _conversation.WithdrawnOutcome = RemoteControl.WithdrawnPromptOutcome;
+        // The cards name the tab's agent, and offer its modes (DESIGN.md §18, "Codex, a second agent").
+        _conversation.AgentName = AgentShortName;
+        TodoList.AgentName = AgentShortName;
+        _conversation.OffersAcceptingEdits = Agent.Modes.AcceptEdits is not null;
+        _conversation.ShowsClaudeDocs = Offers(AgentFeatures.ClaudeDocs);
         // In Plan mode Claude's Write or Edit to a Markdown file is the plan's draft (DESIGN.md §5, "Tasks").
         _conversation.IsInPlanMode = () => PermissionMode == "plan";
         TodoList.PropertyChanged += OnTodoListChanged;
@@ -167,6 +178,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         Chips.CollectionChanged += (_, _) => DraftChanged();
         Attachments.CollectionChanged += (_, _) => DraftChanged();
         PastedTexts.CollectionChanged += (_, _) => DraftChanged();
+        Videos.CollectionChanged += (_, _) => DraftChanged();
         services.Drafts.StashChanged += OnStashChanged;
         services.LiveSessions.Changed += OnLiveSessionsChanged;
         Context.RefreshTokens();
@@ -332,7 +344,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     // ---- Status (DESIGN.md §4, "Status icon") ------------------------------------------------------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     [NotifyPropertyChangedFor(nameof(StatusGlyph), nameof(StatusTip), nameof(InfoRows), nameof(IsWorking), nameof(NeedsInput), nameof(IsBusyStatus), nameof(IsAlertStatus), nameof(ShowsWorkBar), nameof(ShowsWaitBlink), nameof(ShowsDoneBar), nameof(ShowsStatusGlyph), nameof(ShowsErrorBar), nameof(ShowsStartingShimmer), nameof(IsErrorStatus), nameof(IsUnread), nameof(RowDetail), nameof(ShowTaskBadge), nameof(CanSyncNow), nameof(SyncNowTip))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand), nameof(SendCommand), nameof(RestartCommand), nameof(CompactCommand), nameof(SyncNowCommand))]
     public partial TabStatus Status { get; set; }
@@ -426,7 +438,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             {
                 rows.Add(new InfoRow("Sync size", $"{syncSize} in the session library"));
             }
-            rows.Add(new InfoRow("Tokens", $"{Context.TokensShort} · {TabBurnRow.TurnsText(State.Tokens.Turns)}"));
+            rows.Add(new InfoRow("Tokens", Tokens.InfoText, OpensBreakdown: true));
             if (RunningVersion is { } running)
             {
                 // DESIGN.md §12: open tabs keep the version they started with.
@@ -588,10 +600,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     // ---- Model, effort and mode (DESIGN.md §5, "Model & effort") ------------------------------------------
 
-    public IReadOnlyList<ModelInfo> Models => _session?.Initialization?.Models.Where(m => m.Value != "default").ToArray() ?? [];
+    /// <summary>Before the tab starts, the models its agent last offered on this machine.</summary>
+    public IReadOnlyList<ModelInfo> Models => Account is { Local: { } local } && _session?.Initialization?.Models is { } offered
+        // Every alias leads to the account's model on a local server: it's offered once (DESIGN.md §18).
+        ? [.. offered.Where(m => m.Value == local.Model).DefaultIfEmpty(offered.FirstOrDefault(m => m.ResolvedModel == local.Model && m.Value != "default")).OfType<ModelInfo>().Take(1)]
+        : _session?.Initialization?.Models.Where(m => m.Value != "default").ToArray()
+        ?? _services.KnownModels(Agent);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(ModelBadge), nameof(InfoRows), nameof(EffortLevels), nameof(EffortKindName), nameof(EffortLevelName), nameof(DefaultEffortLabel), nameof(PermissionModeChoices), nameof(IsAutoModeAvailable), nameof(RowDetail))]
     public partial string? ModelName { get; set; }
 
     /// <summary>The model id Claude Code reports (for example <c>claude-opus-5-5[1m]</c>).</summary>
@@ -599,20 +616,83 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>The effort level in use. Null means the model's default; Claude Code doesn't report it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffortName), nameof(ModelBadge), nameof(InfoRows), nameof(RowDetail))]
+    [NotifyPropertyChangedFor(nameof(EffortName), nameof(EffortLevelName), nameof(ModelBadge), nameof(InfoRows), nameof(RowDetail))]
     public partial string? Effort { get; set; }
 
-    public string EffortName => (Effort is null ? "Default effort" : Formats.Capitalize(Effort)) + (IsUltracode ? " · Ultracode" : "");
+    /// <summary>The effort, and Ultracode when it's on: the info card's.</summary>
+    public string EffortName => EffortLevelName + (IsUltracode ? " · Ultracode" : "");
 
-    public string ModelBadge => $"{ShortModel(ModelName)} · {(Effort is null ? "Default" : Formats.Capitalize(Effort))}";
+    /// <summary>The composer bar's effort button, whose Ultracode is a chip of its own after it.</summary>
+    public string EffortLevelName => Effort is null ? $"Default {EffortKindName.ToLowerInvariant()}" : Formats.Capitalize(Effort);
 
-    /// <summary>Until its claude starts, the row and the info card show the model and effort it will start with.</summary>
+    /// <summary>
+    /// What the model's effort is called: "Effort", or what its agent names it when it isn't how hard the model thinks, as
+    /// Copilot's Auto (Fusion) names it a tier (<see cref="ModelInfo.EffortLabel"/>).
+    /// </summary>
+    public string EffortKindName => EffortModel?.EffortLabel ?? "Effort";
+
+    internal ModelInfo? EffortModel => _session is null ? StartingModelInfo(State.Overrides.Model) : CurrentModelInfo;
+
+    public string DefaultEffortLabel => NewTabModelChoices.DefaultEffortLabel(EffortModel, "Default");
+
+    /// <summary>The model a tab that hasn't started will start in, as its agent last listed it: a chosen one, else the agent's default.</summary>
+    private ModelInfo? StartingModelInfo(string? selected)
+    {
+        var known = _services.KnownModels(Agent);
+        var model = selected ?? DefaultModelSetting;
+        return model is null ? known.FirstOrDefault(m => m.IsDefault) : known.FirstOrDefault(m => m.Value == model || m.ResolvedModel == model);
+    }
+
+    public string ModelBadge => IsOnLocalModel ? ShortModel(ModelName) : $"{ShortModel(ModelName)} · {(Effort is null ? "Default" : Formats.Capitalize(Effort))}";
+
+    /// <summary>
+    /// Until its agent starts, the row and the info card show the model and effort it will start with, named from what
+    /// the agent last offered on this machine. Codex says its own default model and the effort it starts each at.
+    /// </summary>
     private void ShowStartingModel()
     {
-        var defaults = _services.Settings.NewTabs;
-        Effort = State.Overrides.Effort ?? defaults.DefaultEffort;
-        var model = State.Overrides.Model ?? defaults.DefaultModel;
-        ModelName = model is null ? null : _services.State.KnownModels.FirstOrDefault(m => m.Value == model)?.DisplayName ?? model;
+        var model = State.Overrides.Model ?? DefaultModelSetting;
+        if (!IsClaudeCode)
+        {
+            var info = StartingModelInfo(model);
+            ModelName = info?.DisplayName ?? model;
+            // Settings' effort for the model, when it offers it and the session is a new one; else the model's own.
+            Effort = State.Overrides.Effort ?? SettingsEffortFor(model, State.SessionId is null) ?? info?.DefaultEffort;
+            return;
+        }
+        var known = _services.KnownModels(Agent);
+        Effort = State.Overrides.Effort ?? DefaultEffortSetting;
+        ModelName = model is null ? "Default" : known.FirstOrDefault(m => m.Value == model)?.DisplayName ?? model;
+    }
+
+    /// <summary>The model Settings starts a new tab of the tab's agent with; null for the agent's own default.</summary>
+    public string? DefaultModelSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Model;
+
+    /// <summary>The effort Settings starts a new tab of the tab's agent at; null for the model's.</summary>
+    public string? DefaultEffortSetting => Agent.SettingsIn(_services.Settings.Agents).NewTabs.Effort;
+
+    /// <summary>
+    /// Settings' effort for a tab of an agent that lists its models, when the model it starts in offers it and the session is
+    /// a new one rather than one picked up where it was left (DESIGN.md §14): a model refuses a level it doesn't have.
+    /// Claude Code's is the setting as it stands, whatever the model.
+    /// </summary>
+    private string? SettingsEffortFor(string? model, bool newSession) =>
+        newSession ? NewTabModelChoices.StartEffort(_services.KnownModels(Agent), model, DefaultEffortSetting) : null;
+
+    /// <summary>
+    /// The tab runs Claude Code, whose own default model and mode are its settings files' rather than on its lists, as every
+    /// other agent's are (DESIGN.md §13, "Agents as plugins").
+    /// </summary>
+    internal bool IsClaudeCode => Agent.Kind == AgentKinds.ClaudeCode;
+
+    /// <summary>The mode a new tab of another agent than Claude Code starts in, as its agent takes it.</summary>
+    private string? AgentStartingMode
+    {
+        get
+        {
+            var mode = State.Overrides.PermissionMode ?? Agent.SettingsIn(_services.Settings.Agents).NewTabs.Mode;
+            return Agent.Modes.Normalize is { } normalize ? normalize(mode) : mode;
+        }
     }
 
     /// <summary>
@@ -629,28 +709,44 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [NotifyPropertyChangedFor(nameof(StatusTip), nameof(RowDetail), nameof(InfoRows))]
     public partial string? ErrorMessage { get; private set; }
 
-    /// <summary>The last line Claude Code wrote to standard error, or the exit code when it wrote nothing.</summary>
-    internal static string ExitErrorMessage(TransportExit exit)
+    /// <summary>
+    /// The session ended mid-turn, with no result to say what the turn spent (DESIGN.md §4, "Accounts"): its calls, priced
+    /// as the turn running was, are recorded as its, and counted in the tab's tokens.
+    /// </summary>
+    private void RecordCutShortTurn()
     {
-        var lastLine = exit.StandardErrorTail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-        return lastLine ?? $"Claude Code stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+        if (Tokens.CutShort() is not { } turn || turn.Usage.IsEmpty)
+        {
+            return;
+        }
+        State.Tokens.Add(turn.Usage);
+        _services.Usage?.OnTurnCutShort(Id, DisplayName, turn.Usage, turn.Log, State.SessionId, Folder, TurnAccountId, TurnAccountName, State.Tokens.Turns, Agent.Kind);
     }
 
-    public IReadOnlyList<EffortChoice> EffortLevels => [.. (CurrentModelInfo?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
+    /// <summary>The last line the tab's agent wrote to standard error, or the exit code when it wrote nothing.</summary>
+    /// <param name="agent">The agent's name, as "Claude Code".</param>
+    internal static string ExitErrorMessage(TransportExit exit, string agent)
+    {
+        var lastLine = exit.StandardErrorTail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+        return lastLine ?? $"{agent} stopped unexpectedly (exit code {exit.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})";
+    }
+
+    public IReadOnlyList<EffortChoice> EffortLevels => IsOnLocalModel || _session is null && EffortModel?.EffortAtLaunch != true
+        ? [] : [.. (EffortModel?.SupportedEffortLevels ?? []).Select(level => new EffortChoice(level))];
 
     private ModelInfo? CurrentModelInfo => FindModel(_modelId) ?? _session?.Initialization?.Models.FirstOrDefault(m => m.Value == "default");
 
     /// <summary>The session's permission mode, as Claude Code reports it (it changes it too, for example after a plan).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     public partial string? PermissionMode { get; set; }
 
     /// <summary>
-    /// The mode the tab starts in (DESIGN.md §7, "Starting mode"): chosen in Tab settings or Settings → Tabs, else what
+    /// The mode the tab starts in (DESIGN.md §7, "Starting mode"): chosen in Tab settings or Settings → Claude Code, else what
     /// Claude Code's settings files give. Shown until its claude reports one, as its model and effort are.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode))]
+    [NotifyPropertyChangedFor(nameof(InfoRows), nameof(PermissionModeName), nameof(IsBypassMode), nameof(BypassWarning))]
     public partial string? ExpectedPermissionMode { get; private set; }
 
     /// <summary>
@@ -661,14 +757,16 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ? ExpectedPermissionMode
         : PermissionMode;
 
-    public string PermissionModeName => PermissionModeInfo.Label(ShownPermissionMode);
+    public string PermissionModeName => Agent.Modes.Label(ShownPermissionMode);
 
     /// <summary>Bypass mode gives the tab a warning style (DESIGN.md §7), before it starts in it too.</summary>
-    public bool IsBypassMode => ShownPermissionMode == PermissionModeInfo.Bypass;
+    public bool IsBypassMode => Agent.Modes.IsBypass(ShownPermissionMode);
+
+    public string BypassWarning => $"{PermissionModeName}: {AgentShortName} won't ask before running commands or changing files in this session.";
 
     /// <summary>The modes to pick from: Auto only while the model supports it and no settings file turns it off.</summary>
-    public IReadOnlyList<PermissionModeChoice> PermissionModeChoices =>
-        IsAutoModeAvailable ? PermissionModeInfo.Choices : PermissionModeInfo.Choices.Where(c => !c.IsAuto).ToArray();
+    public IReadOnlyList<AgentMode> PermissionModeChoices =>
+        IsAutoModeAvailable ? Agent.Modes.Choices : [.. Agent.Modes.Choices.Where(c => !c.IsAuto)];
 
     /// <summary>What Claude Code's settings files say about the mode this tab starts in, read as it starts (DESIGN.md §7).</summary>
     private StartingPermissionMode? _startingMode;
@@ -689,7 +787,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>Until its claude reports a mode, the tab shows the one it starts in.</summary>
     private void ShowStartingMode() =>
-        ExpectedPermissionMode = State.Overrides.PermissionMode ?? _services.Settings.NewTabs.DefaultPermissionMode ?? ClaudeCodeStartingMode;
+        ExpectedPermissionMode = !IsClaudeCode ? AgentStartingMode
+            : State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode ?? ClaudeCodeStartingMode;
 
     /// <summary>
     /// Reads what Claude Code's settings files say about the starting mode, off the UI thread, for the mode the tab shows
@@ -715,14 +814,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>Bypass asks first (DESIGN.md §7).</summary>
-    public InlineConfirmation BypassConfirmation => field ??= new(() => SetModeAsync(PermissionModeInfo.Bypass));
+    public InlineConfirmation<AgentMode> BypassConfirmation => field ??= new(SetModeAsync);
+
+    [ObservableProperty]
+    public partial string BypassMessage { get; private set; } = "";
 
     /// <summary>
     /// Switches this session's permission mode (DESIGN.md §7). Session-only: the mode a tab starts in is set in Tab
     /// settings, and Claude Code changes the mode itself too, for example after a plan is approved.
     /// </summary>
     [RelayCommand]
-    private async Task ChooseModeAsync(PermissionModeChoice? choice)
+    private async Task ChooseModeAsync(AgentMode? choice)
     {
         if (choice is null || choice.Value == ShownPermissionMode)
         {
@@ -730,13 +832,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         if (choice.IsBypass)
         {
-            BypassConfirmation.Ask();
+            var detail = choice.BypassDetail is { } text ? $" {text}" : "";
+            BypassMessage = $"For the rest of this session, {AgentShortName} will run commands and change files without asking.{detail} Only do this in a folder where mistakes are easy to undo.";
+            BypassConfirmation.Ask(choice);
             return;
         }
-        await SetModeAsync(choice.Value);
+        await SetModeAsync(choice);
     }
 
-    private async Task SetModeAsync(string mode)
+    private async Task SetModeAsync(AgentMode choice)
     {
         await EnsureStartedAsync();
         if (_session is null)
@@ -745,15 +849,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         try
         {
-            await _session.SetPermissionModeAsync(mode);
-            PermissionMode = mode;
+            PermissionMode = await _session.SetPermissionModeAsync(choice.Value);
         }
         catch (Exception ex)
         {
-            var hint = mode == PermissionModeInfo.Bypass
-                ? " Claude Code only allows this in a session that started in Bypass permissions mode; set that in Tab settings, then restart the tab."
-                : "";
-            _conversation.AddNote($"Couldn't switch to {PermissionModeInfo.Label(mode)} mode: {ex.Message}.{hint}", NoteKind.Error);
+            var hint = choice.RefusalHint is { } advice ? $" {advice}" : "";
+            _conversation.AddNote($"Couldn't switch {AgentShortName} to {choice.Label} mode: {ex.Message.TrimEnd('.')}.{hint}", NoteKind.Error);
         }
     }
 
@@ -761,12 +862,11 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// Switches to the mode the tab starts in when nothing chose one. The user didn't ask for it, so if Claude Code
     /// refuses, the tab stays in the mode it reports, as a new session with the flag would.
     /// </summary>
-    private async Task SwitchModeQuietlyAsync(ClaudeSession session, string mode)
+    private async Task SwitchModeQuietlyAsync(IAgentSession session, string mode)
     {
         try
         {
-            await session.SetPermissionModeAsync(mode);
-            PermissionMode = mode;
+            PermissionMode = await session.SetPermissionModeAsync(mode);
         }
         catch (Exception)
         {
@@ -824,12 +924,27 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [RelayCommand]
     private void ChooseModel(ModelInfo? model)
     {
-        if (model is null || model == CurrentModelInfo)
+        // Before the tab starts, the model it starts in is the current one.
+        if (model is null || model == CurrentModelInfo || _session is null && model.Value == (State.Overrides.Model ?? DefaultModelSetting))
         {
             return;
         }
+        if (_session is null && !IsPromptCacheWarm)
+        {
+            // No cached context to lose: the tab hasn't started, and its conversation isn't in the cache.
+            _ = SwitchModelAsync(model);
+            return;
+        }
         var message = $"Switching to {model.DisplayName} resets this tab's cached context. The new model has to re-read the whole conversation, so your next message will use more of your limits.";
-        if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+        if (EffortModel?.EffortLabel != model.EffortLabel)
+        {
+            // A default has nothing to lose.
+            if (Effort is not null)
+            {
+                message += $" Your current {EffortKindName.ToLowerInvariant()} doesn't carry over to {model.DisplayName}.";
+            }
+        }
+        else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
         {
             message += $" {model.DisplayName} doesn't support {effort} effort, so effort goes back to the model's default.";
         }
@@ -839,18 +954,30 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     private async Task SwitchModelAsync(ModelInfo model)
     {
+        if (_session is null && _starting is null)
+        {
+            ChooseStartingModel(model);
+            return;
+        }
+        // A start under way: the switch follows it.
+        await EnsureStartedAsync();
         if (_session is null)
         {
             return;
         }
         try
         {
+            var previousLabel = CurrentModelInfo?.EffortLabel;
             await _session.SetModelAsync(model.Value);
             State.Overrides.Model = model.Value;
             _modelId = model.ResolvedModel ?? model.Value;
             ModelName = model.DisplayName;
             ForgetPromptCache();
-            if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
+            if (previousLabel != model.EffortLabel)
+            {
+                UseSwitchedModelEffort();
+            }
+            else if (Effort is { } effort && !model.SupportedEffortLevels.Contains(effort))
             {
                 await _session.SetEffortAsync(null);
                 Effort = null;
@@ -865,9 +992,43 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
+    // A tier and a reasoning effort can both be called "high" without being the same choice.
+    private void UseSwitchedModelEffort()
+    {
+        _beforeEffortRestart = null;
+        State.Overrides.Effort = null;
+        Effort = _session?.Effort;
+    }
+
+    /// <summary>
+    /// A tab that isn't running starts in the model chosen, with its next message, rather than starting for it (DESIGN.md
+    /// §5, "Model &amp; effort").
+    /// </summary>
+    private void ChooseStartingModel(ModelInfo model)
+    {
+        if (State.Overrides.Effort is { } effort && (EffortModel?.EffortLabel != model.EffortLabel || !model.SupportedEffortLevels.Contains(effort)))
+        {
+            State.Overrides.Effort = null;
+        }
+        State.Overrides.Model = model.Value;
+        ShowStartingModel();
+        ForgetPromptCache();
+        OnPropertyChanged(nameof(HasOverrides));
+        _services.SaveState();
+    }
+
     [RelayCommand]
     private async Task ChooseEffortAsync(string? level)
     {
+        if (_starting is { } starting)
+        {
+            await starting;
+        }
+        if (EffortModel is { EffortAtLaunch: true } model)
+        {
+            await ChooseLaunchEffortAsync(model, level);
+            return;
+        }
         if (_session is null || level == Effort)
         {
             return;
@@ -1035,6 +1196,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         OnPropertyChanged(nameof(ShowsStatusGlyph));
         OnPropertyChanged(nameof(ShowsErrorBar));
         OnPropertyChanged(nameof(ShowsStartingShimmer));
+        OnPropertyChanged(nameof(UsesBars));
         foreach (var row in SubagentRows)
         {
             row.ActivityChanged();
@@ -1044,17 +1206,18 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         _conversation.CollapseToolCalls = State.CollapseToolCalls ?? _services.Settings.Appearance.CollapseToolCalls;
         _conversation.CollapseModifiedFiles = State.CollapseModifiedFiles ?? _services.Settings.Appearance.CollapseModifiedFiles;
         OnFoldChainsChanged();
-        _conversation.ShowAllHookRuns = _services.Settings.ClaudeCode.ShowAllHookRuns;
+        _conversation.ShowAllHookRuns = _services.Settings.Agents.ClaudeCode().ShowAllHookRuns;
         _conversation.ShowUnsupportedMessages = _services.Settings.Advanced.LogProtocol;
         Context.OnSettingsChanged();
         ProcessMonitor.UpdateSampler();
         _autoContinue.SettingsChanged();
         OnUsageCreditsChoiceChanged();
+        OnCheckInsChanged();
         Perforce.OnSettingsChanged();
         ProjectTools.OnSettingsChanged();
         OnPropertyChanged(nameof(MarksYourMessages));
         OnPropertyChanged(nameof(MarksClaudesAnswers));
-        // Settings → Tabs' Permission mode is the one a tab without its own starts in.
+        // Settings → Claude Code's Permission mode is the one a tab without its own starts in.
         ShowStartingMode();
         OnGamesSettingsChanged();
         OnSubagentDisplayChanged();
@@ -1066,7 +1229,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         OnPropertyChanged(nameof(RowDetail));
         // Naming sessions after their tabs turned on: a running one takes its name now (DESIGN.md §13).
         SyncClaudeName();
-        if (!_services.Settings.ClaudeCode.PromptSuggestions)
+        if (!_services.Settings.Agents.ClaudeCode().PromptSuggestions)
         {
             // Turned off: none shows, though a running session makes them until it restarts (DESIGN.md §5).
             PromptSuggestion = null;
@@ -1210,10 +1373,10 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// The message typed but not sent, with its one-off quick suffixes, attached images and large pastes, or null when
     /// there's none (DESIGN.md §5, "Drafts and the stash").
     /// </summary>
-    public TabDraft? Draft => ComposerText.Length == 0 && Chips.All(c => c.IsKept) && Attachments.Count == 0 && PastedTexts.Count == 0
+    public TabDraft? Draft => ComposerText.Length == 0 && Chips.All(c => c.IsKept) && Attachments.Count == 0 && PastedTexts.Count == 0 && DraftVideos() is null
         ? null
         : new TabDraft(ComposerText, Chips.Where(c => !c.IsKept).Select(c => c.Suffix.Id).ToList(), Attachments.Count > 0 ? DraftImages() : null,
-            PastedTexts.Count > 0 ? [.. PastedTexts.Select(p => p.Text)] : null);
+            PastedTexts.Count > 0 ? [.. PastedTexts.Select(p => p.Text)] : null, DraftVideos());
 
     /// <summary>Puts back a draft: from the last time Deventry ran, or the build that restarted into this one.</summary>
     public void RestoreDraft(TabDraft draft)
@@ -1228,6 +1391,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             PastedTexts.Add(new PastedTextAttachment(paste));
         }
+        RestoreDraftVideos(draft.Videos);
     }
 
     /// <summary>Whether this tab's Claude Code is running.</summary>
@@ -1242,13 +1406,26 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
     {
-        if (ComposerText.Trim().Length == 0 && Chips.Count == 0 && Attachments.Count == 0 && PastedTexts.Count == 0
+        if (ComposerText.Trim().Length == 0 && Chips.Count == 0 && Attachments.Count == 0 && PastedTexts.Count == 0 && Videos.Count == 0
+            // A video's frames are still being made (DESIGN.md §18, "Videos as frames").
+            || IsMakingFrames
             // Another machine's turns may have reached the library since Claude Code started here (DESIGN.md §9).
             || await CheckLibraryBeforeSendingAsync())
         {
             return;
         }
-        var typed = ComposerText.Trim();
+        // A local account's model that can't see, or its server stopped answering (DESIGN.md §18): the message stays in the composer.
+        if (ImagesRefusal(Attachments.Count) is { } refusal)
+        {
+            _conversation.AddNote(refusal, NoteKind.Warning);
+            return;
+        }
+        if (await CheckLocalServerBeforeSendingAsync())
+        {
+            return;
+        }
+        // Each video's line goes after what's typed, before any large pastes (DESIGN.md §18, "Videos as frames").
+        var typed = string.Join("\n\n", new[] { ComposerText.Trim() }.Concat(TakeVideoLines()).Where(t => t.Length > 0));
         var suffixes = Chips.Select(c => c.Suffix.Text).ToArray();
         var suffixText = suffixes.Length > 0 ? string.Join("\n", suffixes) : null;
 
@@ -1283,7 +1460,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         // A mention of another session or agent reaches Claude as its name, and a session's ID as it is, with how to
         // message it (DESIGN.md §5, "Autocomplete"); the card keeps what was typed.
         var mentions = OutgoingMessages.IsSlashCommand(text) ? null : ResolveMentions(text);
-        var mentionNote = mentions is null ? null : SessionMentions.Note(mentions.Mentioned, mentions.ById);
+        var mentionNote = mentions is null ? null : SessionMentions.Note(mentions.Mentioned, mentions.ById, Agent.ThreadTool);
         var card = _conversation.AddUserMessage(text, suffixText, images: images, threadNote: threadNote, mentionNote: mentionNote,
             mentioned: mentions?.Mentioned.Select(m => m.Name).ToArray(), subagentNote: subagentNote is { } told ? (told.Note, told.Line) : null, via: via, label: label);
         card.SubagentsToldBefore = subagentNote?.Before;
@@ -1315,7 +1492,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     private bool CanSend() => !IsReadOnly && (Status is not (TabStatus.Starting or TabStatus.Error) || IsWaitingForSignIn)
-        && (ComposerText.Trim().Length > 0 || Chips.Count > 0 || Attachments.Count > 0 || PastedTexts.Count > 0);
+        && (ComposerText.Trim().Length > 0 || Chips.Count > 0 || Attachments.Count > 0 || PastedTexts.Count > 0 || Videos.Count > 0) && !IsMakingFrames;
 
     /// <summary>A new id for a message, and whether the user typed or chose it (DESIGN.md §13, "Wire format").</summary>
     private static MessageStamp NewStamp(bool fromUser) => new(Guid.NewGuid().ToString(), fromUser);
@@ -1380,7 +1557,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
         catch (Exception ex)
         {
-            _conversation.AddNote($"Couldn't stop Claude: {ex.Message}", NoteKind.Error);
+            _conversation.AddNote($"Couldn't stop {AgentShortName}: {ex.Message}", NoteKind.Error);
         }
     }
 
@@ -1581,6 +1758,36 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     private CheckInSettings CheckInSettings => State.Overrides.CheckIns ?? _services.Settings.CheckIns;
 
+    /// <summary><b>Check in on long turns</b>, a tick in the tab's menu: the tab's own check-ins, else Settings → Tabs'.</summary>
+    public bool ChecksIn => CheckInSettings.Enabled;
+
+    public string CheckInsMenuTip => $"When a turn runs long or goes quiet, ask {AgentShortName} how it's going. Off, this tab gets no check-ins.";
+
+    [RelayCommand]
+    private void ToggleCheckIns() => SetChecksIn(!ChecksIn);
+
+    /// <summary>
+    /// Turns the tab's check-ins on or off, keeping the rest of its own, or copying the rest of Settings → Tabs' as
+    /// <b>Use different check-ins for this tab</b> does. The tab's own are kept only while they differ from Settings'.
+    /// </summary>
+    private void SetChecksIn(bool on)
+    {
+        var defaults = _services.Settings.CheckIns;
+        var checkIns = CheckInSettings.Clone();
+        checkIns.Enabled = on;
+        State.Overrides.CheckIns = checkIns.SameAs(defaults) ? null : checkIns;
+        _services.SaveState();
+        OnPropertyChanged(nameof(HasOverrides));
+        OnCheckInsChanged();
+    }
+
+    /// <summary>The tab's check-ins or Settings → Tabs' changed: the menu's tick follows, and turned off, a countdown goes.</summary>
+    private void OnCheckInsChanged()
+    {
+        OnPropertyChanged(nameof(ChecksIn));
+        _checkIns.SettingsChanged();
+    }
+
     private void SendCheckInFromTimer(string message) => _services.Dispatcher.Post(() =>
     {
         if (_session is null || !IsWorking)
@@ -1607,7 +1814,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
 
     /// <summary>What the bar says, counting down each second.</summary>
     public string? CheckInCountdownText => CheckInCountdown is { } countdown
-        ? $"Checking in with Claude in {Math.Max(0, (int)Math.Ceiling((countdown.SendsAt - _services.Time.GetUtcNow()).TotalSeconds))}s."
+        ? $"Checking in with {AgentShortName} in {Math.Max(0, (int)Math.Ceiling((countdown.SendsAt - _services.Time.GetUtcNow()).TotalSeconds))}s."
         : null;
 
     partial void OnCheckInCountdownChanged(CheckInCountdown? value) => CheckInTicker.Run(value is not null);
@@ -1642,6 +1849,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             return;
         }
+        if (!Offers(AgentFeatures.Transcripts))
+        {
+            // The agent keeps the conversation, and reads it back only once it has started (DESIGN.md §18, "History").
+            _ = EnsureStartedAsync();
+            return;
+        }
         _restoredTranscript = true;
         _transcriptRead = ReadAsync();
 
@@ -1674,8 +1887,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         {
             return;
         }
-        // Callers arriving while a start is under way share it.
-        var starting = _starting ??= StartAsync();
+        // Callers arriving while a start is under way share it; one that has ended, which its last caller is still to clear,
+        // isn't shared, as a start after it is a new one.
+        if (_starting is not { IsCompleted: false })
+        {
+            _starting = StartAsync();
+        }
+        await WaitForStartAsync(_starting);
+    }
+
+    private async Task WaitForStartAsync(Task starting)
+    {
         try
         {
             await starting;
@@ -1689,273 +1911,17 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
-    private async Task StartAsync()
-    {
-        if (_services.Sessions is not { } sessions)
-        {
-            return;
-        }
-        // This start takes the extra folders and the account as they are now.
-        _restartForExtraFolders = false;
-        _restartForAccount = false;
-        if (!Directory.Exists(Folder))
-        {
-            MarkFolderMissing();
-            return;
-        }
-
-        ErrorMessage = null;
-        Status = TabStatus.Starting;
-        var resume = State.SessionId;
-        var justRead = false;
-        if (_transcriptRead is { } read)
-        {
-            // Read as the tab was shown, before it started.
-            resume = await read;
-            _transcriptRead = null;
-            justRead = true;
-        }
-        // Started again (after an exit, say): another machine may have carried the session on since its conversation was
-        // read here, and then it's read again, from the library (DESIGN.md §9, "One machine at a time").
-        else if (_restoredTranscript && await CompareWithLibraryAsync() is { Standing: LibraryStanding.Ahead or LibraryStanding.Diverged } since)
-        {
-            if (since.Standing == LibraryStanding.Diverged)
-            {
-                await KeepApartAsync(since.Machine);
-                return;
-            }
-            _conversation.Clear();
-            ChangedFiles.Reset();
-            _restoredTranscript = false;
-            _transcriptRead = null;
-        }
-        if (!_restoredTranscript)
-        {
-            _restoredTranscript = true;
-            resume = await RestoreTranscriptAsync();
-            ChangedFiles.ChangesRead();
-            justRead = true;
-        }
-        if (justRead)
-        {
-            if (IsReadOnly)
-            {
-                // The session went on here and on another machine: this machine's turns are kept apart.
-                return;
-            }
-            if (IsSessionMissing)
-            {
-                ErrorMessage = "Its earlier conversation is gone";
-                Status = TabStatus.Error;
-                return;
-            }
-        }
-        // A library session resumes from its local working copy, which Claude Code keeps writing to (DESIGN.md §9).
-        if (resume is not null && State.TranscriptPath is { } localCopy && File.Exists(localCopy))
-        {
-            resume = localCopy;
-        }
-        // Claude Code runs a folder's own configuration without asking in a session like this one: Deventry asks first.
-        if (_closing.IsCancellationRequested || resume is not null && AskOtherAccount(State.SessionId) || await AskTrustAsync())
-        {
-            return;
-        }
-        var fork = State.ForkOnNextStart && resume is not null;
-        // Only a tab that syncs takes part in leases (DESIGN.md §9, "One machine at a time").
-        if (resume is not null && !fork && State.SyncToLibrary && !await ClaimLeaseAsync())
-        {
-            return;
-        }
-        var restoredUsage = ReadRestoredUsageAsync(resume);
-
-        var settings = _services.Settings;
-        try
-        {
-            // With no mode chosen, a tab starts in auto mode as a terminal session would, where Claude Code's settings
-            // allow; claude -p alone starts in Manual. A resumed session is switched once it has started instead, so it
-            // can come back in plan mode (DESIGN.md §7, "Starting mode").
-            var chosenMode = State.Overrides.PermissionMode ?? settings.NewTabs.DefaultPermissionMode;
-            var folder = Folder;
-            var settingsFolder = State.WithoutProjectSettings ? null : folder;
-            var starting = _startingMode = await Task.Run(() => _services.ReadStartingPermissionMode(settingsFolder));
-            ShowStartingMode();
-            var environment = new Dictionary<string, string?>(_services.ClaudeVariables);
-            if (_carryOnInterruptedTurn && resume is not null)
-            {
-                // Only after Deventry's own restart, and only once: Claude Code re-runs the turn without the user.
-                environment["CLAUDE_CODE_RESUME_INTERRUPTED_TURN"] = "1";
-                environment["CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS"] = ((long)RestartSnapshot.MaxAge.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
-            }
-            _carryOnInterruptedTurn = false;
-            if (settings.ClaudeCode.KeepFileCheckpoints)
-            {
-                // Copies of files before Claude changes them, so a prompt's changes can be put back (DESIGN.md §5).
-                environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
-            }
-            if (settings.ClaudeCode.GiveClaudeTaskList)
-            {
-                // The task-tracking tools on every model: Claude Code gives them only older ones (DESIGN.md §5, "Tasks").
-                environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "1";
-            }
-            // An API-key account's key comes from Deventry's key helper, and nothing in the environment outranks it
-            // (DESIGN.md §4, "Accounts").
-            var (accountSettings, accountEnvironment) = _services.Accounts.LaunchFor(Account);
-            foreach (var (name, value) in accountEnvironment)
-            {
-                environment[name] = value;
-            }
-            var resumeAt = resume is null ? null : State.ResumeAt;
-            if (State.NewWorktree is not null)
-            {
-                await NoteWhetherWorktreeExistsAsync();
-            }
-            var withPerforce = await Perforce.WithPerforceAsync(await ProjectTools.WithNoteAsync(new ClaudeLaunchOptions
-            {
-                WorkingDirectory = Folder,
-                Resume = resume,
-                // What other sessions message it by: Claude Code doesn't keep it when a session resumes (DESIGN.md §13).
-                Name = NameForClaudeCode,
-                ForkSession = fork,
-                ResumeSessionAt = resumeAt,
-                ResumeDropsTurn = resumeAt is null ? null : State.ResumeDropsTurn,
-                // Each prompt comes back with its id, the point to rewind or branch from; hook runs come as messages.
-                ReplayUserMessages = true,
-                IncludeHookEvents = true,
-                // MCP servers' requests for input are cards in the conversation, including ones as the servers connect.
-                ShowsElicitations = true,
-                // So the first turn of a resumed or forked session counts only what it spends (DESIGN.md §6).
-                RestoredUsage = await restoredUsage,
-                // Chosen when asked about the folder's own configuration (DESIGN.md §7, "Folder trust").
-                SettingSources = State.WithoutProjectSettings ? "user" : null,
-                Settings = accountSettings,
-                FallbackModel = settings.ClaudeCode.FallbackModel,
-                AgentProgressSummaries = settings.ClaudeCode.SubagentProgressSummaries,
-                // The next prompt Claude Code predicts, which the empty composer shows (DESIGN.md §5, "Prompt suggestions").
-                PromptSuggestions = settings.ClaudeCode.PromptSuggestions,
-                // A worktree tab's first start makes its worktree, or opens it again (DESIGN.md §4, "Worktree tabs").
-                Worktree = State.NewWorktree,
-                AddDirectories = [.. State.ExtraFolders.Where(Directory.Exists)],
-                Model = State.Overrides.Model ?? settings.NewTabs.DefaultModel,
-                Effort = State.Overrides.Effort ?? settings.NewTabs.DefaultEffort,
-                PermissionMode = chosenMode ?? (resume is null ? starting.LaunchMode : null),
-                AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
-                ProtocolLogPath = _services.ProtocolLogPath(FolderName),
-                // The presence file, among others: no pushes to the phone while Deventry is in front (DESIGN.md §10).
-                EnvironmentOverrides = environment,
-            }));
-            // Every tab has the threads' hook, so making it a thread later needs no restart (DESIGN.md §18, "Threads"), and
-            // the subagents' one, so turning them off applies at once (DESIGN.md §5, "Subagents"), and so does Perforce's
-            // check-out before Claude's file tools (DESIGN.md §18, "Opening files in Perforce").
-            var withSubagents = WithSubagentNote(withPerforce);
-            var options = withSubagents with { Hooks = [.. withSubagents.Hooks, ThreadHook(), SubagentHook(), ChangedFiles.BeforeHook(), Perforce.CheckOutHook()] };
-            // Closed while the start was under way: nothing is started for a tab that's gone.
-            _closing.Token.ThrowIfCancellationRequested();
-            var session = await sessions.StartAsync(options, _closing.Token);
-            if (_closing.IsCancellationRequested)
-            {
-                await session.DisposeAsync();
-                return;
-            }
-            _session = session;
-            _appliedState = SessionState.Starting;
-            _sentSinceStart = false;
-            LibraryCheckTicker.Run(State.SyncToLibrary);
-            _claudeName = options.Name;
-            _claudeVariables = options.EnvironmentOverrides;
-            _services.LiveSessions.Refresh();
-            if (!fork)
-            {
-                State.ResumeAt = null;
-                State.ResumeDropsTurn = null;
-            }
-            // A new claude has none of the old one's tasks.
-            Tasks.Clear();
-            _ = LoadSpinnerVerbsAsync();
-            _ = LoadPromptCacheConfigAsync();
-            _ = LoadTaskListAsync();
-            _services.RememberModels(session.Initialization?.Models);
-            State.SessionStartedAt ??= _services.Time.GetUtcNow();
-            // The installed version is what just started; system/init confirms it with the first turn.
-            SetRunningVersion(_services.InstalledClaudeVersion);
-            // The copy gets a new session id with its first turn. Until then it's still the original's, so the fork and
-            // its point stay saved: started again before that, it's a copy again, not the original.
-            _forkAwaitingId = fork;
-            if (fork)
-            {
-                _conversation.AddNote(_forkNote ?? "Opened as a copy. The original session is left as it was.");
-                _forkNote = null;
-            }
-            ProcessMonitor.AttachTree(session);
-            Effort = State.Overrides.Effort ?? settings.NewTabs.DefaultEffort;
-            PermissionMode = session.PermissionMode;
-            _modelId = session.Model ?? State.Overrides.Model;
-            ModelName = ModelDisplayName(_modelId ?? settings.NewTabs.DefaultModel) ?? CurrentModelInfo?.DisplayName;
-            OnPropertyChanged(nameof(Models));
-            OnPropertyChanged(nameof(EffortLevels));
-            OnPropertyChanged(nameof(PermissionModeChoices));
-            OnPropertyChanged(nameof(IsAutoModeAvailable));
-            if (State.Ultracode)
-            {
-                await ApplyUltracodeAsync(session, on: true);
-            }
-            UpdateOutputStyles(session.Initialization);
-            if (chosenMode is null && resume is not null && starting.LaunchMode is { } launchMode
-                && session.PermissionMode == PermissionModeInfo.Manual && IsAutoModeAvailable)
-            {
-                await SwitchModeQuietlyAsync(session, launchMode);
-            }
-            Status = TabStatus.Idle;
-            _pump = PumpAsync(session);
-            _contextRefresh = Context.RefreshUsageAsync(session);
-            // Before any prompt goes out, so the phone sees the whole turn (DESIGN.md §18, "Remote Control").
-            RemoteControl.ConnectOnStart(session);
-        }
-        catch (OperationCanceledException) when (_closing.IsCancellationRequested)
-        {
-            // Closed: the start's claude, if there was one, is stopped already.
-        }
-        catch (Exception ex) when (Core.Auth.SignInErrors.IsSignInFailure(ex))
-        {
-            OnStartFailedForSignIn(ex);
-        }
-        catch (ClaudeSessionExitedException exited) when (exited.StartupFailure is { } failure)
-        {
-            // Claude Code said why it refused to start (DESIGN.md §4, "Why it couldn't start").
-            ErrorMessage = failure.Summary;
-            _conversation.AddNote($"Claude Code couldn't start: {failure.Message}", NoteKind.Error);
-            NotifyProcessError($"Claude Code couldn't start: {failure.Summary}");
-            if (failure.Fix == StartupFailureFix.ChooseFolder)
-            {
-                MarkFolderMissing();
-            }
-            else
-            {
-                Status = TabStatus.Error;
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"Couldn't start Claude Code: {ex.Message}";
-            Status = TabStatus.Error;
-            _conversation.AddNote($"Couldn't start Claude Code: {ex.Message}", NoteKind.Error);
-            NotifyProcessError($"Couldn't start Claude Code: {ex.Message}");
-        }
-    }
-
     /// <summary>
-    /// The running totals the session's transcript saved, which Claude Code starts a resumed or forked process from
-    /// (DESIGN.md §6, "Usage history"). None for a new session, or when there's no transcript here to read.
+    /// The gates and client tools every tab's launch has, whichever its agent: the threads', so making it a thread later
+    /// needs no restart (DESIGN.md §18, "Threads"); the subagents', so turning them off applies at once (DESIGN.md §5,
+    /// "Subagents"); Changed files' before; and Perforce's check-out before a change (DESIGN.md §18, "Opening files in
+    /// Perforce"). Each agent takes the ones it can.
     /// </summary>
-    /// <param name="resume">What the start resumes: the session's id, or its local working copy.</param>
-    private async Task<IReadOnlyList<ModelUsageTotals>> ReadRestoredUsageAsync(string? resume)
+    private AgentLaunch WithTabGates(AgentLaunch launch) => launch with
     {
-        if (resume is null)
-        {
-            return [];
-        }
-        var transcript = Path.IsPathRooted(resume) && File.Exists(resume) ? resume : _services.Library.FindTranscript(resume, State.TranscriptPath);
-        return transcript is null ? [] : await CostState.ReadAllAsync(transcript);
-    }
+        Gates = [.. launch.Gates, ThreadGate(), SubagentGate(), ChangedFiles.BeforeGate(), Perforce.CheckOutGate()],
+        ClientTools = [.. launch.ClientTools, ThreadClientTool()],
+    };
 
     // ---- Missing folder (DESIGN.md §9, "Missing folder") -------------------------------------------------------
 
@@ -1989,10 +1955,22 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     public const string SessionMissingText =
         "The earlier conversation couldn't be found here or in the session library (Claude Code may have cleaned it up). You can start a new session in this folder.";
 
+    /// <summary>What the composer says when the earlier conversation is gone, in the words of the tab's agent.</summary>
+    public string SessionMissingMessage => Agent.Features.HasFlag(AgentFeatures.Transcripts) ? SessionMissingText : AgentSessionMissingText(Agent);
+
+    /// <summary>The same, for an agent that keeps its conversation itself and says when it's gone.</summary>
+    public static string AgentSessionMissingText(IAgentType agent) =>
+        $"{agent.Name} couldn't find the earlier conversation (it may have been cleaned up). You can start a new session in this folder.";
+
     /// <summary><b>Start a new session</b> in the same folder, keeping the tab's name, overrides and suffixes.</summary>
     [RelayCommand]
     private async Task StartNewSessionAsync()
     {
+        if (_starting is { } finishing)
+        {
+            // The start that found the session gone says so before it has ended: the new session starts after it.
+            await finishing;
+        }
         IsSessionMissing = false;
         State.SessionId = null;
         State.SessionStartedAt = null;
@@ -2212,7 +2190,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         string? title = null;
         try
         {
-            title = await _session.GenerateSessionTitleAsync(_firstPrompt);
+            title = Offers(AgentFeatures.GeneratedTitles) && _session is IWritesSessionTitles titles ? await titles.GenerateSessionTitleAsync(_firstPrompt) : null;
         }
         catch (Exception)
         {
@@ -2227,7 +2205,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     }
 
     /// <summary>Reads events off the UI thread and applies them in batches, so fast streaming doesn't flood the UI.</summary>
-    private async Task PumpAsync(ClaudeSession session)
+    private async Task PumpAsync(IAgentSession session)
     {
         var reader = session.Events;
         var batch = new List<SessionEvent>();
@@ -2278,7 +2256,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         && (_session is not { } session || session.State == _appliedState)
         && _contextRefresh is null or { IsCompleted: true };
 
-    private void Apply(ClaudeSession session, IReadOnlyList<SessionEvent> events)
+    private void Apply(IAgentSession session, IReadOnlyList<SessionEvent> events)
     {
         if (!ReferenceEquals(session, _session))
         {
@@ -2310,7 +2288,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// <summary>The kinds of event that failed to apply, each noted once in the conversation.</summary>
     private readonly HashSet<string> _failedEvents = new(StringComparer.Ordinal);
 
-    private void ApplyEvent(ClaudeSession session, SessionEvent sessionEvent)
+    private void ApplyEvent(IAgentSession session, SessionEvent sessionEvent)
     {
         if (RemoteControl.InterceptCommand(sessionEvent))
         {
@@ -2328,12 +2306,14 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ObserveForComposer(sessionEvent);
         Perforce.OnSessionEvent(sessionEvent);
         Context.OnSessionEvent(session, sessionEvent);
+        // The turn running, call by call, for the Tokens window (DESIGN.md §18, "The Tokens tool window").
+        Tokens.OnSessionEvent(sessionEvent);
         TrackToolsForWorkingLine(sessionEvent);
         TrackPromptCache(sessionEvent);
         if (ApiTrouble.Reports(sessionEvent))
         {
             // Claude's status may explain it: check now rather than at the next poll (DESIGN.md §18, "Service status").
-            _services.ServiceStatus.OnApiTrouble();
+            _services.StatusOf(Agent).OnApiTrouble();
         }
         switch (sessionEvent)
         {
@@ -2352,6 +2332,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 // sent, Continue after a usage limit) sees a turn under way.
                 UpdateStatus();
                 _turnsStarted++;
+                StartTurnMedia();
                 HasMcpServers = started.Init.McpServerCount > 0;
                 if (State.SessionId != started.Init.SessionId)
                 {
@@ -2378,7 +2359,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 FollowTaskFolder();
                 // The session is the tab's own now (a new one, a copy's, or after /clear): it has the tab's mark.
                 RememberMark();
-                if (started.Init.ClaudeCodeVersion is { } reported && Version.TryParse(reported, out var version))
+                if (IsClaudeCode && started.Init.ClaudeCodeVersion is { } reported && Version.TryParse(reported, out var version))
                 {
                     SetRunningVersion(version);
                 }
@@ -2427,14 +2408,33 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 // And when it's compacting the conversation: Joulene on the composer sweeps up (DESIGN.md §5).
                 SetCompacting(status.Message.Status?.IsCompacting == true);
                 break;
+            case SystemNotice { Message.Subtype: "task_started" } task:
+                StopSubagentIfNotAllowed(task.Message);
+                break;
             case SystemNotice { Message.Subtype: "bridge_state" or "worker_shutting_down" } remote:
                 RemoteControl.OnNotice(remote.Message);
+                break;
+            case AgentLimitsReported limits:
+                // The agent's account's limits, for the header while one of its tabs is selected (DESIGN.md §18, "The usage
+                // header"), as its half in the App reads them.
+                // A tab under another of its accounts reports that account's, which aren't the header's (DESIGN.md §18,
+                // "Agents side by side", step 8).
+                var ui = AgentsService.Ui(Agent);
+                if (TurnAccountId is null && ui.ReadLimits(limits.Raw, _services.Time.GetUtcNow()) is { } reading)
+                {
+                    _services.Usage?.OnAgentLimits(Agent, reading);
+                }
+                // One it has reached stops the turn: the tab waits for its reset, as at Claude's (DESIGN.md §6).
+                if (ui.LimitReached(limits.Raw, _services.Time.GetUtcNow()) is { } rejected)
+                {
+                    _autoContinue.RateLimit(rejected);
+                }
                 break;
             case RateLimitUpdated rateLimit:
                 // The header's plan usage is the Default account's (DESIGN.md §4, "Accounts").
                 if (Account is null)
                 {
-                    _services.Usage?.OnRateLimitEvent(rateLimit.Message);
+                    _services.Usage?.OnRateLimitEvent(rateLimit.Message, _modelId);
                 }
                 _autoContinue.RateLimit(rateLimit.Message.Info);
                 // Usage credits began paying, and the tab doesn't use them (DESIGN.md §6, "Tabs that don't use usage credits").
@@ -2450,7 +2450,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 _stoppingForCredits = false;
                 _autoContinue.TurnEnded(completed.Result);
                 State.SessionId = completed.Result.SessionId ?? State.SessionId;
-                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, Account?.Id, Account?.Name);
+                // Its card has its number and its id in the usage history, so Breakdown › opens the breakdown on it, and the
+                // breakdown numbers it as the card does (DESIGN.md §18, "A turn's card").
+                var turnId = completed.Usage.IsEmpty || _services.Usage is null ? null : Guid.NewGuid().ToString("N");
+                if (Items.LastOrDefault() is TurnSummaryItem card && turnId is not null)
+                {
+                    card.TurnNumber = State.Tokens.Turns;
+                    card.TurnId = turnId;
+                }
+                _services.Usage?.OnTurnCompleted(Id, DisplayName, completed, Folder, TurnAccountId, TurnAccountName, turnId, State.Tokens.Turns, Agent.Kind);
                 // Only a tab that syncs writes to the library (DESIGN.md §9, "Session library").
                 CopyToLibrary();
                 _services.SaveState();
@@ -2460,12 +2468,14 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 }
                 // Where the task list stands, with Continue while tasks are left (DESIGN.md §5, "Tasks").
                 OnTurnEndedForTasks();
+                // A local account's server that stopped answering (DESIGN.md §18).
+                OnTurnEndedForLocalServer(completed.Result);
                 if (!completed.Result.IsError)
                 {
                     NotifyTurnFinished(completed.Result);
                     TellMascot(mascot => mascot.TurnFinished());
                 }
-                else if (completed.Result.TerminalReason != "aborted_streaming")
+                else if (completed.Result.Outcome != TurnOutcome.Stopped)
                 {
                     // A turn that failed, rather than one the user stopped.
                     TellMascot(mascot => mascot.TurnFailed());
@@ -2484,7 +2494,12 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 OnTurnEndedForThread(completed.Result);
                 // A message held until the turn ended goes now (DESIGN.md §5, "Queued messages").
                 SendNextHeld();
-                if (_restartForExtraFolders)
+                if (_beforeEffortRestart is not null)
+                {
+                    // This restart also picks up changed folders, but must keep the current permission mode.
+                    _services.Dispatcher.Post(() => _ = RestartForEffortAsync(session));
+                }
+                else if (_restartForExtraFolders)
                 {
                     // After this event is handled: the restart stops the session it came from.
                     var turn = _turnsStarted;
@@ -2497,6 +2512,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 }
                 break;
             case ConversationReset:
+                // Later calls no longer read what was in it (DESIGN.md §18, "Token breakdown").
+                _services.Usage?.OnConversationCleared(Id, State.SessionId);
                 State.SessionStartedAt = _services.Time.GetUtcNow();
                 // The new conversation's changes start from nothing (DESIGN.md §8).
                 ChangedFiles.Clear();
@@ -2516,6 +2533,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 break;
             case SessionExited exited:
                 _session = null;
+                RecordCutShortTurn();
+                Tokens.OnSessionEnded();
                 SetCompacting(false);
                 _claudeName = null;
                 RemoteControl.Reset();
@@ -2525,7 +2544,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 _waitingOnUser.Clear();
                 // Held messages can't go to a Claude Code that's gone: they come back to the composer.
                 TakeBack(TakeAllHeld());
-                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit);
+                ErrorMessage = exited.Exit.ExitCode == 0 ? null : ExitErrorMessage(exited.Exit, Agent.Name);
                 // What it was doing for a thread ended with it (DESIGN.md §18, "Threads").
                 _threadMessagesSent = 0;
                 OnThreadWorkEnded(SubThreadOutcome.Failed, ErrorMessage ?? "Claude Code exited.");
@@ -2535,8 +2554,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
                 if (exited.Exit.ExitCode != 0)
                 {
                     NotifyProcessError(exited.Exit.ExitCode is { } code
-                        ? $"Claude Code stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
-                        : "Claude Code stopped unexpectedly.");
+                        ? $"{Agent.Name} stopped unexpectedly (exit code {code.ToString(CultureInfo.InvariantCulture)})."
+                        : $"{Agent.Name} stopped unexpectedly.");
                 }
                 break;
         }
@@ -2626,45 +2645,99 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
     /// <summary>Applies changed per-tab overrides to the running session.</summary>
     public async Task ApplyOverridesAsync(TabOverrides previous)
     {
+        if (_starting is { } starting)
+        {
+            await starting;
+        }
+        var modelChanged = State.Overrides.Model != previous.Model;
+        var effortChanged = State.Overrides.Effort != previous.Effort;
+        var current = _session is null ? StartingModelInfo(previous.Model) : CurrentModelInfo;
+        var target = modelChanged ? StartingModelInfo(State.Overrides.Model) : current;
+        if (modelChanged && current is { EffortAtLaunch: true } && current.Value == target?.Value)
+        {
+            // Use defaults can clear both overrides without actually switching models. A tier still needs its model.
+            modelChanged = false;
+            if (previous.Effort is not null)
+            {
+                State.Overrides.Model = current.Value;
+            }
+        }
+        var launchModel = !modelChanged && effortChanged && current?.EffortAtLaunch == true ? current : null;
+        var requested = State.Overrides.Effort;
+        if (launchModel is not null)
+        {
+            // Tab settings has already written the selection. Validate it before saving a launch-only level.
+            State.Overrides.Effort = previous.Effort;
+        }
+        if (modelChanged && _session is null && current?.EffortLabel != target?.EffortLabel)
+        {
+            State.Overrides.Effort = null;
+        }
         OnPropertyChanged(nameof(HasOverrides));
         _services.SaveState();
         ProcessMonitor.UpdateSampler();
         _autoContinue.SettingsChanged();
         OnUsageCreditsChoiceChanged();
+        OnCheckInsChanged();
         OnFoldChainsChanged();
         ShowStartingMode();
         if (_session is null)
         {
+            if (launchModel is not null)
+            {
+                await ChooseLaunchEffortAsync(launchModel, requested);
+                return;
+            }
             ShowStartingModel();
             return;
         }
         try
         {
-            var model = State.Overrides.Model ?? _services.Settings.NewTabs.DefaultModel;
-            if (State.Overrides.Model != previous.Model)
+            // Another agent's own default is a model on its list, and its effort the model's, which it goes back to by name.
+            var model = State.Overrides.Model ?? DefaultModelSetting ?? (!IsClaudeCode ? Models.FirstOrDefault(m => m.IsDefault)?.Value : null);
+            if (modelChanged)
             {
                 await _session.SetModelAsync(model);
                 _modelId = FindModel(model)?.ResolvedModel ?? model;
                 ModelName = ModelDisplayName(_modelId) ?? model;
                 ForgetPromptCache();
+                if (current?.EffortLabel != CurrentModelInfo?.EffortLabel)
+                {
+                    UseSwitchedModelEffort();
+                    effortChanged = false;
+                    OnPropertyChanged(nameof(HasOverrides));
+                    _services.SaveState();
+                }
             }
-            var effort = State.Overrides.Effort ?? _services.Settings.NewTabs.DefaultEffort;
-            if (State.Overrides.Effort != previous.Effort)
+            // Another agent's effort goes back to its model's own, as Settings' applies to new sessions alone.
+            var effort = State.Overrides.Effort ?? (IsClaudeCode ? DefaultEffortSetting : FindModel(_modelId)?.DefaultEffort);
+            if (effortChanged && launchModel is null)
             {
                 await _session.SetEffortAsync(effort);
                 Effort = effort;
             }
             if (State.Overrides.PermissionMode != previous.PermissionMode)
             {
-                if ((State.Overrides.PermissionMode ?? _services.Settings.NewTabs.DefaultPermissionMode) is { } mode)
+                if (!IsClaudeCode)
                 {
-                    await _session.SetPermissionModeAsync(mode);
-                    PermissionMode = mode;
+                    // The agent's modes, and its default from its Settings page (DESIGN.md §18, "Modes").
+                    if (AgentStartingMode is { } agentMode)
+                    {
+                        PermissionMode = await _session.SetPermissionModeAsync(agentMode);
+                    }
+                }
+                else if ((State.Overrides.PermissionMode ?? _services.Settings.Agents.ClaudeCode().NewTabs.Mode) is { } mode)
+                {
+                    PermissionMode = await _session.SetPermissionModeAsync(mode);
                 }
                 else if (_startingMode?.LaunchMode is { } launchMode && IsAutoModeAvailable)
                 {
                     await SwitchModeQuietlyAsync(_session, launchMode);
                 }
+            }
+            if (launchModel is not null)
+            {
+                await ChooseLaunchEffortAsync(launchModel, requested);
             }
         }
         catch (Exception ex)
@@ -2745,6 +2818,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         ProjectTools.Runs.CloseRuns(killProcesses);
         ChangedFiles.StopReviewSync();
         MarkSync.Cancel();
+        MediaGather.Cancel();
         ReleaseScratchPad();
         TaskFolder.Dispose();
         if (_starting is { } starting)
@@ -2777,11 +2851,15 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         static string Base(string m) => m.Split('[')[0];
         return models.FirstOrDefault(m => m.Value == id)
             ?? models.Where(m => m.Value != "default").FirstOrDefault(m => m.ResolvedModel == id)
-            ?? models.Where(m => m.Value != "default").FirstOrDefault(m => m.ResolvedModel is { } r && Base(r) == Base(id));
+            ?? models.Where(m => m.Value != "default").FirstOrDefault(m => m.ResolvedModel is { } r && Base(r) == Base(id))
+            ?? models.FirstOrDefault(m => m.IsNewestAlias && m.Value == ModelAliases.FamilyOf(id));
     }
 
     /// <summary>"Opus (1M context)" for <c>claude-opus-5-5[1m]</c>, or the id itself if Claude Code didn't list it.</summary>
-    private string? ModelDisplayName(string? id) => id is null ? null : FindModel(id)?.DisplayName ?? id;
+    private string? ModelDisplayName(string? id) => id is null ? null
+        : FindModel(id) is not { } model ? id
+        : model.IsNewestAlias && model.Value != id ? ModelAliases.NameOf(id) ?? model.DisplayName
+        : model.DisplayName;
 
     /// <summary>Cuts text to about <paramref name="max"/> characters, at a word boundary where there is one.</summary>
     private static string Shorten(string text, int max)

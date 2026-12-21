@@ -31,6 +31,16 @@ public interface ICredentialStore
     /// <summary>Removes the secret saved under <paramref name="key"/>. Returns whether there was one.</summary>
     /// <exception cref="CredentialStoreException">The store couldn't be changed.</exception>
     Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes an entry another program keeps, by its service and account as the <c>keyring</c> crate names them: a
+    /// Codex account's home's, which <c>codex logout</c> leaves (DESIGN.md §18, "Agents side by side", step 8). On
+    /// Windows the generic credential <c>&lt;account&gt;.&lt;service&gt;</c>; in the Keychain the generic password of that
+    /// service and account; in the Secret Service the item with those <c>service</c> and <c>username</c> attributes.
+    /// Returns whether there was one.
+    /// </summary>
+    /// <exception cref="CredentialStoreException">The store couldn't be changed.</exception>
+    Task<bool> DeleteOtherAsync(string service, string account, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
 
 /// <summary>No credential store: tests, and machines without one.</summary>

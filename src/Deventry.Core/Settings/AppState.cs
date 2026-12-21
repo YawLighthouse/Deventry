@@ -1,4 +1,5 @@
 using Deventry.Core.Accounts;
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Sessions;
@@ -53,6 +54,18 @@ public sealed class AppState
     /// one uses <see cref="NewFolderAccount"/>.
     /// </summary>
     public Dictionary<string, string> FolderAccounts { get; set; } = [];
+
+    /// <summary>
+    /// The agent each folder's last new tab used (<see cref="Agents.AgentKinds"/>), which its next one starts with
+    /// (DESIGN.md §18, "A tab's agent"). A folder that isn't here starts Claude Code.
+    /// </summary>
+    public Dictionary<string, string> FolderAgents { get; set; } = [];
+
+    /// <summary>
+    /// The model each folder's new tabs of an agent start with, by folder path, then by the agent's kind, as the new tab
+    /// picker's <b>Start with</b> last chose it (DESIGN.md §4, "Opening a tab"). Not here: the agent's Settings page's.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> FolderModels { get; set; } = [];
 
     /// <summary>
     /// The time each timed message was last sent or skipped for, by its id (DESIGN.md §18, "Timed messages"), so a
@@ -150,6 +163,18 @@ public sealed class AppState
     public bool DetailedUsageHeader { get; set; }
 
     /// <summary>
+    /// The token breakdown's charts and bars show cost rather than tokens (DESIGN.md §18, "Token breakdown"): its window's
+    /// <b>Tokens | Cost</b>, and the Tokens tool window's. Kept per machine.
+    /// </summary>
+    public bool TokensAsCost { get; set; }
+
+    /// <summary>
+    /// The period the Usage panel's token sections cover, its <b>Tokens over</b> (DESIGN.md §18, "The Usage panel"). Kept
+    /// per machine.
+    /// </summary>
+    public UsagePanelPeriod UsagePanelPeriod { get; set; }
+
+    /// <summary>
     /// Logs in the main area wrap their long lines (DESIGN.md §18, "Project tools", "A run's log"): each new one starts
     /// with <b>Wrap lines</b> as the last one was left.
     /// </summary>
@@ -188,11 +213,18 @@ public sealed class AppState
     public Dictionary<string, SessionMark> SessionMarks { get; set; } = [];
 
     /// <summary>
-    /// Folders the user said to trust, so Claude Code starts in them, and in what's inside them, without asking about
-    /// what their own configuration runs (DESIGN.md §7, "Folder trust"). Null until the first launch that knows about
-    /// trust, which trusts the folders already used here: their tabs, and the recent and favorite folders.
+    /// Folders the user said to trust, so every agent's tabs start in them, and in what's inside them, without asking
+    /// about what their own configuration runs (DESIGN.md §7, "Folder trust"). Null until the first launch that knows
+    /// about trust, which trusts the folders already used here: their tabs, and the recent and favorite folders.
     /// </summary>
     public List<string>? TrustedFolders { get; set; }
+
+    /// <summary>
+    /// What the trust card listed for a folder when it was trusted there, by folder: each thing an agent would run, as
+    /// <c>agent|kind|file|text</c>. Something not among them asks again (DESIGN.md §7, "Folder trust"). A trusted folder
+    /// without an entry, trusted before this was kept or by a folder it's in, trusts whatever is in it.
+    /// </summary>
+    public Dictionary<string, List<string>>? TrustedConfiguration { get; set; }
 
     /// <summary>Sets <see cref="TrustedFolders"/>, the first time, to the folders already used here.</summary>
     public void TrustFoldersAlreadyUsed() =>
@@ -215,10 +247,11 @@ public sealed class AppState
     public bool RestartOnNewBuild { get; set; }
 
     /// <summary>
-    /// The models the installed Claude Code last offered, with their effort levels, so Settings lists what Claude Code
-    /// has rather than a fixed list (DESIGN.md §14). Kept per machine, since Claude Code's version differs between them.
+    /// What Deventry keeps for each agent between runs, under its kind (DESIGN.md §13, "Agents as plugins"): the models it
+    /// last offered, with their effort levels, so Settings lists what it has rather than a fixed list (DESIGN.md §14), and
+    /// a tab that hasn't started names its model. Kept per machine, since the agents' versions differ between them.
     /// </summary>
-    public List<ModelInfo> KnownModels { get; set; } = [];
+    public AgentsState Agents { get; set; } = new();
 
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
@@ -251,6 +284,12 @@ public sealed class AppState
     public ServiceStatusDismissal? DismissedServiceStatus { get; set; }
 
     /// <summary>
+    /// The other agents' providers' banners the user dismissed, by the agent's kind, as <see cref="DismissedServiceStatus"/>
+    /// is Claude's.
+    /// </summary>
+    public Dictionary<string, ServiceStatusDismissal>? DismissedServiceStatuses { get; set; }
+
+    /// <summary>
     /// Which copy of Deventry the login entry starts, and the installed release a source build prefers to it (DESIGN.md
     /// §9, "Starting at login"). Whether the entry is on is the OS's to say.
     /// </summary>
@@ -267,7 +306,7 @@ public sealed class AppState
 
     /// <summary>
     /// What accounts' organizations have turned off, which Deventry stopped trying (DESIGN.md §18, "Remote Control";
-    /// Settings → Accounts lists them with a way to remove each). Per machine: it doesn't sync.
+    /// Settings → Claude Code → Accounts lists them with a way to remove each). Per machine: it doesn't sync.
     /// </summary>
     public List<OrganizationRule> OrganizationRules { get; set; } = [];
 
@@ -352,6 +391,12 @@ public sealed class TabState
     public string? AccountId { get; set; }
 
     /// <summary>
+    /// The agent the tab runs (<see cref="Agents.AgentKinds"/>; DESIGN.md §18, "Codex, a second agent"); null for Claude
+    /// Code. A tab keeps its agent: a session can't move between them.
+    /// </summary>
+    public string? Agent { get; set; }
+
+    /// <summary>
     /// The icon the user marked the tab with (DESIGN.md §4, "Marks"), as <see cref="TabMarks.Key"/> writes it; null for
     /// none. The tab's own state, like its name.
     /// </summary>
@@ -380,6 +425,12 @@ public sealed class TabState
     /// Connect new tabs to the Claude app. The tab's own state, like <see cref="SyncToLibrary"/>, not an override.
     /// </summary>
     public bool RemoteControl { get; set; }
+
+    /// <summary>
+    /// <b>Keep from remote clients</b>, in the tab's menu (DESIGN.md §18, "Remote clients", "Keeping a tab from them"):
+    /// the clients hear nothing of this tab and can't reach it. Off unless the user chose it; a copy of the tab keeps it.
+    /// </summary>
+    public bool KeepFromRemoteClients { get; set; }
 
     /// <summary>
     /// Claude finished a turn in the tab and the user hasn't opened it since (DESIGN.md §4, "Sidebar"), kept so the
@@ -520,6 +571,12 @@ public sealed class TabState
     public string? ThreadId { get; set; }
 
     /// <summary>
+    /// For a thread, the agent its last new sub-thread started (an agent's kind), which <b>New sub-thread</b> starts next;
+    /// null for the folder's usual (DESIGN.md §18, "Agents side by side").
+    /// </summary>
+    public string? SubThreadAgent { get; set; }
+
+    /// <summary>
     /// What's under the tab's row in the sidebar is folded away: its sub-threads, its subagents' rows and its project runs
     /// (DESIGN.md §4, "Sidebar"). Cleared once nothing is left under it.
     /// </summary>
@@ -598,6 +655,19 @@ public sealed class TabOverrides
 
     public bool HasAny => Model is not null || Effort is not null || PermissionMode is not null || CheckIns is not null || ShowProcessMonitor is not null
         || ContinueAfterLimitReset is not null || UseUsageCredits is not null || Subagents is not null || FoldChains is not null;
+}
+
+/// <summary>The periods the Usage panel's token sections can cover (DESIGN.md §18, "The Usage panel").</summary>
+public enum UsagePanelPeriod
+{
+    /// <summary>From the current 5-hour window's start.</summary>
+    SessionWindow,
+
+    /// <summary>The weekly limit's own week when it's known, otherwise the last 7 days.</summary>
+    Week,
+
+    /// <summary>The last 30 days.</summary>
+    Month,
 }
 
 public sealed class RecentFolder

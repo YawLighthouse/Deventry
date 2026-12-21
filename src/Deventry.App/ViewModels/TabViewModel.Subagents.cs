@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
+using Deventry.Core.Agents;
 using Deventry.Core.Composer;
-using Deventry.Core.Sessions;
+using Deventry.Core.Protocol;
 using Deventry.Core.Settings;
 using Deventry.Core.Subagents;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -133,7 +133,7 @@ public sealed partial class SubagentRowViewModel : ObservableObject
 }
 
 /// <summary>
-/// Subagents (DESIGN.md §5, "Subagents"): whether Claude may use them, as Settings → Tabs → Subagents or the tab's
+/// Subagents (DESIGN.md §5, "Subagents"): whether Claude may use them, as Settings → All agents → Subagents or the tab's
 /// own setting says, and where their work shows. With Settings → Conversation → Show subagents' work on <b>Under the tab
 /// in the sidebar</b>, each has a row under the tab's, and the tab shows one's work in place of its conversation,
 /// read-only: Claude Code has no way for the user to write to a subagent, only for Claude to.
@@ -143,34 +143,64 @@ public sealed partial class TabViewModel
     // ---- Whether Claude may use them -------------------------------------------------------------------------------
 
     /// <summary>The tab's own setting, else Settings → Claude Code's.</summary>
-    public SubagentUse SubagentUse => State.Overrides.Subagents ?? _services.Settings.ClaudeCode.Subagents;
+    public SubagentUse SubagentUse => State.Overrides.Subagents ?? _services.Settings.Agents.Subagents;
 
     /// <summary>
     /// The note Claude Code starts with (<c>--append-system-prompt</c>), after any others, when subagents are discouraged
     /// or turned off: Claude knows from the start, and through compaction.
     /// </summary>
-    private ClaudeLaunchOptions WithSubagentNote(ClaudeLaunchOptions options)
+    private AgentLaunch WithSubagentNote(AgentLaunch launch)
     {
         var use = SubagentUse;
-        if (SubagentMessages.StartNote(use) is not { } note)
+        if (SubagentMessages.StartNote(use, SubagentTool) is not { } note)
         {
-            return options;
+            return launch with { Subagents = use };
         }
         State.SubagentsTold = use;
-        return options with { AppendSystemPrompt = options.AppendSystemPrompt is { Length: > 0 } existing ? $"{existing}\n\n{note}" : note };
+        return launch.WithInstructions(note) with { Subagents = use };
     }
 
     /// <summary>
     /// The PreToolUse hook every tab registers on the <c>Agent</c> tool, so turning subagents off applies at once, in a
     /// tab already running too.
     /// </summary>
-    private HookRegistration SubagentHook() => new("PreToolUse", SubagentMessages.ToolMatcher, OnAgentCallAsync);
+    /// <summary>The tool that starts a subagent, as the tab's agent knows it.</summary>
+    private string SubagentTool => Agent.SubagentTool;
 
-    /// <summary>Claude calls the <c>Agent</c> tool: refused while subagents are turned off. Called off the UI thread.</summary>
-    private async Task<JsonObject> OnAgentCallAsync(HookInput input, CancellationToken cancellationToken) =>
-        SubagentMessages.StartsSubagent(input.ToolName) && await OnUiThreadAsync(() => SubagentUse) == SubagentUse.DontAllow
-            ? HookOutputs.Deny(SubagentMessages.Refused)
-            : HookOutputs.Continue();
+    /// <summary>
+    /// The agent started a subagent while they're turned off, and it can't be refused at a gate (Codex's; DESIGN.md §18,
+    /// "Subagents"): its work is stopped as it starts, and the tab says so.
+    /// </summary>
+    private void StopSubagentIfNotAllowed(SystemMessage started)
+    {
+        if (SubagentUse != SubagentUse.DontAllow || started.Raw.GetString("task_id") is not { } taskId || _session is not { } session
+            || session is IGatesToolCalls gates && gates.Gates(ToolGateKind.Subagent))
+        {
+            return;
+        }
+        _conversation.AddNote($"Stopped a subagent {AgentShortName} started: subagents are turned off for this tab.", NoteKind.Warning);
+        _ = StopQuietlyAsync();
+
+        async Task StopQuietlyAsync()
+        {
+            try
+            {
+                await session.StopTaskAsync(taskId);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Gone already, or Codex ended: nothing to stop.
+            }
+        }
+    }
+
+    private ToolGate SubagentGate() => new(ToolGateKind.Subagent, OnAgentCallAsync);
+
+    /// <summary>The agent starts a subagent: refused while subagents are turned off. Called off the UI thread.</summary>
+    private async Task<GateDecision> OnAgentCallAsync(PendingToolCall call, CancellationToken cancellationToken) =>
+        SubagentMessages.StartsSubagent(call.ToolName) && await OnUiThreadAsync(() => SubagentUse) == SubagentUse.DontAllow
+            ? GateDecision.Deny(SubagentMessages.Refused)
+            : GateDecision.Allow;
 
     /// <summary>
     /// The note on subagents for the user's next message: the tab's setting changed since Claude was last told. Null when
@@ -180,13 +210,13 @@ public sealed partial class TabViewModel
     {
         var use = SubagentUse;
         var before = State.SubagentsTold;
-        if (before == use || _session is null && SubagentMessages.StartNote(use) is not null)
+        if (before == use || _session is null && SubagentMessages.StartNote(use, SubagentTool) is not null)
         {
             return null;
         }
         State.SubagentsTold = use;
         _services.SaveState();
-        return (SubagentMessages.ChangeNote(use), SubagentMessages.ChangeNoteLine(use), before);
+        return (SubagentMessages.ChangeNote(use, SubagentTool), SubagentMessages.ChangeNoteLine(use, AgentShortName), before);
     }
 
     /// <summary>A message that carried a note on subagents was taken back: the next one carries it again.</summary>

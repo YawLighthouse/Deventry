@@ -171,6 +171,14 @@ public sealed record ResultMessage(
     JsonObject? ModelUsage,
     JsonObject Raw) : ClaudeMessage("result", Raw)
 {
+    /// <summary>What a turn the user stopped ends with (<see cref="TerminalReason"/>), whichever its agent.</summary>
+    public const string Stopped = "aborted_streaming";
+
+    /// <summary>How the turn ended, in words every agent's turn has (DESIGN.md §13, "Agents as plugins").</summary>
+    public Agents.TurnOutcome Outcome => TerminalReason == Stopped ? Agents.TurnOutcome.Stopped
+        : IsError ? Agents.TurnOutcome.Failed
+        : Agents.TurnOutcome.Completed;
+
     public double? DurationMs => Raw.GetDouble("duration_ms");
 
     public int? NumTurns => Raw.GetDouble("num_turns") is { } turns ? (int)turns : null;

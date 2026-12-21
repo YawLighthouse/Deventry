@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -19,9 +20,9 @@ public class SettingsDefaultsTests
         s.Sessions.DeleteOldLibrarySessions = false;
         s.Sessions.KeepLibrarySessionDays = 40;
         s.Sessions.LibraryFolder = Path.Combine(h.Root, "library");
-        s.ClaudeCode.CheckForUpdates = false;
-        s.ClaudeCode.ClaudePath = "/opt/claude";
-        s.NewTabs.DefaultModel = "opus";
+        s.Agents.ClaudeCode().CheckForUpdates = false;
+        s.Agents.ClaudeCode().Path = "/opt/claude";
+        s.Agents.ClaudeCode().NewTabs.Model = "opus";
         s.NewTabs.RecentFolderLimit = 5;
         s.Appearance.Theme = ThemeChoice.Dark;
         s.Appearance.Style = AppStyle.Claude;
@@ -53,9 +54,9 @@ public class SettingsDefaultsTests
         Assert.Equal(15m, settings.Sessions.KeepLibrarySessionDays);
         // Where the library lives is its own decision, not a reset.
         Assert.Equal(Path.Combine(h.Root, "library"), s.Sessions.LibraryFolder);
-        Assert.True(s.ClaudeCode.CheckForUpdates);
-        Assert.Null(s.ClaudeCode.ClaudePath);
-        Assert.Null(s.NewTabs.DefaultModel);
+        Assert.True(s.Agents.ClaudeCode().CheckForUpdates);
+        Assert.Null(s.Agents.ClaudeCode().Path);
+        Assert.Null(s.Agents.ClaudeCode().NewTabs.Model);
         Assert.Equal(20, s.NewTabs.RecentFolderLimit);
         Assert.Equal(ThemeChoice.System, s.Appearance.Theme);
         Assert.Equal(AppStyle.Standard, s.Appearance.Style);
@@ -87,11 +88,11 @@ public class SettingsDefaultsTests
         settings.ClaudeCode.GiveClaudeTaskList = false;
         settings.Conversation.ShowAllHookRuns = true;
 
-        var claudeCode = h.Services.Settings.ClaudeCode;
+        var claudeCode = h.Services.Settings.Agents.ClaudeCode();
         Assert.Equal(("sonnet", false, false, true), (claudeCode.FallbackModel, claudeCode.KeepFileCheckpoints, claudeCode.GiveClaudeTaskList, claudeCode.ShowAllHookRuns));
         settings.ClaudeCode.ResetAllSections();
         settings.Conversation.ResetAllSections();
-        claudeCode = h.Services.Settings.ClaudeCode;
+        claudeCode = h.Services.Settings.Agents.ClaudeCode();
         Assert.Equal((null, true, true, false), (claudeCode.FallbackModel, claudeCode.KeepFileCheckpoints, claudeCode.GiveClaudeTaskList, claudeCode.ShowAllHookRuns));
     }
 
@@ -182,14 +183,14 @@ public class SettingsDefaultsTests
         await using var h = new TabTestHarness();
         var before = new SettingsViewModel(h.Services, null);
         // Nothing offered yet on this machine: the built-in list.
-        Assert.Contains(before.Tabs.ModelChoices, c => c.Value == "sonnet");
+        Assert.Contains(before.ClaudeCode.ModelChoices, c => c.Value == "sonnet");
 
         var tab = await h.OpenTabAsync();
         var settings = new SettingsViewModel(h.Services, null);
 
-        Assert.Equal([null, "opus", "haiku"], settings.Tabs.ModelChoices.Select(c => c.Value));
-        Assert.Equal([null, "low", "high"], settings.Tabs.EffortChoices.Select(c => c.Value));
-        Assert.Equal(["opus", "haiku"], h.Services.State.KnownModels.Select(m => m.Value));
+        Assert.Equal([null, "opus", "haiku"], settings.ClaudeCode.ModelChoices.Select(c => c.Value));
+        Assert.Equal([null, "low", "high"], settings.ClaudeCode.EffortChoices.Select(c => c.Value));
+        Assert.Equal(["opus", "haiku"], h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels.Select(m => m.Value));
         var tabSettings = new TabSettingsViewModel(h.Services, tab, () => { });
         Assert.Equal([null, "low", "high"], tabSettings.EffortChoices.Select(c => c.Value));
     }
@@ -210,16 +211,16 @@ public class SettingsDefaultsTests
     }
 
     [Fact]
-    public async Task Style_offers_Standard_and_Claude_and_saves_the_choice()
+    public async Task Style_offers_Standard_Claude_and_Codex_and_saves_the_choice()
     {
         await using var h = new TabTestHarness();
         var settings = new SettingsViewModel(h.Services, null) { SearchText = "style" };
         var changed = 0;
         h.Services.SettingsChanged += (_, _) => changed++;
 
-        Assert.Equal(["Standard", "Claude"], settings.Appearance.StyleOptions.Select(o => o.ToString()));
+        Assert.Equal(["Standard", "Claude", "Codex"], settings.Appearance.StyleOptions.Select(o => o.ToString()));
         Assert.Equal(AppStyle.Standard, settings.Appearance.Style.Style);
-        Assert.False(h.Shell.IsClaudeStyle);
+        Assert.False(h.Shell.IsRoundedStyle);
         Assert.Contains(settings.SearchResults, r => r is { Category: "Appearance", Label: "Style" });
 
         settings.Appearance.Style = settings.Appearance.StyleOptions[1];
@@ -227,8 +228,31 @@ public class SettingsDefaultsTests
         Assert.Equal(AppStyle.Claude, h.Services.Settings.Appearance.Style);
         Assert.Equal("Claude", settings.Appearance.Style.Label);
         Assert.True(changed > 0);
-        // The shell takes the "claude" class for the Claude apps' shapes.
-        Assert.True(h.Shell.IsClaudeStyle);
+        // The shell takes the "rounded" class for the apps' shapes, in the Claude style and in Codex.
+        Assert.True(h.Shell.IsRoundedStyle);
+
+        settings.Appearance.Style = settings.Appearance.StyleOptions[2];
+
+        Assert.Equal(AppStyle.Codex, h.Services.Settings.Appearance.Style);
+        Assert.Equal("Codex", settings.Appearance.Style.Label);
+        Assert.True(h.Shell.IsRoundedStyle);
+        Assert.True(settings.IsRoundedStyle);
+
+        settings.Appearance.Style = settings.Appearance.StyleOptions[0];
+
+        Assert.False(h.Shell.IsRoundedStyle);
+        Assert.False(settings.IsRoundedStyle);
+    }
+
+    [Fact]
+    public async Task Searching_for_ChatGPT_or_Codex_finds_Style()
+    {
+        await using var h = new TabTestHarness();
+        foreach (var words in new[] { "chatgpt", "codex", "openai" })
+        {
+            var settings = new SettingsViewModel(h.Services, null) { SearchText = words };
+            Assert.Contains(settings.SearchResults, r => r is { Category: "Appearance", Label: "Style" });
+        }
     }
 
     [Theory]
@@ -236,6 +260,12 @@ public class SettingsDefaultsTests
     [InlineData(AppStyle.Claude, null, "Charter")]
     [InlineData(AppStyle.Claude, "Fira Sans", "Fira Sans")]
     [InlineData(AppStyle.Standard, "Fira Sans", "Fira Sans")]
+    [InlineData(AppStyle.Codex, "Fira Sans", "Fira Sans")]
     public void Replies_are_serif_in_the_Claude_style_unless_a_conversation_font_is_set(AppStyle style, string? font, string first) =>
         Assert.Equal(first, Deventry.App.Themes.AppColors.ReplyFont(style, font).FamilyNames[0]);
+
+    /// <summary>The Codex style sets replies as the ChatGPT and Codex apps do, in the interface's font: the system's.</summary>
+    [Fact]
+    public void Replies_are_in_the_system_font_in_the_Codex_style() =>
+        Assert.Equal(Avalonia.Media.FontFamily.Default, Deventry.App.Themes.AppColors.ReplyFont(AppStyle.Codex, null));
 }

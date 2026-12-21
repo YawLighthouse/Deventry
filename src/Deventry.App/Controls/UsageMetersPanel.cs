@@ -24,14 +24,24 @@ public enum UsageMetersPart
     /// <summary>The trendline, as tall as the panel.</summary>
     Trend,
 
-    /// <summary>The weekly meters.</summary>
+    /// <summary>The compact header's model meter, on its line after the session's.</summary>
     Weekly,
+
+    /// <summary>
+    /// The model's own limit's name and percent, after the trendline on the session's line, with <see cref="ModelBar"/> under
+    /// it: two lines, as the session's are.
+    /// </summary>
+    Model,
+
+    /// <summary>The model's own limit's bar, under its name and percent, on the projection's line.</summary>
+    ModelBar,
 }
 
 /// <summary>
 /// Lays out the usage header's meters (DESIGN.md §6, "Header meters"), left to right: the session's line, its name, bar,
-/// percent and countdown, with the projection under it, then the trendline, then the weekly meters. Where the header
-/// hasn't the room for them all, it leaves out the trendline first, then the countdown, then the weekly meters, then
+/// percent and countdown, with the projection under it, then the trendline, then the model's own limit, its name and
+/// percent on the session's line and its bar under them. Where the header hasn't the room for them all, it leaves out the
+/// trendline first, then the countdown, then the model's limit, then
 /// narrows the session's bar from <see cref="BarWidth"/> to <see cref="BarMinWidth"/>, and last leaves out the session's
 /// name, so its bar and percent always show rather than being cut off; the bar's tip still names it. What it leaves out
 /// is still measured, and laid out far past its edge, where what holds the panel clips it (the meters' button), so the
@@ -56,6 +66,8 @@ public sealed class UsageMetersPanel : Panel
 
     public static readonly StyledProperty<double> BarMinWidthProperty = AvaloniaProperty.Register<UsageMetersPanel, double>(nameof(BarMinWidth), 40);
 
+    public static readonly StyledProperty<double> ModelBarWidthProperty = AvaloniaProperty.Register<UsageMetersPanel, double>(nameof(ModelBarWidth), 96);
+
     public static readonly StyledProperty<bool> LeanProperty = AvaloniaProperty.Register<UsageMetersPanel, bool>(nameof(Lean));
 
     /// <summary>What it shows, richest first: each leaves out one more part than the one before.</summary>
@@ -68,7 +80,7 @@ public sealed class UsageMetersPanel : Panel
 
     static UsageMetersPanel()
     {
-        AffectsMeasure<UsageMetersPanel>(SpacingProperty, LineSpacingProperty, BarWidthProperty, BarMinWidthProperty, LeanProperty);
+        AffectsMeasure<UsageMetersPanel>(SpacingProperty, LineSpacingProperty, BarWidthProperty, BarMinWidthProperty, ModelBarWidthProperty, LeanProperty);
     }
 
     /// <summary>
@@ -114,6 +126,13 @@ public sealed class UsageMetersPanel : Panel
         set => SetValue(BarWidthProperty, value);
     }
 
+    /// <summary>The model's limit's bar at its narrowest: as wide as its name and percent when they're wider.</summary>
+    public double ModelBarWidth
+    {
+        get => GetValue(ModelBarWidthProperty);
+        set => SetValue(ModelBarWidthProperty, value);
+    }
+
     /// <summary>The session's bar at its narrowest, once everything else is left out.</summary>
     public double BarMinWidth
     {
@@ -126,6 +145,12 @@ public sealed class UsageMetersPanel : Panel
     private static double WidthOf(Control? part) => part?.DesiredSize.Width ?? 0;
 
     private static double HeightOf(Control? part) => part?.DesiredSize.Height ?? 0;
+
+    /// <summary>The model's limit's two lines, as wide as the wider: none when it isn't there.</summary>
+    private double ModelWidth => Math.Max(WidthOf(Find(UsageMetersPart.Model)), Find(UsageMetersPart.ModelBar) is null ? 0 : ModelBarWidth);
+
+    /// <summary>The model's limit, or the compact header's: what goes when the room is short after the countdown.</summary>
+    private double LastWidth => (Find(UsageMetersPart.Weekly) is { } weekly ? Spacing + WidthOf(weekly) : 0) + (ModelWidth > 0 ? Spacing + ModelWidth : 0);
 
     /// <summary>A part of the session's line after the first, with the space before it: none for a part that isn't there.</summary>
     private double After(Control? part, double width) => part is null ? 0 : LineSpacing + width;
@@ -149,7 +174,7 @@ public sealed class UsageMetersPanel : Panel
         SessionWidth(bar, name)
         + (shown.Reset ? After(Find(UsageMetersPart.Reset), WidthOf(Find(UsageMetersPart.Reset))) : 0)
         + (shown.Trend && Find(UsageMetersPart.Trend) is { } trend ? Spacing + WidthOf(trend) : 0)
-        + (shown.Weekly && Find(UsageMetersPart.Weekly) is { } weekly ? Spacing + WidthOf(weekly) : 0);
+        + (shown.Weekly ? LastWidth : 0);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -160,6 +185,10 @@ public sealed class UsageMetersPanel : Panel
             if (part == UsageMetersPart.SessionBar)
             {
                 child.Measure(new Size(BarWidth, double.PositiveInfinity));
+            }
+            else if (part == UsageMetersPart.ModelBar)
+            {
+                child.Measure(new Size(ModelBarWidth, double.PositiveInfinity));
             }
             else if (part != UsageMetersPart.Projection)
             {
@@ -181,7 +210,8 @@ public sealed class UsageMetersPanel : Panel
         var projection = Find(UsageMetersPart.Projection);
         projection?.Measure(new Size(line, double.PositiveInfinity));
         var weekly = _shown.Weekly ? Find(UsageMetersPart.Weekly) : null;
-        var height = Math.Max(_lineHeight + HeightOf(projection), HeightOf(weekly));
+        var model = _shown.Weekly ? Find(UsageMetersPart.ModelBar) : null;
+        var height = Math.Max(Math.Max(_lineHeight + HeightOf(projection), HeightOf(weekly)), model is null ? 0 : _lineHeight + HeightOf(model));
         return new Size(WidthOf(_shown, _barWidth), height);
     }
 
@@ -196,7 +226,7 @@ public sealed class UsageMetersPanel : Panel
                 UsageMetersPart.Session => _name || Find(UsageMetersPart.SessionBar) is null,
                 UsageMetersPart.Trend => _shown.Trend,
                 UsageMetersPart.Reset => _shown.Reset,
-                UsageMetersPart.Weekly => _shown.Weekly,
+                UsageMetersPart.Weekly or UsageMetersPart.Model or UsageMetersPart.ModelBar => _shown.Weekly,
                 _ => true,
             };
             child.SetValue(IsLeftOutProperty, !shown);
@@ -234,6 +264,21 @@ public sealed class UsageMetersPanel : Panel
         if (_shown.Weekly && Find(UsageMetersPart.Weekly) is { } weekly)
         {
             weekly.Arrange(new Rect(x + Spacing, Middle(weekly, height), WidthOf(weekly), HeightOf(weekly)));
+            x += Spacing + WidthOf(weekly);
+        }
+        if (_shown.Weekly && ModelWidth > 0)
+        {
+            // Its name and percent on the session's line, and its bar under them on the projection's, both as wide as the
+            // wider, so the percent sits at the bar's end.
+            var width = ModelWidth;
+            if (Find(UsageMetersPart.Model) is { } name)
+            {
+                name.Arrange(new Rect(x + Spacing, Middle(name, _lineHeight), width, HeightOf(name)));
+            }
+            if (Find(UsageMetersPart.ModelBar) is { } bar)
+            {
+                bar.Arrange(new Rect(x + Spacing, _lineHeight + Middle(bar, height - _lineHeight), width, HeightOf(bar)));
+            }
         }
         return finalSize;
     }

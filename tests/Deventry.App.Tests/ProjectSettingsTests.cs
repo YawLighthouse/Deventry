@@ -960,17 +960,18 @@ public class ProjectSettingsTests
         await using var h = new TabTestHarness();
         using var settings = new SettingsViewModel(h.Services, null);
 
-        Assert.Equal(["Deventry", "Claude", "Your work", SettingsSidebar.ProjectTools, SettingsSidebar.SourceControl, SettingsSidebar.Tickets, SettingsSidebar.RemoteClients],
+        Assert.Equal(["Deventry", SettingsSidebar.Agents, "Your work", SettingsSidebar.ProjectTools, SettingsSidebar.SourceControl, SettingsSidebar.Tickets, SettingsSidebar.RemoteClients],
             settings.NavEntries.Where(e => e.IsHeading).Select(e => e.Title));
         // About is a window of its own, not a page (DESIGN.md §14, "About").
-        Assert.Equal(["General", "Appearance", "Conversation", "Notifications", "Keyboard"], PagesUnder(settings, "Deventry"));
-        // Advanced is the last of Claude's pages: it's mostly about running Claude Code.
-        Assert.Equal(["Claude Code", "Accounts", "Tabs", "Usage", "Advanced"], PagesUnder(settings, "Claude"));
-        Assert.Equal(["Sessions", "Files and diffs", "Timed messages"], PagesUnder(settings, "Your work"));
+        // Advanced is the last of Deventry's own pages.
+        Assert.Equal(["General", "Appearance", "Conversation", "Notifications", "Keyboard", "Tabs", "Usage", "Advanced"], PagesUnder(settings, "Deventry"));
+        // What every agent shares, then a page for each agent (DESIGN.md §18, "Codex, a second agent").
+        Assert.Equal(["All agents", "Claude Code", "Codex", "GitHub Copilot"], PagesUnder(settings, SettingsSidebar.Agents));
+        Assert.Equal(["Sessions", "Files and diffs", "Attachments", "Timed messages"], PagesUnder(settings, "Your work"));
         Assert.Equal(["All tools", "Unreal Engine", "Unity", "Godot"], PagesUnder(settings, SettingsSidebar.ProjectTools));
         Assert.Equal(["Git", "Perforce"], PagesUnder(settings, SettingsSidebar.SourceControl));
         // What every ticket provider shares, then a page for each provider (DESIGN.md §18, "Tickets").
-        Assert.Equal(["All providers", "GitHub", "YouTrack"], PagesUnder(settings, SettingsSidebar.Tickets));
+        Assert.Equal(["All providers", "GitHub", "Jira", "YouTrack"], PagesUnder(settings, SettingsSidebar.Tickets));
         // What every remote client shares, then a page for each client (DESIGN.md §18, "Remote clients").
         Assert.Equal(["All clients", "Telegram", "Discord"], PagesUnder(settings, SettingsSidebar.RemoteClients));
         Assert.Equal(h.Services.ProjectTools.Detector.Types.Select(t => t.Name), settings.ProjectTypes.Select(p => p.Title));

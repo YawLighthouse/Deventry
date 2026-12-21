@@ -1,3 +1,4 @@
+using Deventry.Core.Media;
 using Deventry.Core.Remote;
 
 namespace Deventry.Core.Tests.Remote;
@@ -73,5 +74,34 @@ public class RemoteMessagesTests
 
         Assert.Equal(["Session: 42% used, resets at 15:00", "Week: 18% used", "Studio: $3.20 today"], RemoteMessages.Usage(usage, now, TimeZoneInfo.Utc));
         Assert.Single(RemoteMessages.Usage(RemoteUsage.None, now, TimeZoneInfo.Utc));
+    }
+
+    [Theory]
+    [InlineData(1, 0, "Claude", "The image Claude made")]
+    [InlineData(3, 0, "Claude", "3 images Claude made")]
+    [InlineData(10, 4, "Codex", "10 of the 14 images Codex made. The rest are in the tab's Media window.")]
+    public void A_turns_images_say_how_many_and_whose(int sent, int leftOut, string agent, string expected) =>
+        Assert.Equal(expected, RemoteMessages.Images(sent, leftOut, agent));
+
+    [Theory]
+    [InlineData(1, 1, "The image Claude read")]
+    [InlineData(3, 1, "3 images Claude made or read")]
+    [InlineData(2, 2, "2 images Claude read")]
+    public void Images_Claude_only_read_say_so(int sent, int read, string expected) =>
+        Assert.Equal(expected, RemoteMessages.Images(sent, 0, "Claude", read));
+
+    [Theory]
+    [InlineData(MediaKind.Video, "Claude", false, "The video Claude made")]
+    [InlineData(MediaKind.Audio, "Codex", true, "The sound Codex read")]
+    public void A_video_or_a_sound_says_what_it_is_and_whose(MediaKind kind, string agent, bool wasRead, string expected) =>
+        Assert.Equal(expected, RemoteMessages.MediaFile(kind, agent, wasRead));
+
+    [Fact]
+    public void Videos_and_sounds_too_large_to_send_are_named_with_where_they_are()
+    {
+        Assert.Equal("day.mp4 is 24 MB, too large to send here. It's in the tab's Media window.",
+            RemoteMessages.TooLarge([new RemoteTooLarge("day.mp4", MediaKind.Video, 24 * 1024 * 1024)]));
+        Assert.Equal("day.mp4, rain.mp4 and wind.wav are too large to send here. They're in the tab's Media window.",
+            RemoteMessages.TooLarge([new("day.mp4", MediaKind.Video, 1), new("rain.mp4", MediaKind.Video, 1), new("wind.wav", MediaKind.Audio, 1)]));
     }
 }

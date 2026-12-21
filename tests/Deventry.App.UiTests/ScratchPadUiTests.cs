@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
@@ -116,6 +117,47 @@ public class ScratchPadUiTests
         renderer.ClearSelection();
         var whole = ScratchPadAdd.Menu(tab, ScratchPadAdd.At(block)!)!;
         Assert.Equal(["Copy message", "Quote message", "Add message to scratch pad", "Show as the plan"], whole.Items.OfType<MenuItem>().Select(m => m.Header as string));
+    }
+
+    [AvaloniaFact]
+    public async Task Right_clicking_inline_code_offers_to_copy_just_it()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        var tab = await h.OpenTabAsync();
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        const string Long = "/console taintLog 1 then /console scriptErrors 1 and reload the UI";
+        h.Transport.EmitTurn($"Type `/reload`, then `{Long}`.");
+        var view = window.GetVisualDescendants().OfType<TabView>().Single();
+        await UiText.SettleUntilAsync(window, () => Reply(view)?.GetVisualDescendants().OfType<MarkdownTextBlock>().Any() == true, "the reply");
+        var block = Reply(view)!.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
+        Point On(string code) => block.GetCodeInlineRects(block.GetLogicalDescendants().OfType<CodeInline>().Single(c => c.Text == code)).First().Center;
+
+        // A right click on the code: its Copy, over the message's menu.
+        ContextMenu? opened = null;
+        using (MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((menu, _) => opened = menu))
+        {
+            var at = block.TranslatePoint(On("/reload"), window)!.Value;
+            window.MouseMove(at);
+            window.MouseDown(at, MouseButton.Right);
+            window.MouseUp(at, MouseButton.Right);
+            UiText.Settle(window);
+        }
+        Assert.NotNull(opened);
+        Assert.Equal(["Copy “/reload”", "Copy message", "Quote message", "Add message to scratch pad", "Show as the plan"],
+            opened.Items.OfType<MenuItem>().Select(m => m.Header as string));
+        Assert.IsType<Separator>(opened.Items[1]);
+        opened.Items.OfType<MenuItem>().First().Command!.Execute(null);
+        await UiText.SettleUntilAsync(window, () => h.Platform.Clipboard == "/reload", "the copy");
+        opened.Close();
+
+        // A long one is cut in the menu, and copied whole.
+        var copy = ScratchPadAdd.Menu(tab, ScratchPadAdd.At(block, On(Long))!)!.Items.OfType<MenuItem>().First();
+        Assert.Equal("Copy “/console taintLog 1 then /console scrip…”", copy.Header);
+        copy.Command!.Execute(null);
+        await UiText.SettleUntilAsync(window, () => h.Platform.Clipboard == Long, "the long copy");
+
+        // Off the code, the message's menu as it was.
+        Assert.Equal("Copy message", ScratchPadAdd.Menu(tab, ScratchPadAdd.At(block, new Point(1, 1))!)!.Items.OfType<MenuItem>().First().Header);
     }
 
     private static Button AddButton(CodeBlock block) =>

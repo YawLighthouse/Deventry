@@ -1,4 +1,6 @@
 using System.Globalization;
+using Deventry.Core.Media;
+using Deventry.Core.Power;
 
 namespace Deventry.Core.Remote;
 
@@ -67,6 +69,84 @@ public static class RemoteMessages
 
     public static string Stopped(string tab) => $"{tab} stopped with an error.";
 
+    /// <summary>
+    /// What images the agent showed say, under the tab's name: "The image Claude made", "3 images Claude made", or with
+    /// more than one album holds, "10 of the 14 images Claude made. The rest are in the tab's Media window."
+    /// </summary>
+    /// <param name="read">How many of <paramref name="sent"/> the agent only read.</param>
+    public static string Images(int sent, int leftOut, string agent = "Claude", int read = 0)
+    {
+        var did = read == 0 ? "made" : read >= sent ? "read" : "made or read";
+        return (sent, leftOut) switch
+        {
+            (1, 0) => $"The image {agent} {did}",
+            (_, 0) => $"{sent} images {agent} {did}",
+            _ => $"{sent} of the {sent + leftOut} images {agent} {did}. The rest are in the tab's Media window.",
+        };
+    }
+
+    /// <summary>What a video or a sound the agent showed says, under the tab's name: "The video Claude made", "The sound Claude read".</summary>
+    public static string MediaFile(MediaKind kind, string agent = "Claude", bool wasRead = false) =>
+        $"The {(kind == MediaKind.Audio ? "sound" : "video")} {agent} {(wasRead ? "read" : "made")}";
+
+    /// <summary>
+    /// What the videos and sounds too large to send say, under the tab's name: "clip.mp4 is 24 MB, too large to send
+    /// here. It's in the tab's Media window."
+    /// </summary>
+    public static string TooLarge(IReadOnlyList<RemoteTooLarge> files)
+    {
+        if (files.Count == 1)
+        {
+            return $"{files[0].Name} is {Formats.Size(files[0].Bytes)}, too large to send here. It's in the tab's Media window.";
+        }
+        var names = string.Join(", ", files.Take(files.Count - 1).Select(f => f.Name)) + " and " + files[^1].Name;
+        return $"{names} are too large to send here. They're in the tab's Media window.";
+    }
+
+    /// <summary>What a block of thinking says over it, as its row in the conversation does: "Thought for 12s", or "Thought".</summary>
+    public static string Thought(TimeSpan? took) =>
+        took is { TotalSeconds: >= 1 } time ? $"Thought for {Formats.Elapsed(time)}" : "Thought";
+
+    // ---- Attachments from a client (DESIGN.md §18, "Attachments from a client") --------------------------------------
+
+    /// <summary>What a message held for the next one carries: *1 image*, *3 files*, *2 images and a file*.</summary>
+    public static string Things(int images, int files)
+    {
+        static string Count(int n, string one) => n switch
+        {
+            1 => $"1 {one}",
+            _ => string.Create(CultureInfo.InvariantCulture, $"{n} {one}s"),
+        };
+        return (images, files) switch
+        {
+            (> 0, 0) => Count(images, "image"),
+            (0, _) => Count(files, "file"),
+            _ => $"{Count(images, "image")} and {(files == 1 ? "a file" : Count(files, "file"))}",
+        };
+    }
+
+    public static string Holding(int images, int files, TimeSpan holdFor) =>
+        $"Holding {Things(images, files)} for your next message. {(images + files == 1 ? "It goes" : "They go")} with what you send next, or on {(images + files == 1 ? "its" : "their")} own in {BurnMinutes(holdFor)}.";
+
+    public static string HeldAlone(TimeSpan heldFor) => $"Nothing followed in {BurnMinutes(heldFor)}, so it goes on its own.";
+
+    public const string Discarded = "Discarded.";
+
+    public const string SentWithMessage = "Sent with your message.";
+
+    public const string OnlyTextAndFiles = "Only text, images and files for now.";
+
+    public const string AnswerTakesWords = "An answer takes words alone: send the file as a message of its own, after it.";
+
+    public static string TooLarge(string name, long bytes) =>
+        $"{name} is {Formats.Size(bytes)}; files can be up to {Formats.Size(RemoteAttachment.MaxBytes)}.";
+
+    public static string TooMany(int left) =>
+        string.Create(CultureInfo.InvariantCulture, $"A message can have up to {RemoteAttachment.MostPerMessage} files: {left} more weren't taken.");
+
+    private static string BurnMinutes(TimeSpan span) => span.TotalMinutes is var minutes && minutes == 1 ? "a minute"
+        : string.Create(CultureInfo.InvariantCulture, $"{minutes:0} minutes");
+
     // ---- The desk ---------------------------------------------------------------------------------------------------
 
     public static string Paired(string machine) => $"Paired with Deventry on {machine}.";
@@ -74,6 +154,30 @@ public static class RemoteMessages
     public static string Closing(string machine) => $"Deventry on {machine} is closing. Its tabs are kept, and I'll answer again when it's back.";
 
     public static string Back(string machine) => $"Deventry on {machine} is back.";
+
+    // ---- When Claude is done (DESIGN.md §9, "When Claude is done") ------------------------------------------------------
+
+    /// <summary>"Claude is done, so DESK shuts down at 14:10."</summary>
+    /// <param name="done">Who is done, at a sentence's start: "Claude is done", "The agents are done".</param>
+    public static string WhenDoneCounting(string machine, WhenDone action, DateTimeOffset at, TimeZoneInfo zone, string done = "Claude is done")
+    {
+        var time = TimeZoneInfo.ConvertTime(at, zone).ToString("t", CultureInfo.CurrentCulture);
+        return action == WhenDone.Sleep ? $"{done}, so {machine} goes to sleep at {time}." : $"{done}, so {machine} shuts down at {time}.";
+    }
+
+    /// <summary>The line the countdown's message ends with: "Cancelled from Discord at 14:09", "Shutting down now."</summary>
+    /// <param name="has">Who has work again: "Claude has", "the agents have".</param>
+    public static string WhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client, DateTimeOffset at, TimeZoneInfo zone, string has = "Claude has")
+    {
+        var time = TimeZoneInfo.ConvertTime(at, zone).ToString("t", CultureInfo.CurrentCulture);
+        return how switch
+        {
+            RemoteWhenDoneEnd.CancelledFromClient => $"Cancelled from {client ?? "a remote client"} at {time}",
+            RemoteWhenDoneEnd.CancelledAtDesk => $"Cancelled at the desk at {time}",
+            RemoteWhenDoneEnd.WorkStarted => action == WhenDone.Sleep ? $"Not yet: {has} work again, so it sleeps once that's done." : $"Not yet: {has} work again, so it shuts down once that's done.",
+            _ => action == WhenDone.Sleep ? "Going to sleep now." : "Shutting down now.",
+        };
+    }
 
     /// <summary>"Passed over 3 messages sent while Deventry was closed."</summary>
     public static string PassedOver(int count) => count == 1
@@ -95,6 +199,9 @@ public static class RemoteMessages
     /// <summary>What a prompt its agent withdrew says, as its card does.</summary>
     public const string WithdrawnOutcome = "No longer needed";
 
+    /// <summary>The line an earlier message of a prompt gets, losing its buttons, once it's asked again under a tab's status.</summary>
+    public const string AskedAgain = "Asked again below.";
+
     /// <summary>What a card answered from a client says under its outcome: "Answered from Telegram".</summary>
     public static string AnsweredFrom(string client) => $"Answered from {client}";
 
@@ -109,6 +216,12 @@ public static class RemoteMessages
     // ---- Tabs -------------------------------------------------------------------------------------------------------
 
     public static string TabGone => "That tab is closed.";
+
+    /// <summary>What a client is told of a tab the user kept from remote clients, when it asks to do something there.</summary>
+    public static string TabKept => "That tab is kept from remote clients: use it at the desk.";
+
+    /// <summary>The line a kept tab's messages end with, losing their buttons.</summary>
+    public static string NowKept => "Kept from remote clients now: use it at the desk.";
 
     public static string Status(RemoteTabStatus status) => status switch
     {

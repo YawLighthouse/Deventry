@@ -244,6 +244,107 @@ public sealed class UsageStoreTests : IDisposable
     }
 
     [Fact]
+    public void Another_agents_turns_are_kept_with_it_and_dont_count_toward_Claudes_plan()
+    {
+        var store = Open();
+        store.AddTurns(
+        [
+            new TurnRecord(Start, "claude", "s1", "fable", 100, 10, 0, 0, 0.1),
+            new TurnRecord(Start, "codex", "s2", "gpt-5.5", 5_000, 500, 0, 0, 0) { Agent = "codex", Turn = "t2" },
+        ]);
+
+        var turns = store.GetTurns(Start.AddMinutes(-1), Start.AddMinutes(1));
+        Assert.Equal([("claude", null, true), ("codex", "codex", false)], turns.Select(t => (t.TabId, t.Agent, t.UsesPlan)));
+        Assert.Equal(["claude"], store.GetTokensByTab(Start.AddHours(-1), planOnly: true).Select(s => s.TabId));
+        Assert.Equal(["codex", "claude"], store.GetTokensByTab(Start.AddHours(-1)).Select(s => s.TabId));
+        Assert.Equal("codex", Assert.Single(store.GetSessionUsage("s2", "this", "This").Turns).Agent);
+    }
+
+    [Fact]
+    public void Each_agents_readings_are_kept_apart_each_saved_by_its_own_last_one()
+    {
+        var store = Open();
+        var first = Start.AddHours(1);
+
+        Assert.True(store.AddSample(Snapshot(10, first)));
+        // Codex's reading is its own, so it isn't held as a change inside the minute of Claude Code's.
+        Assert.True(store.AddSample(Snapshot(40, first), "codex"));
+        Assert.False(store.AddSample(Snapshot(40, first), "codex"));
+
+        Assert.Equal((10.0, 40.0), (store.GetLatestSample()!.SessionPercent!.Value, store.GetLatestSample("codex")!.SessionPercent!.Value));
+        Assert.Null(store.GetLatestSample("copilot"));
+        Assert.Equal([10], store.GetSamples(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Select(s => s.SessionPercent));
+        Assert.Equal([40], store.GetSamples(DateTimeOffset.MinValue, DateTimeOffset.MaxValue, "codex").Select(s => s.SessionPercent));
+        Assert.Equal([40], store.GetOwnSamples(DateTimeOffset.MinValue, "codex").Select(s => s.SessionPercent));
+        // Each agent's past windows peak at its own readings.
+        Assert.Equal([10.0], store.GetPastWindows(UsageWindow.Session, Start.AddHours(6)).Select(p => p.PeakPercent));
+        Assert.Equal([40.0], store.GetPastWindows(UsageWindow.Session, Start.AddHours(6), "codex").Select(p => p.PeakPercent));
+
+        // Reopened, each agent's last reading is still its own.
+        store.Dispose();
+        store = Open();
+        Assert.False(store.AddSample(Snapshot(40, first), "codex"));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(store.AddSample(Snapshot(41, first), "codex"));
+    }
+
+    [Fact]
+    public void Another_machines_readings_of_an_agent_are_imported_once_and_kept_as_that_agents()
+    {
+        var store = Open();
+        var theirs = new[] { Shared(Start.AddMinutes(-2), 8), Shared(Start.AddMinutes(1), 12) };
+
+        Assert.Equal(2, store.ImportSamples("machine-2", theirs, "codex"));
+        Assert.Equal(0, store.ImportSamples("machine-2", theirs, "codex"));
+        // Claude Code's plan from the same machine has its own place in what's been imported.
+        Assert.Equal(1, store.ImportSamples("machine-2", [Shared(Start.AddMinutes(-1), 30)]));
+
+        Assert.Equal([8, 12], store.GetSamples(DateTimeOffset.MinValue, DateTimeOffset.MaxValue, "codex").Select(s => s.SessionPercent));
+        Assert.Equal([30], store.GetSamples(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Select(s => s.SessionPercent));
+        Assert.Equal(12, store.GetLatestSample("codex")?.SessionPercent);
+        Assert.Empty(store.GetOwnSamples(DateTimeOffset.MinValue, "codex"));
+    }
+
+    [Fact]
+    public void A_history_from_before_agents_samples_is_upgraded_and_its_samples_are_claude_codes()
+    {
+        var store = Open();
+        store.AddSample(Snapshot(10));
+        store.Dispose();
+        // Version 9 had no agent column.
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DROP INDEX samples_by_agent; ALTER TABLE samples DROP COLUMN agent; PRAGMA user_version = 9;";
+            command.ExecuteNonQuery();
+        }
+
+        var upgraded = Open();
+
+        Assert.Equal(10, upgraded.GetLatestSample()?.SessionPercent);
+        Assert.Null(upgraded.GetLatestSample("codex"));
+        Assert.True(upgraded.AddSample(Snapshot(40), "codex"));
+    }
+
+    [Fact]
+    public void Tokens_by_project_and_account_can_be_one_agents()
+    {
+        var store = Open();
+        store.AddTurns(
+        [
+            new TurnRecord(Start, "claude", "s1", "fable", 100, 10, 0, 0, 0.1, "/work/api"),
+            new TurnRecord(Start, "codex", "s2", "gpt-5.5", 5_000, 500, 0, 0, 0.04, "/work/api") { Agent = "codex", Turn = "t2" },
+        ]);
+
+        Assert.Equal(5_100, store.GetTokensByProject(Start.AddHours(-1)).Single().Input);
+        Assert.Equal(5_000, store.GetTokensByProject(Start.AddHours(-1), AgentFilter.Of("codex")).Single().Input);
+        Assert.Equal(100, store.GetTokensByProject(Start.AddHours(-1), AgentFilter.Of(Core.Agents.AgentKinds.ClaudeCode)).Single().Input);
+        Assert.Empty(store.GetTokensByProject(Start.AddHours(-1), AgentFilter.Of("copilot")));
+        Assert.Equal(100, store.GetTokensByAccount(Start.AddHours(-1), AgentFilter.Of(Core.Agents.AgentKinds.ClaudeCode)).Single().Input);
+    }
+
+    [Fact]
     public void Tokens_by_project_add_up_every_tab_in_the_folder()
     {
         var store = Open();

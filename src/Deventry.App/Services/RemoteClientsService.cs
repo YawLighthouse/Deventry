@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Deventry.App.ViewModels;
 using Deventry.Core.Credentials;
+using Deventry.Core.Power;
 using Deventry.Core.Remote;
 using Deventry.Core.Remote.Discord;
 using Deventry.Core.Remote.Telegram;
@@ -37,6 +38,9 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
 
     /// <summary>When the quiet ends, as UTC ticks; 0 for none. Clients read it on their own threads.</summary>
     private long _quietUntilTicks;
+
+    /// <summary>Quiet held messages when it was last looked at, on the UI thread: its end is told once.</summary>
+    private bool _quiet;
 
     private ShellViewModel? _shell;
     private ITimer? _presenceTimer;
@@ -85,6 +89,10 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
 
     /// <summary>A remote client is on: the tabs tell it what happens.</summary>
     public bool IsActive => !_clients.IsEmpty;
+
+    /// <summary>The kinds of client connected now, by name: those <see cref="CloseAsync"/> has tell their chats Deventry is closing.</summary>
+    public IReadOnlyList<string> ConnectedNames =>
+        [.. Types.Where(t => _clients.TryGetValue(t.Kind, out var client) && client.State.Status == RemoteClientStatus.Connected).Select(t => t.Name)];
 
     public IRemoteClientType Type(string kind) => Types.First(t => t.Kind == kind);
 
@@ -144,14 +152,35 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             // The header says when it ends, and once it has.
             if (QuietUntil is { } end)
             {
-                _quietEnds.Restart(end - _services.Time.GetUtcNow(), () => Changed?.Invoke());
+                _quiet = true;
+                _quietEnds.Restart(end - _services.Time.GetUtcNow(), () =>
+                {
+                    OnQuietEnded();
+                    Changed?.Invoke();
+                });
             }
             else
             {
                 _quietEnds.Cancel();
+                OnQuietEnded();
             }
             Changed?.Invoke();
         });
+    }
+
+    /// <summary>
+    /// Quiet ended, on its own or turned off: what it held back isn't sent later, but the prompts still waiting are, as
+    /// when the user goes away (DESIGN.md §18, "Remote clients", "Commands"). One a client sent already isn't again.
+    /// </summary>
+    private void OnQuietEnded()
+    {
+        // Made longer since: its new end is on its way.
+        if (!_quiet || QuietUntil is not null)
+        {
+            return;
+        }
+        _quiet = false;
+        RaiseWaitingPrompts();
     }
 
     /// <summary>What this desktop can tell about the user being away, for Settings.</summary>
@@ -439,7 +468,16 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         }
         _away = away;
         Changed?.Invoke();
-        if (!away || !IsActive || _shell is null)
+        if (away)
+        {
+            RaiseWaitingPrompts();
+        }
+    }
+
+    /// <summary>The prompts waiting in every tab, told again: each client sends those it hasn't, as the notice says.</summary>
+    private void RaiseWaitingPrompts()
+    {
+        if (!IsActive || _shell is null)
         {
             return;
         }
@@ -470,16 +508,16 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         }
     }
 
-    /// <summary>The tabs, each with its group's name, in the sidebar's order.</summary>
+    /// <summary>The tabs the clients know, each with its group's name, in the sidebar's order: not those kept from them.</summary>
     private IEnumerable<(TabViewModel Tab, string Project)> Tabs() =>
-        _shell is null ? [] : _shell.Groups.SelectMany(g => g.Tabs.Select(t => (t, g.Label)));
+        _shell is null ? [] : _shell.Groups.SelectMany(g => g.Tabs.Where(t => !t.KeepsFromRemoteClients).Select(t => (t, g.Label)));
 
     private string ProjectOf(TabViewModel tab) =>
         _shell?.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group ? group.Label : tab.FolderName;
 
     internal void OnTabChanged(TabViewModel tab)
     {
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemoteTabChanged(tab.ToRemote(ProjectOf(tab), withPrompt: false)));
         }
@@ -487,7 +525,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
 
     internal void OnTabClosed(TabViewModel tab)
     {
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemoteTabClosed(tab.Id, tab.DisplayName));
         }
@@ -495,7 +533,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
 
     internal void OnPromptWaiting(TabViewModel tab, RemotePrompt prompt)
     {
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemotePromptWaiting(tab.ToRemote(ProjectOf(tab)), prompt) { Notice = NoticeFor(Settings.NeedsInput) });
         }
@@ -504,23 +542,48 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
     internal void OnPromptClosed(TabViewModel tab, string promptId, RemotePromptEnd how, string outcome, string? client)
     {
         tab.RememberClosed(promptId, how, client);
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemotePromptClosed(tab.Id, promptId, how, outcome, client, _services.Time.GetUtcNow()));
         }
     }
 
+    /// <summary>
+    /// A block of the agent's thinking is done, in a turn still going: told only while a client that's on sends thinking,
+    /// with the turn's notice, since it goes where the turn's message would.
+    /// </summary>
+    internal void OnThinking(TabViewModel tab, string text, TimeSpan? took)
+    {
+        if (IsActive && WantsThinking && !tab.KeepsFromRemoteClients)
+        {
+            Raise(new RemoteThinking(tab.ToRemote(ProjectOf(tab), withPrompt: false), text, took) { Notice = NoticeFor(Settings.TurnFinished) });
+        }
+    }
+
     internal void OnTurnFinished(TabViewModel tab, TimeSpan? took, string? tasks, string? reply, IReadOnlyList<RemoteFileChange> files)
     {
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemoteTurnFinished(tab.ToRemote(ProjectOf(tab)), took, tasks, reply, files) { Notice = NoticeFor(Settings.TurnFinished) });
         }
     }
 
+    /// <summary>
+    /// The agent showed images, videos or sounds in the tab's Media window: told only while a client that's on sends what
+    /// Claude makes or reads, with the turn's notice, since it goes where the turn's message would (DESIGN.md §18, "Remote
+    /// clients", "Media"). <paramref name="readyAsync"/> reads its files, when a client is going to send them.
+    /// </summary>
+    internal void OnMediaShown(TabViewModel tab, Func<Task<RemoteMedia>> readyAsync)
+    {
+        if (IsActive && WantsMedia && !tab.KeepsFromRemoteClients)
+        {
+            Raise(new RemoteMediaShown(tab.ToRemote(ProjectOf(tab), withPrompt: false), readyAsync) { Notice = NoticeFor(Settings.TurnFinished) });
+        }
+    }
+
     internal void OnTabFailed(TabViewModel tab, string message, bool needsSignIn)
     {
-        if (IsActive)
+        if (IsActive && !tab.KeepsFromRemoteClients)
         {
             Raise(new RemoteTabFailed(tab.ToRemote(ProjectOf(tab)), message, needsSignIn) { Notice = NoticeFor(Settings.ProcessErrors) });
         }
@@ -537,9 +600,32 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         {
             Raise(new RemoteUsageAlert(title, body) { Notice = NoticeFor(Settings.UsageAlerts) });
         }
-        else if (kind == NotificationKind.ProjectAction)
+        else if (kind == NotificationKind.ProjectAction && (tabId is null || Find(tabId) is not null))
         {
             Raise(new RemoteProjectAction(tabId, title, body) { Notice = NoticeFor(Settings.ProjectActions) });
+        }
+    }
+
+    /// <summary>
+    /// The computer shuts down or sleeps at <paramref name="at"/>, Claude being done (DESIGN.md §9, "When Claude is done"):
+    /// always said, as closing is, silently at the desk, so it can be cancelled from the phone.
+    /// </summary>
+    /// <param name="done">Who is done, at a sentence's start: "Claude is done", "The agents are done".</param>
+    internal void OnWhenDoneCounting(WhenDone action, DateTimeOffset at, string done)
+    {
+        if (IsActive)
+        {
+            Raise(new RemoteWhenDoneCounting(action, at, done) { Notice = _away ? RemoteNotice.Sound : RemoteNotice.Silent });
+        }
+    }
+
+    /// <summary>The countdown ended: its messages say how.</summary>
+    /// <param name="has">Who has the work again: "Claude has", "the agents have".</param>
+    internal void OnWhenDoneEnded(WhenDone action, RemoteWhenDoneEnd how, string? client, string has)
+    {
+        if (IsActive)
+        {
+            Raise(new RemoteWhenDoneEnded(action, how, client, _services.Time.GetUtcNow(), has));
         }
     }
 
@@ -553,11 +639,31 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
 
     public RemoteDetail Detail => Settings.Detail;
 
+    public bool SendsImages(string kind) => Settings.SendsImages(kind) && Settings.Detail == RemoteDetail.Everything;
+
+    public bool SendsReadImages(string kind) => Settings.SendsReadImages(kind) && Settings.Detail == RemoteDetail.Everything;
+
+    public bool SendsThinking(string kind) => Settings.SendsThinking(kind) && Settings.Detail == RemoteDetail.Everything;
+
+    public bool HoldsAttachments(string kind) => Settings.HoldsAttachments(kind);
+
+    /// <summary>A client that's on sends the agent's thinking: the tabs tell the desk of each block as it's done.</summary>
+    internal bool WantsThinking => _clients.Keys.Any(SendsThinking);
+
+    /// <summary>
+    /// A client that's on sends the images, videos and sounds Claude makes, or those it reads: the tabs tell the desk what
+    /// they show, which nothing does otherwise.
+    /// </summary>
+    internal bool WantsMedia => _clients.Keys.Any(kind => SendsImages(kind) || SendsReadImages(kind));
+
+    /// <summary>A client that's on sends what Claude reads: the tabs pick those too.</summary>
+    internal bool WantsReadMedia => _clients.Keys.Any(SendsReadImages);
+
     public Task<IReadOnlyList<RemoteTab>> GetTabsAsync(CancellationToken cancellationToken = default) =>
         OnUiAsync<IReadOnlyList<RemoteTab>>(() => [.. Tabs().Select(t => t.Tab.ToRemote(t.Project))], cancellationToken);
 
-    public Task<RemoteResult> SendAsync(string tabId, string text, string client, CancellationToken cancellationToken = default) =>
-        WithTabAsync(tabId, RemoteAction.Send, tab => tab.SendRemoteAsync(text, client), cancellationToken);
+    public Task<RemoteResult> SendAsync(string tabId, string text, IReadOnlyList<RemoteAttachment> attachments, string client, CancellationToken cancellationToken = default) =>
+        WithTabAsync(tabId, RemoteAction.Send, tab => tab.SendRemoteAsync(text, attachments, client), cancellationToken);
 
     public Task<RemoteResult> StopAsync(string tabId, string client, CancellationToken cancellationToken = default) =>
         WithTabAsync(tabId, RemoteAction.Stop, tab => tab.StopRemoteAsync(), cancellationToken);
@@ -591,7 +697,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             {
                 try
                 {
-                    var spent = await Task.Run(() => tracker.Store.GetSpend(account.Id, today, account.Name), cancellationToken).ConfigureAwait(false);
+                    var spent = await Task.Run(() => tracker.GetSpend(account.Id, today, account.Name), cancellationToken).ConfigureAwait(false);
                     spend.Add(new RemoteSpend(account.Name, Core.Formats.Dollars(spent)));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -613,7 +719,18 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             return [.. favorites.Concat(recent)];
         }, cancellationToken);
 
-    public async Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default) =>
+        OnUiAsync<IReadOnlyList<RemoteAgent>>(() =>
+        {
+            if (_shell is not { } shell)
+            {
+                return [];
+            }
+            var usual = shell.UsualAgentFor(folder);
+            return [.. shell.ReadyAgents().OrderBy(a => a.Kind == usual.Kind ? 0 : 1).Select(a => new RemoteAgent(a.Kind, a.Name, a.Kind == usual.Kind))];
+        }, cancellationToken);
+
+    public async Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default)
     {
         if (!RemoteAccess.Allows(Access, CanOpenTabs, RemoteAction.OpenTab))
         {
@@ -633,12 +750,49 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
             }
             TabViewModel? opened = null;
             // As the folder picker opens one: it starts, and asks about trust at the desk if the folder needs it.
-            _ = shell.OpenFolderAsync(folder, tab => opened = tab);
+            var chosen = agent is null ? null : shell.ReadyAgents().FirstOrDefault(a => a.Kind == agent);
+            if (agent is not null && chosen is null)
+            {
+                return RemoteResult.No("That agent can't start a tab now.");
+            }
+            _ = shell.OpenFolderAsync(folder, tab => opened = tab, agent: chosen);
             return opened is null ? RemoteResult.No("That folder isn't there any more.") : new RemoteResult(true, null, opened.Id);
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private TabViewModel? Find(string tabId) => _shell?.AllTabs.FirstOrDefault(t => t.Id == tabId);
+    /// <summary>At every level: cancelling only keeps the computer on.</summary>
+    public Task<RemoteResult> CancelWhenDoneAsync(string client, CancellationToken cancellationToken = default) =>
+        OnUiAsync(() => _services.WhenDone.CancelFromClient(client), cancellationToken);
+
+    /// <summary>The tab with <paramref name="tabId"/>, unless it's closed or kept from remote clients.</summary>
+    private TabViewModel? Find(string tabId) => _shell?.AllTabs.FirstOrDefault(t => t.Id == tabId && !t.KeepsFromRemoteClients);
+
+    /// <summary>Why a tab a client names can't be reached: kept from remote clients, or closed.</summary>
+    private string WhyNot(string tabId) =>
+        _shell?.AllTabs.Any(t => t.Id == tabId) == true ? RemoteMessages.TabKept : RemoteMessages.TabGone;
+
+    /// <summary>
+    /// The user kept <paramref name="tab"/> from remote clients, or let them have it again: the clients drop it, and its
+    /// messages say so; or they hear of it again, with the prompts waiting there.
+    /// </summary>
+    internal void OnKeepFromRemoteClientsChanged(TabViewModel tab)
+    {
+        if (!IsActive)
+        {
+            return;
+        }
+        if (tab.KeepsFromRemoteClients)
+        {
+            Raise(new RemoteTabClosed(tab.Id, tab.DisplayName) { Kept = true });
+            return;
+        }
+        var remote = tab.ToRemote(ProjectOf(tab));
+        Raise(new RemoteTabChanged(remote));
+        foreach (var prompt in tab.RemotePrompts())
+        {
+            Raise(new RemotePromptWaiting(remote, prompt) { Notice = NoticeFor(Settings.NeedsInput) });
+        }
+    }
 
     /// <summary>Does <paramref name="work"/> to a tab on the UI thread, if remote clients may, and says why not otherwise.</summary>
     private Task<RemoteResult> WithTabAsync(string tabId, RemoteAction action, Func<TabViewModel, Task<RemoteResult>> work, CancellationToken cancellationToken)
@@ -647,7 +801,7 @@ public sealed class RemoteClientsService : IRemoteDesk, IAsyncDisposable
         {
             return Task.FromResult(RemoteResult.No(RemoteAccess.Refusal(action)));
         }
-        return OnUiAsync(async () => Find(tabId) is { } tab ? await work(tab).ConfigureAwait(true) : RemoteResult.No(RemoteMessages.TabGone), cancellationToken);
+        return OnUiAsync(async () => Find(tabId) is { } tab ? await work(tab).ConfigureAwait(true) : RemoteResult.No(WhyNot(tabId)), cancellationToken);
     }
 
     private Task<T> OnUiAsync<T>(Func<T> work, CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(work()), cancellationToken);

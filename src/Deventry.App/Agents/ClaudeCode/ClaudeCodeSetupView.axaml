@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:views="using:Deventry.App.Views"
+             x:Class="Deventry.App.Views.ClaudeCodeSetupView"
+             x:DataType="vm:ClaudeCodeSetupViewModel">
+  <!-- Claude Code's panel on the start screen (DESIGN.md §11, "The start screen"): installing or updating it (§12), then
+       signing in (§11, "Signing in"). -->
+  <StackPanel Spacing="10">
+    <StackPanel Spacing="8" IsVisible="{Binding IsLooking}">
+      <TextBlock Classes="muted" Text="{Binding LookingText}" TextWrapping="Wrap" />
+      <ProgressBar IsIndeterminate="True" />
+    </StackPanel>
+    <views:ClaudeInstallView DataContext="{Binding Install}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <views:ClaudeSignInPanel DataContext="{Binding SignIn}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="setupstate" Text="Claude Code is ready. Opening Deventry…" IsVisible="{Binding IsReady}" />
+  </StackPanel>
+</UserControl>

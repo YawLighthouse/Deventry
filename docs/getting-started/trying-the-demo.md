@@ -2,25 +2,22 @@
 title: Trying the demo
 parent: Getting started
 nav_order: 6
-summary: "Look around Deventry on made-up projects, with a stand-in for Claude, without an account."
+summary: "Look around Deventry on made-up projects, with stand-ins for Claude and Codex, without an account."
 ---
 
 # Trying the demo
 
-The demo is Deventry on made-up projects, with a stand-in for Claude, so you can see what it's like before you have a Claude subscription, or show it to someone who hasn't. It needs no account and no Claude Code, works offline, and costs nothing.
+The demo is Deventry on made-up projects, with stand-ins for Claude and Codex, so you can see what it's like before you have a Claude subscription, or show it to someone who hasn't. It needs no account and no Claude Code, works offline, and costs nothing.
 
 ## Starting it
 
-Choose **Try the demo**:
+Choose **Try the demo**, at the foot of the start screen, which Deventry shows while no agent is ready ([The first launch](the-first-launch.md#the-start-screen)).
 
-- on the sign-in screen, beside **Sign in** ([Signing in](signing-in.md));
-- or on the setup screen, when Claude Code isn't installed or can't be used ([The first launch](the-first-launch.md)).
-
-The demo opens in a window of its own, titled *Deventry demo*. The window you started it from stays as it was: your tabs, or the sign-in screen.
+The demo opens in a window of its own, titled *Deventry demo*. The window you started it from stays as it was: your tabs, or the start screen.
 
 ## What's in it
 
-Three game projects, an Unreal one, a Unity one and a Godot one, with seven tabs over them: a long conversation with Claude's changes, a thread with two sub-threads, a plan and a task list part-way done, subagents and marks. History lists past sessions over seven projects, the usage header shows a session part-way through with its trend and projection, and one project runs on an API-key account, *Studio*, with a month of its spend.
+Three game projects, an Unreal one, a Unity one and a Godot one, with eight tabs over them: a long conversation with Claude's changes, a thread with two sub-threads, a plan and a task list part-way done, subagents and marks, and a [Codex](../codex/index.md) tab. History lists past sessions over seven projects, the usage header shows a session part-way through with its trend and projection, and one project runs on an API-key account, *Studio*, with a month of its spend.
 
 The projects have no files: their folders are empty, so a diff or the Files tab has nothing to show.
 

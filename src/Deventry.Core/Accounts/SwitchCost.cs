@@ -1,4 +1,5 @@
 using System.Globalization;
+using Deventry.Core.Sessions;
 
 namespace Deventry.Core.Accounts;
 
@@ -13,48 +14,50 @@ public static class SwitchCost
     private const double CacheWriteMultiplier = 1.25;
 
     /// <summary>
-    /// Input prices in US dollars per million tokens, at list price, by model id prefix, longest prefixes first. From
-    /// Anthropic's price list of 2026-09-25; a model not here gets no estimate rather than a wrong one.
-    /// </summary>
-    private static readonly (string Prefix, double PerMillion)[] InputPrices =
-    [
-        ("claude-fable-5", 10), ("claude-mythos-5", 10),
-        ("claude-opus-5-5", 4), ("claude-opus-5", 5), ("claude-opus-4", 5),
-        ("claude-sonnet-5", 2), ("claude-sonnet-4-6", 3),
-        ("claude-haiku-4-5", 1),
-    ];
-
-    /// <summary>
     /// The re-read's cost in US dollars at list price for <paramref name="tokens"/> of conversation on
-    /// <paramref name="model"/> (a model id such as <c>claude-opus-5-5</c>, with or without a <c>[1m]</c> suffix), or null
-    /// for a model without a known price.
+    /// <paramref name="model"/> (as <see cref="ListPrices.Input"/> names it), or null for a model without a known price.
     /// </summary>
-    public static double? Estimate(string? model, long tokens)
-    {
-        if (model is null || tokens <= 0)
-        {
-            return null;
-        }
-        foreach (var (prefix, perMillion) in InputPrices)
-        {
-            if (model.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                return tokens * perMillion * CacheWriteMultiplier / 1_000_000;
-            }
-        }
-        return null;
-    }
+    public static double? Estimate(string? model, long tokens) =>
+        tokens > 0 && ListPrices.Input(model) is { } price ? tokens * price * CacheWriteMultiplier : null;
 
     /// <summary>What the confirmation says the switch costs: the tokens, and the estimate when it's billed by the token.</summary>
     /// <param name="accountName">The account it moves to.</param>
-    /// <param name="billedByToken">The account pays per token (an API key), rather than from a plan's limits.</param>
-    public static string Describe(string accountName, long tokens, string? model, bool billedByToken)
+    /// <param name="billing">How the account pays: from a plan's limits, or by the token to an API key or a cloud provider.</param>
+    /// <param name="provider">The cloud provider's name, for <see cref="ClaudeBilling.CloudProvider"/>.</param>
+    public static string Describe(string accountName, long tokens, string? model, ClaudeBilling billing, string? provider = null)
     {
         var read = tokens > 0
             ? $"Claude reads the conversation's {tokens.ToString("N0", CultureInfo.CurrentCulture)} tokens again under {accountName}, without the prompt cache, once"
             : $"Claude reads the conversation again under {accountName}, without the prompt cache, once";
-        return billedByToken && Estimate(model, tokens) is { } dollars
-            ? $"{read}: about {Formats.Dollars(dollars)} at list price."
-            : billedByToken ? $"{read}, billed to its API key." : $"{read}, which counts toward its plan's limits.";
+        var estimate = Estimate(model, tokens);
+        return billing switch
+        {
+            ClaudeBilling.Subscription => $"{read}, which counts toward its plan's limits.",
+            ClaudeBilling.CloudProvider when estimate is { } dollars => $"{read}: about {Formats.Dollars(dollars)} at Anthropic's list price, billed through {provider ?? "its cloud provider"}.",
+            ClaudeBilling.CloudProvider => $"{read}, billed through {provider ?? "its cloud provider"}.",
+            _ when estimate is { } dollars => $"{read}: about {Formats.Dollars(dollars)} at list price.",
+            _ => $"{read}, billed to its API key.",
+        };
     }
+
+    /// <summary>
+    /// A conversation of <paramref name="tokens"/> fits an Ollama or llama.cpp account's model: under where Claude Code
+    /// would compact it, which on a small window it couldn't, since the compaction reads the whole conversation too
+    /// (DESIGN.md §18, "Moving a tab, and passing work off"). One whose size isn't known is taken to fit.
+    /// </summary>
+    public static bool Fits(LocalServerSettings local, long tokens) =>
+        tokens <= 0 || local.Window <= 0 || tokens < LocalServers.CompactionPoint(local.Window, local.LongestReply);
+
+    /// <summary>What moving a conversation to an Ollama or llama.cpp account means: the model reads it, for nothing.</summary>
+    public static string DescribeLocal(LocalServerKind server, LocalServerSettings local, long tokens) =>
+        (tokens > 0
+            ? $"{local.Model} reads the conversation's {tokens.ToString("N0", CultureInfo.CurrentCulture)} tokens again on {server.ServerName}, {LocalServers.Where(local.Address)}"
+            : $"{local.Model} reads the conversation again on {server.ServerName}, {LocalServers.Where(local.Address)}")
+        + ": it's free, and takes a moment. Its window is "
+        + (local.Window > 0 ? $"{local.Window.ToString("N0", CultureInfo.CurrentCulture)} tokens." : "what the server gives it.");
+
+    /// <summary>Why a conversation can't move to an Ollama or llama.cpp account as it is, and what it can do instead.</summary>
+    public static string DoesntFit(string accountName, LocalServerSettings local, long tokens) =>
+        $"The conversation's {tokens.ToString("N0", CultureInfo.CurrentCulture)} tokens don't fit {local.Model}'s {local.Window.ToString("N0", CultureInfo.CurrentCulture)}-token window, so it can't move to {accountName} as it is. " +
+        $"Start a new chat under {accountName} instead, with a digest of this one in the composer for you to trim and send; this conversation stays in History.";
 }

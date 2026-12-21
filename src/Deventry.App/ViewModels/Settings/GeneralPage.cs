@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.LoginItems;
 using Deventry.Core.Settings;
 using Deventry.Core.Updates;
@@ -23,14 +24,14 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
             Setting("sessions.restoreUnpinnedTabs", "Also restore unpinned tabs when Deventry starts", s => s.Sessions.RestoreUnpinnedTabs, (s, v) => s.Sessions.RestoreUnpinnedTabs = v,
                 "Pinned tabs always come back.", keywords: ["reopen", "session restore"]),
             Setting("sessions.unloadIdleTabs", "Unload idle tabs to save memory", s => s.Sessions.UnloadIdleTabs, (s, v) => s.Sessions.UnloadIdleTabs = v,
-                "A tab left idle stops its Claude Code. Its conversation stays, and your next message starts it again where it was.",
-                "A tab isn't unloaded while Claude works or waits for you, while tasks, subagents or programs Claude started run in it, or while it's connected to the Claude app.",
+                "A tab left idle stops its agent. Its conversation stays, and your next message starts it again where it was.",
+                "A tab isn't unloaded while its agent works or waits for you, while tasks, subagents or programs the agent started run in it, or while it's connected to the Claude app.",
                 ["memory", "ram", "sleep", "suspend", "idle", "unload"]),
             Setting("sessions.unloadIdleTabsAfterMinutes", "After being idle for (minutes)", s => s.Sessions.UnloadIdleTabsAfterMinutes, (s, v) => s.Sessions.UnloadIdleTabsAfterMinutes = v,
                 keywords: ["memory", "idle", "unload"]),
-            Setting("general.confirmCloseWorkingTab", "Confirm before closing a tab where Claude is working",
+            Setting("general.confirmCloseWorkingTab", "Confirm before closing a tab where its agent is working",
                 s => s.General.ConfirmCloseWorkingTab, (s, v) => s.General.ConfirmCloseWorkingTab = v,
-                "Closing one stops Claude mid-turn."),
+                "Closing one stops the agent mid-turn."),
         ]);
         Section("keepAwake", "Keeping the computer awake",
         [
@@ -39,9 +40,9 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
                 "Only sleep is held off: the screen can still turn off, and the screensaver can still start. Closing a laptop's lid may still put it to sleep. The cup in the header turns this on and off, and steams while the computer is kept awake.",
                 ["sleep", "caffeinate", "cup", "insomnia"]),
             Setting("general.keepAwakeWhen", "When", s => s.General.KeepAwakeWhen, (s, v) => s.General.KeepAwakeWhen = v,
-                more: "Claude has work to finish while a turn runs, while Claude Code keeps tasks running in the background, or while a task waits for a usage limit to reset so it can carry on. Once there's none, the computer can sleep again a couple of minutes later."),
-            Setting("claudeCode.keepAwakeWhileConnected", "Also while tabs are connected to the Claude app",
-                s => s.ClaudeCode.KeepAwakeWhileConnected, (s, v) => s.ClaudeCode.KeepAwakeWhileConnected = v,
+                more: "The agents have work to finish while a turn runs, while Claude Code keeps tasks running in the background, or while a task waits for a usage limit to reset so it can carry on. Once there's none, the computer can sleep again a couple of minutes later."),
+            Setting("agents.claude-code.keepAwakeWhileConnected", "Also while tabs are connected to the Claude app",
+                s => s.Agents.ClaudeCode().KeepAwakeWhileConnected, (s, v) => s.Agents.ClaudeCode().KeepAwakeWhileConnected = v,
                 "So the Claude app can still reach them. The screen can still turn off.", keywords: ["remote control", "phone"]),
             Setting("remoteClients.keepAwake", "Also while a remote client is on",
                 s => s.RemoteClients.KeepAwake, (s, v) => s.RemoteClients.KeepAwake = v,
@@ -49,10 +50,10 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
         ]);
         Section("updates", "Updates and status",
         [
-            Setting("general.showServiceStatus", "Show Claude's service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
-                "A dot in the header, and a banner while Claude has an incident.",
-                "Read from status.claude.com every 5 minutes: Claude Code, the Claude API and claude.ai. Off, it isn't checked at all.",
-                ["outage", "incident", "status page"]),
+            Setting("general.showServiceStatus", "Show the agents' service status", s => s.General.ShowServiceStatus, (s, v) => s.General.ShowServiceStatus = v,
+                "A dot on each agent in the header, and a banner while its provider has an incident.",
+                "Read from each agent's status page every 5 minutes once it's in use: status.claude.com for Claude Code, the Claude API and claude.ai, and githubstatus.com for Copilot. OpenAI's has no feed Deventry can read yet. Off, none is checked at all.",
+                ["outage", "incident", "status page", "claude", "github", "copilot"]),
             Setting("general.checkForAppUpdates", "Check for Deventry updates automatically", s => s.General.CheckForAppUpdates, (s, v) => s.General.CheckForAppUpdates = v,
                 "From Deventry's releases on GitHub, at launch and every few hours.", keywords: ["version", "upgrade"]),
             Setting("general.includePrereleases", "Include pre-releases", s => s.General.IncludePrereleases, (s, v) => s.General.IncludePrereleases = v,
@@ -232,8 +233,8 @@ public sealed partial class GeneralPage : SettingsPage, IDisposable
 
     public bool KeepAwakeWhileConnected
     {
-        get => Settings.ClaudeCode.KeepAwakeWhileConnected;
-        set => Set(value, v => Settings.ClaudeCode.KeepAwakeWhileConnected = v);
+        get => Settings.Agents.ClaudeCode().KeepAwakeWhileConnected;
+        set => Set(value, v => Settings.Agents.ClaudeCode().KeepAwakeWhileConnected = v);
     }
 
     /// <summary>Why this computer can't be kept awake, or null when it can.</summary>

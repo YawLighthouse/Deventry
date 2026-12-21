@@ -1,7 +1,7 @@
 ---
 title: Alerts
 parent: Usage and limits
-nav_order: 7
+nav_order: 9
 summary: "Deventry tells you when your session is getting full, so you don't have to watch the header."
 ---
 
@@ -12,6 +12,7 @@ Deventry tells you when your session is getting full, so you don't have to watch
 ## When an alert comes
 
 - **The session crosses a warning level.** One alert when it passes the warning level (75% by default), and one when it passes the alert level (90%). If it jumps past both, that's one alert. The title reads *Session usage passed 75%*, and the message says *You've used 76% of your session limit. It resets in 2h 14m.*
+- **GitHub Copilot's premium requests cross a warning level.** Copilot has no session, so its alerts follow its month's premium requests at the same levels: *Premium requests passed 75%*, *You've used 80% of this month's premium requests. They reset in 26d 0h.*
 - **You're on pace to hit the limit.** When the projection first says you'll reach the limit before the session resets: *On pace to hit the session limit*, with the same line the header shows.
 - **A limit resets.** When any limit's window starts over and its percentage drops: *Session limit reset*, *Weekly limit reset*, or a model's, with the new percentage.
 - **Usage credits start paying.** When a limit is used up and your plan's usage credits start paying for Claude: *Using usage credits*, with the same line as [the notice under the header](the-usage-header.md#when-usage-credits-pay). Once each time they start.
@@ -24,6 +25,7 @@ Each alert comes once per window. The first reading after Deventry starts doesn'
   - A warning level's line keeps up with the session meter, and goes once the session resets.
   - The projection's keeps up with the projection, and goes once you're no longer on pace to hit the limit.
   - A reset's keeps up with the limit that reset.
+  - A warning level's line and the projection's go as soon as you hit the session limit, since the tabs it stopped say so already. A warning raised as you hit the limit only sends its notification.
 - **The usage credits notice** instead, for usage credits. Once they start paying, the session's warning and projection lines give way to it, since it says the limit is used up. See [When usage credits pay](the-usage-header.md#when-usage-credits-pay).
 - **An OS notification**, when Deventry isn't in front. Clicking it opens [the Usage window](the-usage-window.md).
 

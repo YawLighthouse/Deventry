@@ -31,9 +31,14 @@ public sealed class WindowsCredentialStore(string prefix = WindowsCredentialStor
         return Task.CompletedTask;
     }
 
-    public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default) => Delete(TargetName(key));
+
+    /// <summary>The <c>keyring</c> crate's generic credential, named <c>&lt;account&gt;.&lt;service&gt;</c>.</summary>
+    public Task<bool> DeleteOtherAsync(string service, string account, CancellationToken cancellationToken = default) => Delete($"{account}.{service}");
+
+    private static Task<bool> Delete(string target)
     {
-        if (CredentialNative.CredDelete(TargetName(key), CredentialNative.CredTypeGeneric, 0))
+        if (CredentialNative.CredDelete(target, CredentialNative.CredTypeGeneric, 0))
         {
             return Task.FromResult(true);
         }

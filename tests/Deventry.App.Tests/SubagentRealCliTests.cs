@@ -1,8 +1,7 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
-using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Core.Subagents;
 using Deventry.MockApi;
@@ -50,7 +49,7 @@ public sealed class SubagentRealCliTests
         await using var api = await MockAnthropicApi.StartAsync();
         await using var h = await StartAsync(api, s =>
         {
-            s.ClaudeCode.Subagents = SubagentUse.DontAllow;
+            s.Agents.Subagents = SubagentUse.DontAllow;
             s.Appearance.ShowSubagents = SubagentDisplay.InSidebar;
         });
         var tab = await h.OpenTabAsync();

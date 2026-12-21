@@ -16,7 +16,7 @@ Tabs that share a working folder sit together in a group in the sidebar, like br
 - A **label** with the folder's name and a color. A line in that color runs down beside the group's tabs.
 - If two folders have the same name, the label adds the parent folder (`work/api`, `personal/api`).
 - Hover the label to see the folder's path and how many tabs the group has.
-- At the label's right, the project's icon opens its menu of actions and links ([Project tools](../project-tools/using-project-tools.md)), the **Project files** button its Files tab, and **+** a new tab in the same folder, without the picker.
+- At the label's right, the project's icon opens its menu of actions and links ([Project tools](../project-tools/using-project-tools.md)), the **Project files** button its Files tab, and **+** a new tab in the same folder, without the picker ([below](#a-new-tab-in-the-group)).
 
 ## Collapsing a group
 
@@ -71,7 +71,7 @@ Dragging a group by its label moves it among the pinned groups, or among the oth
 
 ## The group's menu
 
-Right-click a group's label, in the full sidebar or the rail. The menu's items are in sections under small titles, as in the header's **≡** menu, with an icon before each. The rail's menu has no **Pin to the top**.
+Right-click a group's label, in the full sidebar or the rail. The menu's items are in sections under small titles, as in the header's **≡** menu, with an icon before each. The rail's menu has no **Pin to the top**, and starts **Folder** with **Project tools…**, which opens the menu of the [project's icon](../project-tools/using-project-tools.md#the-projects-icon), since the rail doesn't show it.
 
 **Tabs**
 
@@ -138,13 +138,27 @@ To take a session you're done with off the sidebar, point at it and click the **
 - Settings → Tabs → **Claude Code's projects** → **Show Claude Code's projects in the sidebar**: off until you choose. It belongs to this machine, since the folders differ from one machine to the next.
 - Settings → Tabs → **Claude Code's projects** → **Past sessions removed from the sidebar**: how many you've removed, with a button to show them again. See [Removing past sessions](#removing-past-sessions).
 
+## A new tab in the group
+
+The **+** at the group's right opens a tab in its folder without the picker, with the folder's usual agent, account and model: what its last new tab started with ([Choosing the agent, account and model](opening-tabs.md#choosing-the-agent-account-and-model)).
+
+{% include unreleased.html %}
+
+While more than one agent is set up, rest the pointer on the **+** for a moment and a tray appears beside it, with an icon for each agent that can start a tab, the folder's usual first and highlighted:
+
+- Click an agent's icon for a tab of that agent in the folder. It becomes the folder's usual, so the **+** starts it next time.
+- Hover an icon for its name, and for Claude Code the account the tab would run under.
+- Right-click Claude Code's icon, once you have an account besides Default, for the accounts: the one you pick runs the new tab and becomes the group's account.
+
+The group's menu has the same agents, as **New Claude Code tab here**, **New Codex tab here** and **New GitHub Copilot tab here**, for the keyboard.
+
 ## The Project files button
 
 A button before a group's **+** (tip: **Project files**) opens that folder's Files tab, an explorer and an editor for the project. It's the same as **Open project files** in the group's menu. See [Opening project files](../project-files/opening-project-files.md).
 
 ## The account new tabs use
 
-Once you've added an API-key account in Settings → Accounts, the group's menu has **Account ▸**, which lists Default and each account with its color, the group's ticked. The choice is for the group's new tabs and is remembered for the folder on this machine. Tabs already open keep their account. A group that uses an account other than Default shows a small tag with the account's name beside its label. See [A folder's account](../accounts/a-folders-account.md).
+Once you've added an API-key account in Settings → Claude Code → Accounts, the group's menu has **Account ▸**, which lists Default and each account with its color, the group's ticked. The choice is for the group's new tabs and is remembered for the folder on this machine. Tabs already open keep their account. A group that uses an account other than Default shows a small tag with the account's name beside its label. See [A folder's account](../accounts/a-folders-account.md).
 
 ## See also
 

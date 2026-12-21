@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using Deventry.App.Conversation;
+using Deventry.Core.Composer;
 using Deventry.Core.Protocol;
 using Deventry.Core.Remote;
+using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels;
 
@@ -12,13 +14,25 @@ namespace Deventry.App.ViewModels;
 /// </summary>
 public sealed partial class TabViewModel
 {
-    /// <summary>The agent the messages name.</summary>
-    private const string Agent = "Claude";
-
     /// <summary>The client answering a card just now, so its closing says who: "Telegram".</summary>
     private string? _answeringFrom;
 
     private Services.RemoteClientsService Remote => _services.RemoteClients;
+
+    /// <summary>
+    /// <b>Keep from remote clients</b>, in the tab's menu (DESIGN.md §18, "Remote clients", "Keeping a tab from them"):
+    /// the clients hear nothing of this tab, its turns, prompts and images, and can't reach it.
+    /// </summary>
+    public bool KeepsFromRemoteClients => State.KeepFromRemoteClients;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ToggleKeepFromRemoteClients()
+    {
+        State.KeepFromRemoteClients = !State.KeepFromRemoteClients;
+        _services.SaveState();
+        OnPropertyChanged(nameof(KeepsFromRemoteClients));
+        Remote.OnKeepFromRemoteClientsChanged(this);
+    }
 
     /// <summary>This tab now, for a client; <paramref name="project"/> is its group's name.</summary>
     /// <param name="withPrompt">With the prompt waiting, which reads the conversation: not for what changes as it works.</param>
@@ -28,7 +42,7 @@ public sealed partial class TabViewModel
         Name = DisplayName,
         Project = project,
         Branch = BranchBadge,
-        Agent = Agent,
+        Agent = AgentShortName,
         Model = ModelName,
         Status = Status switch
         {
@@ -106,7 +120,7 @@ public sealed partial class TabViewModel
         {
             Id = QuestionPartId(question, part),
             Kind = RemotePromptKind.Question,
-            Title = RemoteMessages.QuestionTitle(Agent),
+            Title = RemoteMessages.QuestionTitle(AgentShortName),
             About = entry.Text,
             Asker = question.Asker,
             Part = question.Questions.Count > 1 ? part + 1 : 0,
@@ -121,7 +135,7 @@ public sealed partial class TabViewModel
         {
             Id = plan.Request.RequestId,
             Kind = RemotePromptKind.Plan,
-            Title = RemoteMessages.PlanTitle(Agent),
+            Title = RemoteMessages.PlanTitle(AgentShortName),
             Plan = plan.HasPlan ? plan.Plan.ToString() : null,
             Asker = plan.Asker,
             Options =
@@ -355,10 +369,15 @@ public sealed partial class TabViewModel
     /// messages, mentions and the thread's note; but the composer, its draft and its quick suffixes stay as they are.
     /// Its card says it came from the client.
     /// </summary>
-    internal async Task<RemoteResult> SendRemoteAsync(string text, string client)
+    /// <param name="attachments">
+    /// Images and files sent with it (DESIGN.md §18, "Attachments from a client"): images go in the message, as the
+    /// composer's do; a text file in it, as a large paste; anything else Claude reads is saved in the project's
+    /// <c>.deventry/attachments</c> and mentioned.
+    /// </param>
+    internal async Task<RemoteResult> SendRemoteAsync(string text, IReadOnlyList<RemoteAttachment> attachments, string client)
     {
         var message = text.Trim();
-        if (message.Length == 0)
+        if (message.Length == 0 && attachments.Count == 0)
         {
             return RemoteResult.No("There's nothing to send.");
         }
@@ -378,9 +397,32 @@ public sealed partial class TabViewModel
         {
             return RemoteResult.No($"Another machine's turns just reached {DisplayName}, so the message wasn't sent. Read them, then send it again.");
         }
-        await SendTypedAsync(message, message, null, [], [], via: client);
+        var prepared = PreparedAttachments.None;
+        if (attachments.Count > 0)
+        {
+            var folder = Folder;
+            var now = _services.Time.GetLocalNow();
+            var keep = _services.Settings.RemoteClients.KeepAttachments.ToTimeSpan();
+            try
+            {
+                prepared = await Task.Run(() => RemoteAttachments.Prepare(attachments, folder, now, keep));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return RemoteResult.No($"Couldn't save the files in {Path.Combine(folder, ProjectAttachments.DeventryFolder)}: {ex.Message}");
+            }
+            if (prepared.IsEmpty && message.Length == 0)
+            {
+                return RemoteResult.No(string.Join("\n", prepared.Refused));
+            }
+        }
+        // A saved file is mentioned after the words, as a dropped one is, for Claude Code to read.
+        var sent = prepared.Mentions.Count == 0 ? message : $"{message}{(message.Length > 0 ? "\n\n" : "")}{string.Join(" ", prepared.Mentions)}";
+        // A text file goes after them as a large paste does, shown on the card as one.
+        await SendTypedAsync(PastedText.Join(sent, prepared.Pastes), sent, null, prepared.Images, prepared.Pastes, via: client);
         return IsAskingTrust ? RemoteResult.No("Sent, but this folder asks whether to trust it first: answer that at the desk.")
             : IsAskingOtherAccount ? RemoteResult.No("Sent, but it waits to be told at the desk whether to continue under another account.")
+            : prepared.Refused.Count > 0 ? new RemoteResult(true, $"Not sent: {string.Join(" ", prepared.Refused)}")
             : RemoteResult.Ok;
     }
 
@@ -424,28 +466,104 @@ public sealed partial class TabViewModel
     /// </summary>
     private void TellRemoteTurnFinished(ResultMessage result)
     {
-        if (!Remote.IsActive)
+        if (!Remote.IsActive || KeepsFromRemoteClients)
         {
             return;
         }
         var took = result.DurationMs is { } ms ? TimeSpan.FromMilliseconds(ms) : (TimeSpan?)null;
         var tasks = _conversation.TurnTasksSummary?.Text;
         var reply = result.Result?.Trim() is { Length: > 0 } text ? text : LastRemoteReply()?.Markdown;
+        var before = _remoteTurnTold;
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _remoteTurnTold = told.Task;
         // After this turn's handler has put the files on its footer.
         _services.Dispatcher.Post(async () =>
         {
-            var rows = Items.LastOrDefault() as TurnSummaryItem is { } summary ? summary.Files : [];
-            IReadOnlyList<RemoteFileChange> files;
             try
             {
-                files = await ChangedFiles.CountForRemoteAsync(rows);
+                var rows = Items.LastOrDefault() as TurnSummaryItem is { } summary ? summary.Files : [];
+                IReadOnlyList<RemoteFileChange> files;
+                try
+                {
+                    files = await ChangedFiles.CountForRemoteAsync(rows);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The files went, or can't be read: they're named without their lines.
+                    files = [.. rows.Select(r => new RemoteFileChange(r.DisplayPath, 0, 0, r.Change.IsNew))];
+                }
+                // The turn before is told first, though counting its files took longer than this one's.
+                await before;
+                Remote.OnTurnFinished(this, took, tasks, reply, files);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            finally
             {
-                // The files went, or can't be read: they're named without their lines.
-                files = [.. rows.Select(r => new RemoteFileChange(r.DisplayPath, 0, 0, r.Change.IsNew))];
+                told.TrySetResult();
             }
-            Remote.OnTurnFinished(this, took, tasks, reply, files);
         });
+    }
+
+    /// <summary>The clients hearing of the turn before: a turn's end waits for it, so they hear of a tab's turns in order.</summary>
+    private Task _remoteTurnTold = Task.CompletedTask;
+
+    /// <summary>A block of the agent's thinking is done: the clients that send thinking hear of it (DESIGN.md §18, "Remote clients", "Thinking").</summary>
+    private void TellRemoteThinking(string text, TimeSpan? took) => Remote.OnThinking(this, text, took);
+
+    // ---- What the agent shows in the Media window (DESIGN.md §18, "Remote clients", "Media") ---------------------------
+
+    /// <summary>How long what the agent shows gathers from the first, so what shows together, two images read at once, goes together.</summary>
+    internal static readonly TimeSpan MediaGatherTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>A file written this long before the turn started counts as the turn's: file systems keep times coarsely.</summary>
+    private static readonly TimeSpan WriteTimeSlack = TimeSpan.FromSeconds(2);
+
+    /// <summary>When this turn started: a file written since was made by it.</summary>
+    private DateTimeOffset _turnStartedAt;
+
+    /// <summary>What the agent showed since the last went, each once, with when a file written counts as made.</summary>
+    private readonly List<(MediaEntry Entry, DateTimeOffset Since)> _mediaShown = [];
+
+    /// <summary>What this tab has sent, so an unchanged file shown again doesn't go again.</summary>
+    private readonly Services.RemoteMediaSent _mediaSent = new();
+
+    private UiTimeout MediaGather => field ??= new(_services.Time, _services.Dispatcher);
+
+    /// <summary>A turn started: a file written from now is one it made.</summary>
+    private void StartTurnMedia() => _turnStartedAt = _services.Time.GetUtcNow();
+
+    /// <summary>
+    /// The gallery has an image, a video or a sound of the agent's, seen live: while a client that's on sends what Claude
+    /// makes or reads, it goes with what else shows in the next few seconds.
+    /// </summary>
+    private void OnAgentMediaSeen(MediaEntry entry)
+    {
+        if (!Remote.IsActive || !Remote.WantsMedia || KeepsFromRemoteClients)
+        {
+            return;
+        }
+        _mediaShown.RemoveAll(e => e.Entry.Key == entry.Key);
+        _mediaShown.Add((entry, _turnStartedAt - WriteTimeSlack));
+        if (!MediaGather.IsPending)
+        {
+            MediaGather.Restart(MediaGatherTime, TellRemoteMediaShown);
+        }
+    }
+
+    /// <summary>
+    /// The clients hear of what the agent showed: its files are read off the UI thread when the first client that sends it
+    /// asks, and once for them all.
+    /// </summary>
+    private void TellRemoteMediaShown()
+    {
+        // In the order the conversation showed them, as the Media window has them, however long finding a file took.
+        var shown = _mediaShown.OrderBy(e => e.Entry.Order).ToArray();
+        _mediaShown.Clear();
+        if (shown.Length == 0 || KeepsFromRemoteClients)
+        {
+            return;
+        }
+        var withRead = Remote.WantsReadMedia;
+        var ready = new Lazy<Task<RemoteMedia>>(() => Task.Run(() => Services.RemoteMediaFiles.Ready(shown, withRead, _mediaSent)));
+        Remote.OnMediaShown(this, () => ready.Value);
     }
 }

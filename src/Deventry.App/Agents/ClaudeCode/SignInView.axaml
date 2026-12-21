@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:views="using:Deventry.App.Views"
+             x:Class="Deventry.App.Views.SignInView"
+             x:DataType="vm:SignInViewModel">
+  <!-- DESIGN.md §11, "Signing in": the dialog the sign-in banner opens, over the tabs. -->
+  <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="title" Text="Sign in to Claude" />
+      <views:ClaudeSignInPanel />
+    </StackPanel>
+  </Border>
+</UserControl>

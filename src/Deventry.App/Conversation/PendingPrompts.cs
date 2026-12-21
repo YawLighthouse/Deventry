@@ -15,14 +15,20 @@ internal sealed class PendingPrompts
     /// <summary>What a prompt Claude Code withdraws says. Null, or no function, keeps <see cref="PromptItem.WithdrawnOutcome"/>.</summary>
     public Func<string?>? WithdrawnOutcome { get; set; }
 
+    /// <summary>What the cards call the agent: "Claude", "Codex" (DESIGN.md §18, "Words").</summary>
+    public string AgentName { get; set; } = "Claude";
+
+    /// <summary>A plan card offers <b>Approve, accept edits</b>: Claude Code's mode, which Codex hasn't.</summary>
+    public bool OffersAcceptingEdits { get; set; } = true;
+
     /// <summary>The card for a permission request: a question or a plan for those tools, else a permission prompt.</summary>
     public PromptItem Add(PermissionRequest request)
     {
         PromptItem item = request.ToolName switch
         {
-            "AskUserQuestion" => new QuestionItem(request),
-            "ExitPlanMode" => new PlanItem(request),
-            _ => new PermissionItem(request),
+            "AskUserQuestion" => new QuestionItem(request) { AgentName = AgentName },
+            "ExitPlanMode" => new PlanItem(request) { AgentName = AgentName, OffersAcceptingEdits = OffersAcceptingEdits },
+            _ => new PermissionItem(request) { AgentName = AgentName },
         };
         _permissions[request.RequestId] = item;
         return item;
@@ -30,9 +36,10 @@ internal sealed class PendingPrompts
 
     /// <summary>The card for an MCP server's request for input.</summary>
     /// <param name="openUrl">Opens the server's link in the browser, for a request to finish something there.</param>
-    public McpInputItem Add(ElicitationRequest request, Func<string, Task>? openUrl)
+    /// <param name="openUrlAnyway">Opens a link that isn't a web page, once the user chose <b>Open anyway</b>.</param>
+    public McpInputItem Add(ElicitationRequest request, Func<string, Task>? openUrl, Func<string, Task>? openUrlAnyway)
     {
-        var input = new McpInputItem(request, openUrl);
+        var input = new McpInputItem(request, openUrl, openUrlAnyway);
         _mcpInputs[request.RequestId] = input;
         return input;
     }

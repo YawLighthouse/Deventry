@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.CodexPageView" ClipToBounds="False"
+             x:DataType="settings:CodexPage">
+  <!-- Codex, in Agents (DESIGN.md §18, "Codex, a second agent") -->
+  <StackPanel Spacing="32">
+    <c:SettingsSection Key="installed">
+      <c:SettingRow Key="agents.codex.found" Description="{Binding Setup.FoundText}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Look again" Command="{Binding Setup.LookAgainCommand}" IsEnabled="{Binding !Setup.IsBusy}" />
+          <Button Content="Install Codex" Command="{Binding Setup.InstallCommand}" IsVisible="{Binding Setup.CanInstall}"
+                  ToolTip.Tip="{Binding Setup.InstallCommandText}" />
+        </StackPanel>
+        <c:SettingRow.Details>
+          <StackPanel Spacing="4" IsVisible="{Binding !Setup.IsFound}">
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Setup.InstallCommandText, StringFormat='Install Codex runs {0}, which installs it in your home folder with no admin rights.'}" />
+            <TextBlock Classes="small mono" TextWrapping="Wrap" Text="{Binding Setup.InstallOutput}"
+                       IsVisible="{Binding Setup.InstallOutput, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.codex.path" IsStacked="True">
+        <TextBox Classes="mono" Text="{Binding CodexPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to codex" />
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <c:SettingsSection Key="account">
+      <c:SettingRow Key="agents.codex.account">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Sign in" Command="{Binding Setup.SignInCommand}" IsVisible="{Binding Setup.CanSignIn}" />
+          <Button Content="Sign out" Command="{Binding Setup.SignOutCommand}" IsVisible="{Binding Setup.CanSignOut}" />
+        </StackPanel>
+        <c:SettingRow.Details>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Setup.SignInText}" />
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <!-- DESIGN.md §18, "Agents side by side", step 8: each account besides Default, with Remove, which asks first -->
+      <ItemsControl ItemsSource="{Binding Accounts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="settings:CodexAccountRow">
+            <c:SettingRow Title="{Binding Name}" Description="{Binding Detail}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Remove…" Command="{Binding Remove.AskCommand}" IsVisible="{Binding !Remove.IsOpen}"
+                        ToolTip.Tip="Signs it out, and deletes its Codex folder and the sessions in it" />
+                <TextBlock Classes="small warning" Text="Its sessions go too." VerticalAlignment="Center" IsVisible="{Binding Remove.IsOpen}" />
+                <Button Classes="accent" Content="Remove" Command="{Binding Remove.ConfirmCommand}" IsVisible="{Binding Remove.IsOpen}" />
+                <Button Content="Cancel" Command="{Binding Remove.CancelCommand}" IsVisible="{Binding Remove.IsOpen}" />
+              </StackPanel>
+            </c:SettingRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <c:SettingRow Key="agents.codex.accounts" IsStacked="True">
+        <StackPanel Spacing="8">
+          <ComboBox ItemsSource="{Binding AccountKinds}" SelectedItem="{Binding NewAccountKind}" MinWidth="220" AutomationProperties.Name="Kind" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding NewAccountKind.Description, FallbackValue=''}" />
+          <TextBox Text="{Binding NewAccountName}" PlaceholderText="Name, such as Work" AutomationProperties.Name="Name" />
+          <TextBox Text="{Binding NewAccountKey}" PasswordChar="•" PlaceholderText="sk-…" IsVisible="{Binding IsAddingApiKey}" AutomationProperties.Name="API key" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Content="Add" Command="{Binding AddAccountCommand}" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AddAccountText}"
+                       IsVisible="{Binding AddAccountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </StackPanel>
+      </c:SettingRow>
+    </c:SettingsSection>
+
+    <c:SettingsSection Key="newTabs">
+      <c:SettingRow Key="agents.codex.newTabs.model">
+        <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding DefaultModel}" TextSearch.TextBinding="{Binding Label, x:DataType=vm:Choice}" MinWidth="200" AutomationProperties.Name="Model" />
+        <c:SettingRow.Details>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding ModelNote}"
+                     IsVisible="{Binding ModelNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.codex.newTabs.effort">
+        <ComboBox ItemsSource="{Binding EffortChoices}" SelectedItem="{Binding DefaultEffort}" MinWidth="200" AutomationProperties.Name="Effort" />
+      </c:SettingRow>
+      <c:SettingRow Key="agents.codex.newTabs.mode">
+        <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" AutomationProperties.Name="Mode">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Description}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </c:SettingRow>
+    </c:SettingsSection>
+  </StackPanel>
+</UserControl>

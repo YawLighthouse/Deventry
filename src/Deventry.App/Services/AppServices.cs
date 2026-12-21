@@ -1,18 +1,20 @@
 using System.Text.Json;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
 using Deventry.App.Demo;
+using Deventry.App.Editor;
 using Deventry.Core;
 using Deventry.Core.Accessibility;
-using Deventry.Core.Auth;
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Composer;
 using Deventry.Core.Credentials;
-using Deventry.Core.Demo;
-using Deventry.App.Editor;
 using Deventry.Core.Diffs;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
-using Deventry.Core.Installation;
 using Deventry.Core.LoginItems;
+using Deventry.Core.Media;
+using Deventry.Core.Power;
 using Deventry.Core.Processes;
 using Deventry.Core.ProjectFiles;
 using Deventry.Core.ProjectTools;
@@ -97,6 +99,10 @@ public sealed class AppServices : IAsyncDisposable
     /// <param name="wakeTimer">
     /// Wakes the computer for the next timed message (DESIGN.md §18, "Timed messages"). Null can't: tests.
     /// </param>
+    /// <param name="computerPower">
+    /// Shuts the computer down or puts it to sleep once Claude is done (DESIGN.md §9, "When Claude is done"). Null can't:
+    /// tests, and a demo.
+    /// </param>
     /// <param name="demo">This Deventry is a demo (DESIGN.md §11, "Demo mode"); null for any other.</param>
     public AppServices(
         AppPaths paths,
@@ -121,6 +127,7 @@ public sealed class AppServices : IAsyncDisposable
         ITrash? trash = null,
         IUserPresence? userPresence = null,
         IWakeTimer? wakeTimer = null,
+        IComputerPower? computerPower = null,
         DemoMode? demo = null)
     {
         Demo = demo;
@@ -146,6 +153,11 @@ public sealed class AppServices : IAsyncDisposable
         _stateStore = new JsonFileStore<AppState>(paths.StateFile, Loggers.CreateLogger("State"));
         Settings = _settingsStore.Load();
         State = _stateStore.Load();
+        // Every agent's own settings from the start, so they're saved whole (DESIGN.md §13, "Agents as plugins").
+        foreach (var agent in AgentsService.AllTypes)
+        {
+            agent.SettingsIn(Settings.Agents);
+        }
         if (State.MachineId is not { Length: > 0 })
         {
             State.MachineId = Guid.NewGuid().ToString("N");
@@ -157,17 +169,39 @@ public sealed class AppServices : IAsyncDisposable
         ReduceMotion = Motion.Reduce(Settings.Appearance.Motion, false, false);
         // The first launch that knows about folder trust trusts the folders already used here (DESIGN.md §7).
         State.TrustFoldersAlreadyUsed();
-        UserEnvironment = new UserEnvironment(loginShell, () => Settings.ClaudeCode.UseLoginShellEnvironment, Loggers.CreateLogger("LoginShell"));
+        UserEnvironment = new UserEnvironment(loginShell, () => Settings.Agents.UseLoginShellEnvironment, Loggers.CreateLogger("LoginShell"));
         ClaudeEnvironmentFor = async (overrides, cancellationToken) =>
             ClaudeEnvironment.From(await UserEnvironment.GetAsync(cancellationToken).ConfigureAwait(false), overrides);
         KeepAwake = new KeepAwakeService(this, sleepBlocker ?? new NoSleepBlocker());
+        // Before the timed messages, which tell it their next time as they start.
+        WhenDone = new WhenDoneService(this, computerPower ?? new NoComputerPower());
         RemoteControl = new RemoteControlService(this);
         var otherPrograms = projectToolPaths ?? ProjectToolPaths.ForCurrentUser();
         Locator = new ClaudeLocator(launcher, timeProvider, UserEnvironment, ClaudeVariables, new ClaudeDesktop(otherPrograms, ToolOSExtensions.Current));
+        // Every agent on this machine, made alike from Deventry's own services (DESIGN.md §13, "Agents as plugins").
+        Agents = new AgentRuntimes(AgentsService.AllTypes, new AgentContext
+        {
+            Launcher = launcher,
+            Time = timeProvider,
+            Loggers = Loggers,
+            Paths = paths,
+            Environment = UserEnvironment,
+            Diagnostics = Diagnostics,
+            Settings = () => Settings.Agents,
+            State = () => State.Agents,
+            SaveState = SaveState,
+            Post = dispatcher.Post,
+            IsDemo = Demo is not null,
+        });
+        Agents.ClaudeCode().Locate = path => Locator.LocateAsync(path);
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
+        // Settings → Attachments → Path to ffmpeg, read at each check (DESIGN.md §18, "Videos as frames").
+        Ffmpeg = new FfmpegTools(launcher, timeProvider, UserEnvironment) { ConfiguredPath = () => Settings.Attachments.FfmpegPath };
+        VideoFrames = new VideoFrameMaker(launcher, timeProvider, Ffmpeg, new ContactSheets(), Loggers.CreateLogger("VideoFrames"));
         Library = new LibraryService(this);
+        Agents.ClaudeCode().UseHistory(() => Library.History);
         ScratchPads = new ScratchPadService(this);
         Drafts = new DraftService(this);
         Worktrees = new WorktreeCleanupService(this);
@@ -180,11 +214,13 @@ public sealed class AppServices : IAsyncDisposable
         Tips = new ShortcutTips(Settings);
         Perforce = new PerforceService(this, credentials ?? new UnavailableCredentialStore());
         Accounts = new AccountsService(this, credentials ?? new UnavailableCredentialStore());
+        LocalServers = new LocalServersService(this);
         RemoteClients = new RemoteClientsService(this, credentials ?? new UnavailableCredentialStore(), userPresence ?? new NoUserPresence());
         Tickets = new TicketsService(this, credentials ?? new UnavailableCredentialStore());
         TimedMessages = new TimedMessagesService(this, wakeTimer ?? new NoWakeTimer());
         ProjectTools = new ProjectToolsService(this, systemProcesses, unrealRegistry ?? NoUnrealEngineRegistry.Instance, otherPrograms);
-        ServiceStatus = new ServiceStatusService(this);
+        ServiceStatuses = [.. AgentsService.AllTypes.Select(agent =>
+            new ServiceStatusService(this, agent.StatusPage, agent.Kind, isDefault: agent.Kind == AgentsService.Default.Kind))];
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
         UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
@@ -204,7 +240,10 @@ public sealed class AppServices : IAsyncDisposable
             Notifications.OnSettingsChanged();
             KeepAwake.OnSettingsChanged();
             RemoteClients.OnSettingsChanged();
-            ServiceStatus.OnSettingsChanged();
+            foreach (var status in ServiceStatuses)
+            {
+                status.OnSettingsChanged();
+            }
             Tips.Refresh();
         };
     }
@@ -363,6 +402,9 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>The accounts tabs run under besides the Default one, and their API keys (DESIGN.md §4, "Accounts").</summary>
     public AccountsService Accounts { get; }
 
+    /// <summary>The servers Ollama and llama.cpp accounts' models run on, and the ones Deventry started (DESIGN.md §18).</summary>
+    public LocalServersService LocalServers { get; }
+
     /// <summary>Project tools: detecting a tab's project and running its actions (DESIGN.md §18).</summary>
     public ProjectToolsService ProjectTools { get; }
 
@@ -379,7 +421,7 @@ public sealed class AppServices : IAsyncDisposable
     public RemoteClientsService RemoteClients { get; }
 
     /// <summary>
-    /// The ticket providers (DESIGN.md §18, "Tickets"): GitHub's and YouTrack's servers, their tokens, and a folder's
+    /// The ticket providers (DESIGN.md §18, "Tickets"): GitHub's, Jira's and YouTrack's servers, their tokens, and a folder's
     /// ticket sources, for the groups' Tickets tabs.
     /// </summary>
     public TicketsService Tickets { get; }
@@ -389,6 +431,9 @@ public sealed class AppServices : IAsyncDisposable
     /// this computer awake</b>, which the header's cup turns on and off, and tabs connected to the Claude app.
     /// </summary>
     public KeepAwakeService KeepAwake { get; }
+
+    /// <summary>Shutting down or sleeping once Claude is done: the header cup's menu (DESIGN.md §9, "When Claude is done").</summary>
+    public WhenDoneService WhenDone { get; }
 
     /// <summary>The timed messages, sent at their times while Deventry runs (DESIGN.md §18, "Timed messages").</summary>
     public TimedMessagesService TimedMessages { get; }
@@ -400,7 +445,14 @@ public sealed class AppServices : IAsyncDisposable
     /// Claude's service status from status.claude.com (DESIGN.md §18, "Service status"): the header's dot and the banner.
     /// The window starts it at launch; tabs report API errors to it.
     /// </summary>
-    public ServiceStatusService ServiceStatus { get; }
+    public ServiceStatusService ServiceStatus => ServiceStatuses[0];
+
+    /// <summary>Each agent's provider's service status, in the App's order of the agents: Claude's first (DESIGN.md §18).</summary>
+    public IReadOnlyList<ServiceStatusService> ServiceStatuses { get; }
+
+    /// <summary><paramref name="agent"/>'s provider's service status.</summary>
+    public ServiceStatusService StatusOf(IAgentType agent) =>
+        ServiceStatuses[Math.Max(0, AgentsService.AllTypes.ToList().FindIndex(a => a.Kind == agent.Kind))];
 
     /// <summary>The Claude Code sessions running on this machine, and the names they're reached by (DESIGN.md §13).</summary>
     public LiveSessionsService LiveSessions { get; }
@@ -448,6 +500,12 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>The game open against Joulene, shared by the tabs (DESIGN.md §18, "Games with Joulene").</summary>
     public GameService Games { get; }
 
+    /// <summary>The user's ffmpeg: found, checked and installed for Settings → Attachments (DESIGN.md §18, "Videos as frames").</summary>
+    public FfmpegTools Ffmpeg { get; internal set; }
+
+    /// <summary>Makes a video dropped on the composer into frames (DESIGN.md §18, "Videos as frames").</summary>
+    public VideoFrameMaker VideoFrames { get; internal set; }
+
     public AppPaths Paths { get; }
 
     public TimeProvider Time { get; }
@@ -466,6 +524,14 @@ public sealed class AppServices : IAsyncDisposable
     public IReadOnlyDictionary<string, string?> ClaudeVariables => Demo is null
         ? RemoteControl.ClaudeVariables
         : new Dictionary<string, string?>(RemoteControl.ClaudeVariables) { [StandInClaude.Variable] = "1" };
+
+    /// <summary>
+    /// What every <c>codex</c> Deventry starts, and runs to look for it and its sign-in, has in its environment: in a
+    /// demo, the variable that has Deventry stand in for Codex (DESIGN.md §11, "Demo mode"), which only <c>codex</c> gets.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> CodexVariables => Demo is null
+        ? new Dictionary<string, string?>()
+        : new Dictionary<string, string?> { [StandInCodex.Variable] = "1" };
 
     /// <summary>Where <b>Try the demo</b> writes its demos: the temporary folder; a test's own in tests.</summary>
     public string DemoFolderRoot { get; set; } = Path.GetTempPath();
@@ -552,11 +618,42 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Another machine cleared usage history on every machine, and the tracker cleared this one's (on the UI thread).</summary>
     internal void NotifyUsageHistoryCleared(bool alsoResetTabTotals) => UsageHistoryCleared?.Invoke(this, alsoResetTabTotals);
 
-    public ClaudeInstall? Install { get; private set; }
+    /// <summary>The Claude Code Deventry uses, once found (<see cref="ClaudeCodeRuntime"/>).</summary>
+    public ClaudeInstall? Install => Agents.ClaudeCode().Install;
 
-    public IClaudeSessionFactory? Sessions { get; private set; }
+    /// <summary>Starts Claude Code tabs' sessions, once found.</summary>
+    public IClaudeSessionFactory? Sessions => Agents.ClaudeCode().Sessions;
 
-    public ClaudeAuth? Auth { get; private set; }
+    /// <summary>Every agent on this machine, in the order the App lists them (DESIGN.md §13, "Agents as plugins").</summary>
+    public AgentRuntimes Agents { get; }
+
+    /// <summary>
+    /// The agent a new tab starts with where its folder remembers none (DESIGN.md §11, "The start screen"): the one
+    /// Deventry opened on, Claude Code unless it wasn't ready and another was.
+    /// </summary>
+    public IAgentType NewTabAgent { get; set; } = AgentsService.Default;
+
+    /// <summary>The variable the Default account's token comes from (<c>CLAUDE_CODE_OAUTH_TOKEN</c>), or null.</summary>
+    public string? ClaudeEnvironmentToken { get; private set; }
+
+    public bool ClaudeSignInReported { get; private set; }
+
+    public event Action? ClaudeEnvironmentTokenChanged;
+
+    internal void UseClaudeAccount(AccountInfo account) => Dispatcher.Post(() =>
+    {
+        Agents.ClaudeCode().ReportAccount(account);
+        var token = account.EnvironmentToken;
+        var changed = token != ClaudeEnvironmentToken || !ClaudeSignInReported;
+        ClaudeEnvironmentToken = token;
+        ClaudeSignInReported = true;
+        if (changed)
+        {
+            ClaudeEnvironmentTokenChanged?.Invoke();
+        }
+    });
+
+    public ClaudeAuth? Auth => Agents.ClaudeCode().Auth;
 
     /// <summary>Where Claude Code keeps transcripts, from <c>claude auth status</c> (DESIGN.md §11).</summary>
     public string? ProjectsDirectory { get; set; }
@@ -572,24 +669,54 @@ public sealed class AppServices : IAsyncDisposable
     /// (DESIGN.md §7, "Starting mode"); null reads only the user's and managed settings. Reads files.
     /// </summary>
     public StartingPermissionMode ReadStartingPermissionMode(string? folder) =>
-        StartingPermissionMode.Read(StartingPermissionMode.SettingsFiles(ClaudeManagedSettingsDirectory, ClaudeConfigDirectory, folder));
+        StartingPermissionMode.Read(ClaudeSettingsFilesFor(folder));
 
     /// <summary>
-    /// Claude Code may start in <paramref name="folder"/> without asking about what the folder's own configuration runs
-    /// (DESIGN.md §7, "Folder trust"): the user trusted it or a folder it's in, or turned the question off.
+    /// Claude Code's settings files for a session in <paramref name="folder"/>, the one that wins first; null reads only
+    /// the user's and managed settings.
+    /// </summary>
+    public IReadOnlyList<ClaudeSettingsFile> ClaudeSettingsFilesFor(string? folder) =>
+        StartingPermissionMode.SettingsFiles(ClaudeManagedSettingsDirectory, ClaudeConfigDirectory, folder);
+
+    /// <summary>
+    /// The agents may start in <paramref name="folder"/> without asking about what the folder's own configuration runs
+    /// (DESIGN.md §7, "Folder trust"): the user trusted it or a folder it's in, or turned the question off. Something new
+    /// in a folder trusted on the trust card still asks (<see cref="TrustedConfigurationOf"/>).
     /// </summary>
     public bool IsFolderTrusted(string folder) =>
-        !Settings.ClaudeCode.AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
+        !Settings.Agents.AskBeforeUsingFolderSettings || FolderTrust.IsTrusted(State.TrustedFolders ?? [], folder);
 
-    /// <summary>Remembers that the user trusts <paramref name="folder"/>.</summary>
-    public void TrustFolder(string folder)
+    /// <summary>
+    /// What the trust card listed when <paramref name="folder"/> was trusted there; null when it was trusted otherwise,
+    /// before Deventry kept this or by a folder it's in, which trusts whatever is in it.
+    /// </summary>
+    public IReadOnlyCollection<string>? TrustedConfigurationOf(string folder) =>
+        State.TrustedConfiguration?.GetValueOrDefault(FolderHistory.Normalize(folder));
+
+    /// <summary>
+    /// Remembers that the user trusts <paramref name="folder"/>, with what its configuration listed then, if anything
+    /// (<see cref="TrustedConfigurationOf"/>).
+    /// </summary>
+    public void TrustFolder(string folder, IReadOnlyList<string>? listed = null)
     {
         var trusted = State.TrustedFolders ??= [];
         if (!FolderTrust.IsTrusted(trusted, folder))
         {
             trusted.Add(folder);
-            SaveState();
         }
+        if (listed is { Count: > 0 })
+        {
+            (State.TrustedConfiguration ??= new(StringComparer.Ordinal))[FolderHistory.Normalize(folder)] = [.. listed];
+        }
+        SaveState();
+    }
+
+    /// <summary>Forgets <paramref name="folder"/>, from Settings' list: its tabs ask again.</summary>
+    public void ForgetTrustedFolder(string folder)
+    {
+        State.TrustedFolders?.RemoveAll(f => string.Equals(f, folder, StringComparison.Ordinal));
+        State.TrustedConfiguration?.Remove(FolderHistory.Normalize(folder));
+        SaveState();
     }
 
     private readonly Dictionary<string, WeakReference<ProjectFileIndex>> _fileIndexes = new(StringComparer.Ordinal);
@@ -630,22 +757,24 @@ public sealed class AppServices : IAsyncDisposable
     public UsageTracker? Usage { get; private set; }
 
     /// <summary>Opens the usage history and starts polling plan usage. Called once, after sign-in.</summary>
-    public UsageTracker StartUsageTracking()
+    /// <param name="poll">Ask for the plan's usage now; without, <see cref="UsageTracker.Start"/> does, once Claude Code is signed in.</param>
+    public UsageTracker StartUsageTracking(bool poll = true)
     {
         if (Usage is null)
         {
             UsageHistory = new UsageStore(Paths.UsageDatabase, Time);
             Usage = new UsageTracker(this, UsageHistory);
-            Usage.Start();
+            if (poll)
+            {
+                Usage.Start();
+            }
         }
         return Usage;
     }
 
     public void UseInstall(ClaudeInstall install)
     {
-        Install = install;
-        Sessions = new ClaudeSessionFactory(install.Path, _launcher, Time, Loggers, Diagnostics, UserEnvironment);
-        Auth = new ClaudeAuth(install.Path, _launcher, Time, environment: ClaudeVariables, userEnvironment: UserEnvironment);
+        Agents.ClaudeCode().UseInstall(install, ClaudeVariables);
         ClaudeUpdates = new ClaudeUpdateService(this, CreateUpdater(install.Path), install.Version);
     }
 
@@ -657,21 +786,17 @@ public sealed class AppServices : IAsyncDisposable
         Settings.Advanced.LogProtocol ? Path.Combine(Paths.ProtocolLogDirectory, ProtocolLog.FileName(Time.GetUtcNow(), label)) : null;
 
     /// <summary>
-    /// Keeps the models a session's <c>initialize</c> reply offered, for the model and effort lists in Settings and Tab
-    /// settings (DESIGN.md §14). Claude Code's own "default" entry isn't a model to pick.
+    /// Keeps the models a session of <paramref name="agent"/> offered (Claude Code's <c>initialize</c> reply, Codex's
+    /// <c>model/list</c>), for the model and effort lists in Settings and Tab settings, and the rows of tabs that haven't
+    /// started (DESIGN.md §14).
     /// </summary>
-    public void RememberModels(IReadOnlyList<ModelInfo>? models)
-    {
-        var offered = models?.Where(m => m.Value != "default").ToList() ?? [];
-        if (offered.Count > 0 && !offered.SequenceEqual(State.KnownModels, ModelInfoComparer.Instance))
-        {
-            State.KnownModels = offered;
-            SaveState();
-        }
-    }
+    public void RememberModels(IAgentType agent, IReadOnlyList<ModelInfo>? models) => Agents.For(agent).Models.Remember(models);
+
+    /// <summary>The models <paramref name="agent"/> last offered on this machine (<see cref="RememberModels"/>).</summary>
+    public IReadOnlyList<ModelInfo> KnownModels(IAgentType agent) => Agents.For(agent).Models.Known;
 
     /// <summary>For tests: sessions come from <paramref name="factory"/> instead of a real <c>claude</c>.</summary>
-    internal void UseSessionFactory(IClaudeSessionFactory factory) => Sessions = factory;
+    internal void UseSessionFactory(IClaudeSessionFactory factory) => Agents.ClaudeCode().UseSessionFactory(factory);
 
     /// <summary>For tests: the tabs record their turns with <paramref name="tracker"/>, which only polls once started.</summary>
     internal void UseUsageTracker(UsageTracker tracker)
@@ -804,10 +929,16 @@ public sealed class AppServices : IAsyncDisposable
         Notifications.Dispose();
         RemoteControl.Dispose();
         TimedMessages.Dispose();
+        WhenDone.Dispose();
         KeepAwake.Dispose();
-        ServiceStatus.Dispose();
+        foreach (var status in ServiceStatuses)
+        {
+            status.Dispose();
+        }
         LiveSessions.Dispose();
         EditorLogs.Dispose();
+        // The servers Deventry started for Ollama and llama.cpp accounts: nothing else was using them.
+        await LocalServers.DisposeAsync();
         if (ClaudeUpdates is not null)
         {
             await ClaudeUpdates.DisposeAsync();
@@ -871,16 +1002,4 @@ public sealed class AppServices : IAsyncDisposable
             }
         });
     }
-}
-
-/// <summary>Compares models by what Settings shows of them: the id, name and effort levels.</summary>
-internal sealed class ModelInfoComparer : IEqualityComparer<ModelInfo>
-{
-    public static readonly ModelInfoComparer Instance = new();
-
-    public bool Equals(ModelInfo? x, ModelInfo? y) =>
-        ReferenceEquals(x, y) || x is not null && y is not null && x.Value == y.Value && x.DisplayName == y.DisplayName
-            && x.SupportsEffort == y.SupportsEffort && x.SupportedEffortLevels.SequenceEqual(y.SupportedEffortLevels);
-
-    public int GetHashCode(ModelInfo obj) => HashCode.Combine(obj.Value, obj.DisplayName);
 }

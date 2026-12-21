@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.ViewModels.ToolWindows;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -77,7 +78,7 @@ public class TasksPlanTests
         Assert.Equal("1", h.Factory.Launches.Single().EnvironmentOverrides["CLAUDE_CODE_ENABLE_TODO_TOOLS"]);
 
         // Turned off, a tab started after the change leaves the variable to the user's environment.
-        h.Services.Settings.ClaudeCode.GiveClaudeTaskList = false;
+        h.Services.Settings.Agents.ClaudeCode().GiveClaudeTaskList = false;
         await ((IRemoteControlHost)tab).RestartSessionAsync();
         await TabTestHarness.Eventually(() => h.Factory.Launches.Count == 2, "the restart");
         Assert.False(h.Factory.Launches[^1].EnvironmentOverrides.ContainsKey("CLAUDE_CODE_ENABLE_TODO_TOOLS"));

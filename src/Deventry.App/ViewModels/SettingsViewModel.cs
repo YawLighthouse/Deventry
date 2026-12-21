@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Deventry.App.Services;
 using Deventry.App.ViewModels.Settings;
 using Deventry.Core.Settings;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Deventry.App.ViewModels;
 
@@ -79,11 +79,14 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Notifications = new NotificationsPage(_context);
         Keyboard = new KeyboardPage(_context);
         Tabs = new TabsPage(_context);
-        ClaudeCode = new ClaudeCodePage(_context, accountText, updates, Tabs);
-        Accounts = new AccountsPage(_context);
         Usage = new UsagePage(_context);
+        AllAgents = new AllAgentsPage(_context);
+        ClaudeCode = new ClaudeCodePage(_context, accountText, updates);
+        Codex = new CodexPage(_context);
+        Copilot = new CopilotPage(_context);
         Sessions = new SessionsPage(_context);
         Files = new FilesPage(_context);
+        Attachments = new AttachmentsPage(_context);
         TimedMessages = new TimedMessagesPage(_context);
         AllTools = new AllToolsPage(_context);
         var types = services.ProjectTools.Detector.Types;
@@ -108,7 +111,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Advanced = new AdvancedPage(_context, ClaudeCode);
         _groups = SettingsSidebar.Groups(types, services.RemoteClients.Types, services.Tickets.Types);
         Categories = [.. _groups.SelectMany(g => g.Categories)];
-        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, ClaudeCode, Accounts, Tabs, Usage, Advanced, Sessions, Files, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
+        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, ClaudeCode, Codex, Copilot, Sessions, Files, Attachments, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
         _categoryPages = [.. Categories.Select(category => pages.Single(p => p.Title == category))];
         foreach (var page in _categoryPages)
         {
@@ -148,9 +151,11 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
             provider.Dispose();
         }
         ClaudeCode.Dispose();
-        Accounts.Dispose();
+        Codex.Dispose();
+        Copilot.Dispose();
         TimedMessages.Dispose();
         Git.Dispose();
+        Attachments.Dispose();
         _context.Dispose();
     }
 
@@ -185,9 +190,15 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public KeyboardPage Keyboard { get; }
 
 
+    /// <summary>What every agent shares, before each agent's page (DESIGN.md §18, "Codex, a second agent").</summary>
+    public AllAgentsPage AllAgents { get; }
+
+    /// <summary>Claude Code, with the accounts its tabs run under.</summary>
     public ClaudeCodePage ClaudeCode { get; }
 
-    public AccountsPage Accounts { get; }
+    public CodexPage Codex { get; }
+
+    public CopilotPage Copilot { get; }
 
     public TabsPage Tabs { get; }
 
@@ -196,6 +207,9 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public SessionsPage Sessions { get; }
 
     public FilesPage Files { get; }
+
+    /// <summary>Videos made into frames, and how long attachments are kept (DESIGN.md §18, "Videos as frames").</summary>
+    public AttachmentsPage Attachments { get; }
 
     public TimedMessagesPage TimedMessages { get; }
 
@@ -244,12 +258,12 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         init => General.SourceUpdates = value;
     }
 
-    /// <summary>The window takes the Claude style's shapes (DESIGN.md §3, "Visual style"), as the main window does.</summary>
-    public bool IsClaudeStyle => _services.Settings.Appearance.Style == AppStyle.Claude;
+    /// <summary>The window takes the Claude and Codex styles' shapes (DESIGN.md §3, "Visual style"), as the main window does.</summary>
+    public bool IsRoundedStyle => Themes.AppColors.HasRoundedShapes(_services.Settings.Appearance.Style);
 
     private void OnSettingsChanged()
     {
-        OnPropertyChanged(nameof(IsClaudeStyle));
+        OnPropertyChanged(nameof(IsRoundedStyle));
         RefreshNavTags();
     }
 
@@ -383,8 +397,9 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public ObservableCollection<SettingsSearchResult> SearchResults { get; } = [];
 
     /// <summary>
-    /// Each page's sections and settings whose words have every word typed, the ones named by them first, then the ones
-    /// with the words together, in the sidebar's order. The page showing follows the first, unless it has one of its own.
+    /// Each page's sections and settings whose words have every word typed, the ones named by them first (by them whole,
+    /// as "git" names "Path to git", before by part of a word, as "GitHub Copilot"), then the ones with the words
+    /// together, in the sidebar's order. The page showing follows the first, unless it has one of its own.
     /// </summary>
     partial void OnSearchTextChanged(string value)
     {
@@ -397,10 +412,12 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         bool Has(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
         bool Finds(SettingsSearchResult r) => words.All(w => r.Words.Any(text => Has(text, w)) || Has(r.Category, w) || r.Section is { } s && Has(s, w));
         bool Named(SettingsSearchResult r) => words.All(w => Has(r.Label, w));
+        bool NamedWhole(SettingsSearchResult r) => words.All(w => r.Label.Split(LabelSeparators, StringSplitOptions.RemoveEmptyEntries)
+            .Any(part => part.Equals(w, StringComparison.OrdinalIgnoreCase)));
         var phrase = string.Join(' ', words);
         bool Phrase(SettingsSearchResult r) => r.Words.Any(text => Has(text, phrase));
         var found = Pages.SelectMany(p => p.SearchEntries).Select(WithGroupWords).Where(Finds).ToList();
-        foreach (var result in found.OrderBy(r => Named(r) ? 0 : Phrase(r) ? 1 : 2))
+        foreach (var result in found.OrderBy(r => NamedWhole(r) ? 0 : Named(r) ? 1 : Phrase(r) ? 2 : 3))
         {
             SearchResults.Add(result);
         }
@@ -409,6 +426,9 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
             SelectedCategory = SearchResults[0].Category;
         }
     }
+
+    /// <summary>What separates a label's words, for a typed word that names one whole.</summary>
+    private static readonly char[] LabelSeparators = [' ', '-', '(', ')', ',', '.', '/', '\'', '…'];
 
     /// <summary>An entry with the words its page's group is found by, such as "version control" for Source control's (<see cref="SettingsSidebar.GroupWords"/>).</summary>
     private SettingsSearchResult WithGroupWords(SettingsSearchResult entry)

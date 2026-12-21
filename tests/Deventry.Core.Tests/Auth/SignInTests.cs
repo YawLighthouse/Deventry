@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Auth;
 using Deventry.Core.Claude;
 using Deventry.Core.Processes;

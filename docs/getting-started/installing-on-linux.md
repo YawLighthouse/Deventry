@@ -33,7 +33,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 claude --version
 ```
 
-That's Claude Code's own installer, which puts `claude` in `~/.local/bin`. Any way its [setup page](https://code.claude.com/docs/en/setup) describes works too. You can also skip this step: when Deventry doesn't find Claude Code, its first screen offers **Install Claude Code**, which runs the same installer ([The first launch](the-first-launch.md)).
+That's Claude Code's own installer, which puts `claude` in `~/.local/bin`. Any way its [setup page](https://code.claude.com/docs/en/setup) describes works too. You can also skip this step: when Deventry doesn't find Claude Code, its start screen offers **Install Claude Code**, which runs the same installer ([The first launch](the-first-launch.md)).
 
 ## Get the source
 
@@ -73,6 +73,8 @@ dotnet run --project src/Deventry.App -c Release
 ```
 
 The first build fetches Deventry's packages and takes a few minutes. `-c Release` builds it optimized, as a release is.
+
+New in the next release, `./run-linux.sh` in the checkout does the same, and finds the .NET in `~/.dotnet` even in a terminal whose `PATH` doesn't have it ([With a script](running-from-source.md#with-a-script)).
 
 Deventry opens, and `dotnet run` returns straight away: a build from source runs from a copy of itself in Deventry's data folder, so you can build again while it runs ([Running from a copy](running-from-source.md#running-from-a-copy)). [The first launch](the-first-launch.md) and [Signing in](signing-in.md) take it from there.
 

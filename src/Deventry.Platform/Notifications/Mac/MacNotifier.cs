@@ -176,16 +176,21 @@ public sealed unsafe class MacNotifier : INotifier
 }
 
 /// <summary>
-/// The Dock icon (DESIGN.md §10): the tile's badge with the number of tabs needing input, and the whole icon replaced by
-/// each frame of an animation through <c>NSApplication.applicationIconImage</c>.
+/// The Dock icon (DESIGN.md §10): the tile's badge with the number of tabs needing input, the whole icon replaced by each
+/// frame of an animation through <c>NSApplication.applicationIconImage</c>, and the icon bouncing for attention through
+/// <c>requestUserAttention:</c>. The Dock has no bar.
 /// </summary>
 [SupportedOSPlatform("macos")]
 public sealed unsafe class MacDockBadge(ILogger logger) : IAppBadge
 {
+    /// <summary><c>NSCriticalRequest</c>: the icon bounces until Deventry comes to the front.</summary>
+    private const nint CriticalRequest = 0;
+
     /// <summary>An animation's few frames are shown over and over, so each is made into an NSImage once, and kept.</summary>
     private readonly Dictionary<byte[], nint> _images = new(ReferenceEqualityComparer.Instance);
 
     private int _count;
+    private nint _attentionRequest;
 
     public AppIconSurface Surface => AppIconSurface.Icon;
 
@@ -203,9 +208,34 @@ public sealed unsafe class MacDockBadge(ILogger logger) : IAppBadge
         }
     }
 
-    /// <summary>The Dock has no flash; the badge and the waving ask for attention.</summary>
-    public void Flash(bool on)
+    /// <summary>The Dock has no bar.</summary>
+    public void ShowBar(AppIconBar bar, double value)
     {
+    }
+
+    /// <summary>
+    /// Bounces the Dock icon until Deventry comes to the front, when macOS stops it by itself; false stops it sooner. macOS
+    /// ignores a request while Deventry is in front.
+    /// </summary>
+    public void RequestAttention(bool on)
+    {
+        try
+        {
+            var application = ObjC.Send(ObjC.GetClass("NSApplication"), "sharedApplication");
+            if (_attentionRequest != 0)
+            {
+                ObjC.Send(application, "cancelUserAttentionRequest:", _attentionRequest);
+                _attentionRequest = 0;
+            }
+            if (on)
+            {
+                _attentionRequest = ObjC.Send(application, "requestUserAttention:", CriticalRequest);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Couldn't bounce the Dock icon.");
+        }
     }
 
     private nint Image(byte[] png)
@@ -230,7 +260,8 @@ public sealed unsafe class MacDockBadge(ILogger logger) : IAppBadge
         return image;
     }
 
-    public void SetCount(int count)
+    /// <summary>The Dock always draws the number itself.</summary>
+    public void SetCount(int count, bool system)
     {
         if (count == _count)
         {

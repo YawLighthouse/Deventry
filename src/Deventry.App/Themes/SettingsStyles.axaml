@@ -4,8 +4,8 @@
         xmlns:vm="using:Deventry.App.ViewModels">
   <!-- The Settings window's and Tab settings…' look (DESIGN.md §14): sections of rows, each a setting's title, one line of
        what it does and its control at the right. Standard takes VS Code's settings editor as its reference: flat rows
-       under headings, a changed setting marked by a bar at its left. The Claude style ("claude", which both windows' AppearanceScope takes)
-       puts a section's rows in a rounded box, as the Claude apps' settings do. -->
+       under headings, a changed setting marked by a bar at its left. The Claude and Codex styles ("rounded", which both
+       windows' AppearanceScope takes) put a section's rows in a rounded box, as the Claude apps' settings do. -->
   <Styles.Resources>
     <!-- Fluent's switch keeps room for "On" and "Off" beside it; a row's switch has its title instead. -->
     <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
@@ -71,8 +71,8 @@
   <Style Selector="controls|SettingsSection:highlighted /template/ TextBlock#PART_Header">
     <Setter Property="Foreground" Value="{DynamicResource AccentStatusBrush}" />
   </Style>
-  <!-- The Claude style: the section's rows in a rounded box, the lines between them inset. -->
-  <Style Selector="controls|AppearanceScope.claude controls|SettingsSection /template/ Border#PART_Box">
+  <!-- The Claude and Codex styles: the section's rows in a rounded box, the lines between them inset. -->
+  <Style Selector="controls|AppearanceScope.rounded controls|SettingsSection /template/ Border#PART_Box">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
     <Setter Property="BorderThickness" Value="1" />
@@ -299,7 +299,7 @@
     <Setter Property="Padding" Value="6,0,6,1" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="controls|AppearanceScope.claude Border.settingchip">
+  <Style Selector="controls|AppearanceScope.rounded Border.settingchip">
     <Setter Property="CornerRadius" Value="8" />
   </Style>
   <Style Selector="Border.settingchip > TextBlock">
@@ -323,7 +323,7 @@
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="12,10" />
   </Style>
-  <Style Selector="controls|AppearanceScope.claude Border.settingsnote">
+  <Style Selector="controls|AppearanceScope.rounded Border.settingsnote">
     <Setter Property="CornerRadius" Value="10" />
   </Style>
   <!-- One to read before turning something on, such as what Telegram can see (DESIGN.md §18, "Remote clients"). -->
@@ -381,7 +381,7 @@
     <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
     <Setter Property="AutomationProperties.ItemStatus" Value="{Binding Tag}" />
   </Style>
-  <Style Selector="controls|AppearanceScope.claude ListBox.settingsnav ListBoxItem">
+  <Style Selector="controls|AppearanceScope.rounded ListBox.settingsnav ListBoxItem">
     <Setter Property="CornerRadius" Value="10" />
   </Style>
   <Style Selector="ListBox.settingsnav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -440,5 +440,20 @@
   <!-- And Unreal Engine's icon (Logos.Unreal), in Epic's black or white, selected or not: its guidelines allow no other -->
   <Style Selector="Path.navicon.unreal, ListBox.settingsnav ListBoxItem:selected Path.navicon.unreal">
     <Setter Property="Fill" Value="{DynamicResource UnrealLogoBrush}" />
+  </Style>
+  <!-- All agents' What each agent can do (DESIGN.md §18, "Agents side by side"): an agent's icon and its mark, the same
+       width in every row so they line up as columns -->
+  <Style Selector="StackPanel.agentfeature">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="5" />
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="StackPanel.agentfeature TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.agentfeature.has TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OkTextBrush}" />
   </Style>
 </Styles>

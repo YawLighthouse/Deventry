@@ -9,7 +9,7 @@ summary: "Every status icon, badge and dot in Deventry's window, what it means, 
 
 Every status icon, badge and dot in Deventry's window, what it means, and the page that explains it. Hovering an icon shows a tooltip that says the same.
 
-{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and seven tabs, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
+{% include shot.html name="guide/tabs/sidebar" alt="The sidebar with three folder groups and eight tabs, each group with its usual agent's icon and a tab of another agent with its own, showing branches, marks, context rings and a tab's finished subagents washed in green." %}
 
 ## What a tab is doing
 
@@ -42,11 +42,12 @@ A collapsed group shows only the most urgent status of its tabs.
 
 | Icon | What it means | More |
 |---|---|---|
-| A check mark, cross, question mark, star, flag or pause sign at the start of the second line, or under the status icon | The mark you gave the tab, each in its own color | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
+| A check mark, cross, question mark, star, flag, pause sign or hub (a disc joined to three smaller ones) at the start of the second line, or under the status icon | The mark you gave the tab, each in its own color | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
 | A green disc with a check cut out of it, in the mark's place | Every file Claude changed in this session is ticked as reviewed (*All changed files reviewed*) | [Reviewed files](../changes/reviewed-files.md) |
 | A pin | The tab is pinned, so it comes back every launch | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
 | A sync icon | *Synced to the session library*, with how much the session takes there (*· 312 MB*) | [Syncing a tab](../history/syncing-a-tab.md) |
 | A thread icon before the name | A thread, or a sub-thread indented under it | [Making a thread](../threads/making-a-thread.md) |
+| An agent's icon before the name | The tab's agent, when it isn't its folder group's usual. On a group's label, the agent its **+** opens, while more than one agent is set up | [The sidebar](../tabs/the-sidebar.md#agent-icons) |
 | A branch icon with a name | The tab works in a worktree of that name | [Worktree tabs](../tabs/worktree-tabs.md) |
 | A phone | *Connected to the Claude app*. It's dimmed while connecting or reconnecting | [The Claude app](../away/the-claude-app.md) |
 | A gear | A process the tab started is using CPU | [Processes](../tabs/processes.md) |
@@ -96,7 +97,7 @@ It shows, under a line, only while one of these does.
 
 | Icon | What it means | More |
 |---|---|---|
-| The session and weekly meters | How much of your plan's limits you've used, with a warning color near the limit | [The usage header](../usage/the-usage-header.md) |
+| The session and Fable's meters | How much of your plan's limits you've used, with a warning color near the limit; the week is on the agent's card | [The usage header](../usage/the-usage-header.md) |
 | CPU and memory totals | Every tab's processes added up, while the process monitor is on | [Processes](../tabs/processes.md) |
 | A cup | **Keep this computer awake**: accent-colored while it's on, and steaming while sleep is held off | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | A green dot | Claude's services are operational | [Claude is having problems](../troubleshooting/claude-is-having-problems.md) |
@@ -117,7 +118,7 @@ A banner under the header says what's wrong while Claude has an incident. A line
 
 ## The Dock and taskbar icon
 
-On Windows, the taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work, and an hourglass while a tab waits for a usage limit. On macOS, the Dock icon shows the number as a badge, and its sign lights its chevrons, shows a **?** and a **!** by turns, or shows an hourglass. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
+On Windows, the taskbar button's overlay shows the number of tabs needing input, chevrons lighting in turn while tabs work, and an hourglass while a tab waits for a usage limit. On macOS, the Dock icon shows the number as a badge, and its sign lights its chevrons, shows a **?** and a **!** by turns, or shows an hourglass. With Settings → Notifications → **Show what tabs are doing with** → **The system's own**, Windows' progress bar on the taskbar button and the Dock icon bouncing show it instead, as they do on Linux in a dock that follows the launcher API. See [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md).
 
 ## Accounts, Project files and the conversation
 

@@ -18,8 +18,8 @@ public sealed class TabMarkTests : IDisposable
     [Fact]
     public void Each_mark_is_stored_as_a_word_that_reads_back_as_the_same_mark()
     {
-        Assert.Equal([TabMark.Check, TabMark.Cross, TabMark.Question, TabMark.Star, TabMark.Flag, TabMark.Pause], TabMarks.All);
-        Assert.Equal(["check", "cross", "question", "star", "flag", "pause"], TabMarks.All.Select(TabMarks.Key));
+        Assert.Equal([TabMark.Check, TabMark.Cross, TabMark.Question, TabMark.Star, TabMark.Flag, TabMark.Pause, TabMark.Coordinator], TabMarks.All);
+        Assert.Equal(["check", "cross", "question", "star", "flag", "pause", "coordinator"], TabMarks.All.Select(TabMarks.Key));
         foreach (var mark in TabMarks.All)
         {
             Assert.Equal(mark, TabMarks.Parse(TabMarks.Key(mark)));

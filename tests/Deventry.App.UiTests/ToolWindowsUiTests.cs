@@ -102,6 +102,27 @@ public class ToolWindowsUiTests
     private static ToolPanelView Panel(Window window, string name) => window.GetVisualDescendants().OfType<ToolPanelView>().Single(v => v.Name == name);
 
     [AvaloniaFact]
+    public async Task A_window_shown_after_its_panel_was_hidden_has_its_whole_title()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        await h.OpenTabAsync();
+        var window = UiText.Show(new ShellView { DataContext = h.Shell });
+        h.ShowToolWindow(ToolWindowKinds.Agents);
+        UiText.Settle(window);
+        // Hidden, its title changes while the panel is: then a longer one shows in it.
+        h.OnUiThread(() => h.Shell.ToolWindows.Hide(h.ToolWindow(ToolWindowKinds.Agents)));
+        UiText.Settle(window);
+        h.ShowToolWindow(ToolWindowKinds.Files);
+        UiText.Settle(window);
+
+        var title = Panel(window, "TopPanel").GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("tooltitle"));
+        Assert.Equal("Changed files", title.Text);
+        var whole = new TextBlock { Text = title.Text, FontFamily = title.FontFamily, FontSize = title.FontSize, FontWeight = title.FontWeight };
+        whole.Measure(Size.Infinity);
+        Assert.True(title.Bounds.Width >= whole.DesiredSize.Width - 0.5, $"The title is {title.Bounds.Width} wide, for text {whole.DesiredSize.Width} wide.");
+    }
+
+    [AvaloniaFact]
     public async Task Each_strip_icons_glyph_is_drawn_in_the_middle_of_it_whatever_its_shape()
     {
         await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());

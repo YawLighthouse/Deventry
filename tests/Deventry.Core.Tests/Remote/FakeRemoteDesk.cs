@@ -19,6 +19,20 @@ internal sealed class FakeRemoteDesk : IRemoteDesk
 
     public void SetQuiet(DateTimeOffset? until) => QuietUntil = until;
 
+    /// <summary>The kinds of client that send a turn's images.</summary>
+    public HashSet<string> SendImages { get; } = [];
+
+    public bool SendsImages(string kind) => SendImages.Contains(kind) && Detail == RemoteDetail.Everything;
+
+    public HashSet<string> SendReadImages { get; } = [];
+
+    public bool SendsReadImages(string kind) => SendReadImages.Contains(kind) && Detail == RemoteDetail.Everything;
+
+    /// <summary>The kinds of client that send the agent's thinking.</summary>
+    public HashSet<string> SendThinking { get; } = [];
+
+    public bool SendsThinking(string kind) => SendThinking.Contains(kind) && Detail == RemoteDetail.Everything;
+
     public List<RemoteTab> Tabs { get; set; } = [];
 
     public RemoteReply? LastReply { get; set; }
@@ -59,7 +73,22 @@ internal sealed class FakeRemoteDesk : IRemoteDesk
 
     public Task<IReadOnlyList<RemoteTab>> GetTabsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<RemoteTab>>([.. Tabs]);
 
-    public Task<RemoteResult> SendAsync(string tabId, string text, string client, CancellationToken cancellationToken = default) => Record($"send {tabId} {text} ({client})");
+    public Task<RemoteResult> SendAsync(string tabId, string text, IReadOnlyList<RemoteAttachment> attachments, string client, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            Sent.Add((tabId, text, attachments));
+        }
+        return Record(attachments.Count == 0 ? $"send {tabId} {text} ({client})" : $"send {tabId} {text} ({client}) with {string.Join(", ", attachments.Select(a => a.Name))}");
+    }
+
+    /// <summary>What was sent to tabs, with the files that went with it.</summary>
+    public List<(string TabId, string Text, IReadOnlyList<RemoteAttachment> Attachments)> Sent { get; } = [];
+
+    /// <summary>The clients that don't hold an image or file sent on its own: none by default, as Settings has it.</summary>
+    public HashSet<string> NoHold { get; } = [];
+
+    public bool HoldsAttachments(string kind) => !NoHold.Contains(kind);
 
     public Task<RemoteResult> StopAsync(string tabId, string client, CancellationToken cancellationToken = default) => Record($"stop {tabId}");
 
@@ -77,11 +106,18 @@ internal sealed class FakeRemoteDesk : IRemoteDesk
 
     public Task<IReadOnlyList<RemoteFolder>> GetFoldersAsync(CancellationToken cancellationToken = default) => Task.FromResult(Folders);
 
-    public async Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default)
+    /// <summary>The agents a tab can start with, the folder's usual first: none by default, as with one agent ready.</summary>
+    public IReadOnlyList<RemoteAgent> Agents { get; set; } = [];
+
+    public Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default) => Task.FromResult(Agents);
+
+    public async Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default)
     {
-        await Record($"open {folder}");
+        await Record(agent is null ? $"open {folder}" : $"open {folder} with {agent}");
         return Result.Done ? Result with { TabId = Tabs.FirstOrDefault()?.Id } : Result;
     }
+
+    public Task<RemoteResult> CancelWhenDoneAsync(string client, CancellationToken cancellationToken = default) => Record($"cancel when done ({client})");
 
     public static RemoteTab Tab(string id, string name, RemoteTabStatus status = RemoteTabStatus.Idle, RemotePrompt? prompt = null) => new()
     {

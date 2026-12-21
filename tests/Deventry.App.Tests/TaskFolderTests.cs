@@ -93,9 +93,9 @@ public class TaskFolderTests
         WriteTask(h, "7", "Someone else's");
         Update(h, "u1", "1", "in_progress");
 
-        await TabTestHarness.Eventually(() => tab.TaskFolderRead is null, "the folder left alone");
+        // The read #1's answer started can find #7 and leave the folder alone before the update arrives.
+        await TabTestHarness.Eventually(() => tab.TaskFolderRead is null && tab.TodoList.Items.SingleOrDefault()?.IsActive == true, "the folder left alone, and #1 started");
         Assert.Equal(["#1 Fix the config"], tab.TodoList.Items.Select(i => i.Title));
-        Assert.True(tab.TodoList.Items[0].IsActive);
         Assert.Empty(h.FolderWatcher.Folders);
     }
 
@@ -132,8 +132,9 @@ public class TaskFolderTests
         var tab = h.Shell.AllTabs.Single();
         h.Shell.SelectedTab = tab;
 
-        await TabTestHarness.Eventually(() => tab.TodoList.Items.Count == 2, "the list as Claude Code has it");
-        Assert.Equal(["#2 Fix the config", "#3 Run the tests"], tab.TodoList.Items.Select(i => i.Title));
+        // The transcript's replay has two of its three tasks part way, #1 among them: wait for the folder's list itself.
+        string[] expected = ["#2 Fix the config", "#3 Run the tests"];
+        await TabTestHarness.Eventually(() => tab.TodoList.Items.Select(i => i.Title).SequenceEqual(expected), "the list as Claude Code has it");
         Assert.True(tab.TodoList.Items[0].IsDone);
     }
 }

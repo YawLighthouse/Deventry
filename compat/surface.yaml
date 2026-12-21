@@ -14,63 +14,63 @@
 
 versions:
   minimum: 2.1.284     # ClaudeLocator.MinimumVersion, and docs/_config.yml for the user guide
-  lastTested: 2.1.318  # ClaudeLocator.LastTestedVersion and docs/_config.yml; bump when a compatibility report is handled
+  lastTested: 2.1.353  # ClaudeLocator.LastTestedVersion and docs/_config.yml; bump when a compatibility report is handled
 
 items:
   # --- Launch flags ------------------------------------------------------------------------------------
   - id: "-p"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--input-format stream-json"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--output-format stream-json"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--verbose"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--include-partial-messages"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--permission-prompt-tool stdio"
     kind: flag
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
     fallback: The flag is documented but the "stdio" value is taken from the Agent SDK source. If it changes, take the new value from the TypeScript SDK; last resort is the Node sidecar (DESIGN.md §13).
   - id: "--model"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "--effort"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests
   - id: "--permission-mode"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests, PermissionModeTests
   - id: "--permission-mode auto"
@@ -84,13 +84,13 @@ items:
   - id: "--resume"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/sessions
     test: RealCliTests
   - id: "--name"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Messaging.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Messaging.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, MessagingTests, SessionNameRealCliTests
     # DESIGN.md §13, "Session naming": what other sessions message a tab's session by, and claude --resume finds it by.
@@ -100,20 +100,20 @@ items:
   - id: "--no-session-persistence"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.Core/Sessions/UtilitySession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.Agents.ClaudeCode/UtilitySession.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests
   - id: "--thinking-display"
     kind: flag
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeEnvironmentTests
     fallback: Not in claude --help; the Agent SDKs pass it (ThinkingConfig.display is documented). Without it, newer models send empty thinking blocks and the Thinking row has no text.
   - id: "--forward-subagent-text"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests
 
@@ -121,41 +121,41 @@ items:
   - id: "claude --version"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeLocator.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLocator.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: FakeClaudeTests
     fallback: Output is read as the first X.Y.Z in the text, so formatting changes are tolerated.
   - id: "claude auth status"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: InstallAndAuthTests
   - id: "loggedIn"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: InstallAndAuthTests
     fallback: The command and its exit code (0 signed in, 1 not) are documented; fall back to the exit code if the JSON changes.
   - id: "projectsDirectory"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs
     docs: https://code.claude.com/docs/en/sessions
     test: InstallAndAuthTests
     fallback: Use the documented default location (CLAUDE_CONFIG_DIR or ~/.claude, then projects/).
   - id: "configDirectory"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/MainWindowViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/MainWindowViewModel.cs
     docs: https://code.claude.com/docs/en/settings
     test: InstallAndAuthTests
     fallback: Use the parent of projectsDirectory, which is the config folder by default. Without either, the working line skips the user's settings file.
   - id: "claude auth logout"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: SignInTests, FakeClaudeSignInTests, AccountAndSignInTests
 
@@ -187,9 +187,11 @@ items:
   - id: "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"
     kind: env
     status: documented
-    usedIn: tests/Deventry.IntegrationTests/RealCliTests.cs
+    usedIn: tests/Deventry.IntegrationTests/RealCliTests.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
     docs: https://code.claude.com/docs/en/env-vars
-    test: RealCliTests
+    test: RealCliTests, LocalAccountsTests
+    # Also a local account's Keep Claude Code off the internet (DESIGN.md §18). Any value turns traffic off, "0" too, so
+    # an account without it leaves the user's own alone rather than writing one.
   - id: "Bash tool environment comes from Claude Code's own environment"
     kind: behavior
     status: documented
@@ -245,7 +247,7 @@ items:
   - id: "interrupt_receipt_v1"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
   - id: "stream_event"
@@ -257,7 +259,7 @@ items:
   - id: "authentication_failed"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Auth/SignInErrors.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Auth/SignInErrors.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ReplayTests, ClaudeSessionTests, SignInTests
   - id: "tool_use_result"
@@ -299,20 +301,20 @@ items:
   - id: "auth_status"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeSessionTests
     fallback: One with an error means Claude Code needs a sign-in (DESIGN.md §11). 2.1.284 only sends it with the hidden --enable-auth-status flag, which Deventry doesn't pass, to report cloud credential helpers such as awsAuthRefresh, so in practice authentication_failed is what arrives.
   - id: "control_cancel_request"
     kind: message
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     test: ClaudeSessionTests
     fallback: Without it, a withdrawn permission card stays open until the turn ends.
   - id: "conversation_reset"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/Conversation/ConversationBuilder.cs
+    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/Conversation/ConversationBuilder.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: MessageParserTests, AgentMapTests, ProcessUsageTests
     # Also starts modelUsage's running totals again (DESIGN.md §6, "Usage history").
@@ -474,21 +476,21 @@ items:
   - id: "control_request"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Protocol/ControlChannel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ControlChannel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: The envelope matches the Python and TypeScript Agent SDKs. Follow their sources; last resort is the Node sidecar (DESIGN.md §13).
   - id: "initialize"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/InitializeResult.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/InitializeResult.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: See control_request.
   - id: "interrupt"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: See control_request. SIGINT also ends a turn (documented in headless mode).
@@ -516,49 +518,49 @@ items:
   - id: "startup_failure_reason"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/StartupFailure.cs, src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Core/Sessions/StartupFailure.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#startup_failure_reason
     test: ClaudeSessionTests, AccountAndSignInTests, RealCliTests
-    fallback: Read from the error_during_execution result written before exiting, with its errors. Each known reason is put in words; an unknown one shows the errors. Without the result, the start error is the last line of the error output, as before.
+    fallback: Read from the error_during_execution result written before exiting, with its errors. Each known reason is put in words (the Consumer Terms, an ended organization sign-in and a session to resume that isn't found since 2.1.353); an unknown one shows the errors. Without the result, the start error is the last line of the error output, as before.
   - id: "CLAUDE_CODE_STARTUP_FAILURE_RESULTS"
     kind: env
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSessionFactory.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSessionFactory.cs
     docs: https://code.claude.com/docs/en/env-vars
     test: RealCliTests
     fallback: Set to 1 for every claude a tab starts, unless the environment sets it. Without it Claude Code writes the result only for a few reasons.
   - id: "cancel_queued"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse
     test: QueuedMessageTests, RealCliTests
     fallback: Sent on Stop only when system/init lists interrupt_cancel_queued_v1; the receipt's cancelled ids take those cards back to the composer. Without the capability Stop is a plain interrupt and queued messages run afterwards, as before.
   - id: "interrupt_cancel_queued_v1"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#sdksystemmessage
     test: QueuedMessageTests, RealCliTests
     fallback: See cancel_queued.
   - id: "still_queued"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinterruptresponse
     test: QueuedMessageTests, RealCliTests
     fallback: Read with cancelled from the interrupt receipt. Ids Deventry didn't send are ignored, as the SDK says to.
   - id: "ultracode"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Styles.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Styles.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#applyflagsettings
     test: UltracodeAndStyleTests, RealCliTests
     fallback: apply_flag_settings with {ultracode:true}, or null to turn it off, from the next turn at the session's effort level (2.1.284 and later). Refused, the tab says so and keeps it as it was.
   - id: "update_settings"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Styles.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Styles.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#updatesettings
     test: UltracodeAndStyleTests, RealCliTests
     fallback: The documented updateSettings() method; its wire name is the SDK's. source localSettings with {outputStyle} writes the project's .claude/settings.local.json (checked with 2.1.286). Refused, the tab says so.
@@ -572,7 +574,7 @@ items:
   - id: "agentProgressSummaries"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/Conversation/AgentNode.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/Conversation/AgentNode.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript#options
     test: ClaudeSessionTests, AgentMapTests, RealCliTests
     fallback: Sent as true on initialize when Settings asks for it (the option is documented; the initialize field name is the SDK's, accepted by 2.1.286). task_progress.summary then replaces the subagent row's latest tool call. Without it the row shows the tool call, as before.
@@ -607,28 +609,28 @@ items:
   - id: "mcp_authenticate"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
     docs: https://code.claude.com/docs/en/mcp
     test: McpServersTests, ClaudeSessionTests, RealCliTests
     fallback: The TypeScript SDK's host request. With serverName, 2.1.286 answers {authUrl, requiresUserAction, callbackExpected, redirectScheme, callbackPort} and connects the server once the browser comes back on localhost, or {requiresUserAction:false} when signed in already. Refused, the MCP page says to sign in with /mcp in a terminal.
   - id: "mcp_oauth_callback_url"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
     docs: https://code.claude.com/docs/en/mcp
     test: McpServersTests
     fallback: With serverName and callbackUrl (the address the browser ended on), answered once the sign-in is done. Only for a sign-in whose page couldn't come back to Claude Code by itself.
   - id: "mcp_clear_auth"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/McpServersViewModel.cs
     docs: https://code.claude.com/docs/en/mcp
     test: McpServersTests, RealCliTests
     fallback: With serverName, for a connected HTTP or SSE server (config.type from mcp_status). Refused, the page shows Claude Code's error.
   - id: "cancel_async_message"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: QueuedMessageTests, RealCliTests
     fallback: The TypeScript SDK's cancelAsyncMessage. With message_uuid, 2.1.286 answers {"cancelled":true} and the message never runs, or false when it's no longer waiting. Rejected or false, the card stays queued with a note; Stop still takes everything back.
@@ -641,7 +643,7 @@ items:
   - id: "can_use_tool"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/PermissionRequest.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/PermissionRequest.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: See control_request.
@@ -764,9 +766,17 @@ items:
   - id: "compact_boundary"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Protocol/SystemNotices.cs, src/Deventry.App/Conversation/ConversationBuilder.cs
+    usedIn: src/Deventry.Core/Protocol/SystemNotices.cs, src/Deventry.App/Conversation/ConversationBuilder.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: TabViewModelTests
+    test: TabViewModelTests, TurnCallsTests
+  - id: "pre_tokens"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Core/Protocol/SystemNotices.cs, src/Deventry.Core/Sessions/TurnCalls.cs
+    docs: https://code.claude.com/docs/en/agent-sdk/typescript
+    test: TurnCallsTests
+    # compact_metadata.pre_tokens: the context's tokens before a compaction, recorded with it (DESIGN.md §18, "Token
+    # breakdown"). The transcript's compact_boundary has it as compactMetadata.preTokens, with postTokens.
   - id: "/compact"
     kind: command
     status: documented
@@ -789,22 +799,29 @@ items:
   - id: "--fork-session"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, RealCliTests, RewindAndBranchTests
+  - id: "--allow-account-switch"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/Agents/ClaudeCode/TabViewModel.ClaudeCode.cs
+    docs: https://code.claude.com/docs/en/cli-reference
+    test: ClaudeEnvironmentTests, OtherAccountTests
+    fallback: "From 2.1.341, claude -p stops before carrying on a session started under another account or API key (since 2.1.348 a Claude plan's on an API key too). A tab passes it when it resumes a session Deventry saw begin under another account than the tab's now, which the tab has asked about (DESIGN.md §4, \"Continuing under another account\"), and only to 2.1.341 or later, as an older claude refuses the flag. A session Deventry didn't see begin is left to Claude Code's own check."
 
   # --- Rewind and branch, hook rows, MCP servers, fallback model (DESIGN.md §4, §5, §7) ------------------------
   - id: "--resume-session-at"
     kind: flag
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeEnvironmentTests, RealCliTests, RewindAndBranchTests
     fallback: The Agent SDKs' resumeSessionAt option passes it. If it goes, branch from a message by forking the whole session and say the later turns are still in it.
   - id: "--resume-drops-turn"
     kind: flag
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeEnvironmentTests, RewindAndBranchTests
     fallback: The guard for editing and resending a prompt. Without it, resume at the reply before the prompt unguarded.
@@ -818,13 +835,13 @@ items:
   - id: "--replay-user-messages"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/file-checkpointing
     test: RealCliTests, ClaudeSessionTests
   - id: "isReplay"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests, ClaudeSessionTests
   - id: "CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"
@@ -836,38 +853,38 @@ items:
   - id: "rewind_files"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/McpServers.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/McpServers.cs, src/Deventry.App/ViewModels/TabViewModel.Rewind.cs
     docs: https://code.claude.com/docs/en/agent-sdk/file-checkpointing
     test: RealCliTests, ClaudeSessionTests, RewindAndBranchTests
     fallback: See control_request. The documented CLI form is claude -p --resume <id> --rewind-files <uuid> with checkpointing on.
   - id: "--include-hook-events"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests
   - id: "hook_started"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
   - id: "hook_progress"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: none yet (sent only while a hook runs over a second with output)
   - id: "hook_response"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
   - id: "mcp_status"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/McpServers.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/McpServers.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests, ClaudeSessionTests
     fallback: See control_request. Without it, the MCP page lists the servers from system/init's mcp_servers.
@@ -888,34 +905,34 @@ items:
   - id: "mcp_reconnect"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeSessionTests
     fallback: See control_request. Hide Reconnect; /mcp in the terminal does the same.
   - id: "mcp_toggle"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests, ClaudeSessionTests
     fallback: See control_request. Hide the switch.
   - id: "elicitation"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/ElicitationRequest.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/ElicitationRequest.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeSessionTests
     fallback: If the wire shape changes, follow the TypeScript SDK's SDKControlElicitationRequest. A request Deventry can't show is declined, as the SDKs do without an onElicitation handler.
   - id: "elicitation_complete"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Protocol/SystemNotices.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: none yet (needs an MCP server that asks through a URL)
   - id: "--setting-sources"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Trust.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Trust.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, FolderTrustTests
     # "user" leaves out the folder's settings, its .mcp.json servers and its CLAUDE.md (checked with 2.1.286): a tab
@@ -923,13 +940,13 @@ items:
   - id: "--fallback-model"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, RealCliTests
   - id: "--worktree"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Worktree.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Worktree.cs
     docs: https://code.claude.com/docs/en/worktrees
     test: ClaudeEnvironmentTests, WorktreeTabTests, RealCliTests
     # A worktree tab's first start (DESIGN.md §4, "Worktree tabs"). With -p, Claude Code makes
@@ -939,7 +956,7 @@ items:
   - id: "--add-dir"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Worktree.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.Worktree.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, WorktreeTabTests
     # A tab's extra folders (DESIGN.md §4, "Extra folders"), one --add-dir each. A folder that's gone isn't passed.
@@ -953,31 +970,42 @@ items:
   - id: "set_model"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: See control_request. Last resort is restarting the session with --model.
   - id: "apply_flag_settings"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RealCliTests
     fallback: See control_request. Last resort is restarting the session with --effort.
   - id: "set_permission_mode"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ClaudeSessionTests, PermissionModeTests, RealCliTests
     fallback: See control_request. A resumed tab uses it to switch to auto mode after it starts (DESIGN.md §7, "Starting mode"); if it fails, the tab stays in Manual.
+  # set_permission_mode's answer: { mode }, the mode now in effect (2.1.332), named by its type so the check matches it
+  - id: "SDKControlSetPermissionModeResponse"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    docs: https://code.claude.com/docs/en/agent-sdk/typescript
+    test: ClaudeSessionTests, PermissionModeTests
+    fallback: An answer without mode, as older versions give, takes the mode asked for, and a status message's permissionMode corrects it if Claude Code chose another.
   - id: "get_context_usage"
     kind: control
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/ContextUsage.cs, src/Deventry.App/ViewModels/ContextBreakdown.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/ContextUsage.cs, src/Deventry.App/ViewModels/ContextBreakdown.cs, src/Deventry.App/ViewModels/ContextViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: RealCliTests, ContextUsageTests, ContextBreakdownTests
+    test: RealCliTests, ContextUsageTests, ContextBreakdownTests, ContextRingTests
     fallback: The main agent's latest call (its message.usage) divided by modelUsage.contextWindow from the last result, warning near autocompact_state's threshold (CallUsage, TabViewModel.ShowEstimatedContext). The context flyout then shows the estimate's total and free space, without the parts.
+    # Asked as the session starts, after each turn, and on a compact_boundary, mid-turn when Claude Code compacted by
+    # itself partway through one. An answer that still counted the conversation from before the compaction is put right
+    # by the one after the turn.
   # get_context_usage's reply, for the context flyout's bar and list (DESIGN.md §6, "Per-tab context")
   - id: "autoCompactThreshold"
     kind: field
@@ -1028,37 +1056,37 @@ items:
   - id: "get_usage"
     kind: control
     status: experimental
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.Usage/UsagePoller.cs, src/Deventry.App/Services/UsageTracker.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.Usage/UsagePoller.cs, src/Deventry.App/Services/UsageTracker.cs
     test: UsagePollerTests
     fallback: The SDK calls it usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET. Fall back to rate_limit_event, then parsing /usage (DESIGN.md §6). When the usage endpoint fails it answers, unmarked, from a cached reading up to an hour old (2.1.284), so a reading lower than the current one for the same window is ignored for an hour (UsageParser.Merge).
   - id: "claude_authenticate"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: claude auth login (documented), which Deventry runs whenever claude_authenticate is rejected or gives no address, with the pasted code written to its input (DESIGN.md §11).
   - id: "claude_oauth_wait_for_completion"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: See claude_authenticate.
   - id: "claude_oauth_callback"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests (against fakes; no real sign-in has completed through it yet)
     fallback: See claude_authenticate.
   - id: "generate_session_title"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     test: RealCliTests (with nonessential traffic off it answers {"title": null} and makes no model call; a generated title is covered by spikes/scenarios/03)
     fallback: Name the tab from the first line of the first prompt (DESIGN.md §13, "Session naming").
   - id: "rename_session"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Messaging.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Messaging.cs
     test: RealCliTests, MessagingTests, SessionNameRealCliTests
     fallback: "Names a running tab's session after the tab when its name changes, while Settings → General → Name each tab's session in Claude Code after the tab is on (DESIGN.md §13). In 2.1.284 it changes the name other sessions message it by at once, gives a name another session has a variant (Art page-joyful-stearns), and writes custom-title and agent-name entries. If it failed, the tab keeps its name in Deventry, and its session takes it with --name at its next start."
 
@@ -1201,13 +1229,13 @@ items:
   - id: "--prompt-suggestions"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/TabViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: ClaudeEnvironmentTests, PromptSuggestionTests, RealCliTests
   - id: "prompt_suggestion"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Composer.cs
+    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/TabViewModel.Composer.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: MessageParserTests, ClaudeSessionTests, PromptSuggestionTests, RealCliTests
   - id: "a prompt suggestion comes after the turn's result"
@@ -1285,6 +1313,18 @@ items:
     usedIn: src/Deventry.Core/Transcripts/TranscriptReader.cs, src/Deventry.Core/History/HistoryIndex.cs
     test: TranscriptReaderTests, HistoryIndexTests
     fallback: Restored tabs could show subagent messages at the top level, and History could count them.
+  - id: "usage in transcript entries"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Core/Transcripts/TranscriptTurns.cs, src/Deventry.Usage/TurnCheck.cs, src/Deventry.App/ViewModels/TokenBreakdownViewModel.Transcript.cs
+    test: TurnCheckTests, TokenBreakdownWindowTests
+    fallback: "A transcript's assistant entries carry each call's message.usage as the stream does, repeated on each of a call's entries by message id, and a subagent's transcript its calls (checked with 2.1.301 against 24,261 real calls, DESIGN.md §18, \"Spike\"). The token breakdown reads them for turns recorded without calls and checks recorded turns against them (\"Older turns\"). Without usage there, the transcript's turns have no calls: turns recorded without them keep their totals, and nothing is corrected or added."
+  - id: "compact_boundary and isCompactSummary in transcripts"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Core/Transcripts/TranscriptReader.cs, src/Deventry.Core/Transcripts/TranscriptTurns.cs
+    test: TranscriptReaderTests, TurnCheckTests
+    fallback: "A transcript records a compaction as {\"type\":\"system\",\"subtype\":\"compact_boundary\",\"compactMetadata\":{\"trigger\",\"preTokens\",\"postTokens\"}}, and the summary after it as a user entry with isCompactSummary (2.1.301). The token breakdown's older turns take the compaction as their turn's, so its call counts as compaction's, and don't start a turn at the summary. Without the flag, a turn that compacted mid-way splits in two, and the first half could be added as a turn the history missed: checks would then say a turn was added that wasn't cut short."
 
   # --- Files and behavior ------------------------------------------------------------------------------
   - id: "sessions/<pid>.json"
@@ -1400,38 +1440,38 @@ items:
   - id: "claude auth login"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Auth/ClaudeLogin.cs, src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs, src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: SignInTests, FakeClaudeSignInTests, AccountAndSignInTests
     fallback: The fallback for the sign-in control requests, and the only way to sign in with SSO. Success is read from its exit code (0), which isn't documented; claude auth status then confirms the sign-in either way.
   - id: "--console"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Auth/ClaudeLogin.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: SignInTests
   - id: "--sso"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Auth/ClaudeLogin.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: SignInTests
   - id: "If the browser didn't open, visit:"
     kind: behavior
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeLogin.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs
     test: SignInTests, FakeClaudeSignInTests
     fallback: What claude auth login prints with no terminal attached (2.1.284), followed by the address of the page that shows a code. Deventry takes the first http(s) address in any line of its output, with terminal escape codes removed, so the wording can change. Without one, the command still opens the browser itself and can finish on its own; only Open browser again and Enter a code instead have no page to open.
   - id: "Paste code here if prompted >"
     kind: behavior
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeLogin.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLogin.cs
     test: SignInTests, FakeClaudeSignInTests
     fallback: claude auth login reads the code from its input, one line of code#state that 2.1.284 splits on "#". Deventry writes the code as pasted, trimmed. If the command stops reading its input, the code field can't finish a sign-in, but the browser's automatic redirect still can.
   - id: "loginWithClaudeAi"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.App/ViewModels/SignInViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Agents/ClaudeCode/SignInViewModel.cs
     test: FakeClaudeSignInTests, AccountAndSignInTests
     fallback: The claude_authenticate field that picks a Claude subscription (true) or an Anthropic Console account (false), as the TypeScript SDK's claudeAuthenticate sends it. If it goes away, sign in to a Console account with claude auth login --console.
   - id: "oauth_org_not_allowed"
@@ -1449,21 +1489,21 @@ items:
   - id: "subscriptionType"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: InstallAndAuthTests, AccountAndSignInTests
     fallback: With email, orgName and authMethod from claude auth status, for the account menu and Settings. Only shown; without them the menu says "Signed in".
   - id: "orgName"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: InstallAndAuthTests
     fallback: See subscriptionType.
   - id: "authMethod"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Auth/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeAuth.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: InstallAndAuthTests, AccountAndSignInTests
     fallback: See subscriptionType. 2.1.284 reports none, claude.ai, api_key, api_key_helper, oauth_token or third_party; an unknown value is shown as it is. Since 2.1.286 a Console sign-in's stored key reports api_key (2.1.285 said claude.ai), so it reads as an API key, with Console billing and no Remote Control.
@@ -1472,7 +1512,7 @@ items:
   - id: "--settings"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/Services/AccountsService.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/Services/AccountsService.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: RealCliTests, AccountsTests
   - id: "apiKeyHelper"
@@ -1516,6 +1556,337 @@ items:
     test: ProcessUsageTests, UsageStoreTests, AccountsTests
     # Each model's estimated cost in a result's modelUsage, at list price and running like the rest of modelUsage: an
     # API-key account's spend in the header, its warnings and the Usage panel's Accounts list. Not a bill.
+  - id: "--settings env over settings files and the environment"
+    kind: behavior
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/settings-reference
+    test: RealCliTests, CloudAccountsTests
+    # An account's tab sets its provider, region, project, workspace, resource, profile, key file and model pins in the
+    # --settings value's env, which Claude Code applies over the user's, the project's and local settings' env (but not
+    # managed settings'), and over the environment. An empty value is unset for provider selection.
+  - id: "an empty env value turns a credential off"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/settings-reference
+    test: RealCliTests
+    fallback: "If an empty key counts as set, an account's requests fail with a key error, which the tab reports as refused credentials; a key in the user's settings would then have to be removed there, as for a provider's key (the tab says which file)."
+    # Found in the test run (DESIGN.md §4, "Accounts"): ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, AWS_BEARER_TOKEN_BEDROCK and
+    # ANTHROPIC_FOUNDRY_API_KEY set to "" in --settings' env are unset. The docs promise it only for provider selection.
+  - id: "CLAUDE_CODE_USE_BEDROCK"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # "1" in its provider's accounts' --settings env (Mantle is no account's: it's emptied with the rest); "" in every
+    # other account's, so a provider the Default account uses doesn't take over. Default's tabs keep the user's.
+  - id: "CLAUDE_CODE_USE_MANTLE"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # See CLAUDE_CODE_USE_BEDROCK.
+  - id: "CLAUDE_CODE_USE_ANTHROPIC_AWS"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-platform-on-aws
+    test: CloudAccountsTests, RealCliTests
+    # See CLAUDE_CODE_USE_BEDROCK.
+  - id: "CLAUDE_CODE_USE_VERTEX"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/google-vertex-ai
+    test: CloudAccountsTests, RealCliTests
+    # See CLAUDE_CODE_USE_BEDROCK.
+  - id: "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed
+    test: CloudAccountsTests, RealCliTests
+    # See CLAUDE_CODE_USE_BEDROCK.
+  - id: "CLAUDE_CODE_USE_FOUNDRY"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/CloudProviders.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/microsoft-foundry
+    test: CloudAccountsTests, RealCliTests
+    # See CLAUDE_CODE_USE_BEDROCK.
+  - id: "AWS_REGION"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # A Bedrock or Claude Platform on AWS account's region, in its --settings env.
+  - id: "AWS_PROFILE"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # An AWS account's profile, when it names one, in its --settings env; an access key goes in a profile, since
+    # awsCredentialExport takes only temporary credentials.
+  - id: "AWS_ACCESS_KEY_ID"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # With AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN: emptied for an account that names a profile, since the AWS
+    # credential chain takes them over it. Their values are never read.
+  - id: "AWS_SECRET_ACCESS_KEY"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # See AWS_ACCESS_KEY_ID.
+  - id: "AWS_SESSION_TOKEN"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # See AWS_ACCESS_KEY_ID.
+  - id: "AWS_BEARER_TOKEN_BEDROCK"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/amazon-bedrock
+    test: CloudAccountsTests, RealCliTests
+    # A Bedrock account's key: Claude Code reads it only from its environment, so it goes in the environment of
+    # the account's tabs' claude (not --settings, which is on the command line), after Settings says what
+    # that exposes it to. Emptied for every other way of signing in to Bedrock.
+  - id: "ANTHROPIC_AWS_WORKSPACE_ID"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-platform-on-aws
+    test: CloudAccountsTests, RealCliTests
+    # A Claude Platform on AWS account's workspace, in its --settings env.
+  - id: "ANTHROPIC_AWS_API_KEY"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-platform-on-aws
+    test: CloudAccountsTests, RealCliTests
+    # See AWS_BEARER_TOKEN_BEDROCK: a Claude Platform on AWS workspace key, which apiKeyHelper doesn't carry.
+  - id: "ANTHROPIC_VERTEX_PROJECT_ID"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/google-vertex-ai
+    test: CloudAccountsTests, RealCliTests
+    # An Agent Platform account's project, in its --settings env.
+  - id: "CLOUD_ML_REGION"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/google-vertex-ai
+    test: CloudAccountsTests, RealCliTests
+    # An Agent Platform account's region, in its --settings env.
+  - id: "ANTHROPIC_GOOGLE_CLOUD_PROJECT"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed
+    test: CloudAccountsTests, RealCliTests
+    # An Anthropic-managed Google Cloud account's project, in its --settings env.
+  - id: "ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed
+    test: CloudAccountsTests, RealCliTests
+    # Its workspace, in its --settings env.
+  - id: "ANTHROPIC_GOOGLE_CLOUD_LOCATION"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed
+    test: CloudAccountsTests, RealCliTests
+    # Its location, in its --settings env; emptied when the account has none (global).
+  - id: "GOOGLE_APPLICATION_CREDENTIALS"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/google-vertex-ai
+    test: CloudAccountsTests, RealCliTests
+    # A Google account's service account key file, in its --settings env. A path, not a secret.
+  - id: "ANTHROPIC_FOUNDRY_RESOURCE"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/microsoft-foundry
+    test: CloudAccountsTests, RealCliTests
+    # A Foundry account's resource name, in its --settings env. A URL or host name is refused, by Claude Code
+    # and Settings alike.
+  - id: "ANTHROPIC_FOUNDRY_API_KEY"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/microsoft-foundry
+    test: CloudAccountsTests, RealCliTests
+    # See AWS_BEARER_TOKEN_BEDROCK: a Foundry key, which apiKeyHelper doesn't carry. Emptied for Entra ID.
+  - id: "ANTHROPIC_FOUNDRY_AUTH_TOKEN"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/microsoft-foundry
+    test: CloudAccountsTests, RealCliTests
+    # Emptied for every Foundry account: it takes over from the key and from Entra ID.
+  - id: "ANTHROPIC_DEFAULT_OPUS_MODEL"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: CloudAccountsTests, LocalAccountsTests
+    # A cloud account's model pins, in its --settings env; emptied when it has none, so another provider's pins in
+    # the user's settings don't apply. A local account sets all four to its model, Haiku's to its background model.
+  - id: "ANTHROPIC_DEFAULT_SONNET_MODEL"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: CloudAccountsTests
+    # See ANTHROPIC_DEFAULT_OPUS_MODEL.
+  - id: "ANTHROPIC_DEFAULT_HAIKU_MODEL"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: CloudAccountsTests
+    # See ANTHROPIC_DEFAULT_OPUS_MODEL.
+  - id: "ANTHROPIC_DEFAULT_FABLE_MODEL"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: CloudAccountsTests
+    # See ANTHROPIC_DEFAULT_OPUS_MODEL.
+  - id: "awsAuthRefresh"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/settings-reference
+    test: CloudAccountsTests
+    # An AWS profile account's "aws sso login [--profile <name>]" in its --settings, with Sign in again when the
+    # credentials expire. The test run saw it run from --settings when the credentials couldn't be loaded.
+  - id: "gcpAuthRefresh"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/settings-reference
+    test: CloudAccountsTests
+    # A gcloud account's "gcloud auth application-default login" in its --settings. The test run saw it run for
+    # Anthropic-managed Google Cloud too, which its page doesn't mention.
+  - id: "apiProvider"
+    kind: field
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/InitializeResult.cs, src/Deventry.App/ViewModels/TabViewModel.Account.cs
+    test: CloudAccountsTests
+    fallback: "Missing or empty: no check. An unknown value on a cloud account's tab is reported as another provider than the account's, by its word."
+    # initialize's account.apiProvider: firstParty, bedrock, mantle, vertex, foundry, anthropicAws or anthropicGoogleCloud,
+    # which are Deventry's account kinds' words; claude auth status reports it too.
+  - id: "tokenSource"
+    kind: field
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/InitializeResult.cs, src/Deventry.App/Services/AppServices.cs, src/Deventry.App/ViewModels/AccountViewModel.cs
+    test: ModelAliasesTests, ModelAliasesTabTests
+    fallback: "Missing or another value: no note, and no family aliases added: the models list is Claude Code's as it is, as before Deventry read it."
+    # initialize's account.tokenSource names where the sign-in comes from. Signed in with claude setup-token's token, it's
+    # CLAUDE_CODE_OAUTH_TOKEN (seen on 2.1.328), with no email, organization or subscriptionType: Claude Code can't see the
+    # plan, and its models list can offer a family only as an older pinned model. The account menu, Settings and
+    # Diagnostics say so (DESIGN.md §11, "Detecting").
+  - id: "CLAUDE_CODE_OAUTH_TOKEN"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Sessions/InitializeResult.cs
+    docs: https://code.claude.com/docs/en/authentication
+    test: ModelAliasesTests
+    # Only its name, as account.tokenSource reports it; Deventry never reads or sets the variable, which passes through to
+    # claude as user configuration.
+  - id: "model aliases fable, opus, sonnet, haiku"
+    kind: behavior
+    status: documented
+    usedIn: src/Deventry.Core/Claude/ModelAliases.cs, src/Deventry.Core/Sessions/InitializeResult.cs, src/Deventry.App/ViewModels/TabViewModel.cs
+    docs: https://code.claude.com/docs/en/model-config
+    test: ModelAliasesTests, ModelAliasesTabTests
+    fallback: "Where initialize's models offer a first-party family only as pinned ids (claude-fable-5-1[1m]), the picker adds the family's alias before them, sent with set_model or --model as any entry's value. If an alias stops resolving, set_model fails and the tab says so; the pinned entries are still offered. Only signed in with the token (tokenSource): nothing is added for any other sign-in, where a pinned model can be on purpose (a gateway, a modelPicker lineup, a cloud provider), or when the alias is listed."
+    # Each documented alias runs its family's newest model. The model the tab then runs, from system/init, is named from
+    # its id ("Fable 5.2" for claude-fable-5-2).
+
+  # --- Ollama and llama.cpp accounts (DESIGN.md §18) ----------------------------------------------------
+  # What their servers' own APIs give Deventry is in compat/local-servers-surface.yaml.
+  - id: "ANTHROPIC_BASE_URL on an account"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/llm-gateway
+    test: LocalAccountsTests, LocalAccountRealCliTests
+    # An Ollama or llama.cpp account's server, in its --settings env, with ANTHROPIC_AUTH_TOKEN set to a placeholder the
+    # server ignores (or emptied for a server with a key, which apiKeyHelper gives). Without a credential Claude Code would
+    # keep a saved claude.ai sign-in, and without either it asks for one.
+  - id: "ANTHROPIC_DEFAULT_MODEL"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: LocalAccountsTests, LocalAccountRealCliTests
+    # A local account's model, so initialize's Default entry is it rather than "<model>[1m]" (2.1.332). Needs 2.1.236.
+  - id: "CLAUDE_CODE_DISABLE_1M_CONTEXT"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/model-config
+    test: LocalAccountsTests, LocalAccountRealCliTests
+    # "1" on a local account's tabs: an unknown model id with [1m] gets a window of a million, over CLAUDE_CODE_MAX_CONTEXT_TOKENS.
+  - id: "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/model-config
+    test: LocalAccountsTests, LocalAccountRealCliTests
+    # The window the local model runs at on its server. For a model id Claude Code doesn't know it applies on its own, and
+    # get_context_usage reports it as maxTokens; unknown ids are otherwise given a million (2.1.323).
+  - id: "CLAUDE_CODE_MAX_OUTPUT_TOKENS"
+    kind: env
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: LocalAccountsTests
+    # A local account's longest reply, 8,192 unless changed: Claude Code keeps it free of the window (below).
+  - id: "auto-compact at the window less the longest reply and 13,000"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Accounts/LocalServers.cs
+    test: LocalAccountsTests
+    fallback: "Settings' warnings about a local model's window use LocalServers.CompactionPoint. If Claude Code keeps more or less of the window free, the warnings come early or late by the difference; get_context_usage's autoCompactThreshold says the real point."
+    # Measured in the spike (2.1.332): autoCompactThreshold = window - min(CLAUDE_CODE_MAX_OUTPUT_TOKENS, 20000) - 13000,
+    # for 40,960 and 65,536 with the default output and 8,192. The env-vars page says only that the default window is the
+    # model's less 33K.
+  - id: "skipWebFetchPreflight"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/env-vars
+    test: LocalAccountsTests
+    # With a local account's Keep Claude Code off the internet, in its --settings, beside CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:
+    # WebFetch's check of a domain otherwise calls api.anthropic.com.
+  - id: "--disallowedTools"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.Core/Accounts/AccountLaunch.cs
+    docs: https://code.claude.com/docs/en/cli-reference
+    test: LocalAccountsTests, LocalAccountRealCliTests
+    # WebSearch on a local account's tabs: Claude Code's search request goes to the server, which answers without searching,
+    # and the tool reports it unavailable after a wasted call. Only at start, so only for what an account starts without.
 
   # --- Plan usage (DESIGN.md §6) ------------------------------------------------------------------------
   - id: "rate_limits_available"
@@ -1554,7 +1925,7 @@ items:
     usedIn: src/Deventry.Usage/UsageParser.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: UsageParserTests
-    fallback: rate_limit_info.unifiedWindows.five_hour / seven_day (utilization 0-1, resetsAt epoch seconds). Without it, use the documented top-level utilization and resetsAt for the window named by rateLimitType.
+    fallback: rate_limit_info.unifiedWindows.five_hour / seven_day (utilization 0-1, resetsAt epoch seconds). Without it, use the documented top-level utilization and resetsAt for the window named by rateLimitType. A request to a model with its own weekly limit also carries a third seven_day_* window (seven_day_overage_included for Fable in 2.1.328), read as the tab's model's limit; without it, the model meters come from get_usage only.
   - id: "rateLimitType"
     kind: field
     status: undocumented
@@ -1591,7 +1962,7 @@ items:
   - id: "/usage"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Sessions/UtilitySession.cs, src/Deventry.App/Services/UsageTracker.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/UtilitySession.cs, src/Deventry.App/Services/UsageTracker.cs
     docs: https://code.claude.com/docs/en/commands
     test: UsagePollerTests
   - id: "/usage output format"
@@ -1604,12 +1975,18 @@ items:
   - id: "modelUsage"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/TurnUsage.cs, src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Core/Sessions/TurnUsage.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/cost-tracking
     test: ProcessUsageTests, RealCliTests
     # The process's running totals, not the turn's: each turn is what it added to the result before (ProcessUsage).
     # Started again by conversation_reset (/clear, /reset, /new); a resumed or forked session's start from the
     # transcript's cost-state; a crash's last result may be zeroed. Includes subagents and compaction, unlike usage.
+  - id: "modelUsage keys name the 1M-context model with [1m]"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/TurnUsage.cs, src/Deventry.Core/Sessions/TurnCalls.cs, src/Deventry.Usage/TurnCheck.cs, src/Deventry.Usage/TokenBreakdown.cs, src/Deventry.Usage/CallShareRepair.cs
+    test: TurnCallsTests, TurnCheckTests, CallRecordsTests, SharedCallsTests, TabTokensTests
+    fallback: Seen in December 2026, with Opus 5.5 at a million tokens of context. A result's modelUsage names the model claude-opus-5-5[1m], while each of its calls' assistant messages (and the transcript's) names it claude-opus-5-5. Deventry matches a turn's calls to its usage by the model without a bracketed suffix (ModelUsageTotals.ModelOf), so a turn's cost is shared between its calls (DESIGN.md §18, "What's recorded"). If the names come to agree, nothing changes; if a suffix of another form appears, the calls of that model get no cost and one more call has all of the turn, as before 2026-12-06.
   - id: "contextWindow"
     kind: field
     status: documented
@@ -1619,9 +1996,9 @@ items:
   - id: "message.usage"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Sessions/CallUsage.cs
+    usedIn: src/Deventry.Core/Sessions/CallUsage.cs, src/Deventry.Core/Sessions/TurnCalls.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: CallUsageTests
+    test: CallUsageTests, TurnCallsTests
     # Per-call usage on assistant messages: repeated on every content block of a call, so counted once by message id.
   - id: "autocompact_state"
     kind: message
@@ -1662,24 +2039,44 @@ items:
   - id: "ephemeral_1h_input_tokens"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Protocol/PromptCacheWrites.cs
+    usedIn: src/Deventry.Core/Protocol/PromptCacheWrites.cs, src/Deventry.Core/Sessions/TurnCalls.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: PromptCacheWritesTests
+    test: PromptCacheWritesTests, TurnCallsTests
     fallback: See cache_creation. Any tokens here mean the 1-hour lifetime.
   - id: "ephemeral_5m_input_tokens"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Protocol/PromptCacheWrites.cs
+    usedIn: src/Deventry.Core/Protocol/PromptCacheWrites.cs, src/Deventry.Core/Sessions/TurnCalls.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: PromptCacheWritesTests
+    test: PromptCacheWritesTests, TurnCallsTests
     fallback: See cache_creation. Tokens here, with none at an hour, mean the 5-minute lifetime.
+  - id: "server_tool_use"
+    kind: field
+    status: documented
+    usedIn: src/Deventry.Core/Sessions/TurnCalls.cs
+    docs: https://code.claude.com/docs/en/agent-sdk/typescript
+    test: TurnCallsTests
+    # On an assistant message's usage: web_search_requests and web_fetch_requests, each call's server tools, recorded
+    # with it (DESIGN.md §18, "Token breakdown"). On most calls in 2.1.301; a call without it made none.
+  - id: "<synthetic>"
+    kind: field
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/TurnCalls.cs
+    test: TurnCallsTests
+    fallback: "The model of the assistant messages Claude Code writes itself, such as an interrupted turn's note (85 in 2.1.301's transcripts on this machine): no call made them, so they're no call in the token breakdown. If it changes, such a message counts as a call of no tokens, which changes no figure."
+  - id: "modelUsage counts calls the stream doesn't show"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Sessions/TurnCalls.cs
+    test: TurnCallsTests, CallRecordingTests
+    fallback: "The token breakdown's spike (2.1.301, DESIGN.md §18): a result's modelUsage counts the compaction's call (reading the whole conversation, writing its summary) and Claude Code's own calls (its title on Haiku, WebFetch reading the pages it fetched), which neither the stream nor the transcript shows as assistant messages. Each turn's remainder, its usage less the calls it sent, is recorded as a call of its own, Compaction or ClaudeCode, so the calls add up to the turn. If Claude Code starts sending those calls, there's no remainder and nothing else changes; if the stream showed calls modelUsage doesn't count, the remainder is never below zero, so they'd be counted beyond the turn's totals."
   - id: "message.usage.cache_creation"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.App/ViewModels/TabViewModel.PromptCache.cs
+    usedIn: src/Deventry.Core/Protocol/ClaudeMessages.cs, src/Deventry.App/ViewModels/TabViewModel.PromptCache.cs, src/Deventry.Core/Sessions/TurnCalls.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
-    test: PromptCacheWritesTests, PromptCacheTests
-    fallback: "Optional, and unverified: the Messages API's usage has it, but no recording shows it on an assistant message (the mock's usage leaves it out). Read on the main agent's messages only, and from a restored tab's transcript, where it beats the result's, which can count subagents' writes. Without it the result's is used."
+    test: PromptCacheWritesTests, PromptCacheTests, TurnCallsTests
+    fallback: "Seen on every call in 2.1.301 (24,261 calls in real transcripts, the token breakdown's spike, DESIGN.md §18): its two lifetimes add up to cache_creation_input_tokens, and no call wrote at both. The mock's usage leaves it out. The prompt cache reads it on the main agent's messages, and from a restored tab's transcript, where it beats the result's, which can count subagents' writes; without it the result's is used. Each recorded call prices its writes by it (TurnCalls); without it they're taken as five minutes."
   - id: "apiKeySource"
     kind: field
     status: documented
@@ -1806,10 +2203,10 @@ items:
   - id: "projects/<project>/<session-id>.jsonl"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.Core/History/HistoryIndex.cs, src/Deventry.Core/Transcripts/TranscriptReader.cs
+    usedIn: src/Deventry.Core/History/HistoryIndex.cs, src/Deventry.Core/Transcripts/TranscriptReader.cs, src/Deventry.Core/History/ReplySearch.cs, src/Deventry.Agents.ClaudeCode/ClaudeCodeHistory.cs
     docs: https://code.claude.com/docs/en/sessions
-    test: HistoryIndexTests
-    fallback: History lists only Deventry's saved tabs and the session library; resuming by session id still works.
+    test: HistoryIndexTests, ReplySearchTests, AgentSessionFilesTests, HistorySelectionTests
+    fallback: History lists only Deventry's saved tabs and the session library; resuming by session id still works. Its details read the last reply from the file's end. Delete… moves the transcript, and the <session-id> folder beside it, to the trash, and only a file two levels inside the projects folder; Claude Code's other files for the session stay for its own cleanup.
   - id: "<session-id>/subagents/*.jsonl"
     kind: file
     status: undocumented
@@ -1909,14 +2306,14 @@ items:
   - id: "stop_task"
     kind: control
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: ToolWindowsTests, RunningTasksTests
   # --- Agent map (DESIGN.md §18) ------------------------------------------------------------------------
   - id: "tool_progress"
     kind: message
     status: documented
-    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/Conversation/AgentMap.cs
+    usedIn: src/Deventry.Core/Protocol/MessageParser.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/Conversation/AgentMap.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: MessageParserTests, AgentMapTests
   - id: "subagent_retry"
@@ -1983,7 +2380,7 @@ items:
   - id: "subagent_type"
     kind: field
     status: documented
-    usedIn: src/Deventry.App/Conversation/ConversationItems.cs, src/Deventry.App/Conversation/AgentMap.cs
+    usedIn: src/Deventry.App/Conversation/ConversationItems.cs, src/Deventry.App/Conversation/AgentMap.cs, src/Deventry.Core/Sessions/TurnCalls.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: AgentMapTests
   - id: "run_in_background"
@@ -2104,109 +2501,109 @@ items:
   - id: "claude doctor"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdater.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdaterTests
   - id: "Running:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
     fallback: "Read as `Running: <native|npm-global|npm-local|package-manager|development> (<version>)`. An unknown or missing install type falls back to `claude update`, which works out the install itself; the version always comes from `claude --version`."
   - id: "Package manager:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs, src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
     fallback: "Values seen in 2.1.284: homebrew, winget, deb, rpm, apk, pacman, mise, asdf. Without it, a package-manager install gets no update action, only the version."
   - id: "Path:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
     fallback: Used to find the Homebrew cask (claude-code or claude-code@latest) from its Caskroom path. The resolved claude launcher is tried too, then the default cask claude-code.
   - id: "Auto-updates:"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "set by env: DISABLE_UPDATES"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdaterTests
     fallback: The docs show the DISABLE_AUTOUPDATER form of this line; DISABLE_UPDATES uses the same format in 2.1.284. If it changes, Update now is still offered and `claude update` refuses with its own message.
   - id: "Auto-update channel:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
     fallback: Only shown in Settings; nothing depends on it.
   - id: "Last update attempt:"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "Fix:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
     fallback: "Warnings are read after the `N warnings found` line as `- <issue>` and `  Fix: <fix>`. If the format changes, Settings shows no warnings; `claude doctor` in a terminal still does."
   - id: "claude update"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs, src/Deventry.Core/Installation/ClaudeUpdater.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdaterTests
   - id: "Successfully updated from"
     kind: field
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "DISABLE_UPDATES"
     kind: env
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/env-vars
     test: ClaudeUpdateTests
   - id: "DISABLE_AUTOUPDATER"
     kind: env
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/env-vars
     test: ClaudeUpdateTests
   - id: "claude-code@latest"
     kind: behavior
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "winget upgrade Anthropic.ClaudeCode"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "apt upgrade claude-code"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeUpdatePlan.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
   - id: "CHANGELOG.md"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.App/Services/ClaudeUpdateService.cs
+    usedIn: src/Deventry.App/Agents/ClaudeCode/ClaudeUpdateService.cs
     test: ClaudeUpdateTests
     fallback: The update dialog's "What's new" link. If the file moves in the anthropics/claude-code repository, point the link at the repository's releases page.
 
@@ -2214,19 +2611,19 @@ items:
   - id: "irm https://claude.ai/install.ps1 | iex"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeInstaller.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeInstaller.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeInstallerTests, SetupScreenTests
   - id: "curl -fsSL https://claude.ai/install.sh | bash"
     kind: command
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeInstaller.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeInstaller.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeInstallerTests
   - id: "~/.local/bin/claude"
     kind: file
     status: documented
-    usedIn: src/Deventry.Core/Installation/ClaudeLocator.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLocator.cs
     docs: https://code.claude.com/docs/en/setup
     test: none yet (the known locations are in the real home folder)
     # The native installer's launcher, %USERPROFILE%\.local\bin\claude.exe on Windows. Looked in after PATH, so Claude
@@ -2234,20 +2631,20 @@ items:
   - id: "claude-desktop"
     kind: command
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDesktop.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDesktop.cs
     docs: https://code.claude.com/docs/en/desktop-linux
     test: ClaudeDesktopTests
     fallback: "The Claude desktop app's command: documented on Linux; on Windows its app execution alias (claude-desktop.exe, seen with 3.6556.2). Only tells Deventry the app is installed. Without it, Windows still sees the app's package folder, and the setup screen at worst leaves out its note about the desktop app."
   - id: "Claude_pzs8sxrjxfjjc"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDesktop.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDesktop.cs
     test: ClaudeDesktopTests, SetupScreenTests
     fallback: "The Claude desktop app's Windows package: its install folder (WindowsApps/Claude_<version>_x64__pzs8sxrjxfjjc, whose app/claude.exe is the app) and data folder (Packages/Claude_pzs8sxrjxfjjc), any publisher id matching. If it changes, a path to the app is run like any claude (its --version opens the app's window, and the setup screen says Claude Code didn't respond), and the setup screen leaves out its note about the desktop app."
   - id: "claude-code"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.Core/Installation/ClaudeDesktop.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDesktop.cs
     test: ClaudeDesktopTests, SetupScreenTests
     fallback: "Where the Claude desktop app keeps its copy of Claude Code: its data folder's Claude/claude-code/<version>/ (on Windows, %LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude-code/<version>/<hash>/claude.exe with 3.6556.2; on macOS and Linux, ~/Library/Application Support and ~/.config, not yet seen). If it moves, a path to the copy works until the app replaces it, then says it doesn't exist."
 
@@ -2255,13 +2652,13 @@ items:
   - id: "--append-system-prompt"
     kind: flag
     status: documented
-    usedIn: src/Deventry.Core/Sessions/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/PerforceViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Subagents.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeLaunchOptions.cs, src/Deventry.App/ViewModels/PerforceViewModel.cs, src/Deventry.App/ViewModels/TabViewModel.Subagents.cs
     docs: https://code.claude.com/docs/en/cli-reference
     test: HookCallbackTests, PerforceTabTests, SubagentTests, RealCliTests
   - id: "hooks"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.Core/Sessions/HookCallbacks.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.Core/Sessions/HookCallbacks.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: HookCallbackTests, RealCliTests
     fallback: "The initialize request's hooks field, as the Python Agent SDK sends it: {\"PreToolUse\": [{\"matcher\": \"Bash\", \"hookCallbackIds\": [\"hook_0\"], \"timeout\": 300}]}. The SDK option it carries (HookCallbackMatcher, with a timeout in seconds) is documented; the wire names aren't. If Claude Code stops calling back, the Perforce ticket is still renewed ahead of time, and by recovery after a p4 command fails."
@@ -2275,14 +2672,14 @@ items:
   - id: "hook_callback"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs, tools/Deventry.FakeClaude/Program.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, tools/Deventry.FakeClaude/Program.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: HookCallbackTests, FakeClaudeTests, RealCliTests
     fallback: "What Claude Code sends for a registered hook: {subtype: hook_callback, callback_id, input, tool_use_id}, answered with a control_response whose response is the hook's output. Claude Code logs an error answer and runs the tool anyway. See hooks for what happens without it."
   - id: "callback_id"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: HookCallbackTests, RealCliTests
     fallback: See hook_callback. An unknown id gets an error answer.
@@ -2327,7 +2724,7 @@ items:
   - id: "control_cancel_request for hook_callback"
     kind: behavior
     status: undocumented
-    usedIn: src/Deventry.Core/Sessions/ClaudeSession.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeSession.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: HookCallbackTests
     fallback: Sent when the turn is interrupted or the hook times out. Without it, a hook callback that's still waiting finishes and its answer is ignored.
@@ -2408,7 +2805,7 @@ items:
   - id: "remote_control"
     kind: control
     status: undocumented
-    usedIn: src/Deventry.Core/RemoteControl/RemoteControlProtocol.cs, src/Deventry.Core/Sessions/ClaudeSession.cs, src/Deventry.App/ViewModels/RemoteControlViewModel.cs
+    usedIn: src/Deventry.Core/RemoteControl/RemoteControlProtocol.cs, src/Deventry.Agents.ClaudeCode/ClaudeSession.cs, src/Deventry.App/ViewModels/RemoteControlViewModel.cs
     docs: https://code.claude.com/docs/en/remote-control
     test: RemoteControlProtocolTests, RemoteControlTests, RealCliTests, RemoteControlRealCliTests
     fallback: "{subtype: remote_control, enabled: true, name} connects the session as SDK hosts (the VS Code extension) do, and {enabled: false} disconnects it; the wire names are from Claude Code 2.1.284's own handler, not the docs or the Agent SDK types. Claude Code runs its eligibility checks first and answers with the reason as an error (against the mock: \"Remote Control is only available when using Claude via api.anthropic.com…\"), which the tab shows. If it's rejected as unsupported, the tab sends the /remote-control command instead. If enabled: false fails, the tab's claude is restarted on the same session and doesn't connect again. Either way nothing else in the tab breaks."
@@ -2454,7 +2851,7 @@ items:
     usedIn: src/Deventry.Core/RemoteControl/RemoteControlProtocol.cs, src/Deventry.App/ViewModels/RemoteControlViewModel.cs
     docs: https://code.claude.com/docs/en/agent-sdk/typescript
     test: RemoteControlProtocolTests, RemoteControlTests
-    fallback: A connected tab reads Not connected, with the reason. One arriving while the tab isn't connected (replayed from a resumed session) is ignored. The reason remote_control_disabled (2.1.286, when a policy turns Remote Control off) makes it not available in every tab, and is kept as a rule for the signed-in account until the user removes it in Settings → Accounts, unless the tab was disconnecting itself. An unknown reason is shown in words.
+    fallback: A connected tab reads Not connected, with the reason. One arriving while the tab isn't connected (replayed from a resumed session) is ignored. The reason remote_control_disabled (2.1.286, when a policy turns Remote Control off) makes it not available in every tab, and is kept as a rule for the signed-in account until the user removes it in Settings → Claude Code, unless the tab was disconnecting itself. An unknown reason is shown in words.
   - id: "/remote-control"
     kind: command
     status: undocumented

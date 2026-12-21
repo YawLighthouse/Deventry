@@ -1,0 +1,21 @@
+﻿[image] "Deventry"
+[button] Menu
+[button] Claude Code: me@example.com
+  "Claude Code"
+  "me@example.com"
+[toggle] Keep this computer awake
+[button] Settings
+"Claude is having problems: Elevated errors on claude.ai, Claude Code, Claude Cowork and the Claude API (investigating)"
+[button] Status page
+[button] Dismiss
+[button] New tab
+[button] Find a tab
+[button] History
+[button] Collapse the sidebar
+"Start a Claude Code session"
+"Pick the folder Claude should work in."
+[button] New tab
+[button] Changed files
+[button] Agents
+[button] Scratch pad
+[button] Games

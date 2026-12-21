@@ -1,7 +1,10 @@
+using System.Text.Json.Nodes;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Media;
+using Deventry.Core.Power;
 using Deventry.Core.Remote;
 using Deventry.Core.Settings;
 
@@ -151,7 +154,7 @@ public class RemoteClientsTests
         await using var remote = await StartAsync();
         remote.H.OnUiThread(() => remote.Tab.ComposerText = "half typed");
 
-        var result = await remote.Desk.SendAsync(remote.Tab.Id, "Fix the rope physics", "Telegram", Ct);
+        var result = await remote.Desk.SendAsync(remote.Tab.Id, "Fix the rope physics", [], "Telegram", Ct);
 
         Assert.True(result.Done);
         await TabTestHarness.Eventually(() => remote.H.Transport.SentUserTexts.Contains("Fix the rope physics"), "the message");
@@ -161,10 +164,53 @@ public class RemoteClientsTests
     }
 
     [Fact]
+    public async Task Images_and_files_from_the_client_go_with_the_message_as_the_composers_do()
+    {
+        await using var remote = await StartAsync();
+        RemoteAttachment[] files =
+        [
+            new("shot.png", TestImages.Png),
+            new("notes.txt", "The rope snaps at 40 m."u8.ToArray()),
+            new("spec.pdf", "%PDF-1.7 the spec"u8.ToArray()),
+            new("tool.exe", [0x4D, 0x5A, 0, 1]),
+        ];
+
+        var result = await remote.Desk.SendAsync(remote.Tab.Id, "What's wrong here?", files, "Telegram", Ct);
+
+        // Sent, saying what couldn't go.
+        Assert.True(result.Done);
+        Assert.Equal("Not sent: tool.exe: Claude can't read it. Images, text files and PDFs can be sent.", result.Reason);
+        await TabTestHarness.Eventually(() => remote.H.Transport.Sent.Any(m => (string?)m["type"] == "user" && m["message"]?["content"] is JsonArray), "the message");
+        var blocks = remote.H.Transport.Sent.Last(m => (string?)m["type"] == "user")["message"]!["content"]!.AsArray();
+        Assert.Equal("image", (string?)blocks[0]!["type"]);
+        var text = string.Join("\n", blocks.Skip(1).Select(b => (string?)b!["text"]));
+        Assert.StartsWith("What's wrong here?\n\n@.deventry/attachments/", text, StringComparison.Ordinal);
+        Assert.Contains("-spec.pdf", text, StringComparison.Ordinal);
+        Assert.Contains("Attached file notes.txt:\n\nThe rope snaps at 40 m.", text, StringComparison.Ordinal);
+        // The PDF is in the project, which git doesn't see.
+        var saved = Path.Combine(remote.H.WorkFolder, ".deventry", "attachments");
+        Assert.EndsWith("-spec.pdf", Assert.Single(Directory.GetFiles(saved)), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(remote.H.WorkFolder, ".deventry", ".gitignore")));
+        var card = InlineDispatcher.Read(() => remote.Tab.Items.OfType<UserMessageItem>().Last());
+        Assert.Single(card.Images);
+    }
+
+    [Fact]
+    public async Task Only_files_Claude_cant_read_and_no_words_send_nothing()
+    {
+        await using var remote = await StartAsync();
+
+        var result = await remote.Desk.SendAsync(remote.Tab.Id, "", [new("tool.exe", [0x4D, 0x5A, 0, 1])], "Telegram", Ct);
+
+        Assert.Equal(RemoteResult.No("tool.exe: Claude can't read it. Images, text files and PDFs can be sent."), result);
+        Assert.DoesNotContain(remote.H.Transport.Sent, m => (string?)m["type"] == "user");
+    }
+
+    [Fact]
     public async Task Stopping_from_the_client_stops_the_tab()
     {
         await using var remote = await StartAsync();
-        await remote.Desk.SendAsync(remote.Tab.Id, "Work a while", "Telegram", Ct);
+        await remote.Desk.SendAsync(remote.Tab.Id, "Work a while", [], "Telegram", Ct);
         await TabTestHarness.Eventually(() => remote.Tab.IsWorking, "the turn");
 
         var result = await remote.Desk.StopAsync(remote.Tab.Id, "Telegram", Ct);
@@ -181,12 +227,57 @@ public class RemoteClientsTests
         Assert.Equal(RemoteResult.No($"{remote.Tab.DisplayName} isn't working."), await remote.Desk.StopAsync(remote.Tab.Id, "Telegram", Ct));
     }
 
+    // ---- Keeping a tab from them ------------------------------------------------------------------------------------
+
+    private static void ToggleKeep(Remote remote) => remote.H.OnUiThread(() => remote.Tab.ToggleKeepFromRemoteClientsCommand.Execute(null));
+
+    [Fact]
+    public async Task A_tab_kept_from_remote_clients_is_gone_from_them_until_it_is_let_go()
+    {
+        await using var remote = await StartAsync();
+        var waiting = await PromptAsync(remote);
+
+        ToggleKeep(remote);
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTabClosed>().Count == 1, "the tab to go");
+        Assert.True(remote.Client.Of<RemoteTabClosed>()[0].Kept);
+        Assert.True(InlineDispatcher.Read(() => remote.Tab.KeepsFromRemoteClients && remote.Tab.State.KeepFromRemoteClients));
+        Assert.Empty(await remote.Desk.GetTabsAsync(Ct));
+        Assert.Equal(RemoteResult.No(RemoteMessages.TabKept),
+            await remote.Desk.AnswerAsync(remote.Tab.Id, waiting.Prompt.Id, RemotePrompt.OptionIds.Allow, null, "Telegram", Ct));
+        Assert.Equal(RemoteResult.No(RemoteMessages.TabKept), await remote.Desk.SendAsync(remote.Tab.Id, "hello", [], "Telegram", Ct));
+        Assert.Null(await remote.Desk.GetLastReplyAsync(remote.Tab.Id, Ct));
+
+        // Let go, it's back, with the prompt still waiting there.
+        ToggleKeep(remote);
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemotePromptWaiting>().Count == 2, "the prompt again");
+        Assert.Equal(waiting.Prompt.Id, remote.Client.Of<RemotePromptWaiting>()[1].Prompt.Id);
+        Assert.Single(await remote.Desk.GetTabsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_kept_tabs_turns_reach_no_client()
+    {
+        await using var remote = await StartAsync();
+        ToggleKeep(remote);
+
+        remote.H.Transport.EmitTurn("A private turn.");
+        await TabTestHarness.Eventually(() => remote.Tab.Items.OfType<TurnSummaryItem>().Count() == 1 && remote.Tab.IsSettled, "the kept turn's end");
+        ToggleKeep(remote);
+        remote.H.Transport.EmitTurn("A turn to share.");
+
+        // The clients hear of the second turn; the first would have come before it.
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the second turn's end");
+        Assert.Equal("A turn to share.", remote.Client.Of<RemoteTurnFinished>()[0].Reply);
+    }
+
     [Fact]
     public async Task A_closed_tab_is_gone_for_the_client()
     {
         await using var remote = await StartAsync();
 
-        Assert.Equal(RemoteResult.No(RemoteMessages.TabGone), await remote.Desk.SendAsync("no-such-tab", "hello", "Telegram", Ct));
+        Assert.Equal(RemoteResult.No(RemoteMessages.TabGone), await remote.Desk.SendAsync("no-such-tab", "hello", [], "Telegram", Ct));
     }
 
     [Theory]
@@ -198,9 +289,9 @@ public class RemoteClientsTests
         await using var remote = await StartAsync(s => s.RemoteClients.Access = level);
         await PromptAsync(remote);
 
-        var sent = await remote.Desk.SendAsync(remote.Tab.Id, "hello", "Telegram", Ct);
+        var sent = await remote.Desk.SendAsync(remote.Tab.Id, "hello", [], "Telegram", Ct);
         var answered = await remote.Desk.AnswerAsync(remote.Tab.Id, "p1", RemotePrompt.OptionIds.Allow, null, "Telegram", Ct);
-        var opened = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", Ct);
+        var opened = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", cancellationToken: Ct);
 
         Assert.Equal(canSend, sent.Done);
         Assert.Equal(canAnswer, answered.Done);
@@ -216,8 +307,8 @@ public class RemoteClientsTests
     {
         await using var remote = await StartAsync(s => s.RemoteClients.OpenTabs = true);
 
-        var elsewhere = await remote.Desk.OpenTabAsync(Path.GetTempPath(), "Telegram", Ct);
-        var recent = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", Ct);
+        var elsewhere = await remote.Desk.OpenTabAsync(Path.GetTempPath(), "Telegram", cancellationToken: Ct);
+        var recent = await remote.Desk.OpenTabAsync(remote.H.WorkFolder, "Telegram", cancellationToken: Ct);
 
         Assert.False(elsewhere.Done);
         Assert.True(recent.Done);
@@ -242,6 +333,53 @@ public class RemoteClientsTests
         Assert.True(again.Again);
         Assert.Equal(RemoteNotice.Sound, again.Notice);
         Assert.Equal("p1", again.Prompt.Id);
+    }
+
+    [Fact]
+    public async Task Quiet_ending_tells_the_prompts_still_waiting_again()
+    {
+        await using var remote = await StartAsync();
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(remote.H.Time.GetUtcNow() + TimeSpan.FromHours(1)));
+        var waiting = await PromptAsync(remote);
+
+        remote.H.Time.Advance(TimeSpan.FromHours(1));
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemotePromptWaiting>().Count == 2, "the prompt told again");
+        var again = remote.Client.Of<RemotePromptWaiting>()[^1];
+        Assert.True(again.Again);
+        Assert.Equal(RemoteNotice.Sound, again.Notice);
+        Assert.Equal(waiting.Prompt.Id, again.Prompt.Id);
+    }
+
+    [Fact]
+    public async Task Quiet_turned_off_tells_the_prompts_still_waiting_again_once()
+    {
+        await using var remote = await StartAsync();
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(remote.H.Time.GetUtcNow() + TimeSpan.FromHours(1)));
+        await PromptAsync(remote);
+
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(null));
+        Assert.True(remote.Client.Of<RemotePromptWaiting>()[^1].Again);
+        // Off already, and the hour's end passing, tell nothing more.
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(null));
+        remote.H.Time.Advance(TimeSpan.FromHours(1));
+
+        Assert.Equal(2, remote.Client.Of<RemotePromptWaiting>().Count);
+    }
+
+    [Fact]
+    public async Task Quiet_made_longer_tells_nothing_at_its_first_end()
+    {
+        await using var remote = await StartAsync();
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(remote.H.Time.GetUtcNow() + TimeSpan.FromMinutes(30)));
+        await PromptAsync(remote);
+
+        remote.H.OnUiThread(() => remote.Service.SetQuiet(remote.H.Time.GetUtcNow() + TimeSpan.FromHours(1)));
+        remote.H.Time.Advance(TimeSpan.FromMinutes(30));
+        Assert.Single(remote.Client.Of<RemotePromptWaiting>());
+
+        remote.H.Time.Advance(TimeSpan.FromMinutes(30));
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemotePromptWaiting>().Count == 2, "the prompt told again at the new end");
     }
 
     [Fact]
@@ -308,6 +446,280 @@ public class RemoteClientsTests
         Assert.Equal("The rope swings now.\nDetails follow.", (await remote.Desk.GetLastReplyAsync(remote.Tab.Id, Ct))?.Markdown);
     }
 
+    // ---- Media (DESIGN.md §18, "Remote clients", "Media") ----------------------------------------------------------
+
+    /// <summary>
+    /// A turn that reads an image that was there before, writes a chart and takes a screenshot, then ends: one
+    /// <c>system/init</c> at its start, as Claude Code sends.
+    /// </summary>
+    private static void EmitTurnWithImages(Remote remote)
+    {
+        var h = remote.H;
+        var before = WriteFile(h, "shots/before.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(before, h.Time.GetUtcNow().UtcDateTime.AddDays(-1));
+        h.Transport.Emit(Wire.Init());
+        var chart = WriteFile(h, "out/chart.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(chart, h.Time.GetUtcNow().UtcDateTime.AddMinutes(1));
+        h.Transport.Emit(Wire.Tool(null, "t1", "Read", new JsonObject { ["file_path"] = before }));
+        h.Transport.Emit(Wire.Result("t1", "Read the image."));
+        h.Transport.Emit(Wire.Tool(null, "t2", "Write", new JsonObject { ["file_path"] = chart, ["content"] = "" }));
+        h.Transport.Emit(Wire.Result("t2", "File created"));
+        h.Transport.Emit(Wire.Tool(null, "t3", "mcp__playwright__browser_take_screenshot", []));
+        h.Transport.Emit(MediaTests.ImageResult("t3", parent: null));
+        h.Transport.Emit(Wire.Text(null, "The chart is in `out/chart.png`, beside `shots/before.png`."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "The chart is drawn.", ["session_id"] = "s1" });
+    }
+
+    private static string WriteFile(TabTestHarness h, string relative, byte[] data)
+    {
+        var path = Path.Combine(h.WorkFolder, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data);
+        return path;
+    }
+
+    /// <summary>
+    /// What the tab told the clients it showed, the <paramref name="count"/>th time, once the turns so far have ended and
+    /// what they named is in the Media window, and the seconds it gathers for have gone by; read as a client reads it.
+    /// </summary>
+    private static async Task<RemoteMedia> MediaShownAsync(Remote remote, int count = 1)
+    {
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == count, "the turn's end");
+        await remote.Tab.Media.SettledAsync();
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteMediaShown>().Count == count, "what the agent showed",
+            poll: () => remote.H.Time.Advance(TabViewModel.MediaGatherTime));
+        return await remote.Client.Of<RemoteMediaShown>()[count - 1].ReadyAsync();
+    }
+
+    [Fact]
+    public async Task What_Claude_makes_reaches_a_client_that_sends_it_as_it_shows_but_not_what_it_only_read()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendImages("telegram", true));
+        Assert.True(remote.Desk.SendsImages("telegram"));
+
+        EmitTurnWithImages(remote);
+
+        var media = await MediaShownAsync(remote);
+        // The screenshot, and the chart it wrote, which the reply named last; not the image it read, which the reply named too.
+        Assert.Equal(["Image.png", "chart.png"], media.Images.Select(i => i.Name));
+        Assert.All(media.Images, i =>
+        {
+            Assert.Equal("image/png", i.MediaType);
+            Assert.Equal(TestImages.Png, i.Data);
+        });
+        Assert.Equal(0, media.ImagesLeftOut);
+        Assert.Equal(remote.Tab.Id, remote.Client.Of<RemoteMediaShown>()[0].Tab.Id);
+    }
+
+    [Fact]
+    public async Task What_Claude_only_read_comes_too_marked_when_a_client_sends_those()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendReadImages("telegram", true));
+        Assert.True(remote.Desk.SendsReadImages("telegram"));
+        Assert.False(remote.Desk.SendsImages("telegram"));
+
+        EmitTurnWithImages(remote);
+
+        var media = await MediaShownAsync(remote);
+        // All three, as the Media window has them: the image it read, which was there a day before the turn, marked.
+        Assert.Equal([("Image.png", false), ("before.png", true), ("chart.png", false)], media.Images.Select(i => (i.Name, i.WasRead)));
+    }
+
+    [Fact]
+    public async Task An_image_Claude_reads_with_its_picture_in_the_result_comes_marked_as_read()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendReadImages("telegram", true));
+        var h = remote.H;
+        var before = WriteFile(h, "shots/before.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(before, h.Time.GetUtcNow().UtcDateTime.AddDays(-1));
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Tool(null, "t1", "Read", new JsonObject { ["file_path"] = before }));
+        // As Claude Code sends a Read of an image: the picture in the result, and what it read in tool_use_result.
+        h.Transport.Emit(new JsonObject
+        {
+            ["type"] = "user",
+            ["message"] = new JsonObject
+            {
+                ["role"] = "user",
+                ["content"] = new JsonArray(new JsonObject
+                {
+                    ["type"] = "tool_result",
+                    ["tool_use_id"] = "t1",
+                    ["content"] = new JsonArray(new JsonObject
+                    {
+                        ["type"] = "image",
+                        ["source"] = new JsonObject { ["type"] = "base64", ["data"] = Convert.ToBase64String(TestImages.Png), ["media_type"] = "image/png" },
+                    }),
+                }),
+            },
+            ["parent_tool_use_id"] = null,
+            ["tool_use_result"] = new JsonObject
+            {
+                ["type"] = "image",
+                ["file"] = new JsonObject { ["base64"] = Convert.ToBase64String(TestImages.Png), ["type"] = "image/png", ["originalSize"] = TestImages.Png.Length },
+            },
+        }.ToJsonString());
+        h.Transport.Emit(Wire.Text(null, "It's the title screen."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "It's the title screen.", ["session_id"] = "s1" });
+
+        var media = await MediaShownAsync(remote);
+        Assert.Equal([("before.png", true)], media.Images.Select(i => (i.Name, i.WasRead)));
+    }
+
+    [Fact]
+    public async Task An_unchanged_file_shown_again_goes_once_and_one_written_again_goes_again()
+    {
+        await using var remote = await StartAsync(s =>
+        {
+            s.RemoteClients.SetSendImages("telegram", true);
+            s.RemoteClients.SetSendReadImages("telegram", true);
+        });
+        var h = remote.H;
+        EmitTurnWithImages(remote);
+        Assert.Equal(3, (await MediaShownAsync(remote)).Images.Count);
+
+        // The next turn reads the old image again, unchanged, and writes the chart again.
+        var before = Path.Combine(h.WorkFolder, "shots", "before.png");
+        var chart = WriteFile(h, "out/chart.png", TestImages.Png);
+        File.SetLastWriteTimeUtc(chart, h.Time.GetUtcNow().UtcDateTime.AddMinutes(5));
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Tool(null, "t4", "Read", new JsonObject { ["file_path"] = before }));
+        h.Transport.Emit(Wire.Result("t4", "Read the image."));
+        h.Transport.Emit(Wire.Tool(null, "t5", "Write", new JsonObject { ["file_path"] = chart, ["content"] = "" }));
+        h.Transport.Emit(Wire.Result("t5", "File created"));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Drawn again.", ["session_id"] = "s1" });
+
+        var again = await MediaShownAsync(remote, count: 2);
+        Assert.Equal(["chart.png"], again.Images.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task A_video_Claude_makes_goes_as_its_file()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendImages("telegram", true));
+        var h = remote.H;
+        h.Transport.Emit(Wire.Init());
+        var clip = WriteFile(h, "out/rain.mp4", [1, 2, 3]);
+        File.SetLastWriteTimeUtc(clip, h.Time.GetUtcNow().UtcDateTime.AddMinutes(1));
+        h.Transport.Emit(Wire.Tool(null, "t1", "Bash", new JsonObject { ["command"] = $"ffmpeg -i frames.png \"{clip}\"" }));
+        h.Transport.Emit(Wire.Result("t1", "Done."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Recorded.", ["session_id"] = "s1" });
+
+        var media = await MediaShownAsync(remote);
+        var video = Assert.Single(media.Files);
+        Assert.Equal(("rain.mp4", MediaKind.Video, "video/mp4", false), (video.Name, video.Kind, video.MediaType, video.WasRead));
+        Assert.Equal([1, 2, 3], video.Data);
+        Assert.Empty(media.Images);
+    }
+
+    [Fact]
+    public async Task Nothing_is_told_while_no_client_sends_media_or_the_messages_say_just_what_happened()
+    {
+        await using var remote = await StartAsync(s =>
+        {
+            s.RemoteClients.SetSendImages("telegram", true);
+            s.RemoteClients.Detail = RemoteDetail.JustWhatHappened;
+        });
+        Assert.False(remote.Desk.SendsImages("telegram"));
+
+        EmitTurnWithImages(remote);
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
+        await remote.Tab.Media.SettledAsync();
+        remote.H.Time.Advance(TabViewModel.MediaGatherTime);
+
+        await Waiting.NeverAsync(() => remote.Client.Of<RemoteMediaShown>().Count > 0, "what the agent showed");
+    }
+
+    // ---- Thinking (DESIGN.md §18, "Remote clients", "Thinking") ------------------------------------------------------
+
+    [Fact]
+    public async Task The_agents_thinking_reaches_a_client_that_sends_it_as_each_block_is_done()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendThinking("telegram", true));
+        Assert.True(remote.Desk.SendsThinking("telegram"));
+        var h = remote.H;
+        h.Transport.Emit(Wire.Init());
+
+        h.Transport.Emit(Wire.ThinkingDelta(null, "The rope is "));
+        await TabTestHarness.Eventually(() => remote.Tab.Items.OfType<ThinkingItem>().Any(), "the thinking streaming");
+        h.Time.Advance(TimeSpan.FromSeconds(12));
+        h.Transport.Emit(Wire.ThinkingDelta(null, "too short."));
+        await TabTestHarness.Eventually(() => remote.Tab.Items.OfType<ThinkingItem>().Single().Text == "The rope is too short.", "the rest of it");
+        // Still streaming: it goes once it's done.
+        Assert.Empty(remote.Client.Of<RemoteThinking>());
+        h.Transport.Emit(Wire.Thinking(null, "The rope is too short."));
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteThinking>().Count == 1, "the thinking");
+        var thinking = remote.Client.Of<RemoteThinking>()[0];
+        Assert.Equal((remote.Tab.Id, "The rope is too short.", TimeSpan.FromSeconds(12)), (thinking.Tab.Id, thinking.Text, thinking.Took));
+        Assert.Equal(RemoteNotice.Sound, thinking.Notice);
+    }
+
+    [Fact]
+    public async Task A_subagents_thinking_and_thinking_with_nothing_written_stay_at_the_desk()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.SetSendThinking("telegram", true));
+        var h = remote.H;
+        h.Transport.Emit(Wire.Init());
+        h.Transport.Emit(Wire.Agent("a1", "Measure the rope", "Measure it."));
+        h.Transport.Emit(Wire.Thinking("a1", "The subagent's own thinking."));
+        // A model that keeps its thinking to itself sends the block empty.
+        h.Transport.Emit(Wire.Thinking(null, ""));
+        h.Transport.Emit(Wire.Thinking(null, "Then the tab's."));
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteThinking>().Count == 1, "the tab's thinking");
+        Assert.Equal("Then the tab's.", remote.Client.Of<RemoteThinking>()[0].Text);
+    }
+
+    [Fact]
+    public async Task No_thinking_is_told_while_no_client_sends_it_or_the_messages_say_just_what_happened()
+    {
+        await using var remote = await StartAsync(s =>
+        {
+            s.RemoteClients.SetSendThinking("telegram", true);
+            s.RemoteClients.Detail = RemoteDetail.JustWhatHappened;
+        });
+        Assert.False(remote.Desk.SendsThinking("telegram"));
+        var h = remote.H;
+        h.Transport.Emit(Wire.Init());
+
+        h.Transport.Emit(Wire.Thinking(null, "Hmm."));
+        h.Transport.Emit(new JsonObject { ["type"] = "result", ["subtype"] = "success", ["is_error"] = false, ["result"] = "Done.", ["session_id"] = "s1" }.ToJsonString());
+
+        await TabTestHarness.Eventually(() => remote.Client.Of<RemoteTurnFinished>().Count == 1, "the turn's end");
+        Assert.Empty(remote.Client.Of<RemoteThinking>());
+    }
+
+    [Fact]
+    public async Task A_restored_tabs_thinking_isnt_told_again()
+    {
+        await using var h = new TabTestHarness(settings =>
+        {
+            settings.RemoteClients.SetEnabled("telegram", true);
+            settings.RemoteClients.SetSendThinking("telegram", true);
+        });
+        var client = new FakeRemoteClient();
+        h.Services.RemoteClients.Credentials = new FakeCredentialStore { Secrets = { [h.Services.RemoteClients.CredentialKeyOf("telegram")] = "123456789:token" } };
+        h.Services.RemoteClients.ClientFactory = (_, _, _) => client;
+        // The client is listening before the transcript is read.
+        h.OnUiThread(() => h.Services.RemoteClients.Start(h.Shell));
+        await TabTestHarness.Eventually(() => client.Desk is not null && h.Services.RemoteClients.IsActive, "the client to start");
+        h.WriteTranscript("s1",
+            """{"type":"user","uuid":"u1","sessionId":"s1","message":{"role":"user","content":"go"}}""",
+            """{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s1","message":{"role":"assistant","content":[{"type":"thinking","thinking":"Hmm."},{"type":"text","text":"ok"}]}}""");
+        h.Services.State.Tabs = [new TabState { Folder = h.WorkFolder, IsPinned = true, SessionId = "s1" }];
+        h.Shell.Restore(null);
+        h.Start();
+        var tab = h.Shell.AllTabs.Single();
+        await TabTestHarness.Eventually(() => tab.Status == TabStatus.Idle && tab.IsSettled, "the restored tab");
+
+        h.Transport.Emit(Wire.Text(null, "Carrying on."));
+
+        await TabTestHarness.Eventually(() => InlineDispatcher.Read(() => tab.Items.OfType<AssistantTextItem>().Count()) == 2, "the new reply");
+        Assert.Single(InlineDispatcher.Read(() => tab.Items.OfType<ThinkingItem>().ToList()));
+        Assert.Empty(client.Of<RemoteThinking>());
+    }
+
     [Fact]
     public async Task Claude_Code_stopping_reaches_the_client_with_why()
     {
@@ -332,6 +744,38 @@ public class RemoteClientsTests
         Assert.Single(remote.Client.Of<RemoteDeskClosing>());
         Assert.True(remote.Client.Stopped);
         Assert.True(remote.H.Services.State.RemoteClients.SaidClosing);
+    }
+
+    [Fact]
+    public async Task The_minute_before_shutting_down_reaches_the_client_whose_Cancel_turns_it_off()
+    {
+        await using var remote = await StartAsync();
+        var whenDone = remote.H.Services.WhenDone;
+
+        remote.H.OnUiThread(() => whenDone.ToggleShutDownCommand.Execute(null));
+
+        var counting = Assert.Single(remote.Client.Of<RemoteWhenDoneCounting>());
+        Assert.Equal(WhenDone.ShutDown, counting.Action);
+        Assert.Equal(remote.H.Time.GetUtcNow() + WhenDoneService.Countdown, counting.At);
+        // Away, as the harness's Deventry isn't in front: with a sound.
+        Assert.Equal(RemoteNotice.Sound, counting.Notice);
+
+        Assert.Equal(RemoteResult.Ok, await remote.Desk.CancelWhenDoneAsync("Telegram", Ct));
+
+        Assert.Equal(WhenDone.Nothing, whenDone.Choice);
+        var ended = Assert.Single(remote.Client.Of<RemoteWhenDoneEnded>());
+        Assert.Equal((RemoteWhenDoneEnd.CancelledFromClient, "Telegram"), (ended.How, ended.Client));
+        Assert.False((await remote.Desk.CancelWhenDoneAsync("Telegram", Ct)).Done);
+    }
+
+    [Fact]
+    public async Task Cancel_from_a_client_is_taken_even_when_remote_clients_can_only_watch()
+    {
+        await using var remote = await StartAsync(s => s.RemoteClients.Access = RemoteAccessLevel.Watch);
+        remote.H.OnUiThread(() => remote.H.Services.WhenDone.ToggleSleepCommand.Execute(null));
+
+        Assert.True((await remote.Desk.CancelWhenDoneAsync("Telegram", Ct)).Done);
+        Assert.Equal(RemoteWhenDoneEnd.CancelledFromClient, Assert.Single(remote.Client.Of<RemoteWhenDoneEnded>()).How);
     }
 
     [Fact]

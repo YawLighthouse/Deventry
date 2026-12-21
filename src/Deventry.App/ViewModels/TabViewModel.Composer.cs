@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Deventry.Core.Agents;
 using Deventry.Core.Composer;
 using Deventry.Core.Development;
 using Deventry.Core.Protocol;
@@ -153,7 +154,7 @@ public sealed partial class TabViewModel
                 break;
             case PromptSuggested suggested:
                 // Only for an empty composer, with nothing sent since the turn ended.
-                PromptSuggestion = _services.Settings.ClaudeCode.PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
+                PromptSuggestion = Offers(AgentFeatures.PromptSuggestions) && _services.Settings.Agents.ClaudeCode().PromptSuggestions && ComposerText.Length == 0 && !IsReadOnly
                     && _session?.State == SessionState.Idle
                     ? suggested.Suggestion
                     : null;
@@ -176,7 +177,7 @@ public sealed partial class TabViewModel
     public partial string? PromptSuggestion { get; private set; }
 
     /// <summary>The composer's placeholder: the suggestion, with the key that takes it, or which keys send.</summary>
-    public string ComposerPlaceholder => PromptSuggestion is { } suggestion ? $"{suggestion}  (Tab to use)" : Tips.ComposerPlaceholder;
+    public string ComposerPlaceholder => PromptSuggestion is { } suggestion ? $"{suggestion}  (Tab to use)" : Tips.ComposerPlaceholderFor(AgentShortName);
 
     /// <summary>
     /// The send key chip in the composer's bar (DESIGN.md §5, "Composer"): Enter sends, or Ctrl/Cmd+Enter does. It's
@@ -230,17 +231,27 @@ public sealed partial class TabViewModel
     private void DismissAttachmentError() => AttachmentError = null;
 
     /// <summary>
-    /// Attaches dropped or pasted files: images as thumbnails, other files and folders as <c>@path</c> mentions.
-    /// Returns the mentions for the view to insert at the caret, or null when there are none.
+    /// Attaches dropped or pasted files: images as thumbnails, videos as chips while their frames are made (DESIGN.md
+    /// §18, "Videos as frames"), other files and folders as <c>@path</c> mentions. Returns the mentions for the view to
+    /// insert at the caret, or null when there are none.
     /// </summary>
     public async Task<string?> AddFilesAsync(IReadOnlyList<string> paths)
     {
         var mentions = new List<string>();
         var errors = new List<string>();
+        (string Action, string Setting)? way = null;
         foreach (var path in paths)
         {
             var attachment = await Core.Composer.Attachments.FromPathAsync(path, Folder);
-            if (attachment.Image is { } image)
+            if (attachment.Video is { } video)
+            {
+                if (await AddVideoAsync(video, attachment.Name) is { } refused)
+                {
+                    errors.Add(refused.Error);
+                    way ??= (refused.Action, refused.Setting);
+                }
+            }
+            else if (attachment.Image is { } image)
             {
                 if (TryAttach(image, attachment.Name) is { } error)
                 {
@@ -257,6 +268,11 @@ public sealed partial class TabViewModel
             }
         }
         AttachmentError = errors.Count > 0 ? string.Join(" ", errors.Distinct(StringComparer.Ordinal)) : null;
+        if (way is { } offer)
+        {
+            AttachmentErrorAction = offer.Action;
+            AttachmentErrorSetting = offer.Setting;
+        }
         if (errors.Count < paths.Count)
         {
             // Joulene on the composer catches it (DESIGN.md §5).

@@ -9,7 +9,7 @@ summary: "About Deventry says which Deventry you have, where it is on the web, w
 
 About Deventry is a window of its own. It says which Deventry you have and where to find it on the web, who has contributed to it, whose names and logos it uses, and the open-source libraries, font and artwork it's built with, each with its license. It opens over the window you opened it from, and `Esc` closes it.
 
-{% include shot.html name="guide/settings/about" alt="About Deventry, its own window: Deventry's logo and name, the version, On the web with Website, Source code, Changelog and Privacy policy, Deventry's MIT License, and the Trademarks section with a row for each name and its owner's notice" %}
+{% include shot.html name="guide/settings/about" alt="About Deventry, its own window: Deventry's logo and name, the version, On the web with Website, Source code, Changelog and Privacy policy, Deventry's MIT License, and the Contributors, Steklorez and Nick Helish, each with what they brought and links to their GitHub profile and pull requests" %}
 
 ## Opening it
 
@@ -17,6 +17,8 @@ About Deventry is a window of its own. It says which Deventry you have and where
 - **About Deventry** in **Help**, the question mark at the foot of Settings' sidebar.
 - On macOS, **About Deventry** in the app menu.
 - **About Deventry** in the [command palette](../tabs/the-command-palette.md) (`Ctrl/Cmd+Shift+P`).
+
+It opens in front of whichever Deventry window is in front, which waits until you close it with its close button or `Esc`.
 
 ## Deventry
 
@@ -30,7 +32,7 @@ The people outside dotBunny whose work is in Deventry, each with a line on what 
 
 ## Trademarks
 
-Deventry names Claude Code, and the engines and tools it works with, to say what it works with. Each has a row with its owner's notice: Claude and Claude Code, Godot and the Godot logo, Unity, Unreal, Unreal Engine and the Unreal Engine logo, and Perforce, P4V and the Perforce logo. Deventry is made by dotBunny, and isn't sponsored by, affiliated with or endorsed by any of them.
+Deventry names Claude Code, and the engines and tools it works with, to say what it works with, and ChatGPT and Codex, whose apps' look the [Codex style](styles-and-themes.md#style) follows. Each has a row with its owner's notice: Claude and Claude Code, ChatGPT and Codex, Godot and the Godot logo, Unity, Unreal, Unreal Engine and the Unreal Engine logo, and Perforce, P4V and the Perforce logo. Deventry is made by dotBunny, and isn't sponsored by, affiliated with or endorsed by any of them.
 
 Godot's logo is the icon of Godot projects, on their page in Settings and as the [project's icon](../project-tools/using-project-tools.md) on its group's row in the sidebar, and its whole logo, in color, is the title of Settings → [Godot](../project-tools/godot.md). Deventry uses it under the Godot Foundation's trademark policy, and the logo itself is by Andrea Calabró, under CC BY 4.0. Unity has an icon Deventry draws for it.
 

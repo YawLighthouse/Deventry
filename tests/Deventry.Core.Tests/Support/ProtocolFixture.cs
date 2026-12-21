@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Protocol;
 
 namespace Deventry.Core.Tests.Support;
@@ -45,7 +46,7 @@ internal sealed record FixtureEntry(string Direction, JsonObject? Message, int? 
 /// <summary>
 /// Plays a fixture back as Claude Code. Output lines are emitted in order; at each recorded host line, playback waits
 /// until the session under test sends its next line. Control request ids line up because both the recording and
-/// <see cref="Deventry.Core.Sessions.ClaudeSession"/> number requests <c>req_1</c>, <c>req_2</c>, … in send order.
+/// <see cref="ClaudeSession"/> number requests <c>req_1</c>, <c>req_2</c>, … in send order.
 /// </summary>
 internal sealed class ReplayTransport : IClaudeTransport
 {

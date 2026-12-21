@@ -29,6 +29,8 @@ public sealed partial class TabViewModel
         // What's cleared stays cleared with the tab (DESIGN.md §18, "Media", "Clearing").
         Media.Cleared = State.ClearedMedia;
         Media.ClearedChanged = _services.SaveState;
+        // What the agent shows goes to the remote clients that send it, as it shows (DESIGN.md §18, "Remote clients", "Media").
+        Media.AgentMediaSeen = OnAgentMediaSeen;
     }
 
     /// <summary>

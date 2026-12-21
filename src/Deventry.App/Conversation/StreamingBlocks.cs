@@ -82,14 +82,17 @@ internal sealed class StreamingBlocks(ObservableCollection<ConversationItem> ite
         }
     }
 
-    public void CloseThinking()
+    /// <summary>Closes the thinking row; returns it, or null when none was open.</summary>
+    public ThinkingItem? CloseThinking()
     {
-        if (_thinking is not null)
+        var closed = _thinking;
+        if (closed is not null)
         {
-            _thinking.IsStreaming = false;
-            _thinking.EndedAt = now();
+            closed.IsStreaming = false;
+            closed.EndedAt = now();
             _thinking = null;
         }
+        return closed;
     }
 
     /// <summary>Closes both rows: something else joins the conversation after them.</summary>

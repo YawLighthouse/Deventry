@@ -249,16 +249,47 @@ public sealed class RealProcessTreeTests
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux only.");
         await using var run = Start("/bin/sh", "-c", "sh -c 'while :; do :; done' & sleep 30 & wait");
-        await SampleUntilAsync(run.Tree, s => s.Any(p => p.Name == "sleep") && s.Any(p => p.Name == "sh" && !p.IsRoot));
+        var started = await SampleUntilAsync(run.Tree, s => s.Any(p => p.Name == "sleep") && s.Any(p => p.Name == "sh" && !p.IsRoot));
+        using var loop = Process.GetProcessById(Assert.Single(started, p => p.Name == "sh" && !p.IsRoot).Pid);
 
-        await Task.Delay(1000, TestContext.Current.CancellationToken);
-        // As the Processes page samples: a fresh scan. A summary may use a scan another tab made in the last few seconds.
+        // How much of a core a loop that never sleeps gets depends on what else the machine runs: on a runner still
+        // compiling the other projects, under a fifth. So the measure is checked against the CPU time the kernel counted
+        // for the loop, as .NET reads it, just inside the two samples. Each sample reads the loop's CPU time during its
+        // scan and times it from when the scan began. As the Processes page samples: a fresh scan each time.
+        var firstStart = Stopwatch.GetTimestamp();
+        run.Tree.Sample(includeCommandLines: true);
+        var firstEnd = Stopwatch.GetTimestamp();
+        var cpuFrom = loop.TotalProcessorTime;
+        var cpuFromRead = Stopwatch.GetTimestamp();
+
+        // Long enough for the loop's CPU time to be many clock ticks, however little of a core it gets.
+        await Waiting.UntilAsync(
+            () => Stopwatch.GetElapsedTime(cpuFromRead) >= TimeSpan.FromSeconds(1) && loop.TotalProcessorTime - cpuFrom >= TimeSpan.FromMilliseconds(250),
+            "the loop to use a quarter of a second of CPU");
+
+        var cpuToRead = Stopwatch.GetTimestamp();
+        var cpuTo = loop.TotalProcessorTime;
+        var secondStart = Stopwatch.GetTimestamp();
         var sample = run.Tree.Sample(includeCommandLines: true);
-        TestContext.Current.TestOutputHelper?.WriteLine(string.Join("; ", sample.Select(p => $"{p.Name} {p.CpuPercent:0.#}%")));
+        var secondEnd = Stopwatch.GetTimestamp();
 
-        // 100% is one core, as in top. A loop that never sleeps gets most of one even on a busy machine.
-        Assert.InRange(Assert.Single(sample, p => p.Name == "sh" && !p.IsRoot).CpuPercent!.Value, 20, 105);
+        // The samples read the loop's CPU time before cpuFrom and after cpuTo, so they saw at least what it used between
+        // the two, and at most that and all it could have used in the gaps, with two clock ticks (10 ms each) a gap for
+        // rounding, as user and system time are each counted in whole ticks. They timed it over no less than the time
+        // between the samples and no more than the time from the first's start to the second's end. 100% is one core,
+        // as in top.
+        var used = cpuTo - cpuFrom;
+        var gaps = Stopwatch.GetElapsedTime(firstStart, cpuFromRead) + Stopwatch.GetElapsedTime(cpuToRead, secondEnd);
+        var lowest = Percent(used, Stopwatch.GetElapsedTime(firstStart, secondEnd));
+        var highest = Percent(used + gaps + TimeSpan.FromMilliseconds(40), Stopwatch.GetElapsedTime(firstEnd, secondStart));
+        var measured = Assert.Single(sample, p => p.Pid == loop.Id).CpuPercent!.Value;
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"{string.Join("; ", sample.Select(p => $"{p.Name} {p.CpuPercent:0.#}%"))}. The loop used {used.TotalMilliseconds:0} ms: between {lowest:0.#}% and {highest:0.#}%.");
+
+        Assert.InRange(measured, lowest, highest);
         Assert.InRange(Assert.Single(sample, p => p.Name == "sleep").CpuPercent!.Value, 0, 5);
+
+        static double Percent(TimeSpan cpu, TimeSpan wall) => cpu.TotalSeconds / wall.TotalSeconds * 100;
     }
 
     [Fact]

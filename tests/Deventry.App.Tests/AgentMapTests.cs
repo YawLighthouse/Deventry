@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.App.ViewModels.ToolWindows;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.Tests;
@@ -611,7 +612,7 @@ public class AgentMapTests
     [Fact]
     public async Task A_progress_summary_says_what_a_subagent_has_got_to()
     {
-        await using var h = new TabTestHarness(s => s.ClaudeCode.SubagentProgressSummaries = true);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().SubagentProgressSummaries = true);
         var tab = await h.OpenTabAsync();
         Assert.True(h.Factory.Launches.Single().AgentProgressSummaries);
         h.Transport.Emit(Wire.Init());

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Files;
 using Deventry.Core.Git;
 using Deventry.Core.Library;
@@ -62,6 +63,8 @@ public sealed class UsageTracker : IAsyncDisposable
             Current = latest.ToSnapshot();
             _poller.Restore(Current);
         }
+        // So does every other agent that says its limits itself, with its session's readings so far.
+        RestoreReported(services.Time.GetUtcNow());
         _machineId = services.MachineId;
         // Turns recorded before projects had keys take their folder's, so a project's turns are one row.
         WriteHistory(() =>
@@ -86,6 +89,96 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <summary>The latest plan usage. Only read on the UI thread.</summary>
     public UsageSnapshot? Current { get; private set; }
 
+    // The readings of the agents that say their limits themselves, by kind (DESIGN.md §6, "Each agent's usage").
+    private readonly Dictionary<string, (UsageSnapshot Snapshot, List<UsagePoint> History)> _reported = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The latest reading of <paramref name="agent"/>'s limits: its plan's for the agent Deventry asks (<see cref="Current"/>),
+    /// else as its tabs reported it; null until there's one. Only read on the UI thread.
+    /// </summary>
+    public UsageSnapshot? ReadingOf(IAgentType agent) =>
+        agent.Features.HasFlag(AgentFeatures.PolledUsage) ? Current : _reported.TryGetValue(agent.Kind, out var reported) ? reported.Snapshot : null;
+
+    /// <summary>A reporting agent's session readings since its window began, for the header's sparkline and projection. Kept in memory.</summary>
+    public IReadOnlyList<UsagePoint> HistoryOf(IAgentType agent) => _reported.TryGetValue(agent.Kind, out var reported) ? reported.History : [];
+
+    /// <summary>Another agent than the one Deventry asks has reported limits.</summary>
+    public bool HasReportedReadings => _reported.Count > 0;
+
+    /// <summary>Raised on the UI thread when an agent that says its limits itself has said them.</summary>
+    public event Action<IAgentType, UsageSnapshot>? AgentUpdated;
+
+    /// <summary>An agent's tab reported its account's limits, as its half in the App read them. On the UI thread.</summary>
+    public void OnAgentLimits(IAgentType agent, UsageSnapshot snapshot)
+    {
+        var now = _services.Time.GetUtcNow();
+        var history = _reported.TryGetValue(agent.Kind, out var before) ? before.History : [];
+        if (snapshot.Session is { } session)
+        {
+            // A new window starts the history again.
+            if (before.Snapshot?.Session is { ResetsAt: { } previous } && session.ResetsAt is { } after && after - previous > TimeSpan.FromMinutes(1))
+            {
+                history.Clear();
+            }
+            history.Add(new UsagePoint(now, session.Percent));
+        }
+        _reported[agent.Kind] = (snapshot, history);
+        AgentUpdated?.Invoke(agent, snapshot);
+        // Kept in the history as Claude Code's plan's readings are, at most one a minute, so its charts and projection
+        // survive a restart and its readings go to the user's other machines (DESIGN.md §6, "Each agent's usage").
+        WriteHistory(() =>
+        {
+            try
+            {
+                if (Store.AddSample(snapshot, agent.Kind))
+                {
+                    _ = ShareAsync(publish: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't save {Agent}'s usage sample.", agent.Name);
+            }
+        });
+    }
+
+    /// <summary>The agents that say their limits themselves, rather than being asked (<see cref="AgentFeatures.PolledUsage"/>).</summary>
+    private static IEnumerable<IAgentType> ReportingAgents => AgentsService.AllTypes.Where(a => !a.Features.HasFlag(AgentFeatures.PolledUsage));
+
+    /// <summary>
+    /// Each reporting agent's newest reading in the history, from this machine or another, with its session's readings
+    /// since its window began, as the header and the Usage window draw them. On the UI thread.
+    /// </summary>
+    private void RestoreReported(DateTimeOffset now)
+    {
+        foreach (var agent in ReportingAgents)
+        {
+            try
+            {
+                if (Store.GetLatestSample(agent.Kind) is not { } latest)
+                {
+                    continue;
+                }
+                var snapshot = latest.ToSnapshot();
+                var start = snapshot.Session?.ResetsAt is { } resets ? resets - BurnRate.SessionLength : now - BurnRate.SessionLength;
+                var history = BurnRate.SessionHistory(Store.GetSamples(start, now, agent.Kind));
+                if (_reported.TryGetValue(agent.Kind, out var known) && known.Snapshot.AsOf >= snapshot.AsOf)
+                {
+                    continue;
+                }
+                _reported[agent.Kind] = (snapshot, history);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't read {Agent}'s usage history.", agent.Name);
+            }
+        }
+    }
+
+    /// <summary>The account a reporting agent is signed in to, as shared usage keys it; null while it hasn't said.</summary>
+    private string? AccountKeyOf(IAgentType agent) =>
+        _services.Agents.For(agent) is IAgentSignIn { Account: { Email: { } email } account } ? UsageSharing.AccountKey(email, account.Organization) : null;
+
     /// <summary>False when <c>get_usage</c> doesn't work and the <c>/usage</c> fallback is off: no model-specific meters.</summary>
     public bool ModelLimitsAvailable => _poller.ModelLimitsAvailable;
 
@@ -100,6 +193,12 @@ public sealed class UsageTracker : IAsyncDisposable
     /// spend changed (DESIGN.md §4, "Accounts").
     /// </summary>
     public event Action<string>? SpendRecorded;
+
+    /// <summary>
+    /// Raised on the UI thread when a turn running under an account other than Default has spent more, with the account's
+    /// id (<see cref="SetRunningSpend"/>).
+    /// </summary>
+    public event Action<string>? RunningSpendChanged;
 
     /// <summary>Raised on the UI thread after readings another machine shared were added to the history.</summary>
     public event Action? SamplesImported;
@@ -136,7 +235,10 @@ public sealed class UsageTracker : IAsyncDisposable
     public async Task ShareAsync(bool publish = false)
     {
         var account = _services.RemoteControl.Account;
-        if (_disposed || !_services.Settings.Usage.ShareThroughLibrary || UsageSharing.AccountKey(account?.Email, account?.OrganizationName) is not { } key)
+        var key = UsageSharing.AccountKey(account?.Email, account?.OrganizationName);
+        // Each other agent that says its limits shares them beside the plan's, by the account it's signed in to.
+        var agents = ReportingAgents.Select(agent => (Agent: agent, Key: AccountKeyOf(agent))).Where(a => a.Key is not null).ToList();
+        if (_disposed || !_services.Settings.Usage.ShareThroughLibrary || (key is null && agents.Count == 0))
         {
             return;
         }
@@ -154,21 +256,35 @@ public sealed class UsageTracker : IAsyncDisposable
             var now = _services.Time.GetUtcNow();
             if (publish || _sharedTo != library.LibraryFolder)
             {
-                var json = UsageSharing.Write(machineName, _services.AppVersion.ToString(), key, now, Store.GetOwnSamples(now - UsageSharing.SharedPeriod));
+                var json = UsageSharing.Write(machineName, _services.AppVersion.ToString(), key ?? "", now,
+                    key is null ? [] : Store.GetOwnSamples(now - UsageSharing.SharedPeriod),
+                    agents.Select(a => new SharedAgentUsage(a.Agent.Kind, a.Key!, Store.GetOwnSamples(now - UsageSharing.SharedPeriod, a.Agent.Kind))));
                 await library.WriteSharedUsageAsync(_machineId, json).ConfigureAwait(false);
                 _sharedTo = library.LibraryFolder;
             }
             var imported = 0;
+            var importedAgents = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (machineId, text) in await Task.Run(() => library.ReadSharedUsage(_machineId)).ConfigureAwait(false))
             {
-                // Another account's readings would say nothing about this one's limits.
-                if (UsageSharing.Read(text) is not { } shared || shared.Account != key)
+                if (UsageSharing.Read(text) is not { } shared)
                 {
                     continue;
                 }
                 try
                 {
-                    imported += Import(machineId, shared, keep, now);
+                    // Another account's readings would say nothing about this one's limits.
+                    if (key is not null && shared.Account == key)
+                    {
+                        imported += Import(machineId, shared, keep, now);
+                    }
+                    foreach (var theirs in shared.IsNewerFormat ? [] : shared.Agents ?? [])
+                    {
+                        if (agents.Any(a => a.Agent.Kind == theirs.Agent && a.Key == theirs.Account)
+                            && Store.ImportSamples(machineId, keep is { } k ? theirs.Samples.Where(s => s.Timestamp >= now - k) : theirs.Samples, theirs.Agent) > 0)
+                        {
+                            importedAgents.Add(theirs.Agent);
+                        }
+                    }
                 }
                 catch (Exception ex) when (ex is not ObjectDisposedException)
                 {
@@ -190,6 +306,25 @@ public sealed class UsageTracker : IAsyncDisposable
                     }
                     SamplesImported?.Invoke();
                 });
+            }
+            if (importedAgents.Count > 0)
+            {
+                _services.Dispatcher.Post(() =>
+                {
+                    // Another machine's newer reading of an agent's limits is the one its header shows.
+                    RestoreReported(now);
+                    foreach (var agent in ReportingAgents.Where(a => importedAgents.Contains(a.Kind)))
+                    {
+                        if (_reported.TryGetValue(agent.Kind, out var reported))
+                        {
+                            AgentUpdated?.Invoke(agent, reported.Snapshot);
+                        }
+                    }
+                });
+            }
+            if (key is null)
+            {
+                return;
             }
             var turns = await Task.Run(() => ImportSessionTurns(library, key, keep)).ConfigureAwait(false);
             if (turns.Count > 0)
@@ -301,8 +436,10 @@ public sealed class UsageTracker : IAsyncDisposable
                 }
                 else
                 {
-                    var theirs = usage.Turns.Where(t => t.Machine != _machineId && (t.AccountId is not null || t.Plan == plan));
+                    var theirs = usage.Turns.Where(t => t.Machine != _machineId && (t.AccountId is not null || t.Plan == plan)).ToList();
                     added.AddRange(Store.ImportTurns(file.SessionId, theirs, usage.Machines, usage.Tabs, keep));
+                    // Their calls, tools' results and events, for the turns of theirs this machine counts (DESIGN.md §18).
+                    Store.ImportDetail(file.SessionId, usage, theirs.Select(t => t.Turn).OfType<string>().ToHashSet(StringComparer.Ordinal), keep);
                 }
                 _sessionFilesRead[file.Path] = (file.Length, file.LastWriteUtc);
             }
@@ -347,8 +484,16 @@ public sealed class UsageTracker : IAsyncDisposable
             var inMain = (main?.Turns ?? []).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
             var merged = copies.Aggregate(main ?? SessionUsage.Empty, SessionUsageFile.Merge);
             merged = SessionUsageFile.Merge(merged, Store.GetSessionUsage(sessionId, _machineId, machineName));
-            merged = merged with { Turns = [.. merged.Turns.Where(t => t.At > floor)] };
-            return merged.Turns.All(t => inMain.Contains(t.Id)) && merged.Turns.Count == (main?.Turns.Count ?? 0) ? null : SessionUsageFile.Write(merged);
+            merged = merged with
+            {
+                Turns = [.. merged.Turns.Where(t => t.At > floor)],
+                Calls = [.. merged.Calls.Where(c => c.Timestamp > floor)],
+                Steps = [.. merged.Steps.Where(s => s.Timestamp > floor)],
+                Events = [.. merged.Events.Where(e => e.Timestamp > floor)],
+            };
+            var unchanged = merged.Turns.All(t => inMain.Contains(t.Id)) && merged.Turns.Count == (main?.Turns.Count ?? 0)
+                && merged.Calls.Count == (main?.Calls.Count ?? 0) && merged.Steps.Count == (main?.Steps.Count ?? 0) && merged.Events.Count == (main?.Events.Count ?? 0);
+            return unchanged ? null : SessionUsageFile.Write(merged);
         });
     }
 
@@ -373,36 +518,212 @@ public sealed class UsageTracker : IAsyncDisposable
     /// <param name="project">The tab's folder, for usage by project.</param>
     /// <param name="account">The account the tab ran under (DESIGN.md §4, "Accounts"); null for the Default account.</param>
     /// <param name="accountName">That account's name, which other machines match their own accounts by.</param>
-    public void OnTurnCompleted(string tabId, string tabName, TurnCompleted turn, string? project = null, string? account = null, string? accountName = null)
+    /// <param name="turnId">The turn's id, which its card keeps; a new one when not given.</param>
+    /// <param name="index">The turn's number in its tab, as its card says it.</param>
+    /// <param name="agent">The agent that ran it (<see cref="Core.Agents.AgentKinds"/>); null for Claude Code.</param>
+    public void OnTurnCompleted(string tabId, string tabName, TurnCompleted turn, string? project = null, string? account = null, string? accountName = null,
+        string? turnId = null, int? index = null, string? agent = null)
     {
-        var records = TurnRecord.From(turn.Usage, turn.Result.SessionId, tabId, _services.Time.GetUtcNow(), project, account);
+        Record(tabId, tabName, turn.Usage, turn.Calls, turn.Result.SessionId, project, account, accountName, turnId, index, UsageAgents.Stored(agent));
+        // Another agent's turn says nothing new of Claude's plan (DESIGN.md §6, "Each agent's usage").
+        if (UsageAgents.Stored(agent) is null)
+        {
+            _poller.NotifyTurnCompleted();
+        }
+    }
+
+    /// <summary>
+    /// A tab's turn was cut short, its session gone with no result (DESIGN.md §4, "Accounts"): record what its calls spent,
+    /// each at its model's price as the turn running was estimated, as Claude Code would have. The transcript, read later,
+    /// finds them by their messages' ids, so they aren't added twice.
+    /// </summary>
+    /// <param name="usage">What the calls add up to by model (<see cref="TurnCallLog.Priced"/>).</param>
+    public void OnTurnCutShort(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project = null,
+        string? account = null, string? accountName = null, int? index = null, string? agent = null) =>
+        Record(tabId, tabName, usage, calls, sessionId, project, account, accountName, null, index, UsageAgents.Stored(agent));
+
+    private void Record(string tabId, string tabName, ModelUsageTotals usage, TurnCallLog calls, string? sessionId, string? project, string? account,
+        string? accountName, string? turnId, int? index, string? agent)
+    {
+        var records = TurnRecord.From(usage, sessionId, tabId, _services.Time.GetUtcNow(), project, account);
+        if (agent is not null)
+        {
+            records = [.. records.Select(r => r with { Agent = agent })];
+        }
+        // Its calls, tools' results and compactions, which point to it by its id (DESIGN.md §18, "What's recorded").
+        turnId ??= Guid.NewGuid().ToString("N");
+        var callRecords = CallRecord.From(calls, turnId, tabId, sessionId);
+        // An Ollama or llama.cpp account's model runs on the user's own server, which charges nothing: Claude Code prices a
+        // model it doesn't know as if it were Opus, and a resumed session forgets that it guessed (DESIGN.md §18).
+        if (_services.Accounts.Find(account)?.IsLocal == true)
+        {
+            records = [.. records.Select(r => r with { CostUsd = 0 })];
+            callRecords = [.. callRecords.Select(c => c with { CostUsd = 0 })];
+        }
+        var detail = new TurnDetail(
+            callRecords,
+            StepRecord.From(calls, turnId),
+            UsageEvent.From(calls, turnId, tabId, sessionId));
         // Which plan the Default account's turn used, so only machines on the same one count it (DESIGN.md §6).
         var plan = account is null && _services.RemoteControl.Account is { } signedIn ? UsageSharing.AccountKey(signedIn.Email, signedIn.OrganizationName) : null;
-        if (records.Count > 0)
+        // The turn's estimate gives way to its record, unless the tab's next turn has started since.
+        var running = RunningOf(tabId);
+        if (records.Count == 0)
         {
-            WriteHistory(() =>
-            {
-                try
-                {
-                    var (projectKey, projectName) = project is null ? default : ProjectOf(project);
-                    Store.AddTurns(records.Select(r => r with { ProjectKey = projectKey, ProjectName = projectName, AccountName = accountName?.Trim(), Plan = plan }));
-                    Store.SetTabName(tabId, tabName);
-                    _services.Dispatcher.Post(() =>
-                    {
-                        TurnRecorded?.Invoke(tabId);
-                        if (account is not null)
-                        {
-                            SpendRecorded?.Invoke(account);
-                        }
-                    });
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Couldn't record a turn's tokens.");
-                }
-            });
+            ClearRunning(tabId, running);
+            return;
         }
-        _poller.NotifyTurnCompleted();
+        WriteHistory(() =>
+        {
+            try
+            {
+                var (projectKey, projectName) = project is null ? default : ProjectOf(project);
+                // The record takes the estimate's place in one step for whoever reads the spend (GetSpend, ReadRecorded),
+                // so the turn is never counted twice: a spend warning read in between would pass at half the spend.
+                lock (_spendLock)
+                {
+                    Store.AddTurns(records.Select(r => r with
+                    {
+                        ProjectKey = projectKey,
+                        ProjectName = projectName,
+                        AccountName = accountName?.Trim(),
+                        Plan = plan,
+                        Turn = turnId,
+                        IdleBefore = calls.IdleBefore,
+                        Index = index,
+                    }), detail);
+                    ClearRunning(tabId, running);
+                }
+                Store.SetTabName(tabId, tabName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't record a turn's tokens.");
+            }
+            finally
+            {
+                // Its record, or nothing: the estimate goes either way, and the spend is read again.
+                ClearRunning(tabId, running);
+                _services.Dispatcher.Post(() =>
+                {
+                    TurnRecorded?.Invoke(tabId);
+                    if (account is not null)
+                    {
+                        SpendRecorded?.Invoke(account);
+                    }
+                });
+            }
+        });
+    }
+
+    // ---- The turns running (DESIGN.md §4, "Accounts": the spend counts them as they go) ---------------------------------
+
+    /// <summary>What a tab's turn running has spent so far, estimated, under an account other than Default.</summary>
+    private sealed record RunningTurn(string Account, double CostUsd, int Version);
+
+    private readonly Lock _runningLock = new();
+    private readonly Dictionary<string, RunningTurn> _running = new(StringComparer.Ordinal);
+    private int _runningVersion;
+
+    /// <summary>
+    /// A tab's turn running under <paramref name="accountId"/> has spent <paramref name="costUsd"/> so far, estimated from
+    /// its calls: the account's spend counts it until the turn's own figure is recorded (DESIGN.md §4, "Accounts").
+    /// </summary>
+    public void SetRunningSpend(string tabId, string accountId, double costUsd)
+    {
+        string? before;
+        lock (_runningLock)
+        {
+            var now = _running.GetValueOrDefault(tabId);
+            if (now is not null && now.Account == accountId && now.CostUsd.Equals(costUsd))
+            {
+                return;
+            }
+            before = now?.Account;
+            _running[tabId] = new RunningTurn(accountId, costUsd, ++_runningVersion);
+        }
+        if (before is not null && before != accountId)
+        {
+            RunningSpendChanged?.Invoke(before);
+        }
+        RunningSpendChanged?.Invoke(accountId);
+    }
+
+    /// <summary>What the turns running under <paramref name="accountId"/> have spent so far, estimated.</summary>
+    public double RunningSpend(string accountId)
+    {
+        lock (_runningLock)
+        {
+            return _running.Values.Where(r => r.Account == accountId).Sum(r => r.CostUsd);
+        }
+    }
+
+    /// <summary>
+    /// An account's estimated spend since <paramref name="from"/>: its recorded turns, other machines' under an account of
+    /// <paramref name="name"/> while they share their usage, and the turns running under it here. Reads the usage history:
+    /// call it off the UI thread.
+    /// </summary>
+    public double GetSpend(string accountId, DateTimeOffset from, string? name)
+    {
+        lock (_spendLock)
+        {
+            return Store.GetSpend(accountId, from, name) + RunningSpend(accountId);
+        }
+    }
+
+    /// <summary>
+    /// Reads the recorded spend in one step with the records that take the place of turns' estimates: once it has seen a
+    /// turn's record, <see cref="RunningSpend"/> read after it no longer counts the turn. Reads the usage history: call it
+    /// off the UI thread.
+    /// </summary>
+    public T ReadRecorded<T>(Func<UsageStore, T> read)
+    {
+        lock (_spendLock)
+        {
+            return read(Store);
+        }
+    }
+
+    /// <summary>Held while a turn's record replaces its estimate, and while the spend is read (<see cref="GetSpend"/>).</summary>
+    private readonly Lock _spendLock = new();
+
+    private int? RunningOf(string tabId)
+    {
+        lock (_runningLock)
+        {
+            return _running.GetValueOrDefault(tabId)?.Version;
+        }
+    }
+
+    /// <summary>A tab's turn running is recorded: its estimate goes, unless the tab's next turn has started since.</summary>
+    private void ClearRunning(string tabId, int? version)
+    {
+        lock (_runningLock)
+        {
+            if (version is not null && _running.TryGetValue(tabId, out var running) && running.Version == version)
+            {
+                _running.Remove(tabId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A tab's conversation was cleared: what was in it isn't read by later calls (DESIGN.md §18, "What's recorded").
+    /// </summary>
+    public void OnConversationCleared(string tabId, string? sessionId)
+    {
+        var at = _services.Time.GetUtcNow();
+        WriteHistory(() =>
+        {
+            try
+            {
+                Store.AddEvent(new UsageEvent(tabId, sessionId, null, at, UsageEventKind.Cleared));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't record a cleared conversation.");
+            }
+        });
     }
 
     /// <summary>A tab's name changed: the history keeps the latest, so the tab's row is still named once it's closed.</summary>
@@ -450,8 +771,11 @@ public sealed class UsageTracker : IAsyncDisposable
     private (string Key, string Name) ProjectOf(string folder) =>
         _projects.GetOrAdd(folder, f => (ProjectKey.For(f).Key, Formats.FolderName(GitWorktrees.MainCheckoutOf(f) ?? f)));
 
-    /// <summary>A <c>rate_limit_event</c> from any tab updates the header at once, between polls.</summary>
-    public void OnRateLimitEvent(RateLimitEventMessage message) => _poller.NotifyRateLimitEvent(message.Info);
+    /// <summary>
+    /// A <c>rate_limit_event</c> from any tab updates the header at once, between polls. <paramref name="model"/> is the
+    /// model the tab runs, whose own weekly limit the event may carry.
+    /// </summary>
+    public void OnRateLimitEvent(RateLimitEventMessage message, string? model = null) => _poller.NotifyRateLimitEvent(message.Info, model);
 
     private void OnPolled(UsageSnapshot snapshot)
     {

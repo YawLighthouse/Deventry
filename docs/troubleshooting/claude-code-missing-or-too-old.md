@@ -7,13 +7,13 @@ summary: "Deventry runs your installed Claude Code, so without one it can't star
 
 # Claude Code missing or too old
 
-Deventry runs your installed Claude Code, so without one it can't start a tab. When Claude Code is missing, too old or won't answer, Deventry shows a setup screen before anything else. [The first launch](../getting-started/the-first-launch.md) describes the screen; this page is for fixing what it says.
+Deventry runs your installed Claude Code, so without one it can't start a tab. When Claude Code is missing, too old or won't answer, and no other agent is ready, Deventry shows the start screen, where Claude Code's part says so. [The first launch](../getting-started/the-first-launch.md) describes the screen; this page is for fixing what it says.
 
 ## Claude Code isn't installed
 
 Deventry found no `claude` on your `PATH` or where Claude Code installs to, or no file at the path you gave it. The screen's text says which.
 
-Choose **Install Claude Code**. It runs Claude Code's own installer and shows what it prints, and when it's done Deventry carries on by itself. [Installing Claude Code from the setup screen](../getting-started/the-first-launch.md#installing-claude-code-from-the-setup-screen) has the command it runs.
+Choose **Install Claude Code**. It runs Claude Code's own installer and shows what it prints, and when it's done Deventry carries on by itself. [Installing Claude Code from the start screen](../getting-started/the-first-launch.md#installing-claude-code-from-the-start-screen) has the command it runs.
 
 Or install Claude Code yourself:
 
@@ -36,7 +36,7 @@ The screen shows the installer's output, and its last lines under it.
 
 ## You have the Claude desktop app
 
-The Claude desktop app isn't Claude Code. It keeps a copy of Claude Code for its own use, which it replaces whenever it updates, and Deventry doesn't run it. When Claude Code isn't installed and the desktop app is, the setup screen says so: choose **Install Claude Code**, which installs it beside the desktop app.
+The Claude desktop app isn't Claude Code. It keeps a copy of Claude Code for its own use, which it replaces whenever it updates, and Deventry doesn't run it. When Claude Code isn't installed and the desktop app is, Claude Code's part of the start screen says so: choose **Install Claude Code**, which installs it beside the desktop app.
 
 If **Path to claude**, or a file you chose with **Choose claude…**, is one of the desktop app's, the screen says *That's the Claude desktop app, not Claude Code*, or *That's the copy of Claude Code the Claude desktop app keeps for its own use*, with the path. On Windows the app is `C:\Program Files\WindowsApps\Claude_…\app\claude.exe`, which is easy to find when you search for `claude.exe`. Choose **Install Claude Code**, or use **Choose claude…** to pick Claude Code's own `claude`.
 

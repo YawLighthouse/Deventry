@@ -1,15 +1,19 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
+using Deventry.App.Themes;
 using Deventry.Core.Accessibility;
+using Deventry.Core.Agents;
+using Deventry.Core.Composer;
 using Deventry.Core.Development;
 using Deventry.Core.Git;
 using Deventry.Core.Protocol;
 using Deventry.Core.Settings;
 using Deventry.Platform.Processes;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 using Deventry.App.ViewModels.ToolWindows;
 
@@ -35,6 +39,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         Layout = new ShellLayout(services.State, services.SaveState);
         // The pinned groups' band follows the groups as they come, go and move (DESIGN.md §4, "Pinning a group").
         Groups.CollectionChanged += (_, _) => MarkPinnedBand();
+        // Whatever opens or closes a tab, the card to start a session follows (a Files tab brought back alone, say).
+        OpenTabs.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasTabs));
         ToolWindows = new ToolDockViewModel(services.State, services.SaveState);
         WatchToolWindows();
         // Panes fold away as the window narrows, and come back as it widens (DESIGN.md §18, "Split panes").
@@ -53,7 +59,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.Accounts.OpenTabs = () => [.. AllTabs.Select(t => t.State)];
         WatchGames();
         IsCompact = services.Settings.Appearance.Density == Density.Compact;
-        IsClaudeStyle = services.Settings.Appearance.Style == AppStyle.Claude;
+        IsRoundedStyle = AppColors.HasRoundedShapes(services.Settings.Appearance.Style);
         IsFullWidth = services.Settings.Appearance.FullWidthConversation;
         IsQuietSteps = services.Settings.Appearance.QuietSteps;
         IsIndentYou = services.Settings.Appearance.IndentYourMessages;
@@ -62,7 +68,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         {
             OnClaudeProjectsSettingChanged();
             IsCompact = _services.Settings.Appearance.Density == Density.Compact;
-            IsClaudeStyle = _services.Settings.Appearance.Style == AppStyle.Claude;
+            IsRoundedStyle = AppColors.HasRoundedShapes(_services.Settings.Appearance.Style);
             IsFullWidth = _services.Settings.Appearance.FullWidthConversation;
             IsQuietSteps = _services.Settings.Appearance.QuietSteps;
             IsIndentYou = _services.Settings.Appearance.IndentYourMessages;
@@ -82,6 +88,16 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.StateChanged += (_, _) => OnRemovedPastSessionsChanged();
         // An account added, renamed or removed, or a folder's changed: the groups' and tabs' tags and menus follow.
         _services.Accounts.Changed += OnAccountsChanged;
+        // Another agent's own accounts (DESIGN.md §18, "Agents side by side", step 8).
+        foreach (var ui in AgentsService.AllUis)
+        {
+            ui.WatchAccounts(_services, OnAccountsChanged);
+        }
+        // An agent found: a group's menu offers a tab of it (DESIGN.md §18, "A tab's agent").
+        foreach (var runtime in _services.Agents.All)
+        {
+            runtime.Changed += OnAgentsAvailableChanged;
+        }
         _services.Library.LeaseLost += (sessionId, machine) =>
         {
             foreach (var tab in AllTabs.Where(t => t.State.SessionId == sessionId))
@@ -159,11 +175,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>
     /// A tab's status changed, or it started or stopped waiting for a usage limit to reset: the Dock/taskbar badge
-    /// counts tabs needing input, and the icon animates while tabs wait or work (DESIGN.md §10).
+    /// counts tabs needing input, and the icon shows when tabs wait or work (DESIGN.md §10), the system's bar filling up
+    /// to the reset that comes first.
     /// </summary>
     internal void OnTabStatusChanged()
     {
-        _services.Notifications.SetTabActivity(AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.IsWaitingForLimitReset),
+        _services.Notifications.SetTabActivity(AllTabs.Count(t => t.NeedsInput),
+            AllTabs.Where(t => t.IsWaitingForLimitReset).Select(t => t.LimitWait).OfType<Core.Sessions.LimitWait>().MinBy(w => w.ResetsAt),
             AllTabs.Count(t => t.Status == TabStatus.Working));
         OnTabWorkChanged();
         // A closed tab's processes leave the header's total.
@@ -181,12 +199,27 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     internal void OnTabWorkChanged()
     {
-        _services.KeepAwake.SetWork(new ClaudeWork(
+        var work = new ClaudeWork(
             AllTabs.Count(t => t.Status == TabStatus.Working),
             AllTabs.Sum(t => t.RunningTaskCount),
-            AllTabs.Count(t => t.IsWaitingForLimitReset && t.WillContinueAfterLimit)));
+            AllTabs.Count(t => t.IsWaitingForLimitReset && t.WillContinueAfterLimit));
+        RefreshWho();
+        _services.KeepAwake.SetWork(work);
+        // And what holds off shutting down or sleeping once Claude is done (DESIGN.md §9, "When Claude is done").
+        _services.WhenDone.SetWork(new WorkLeft(work, AllTabs.Count(t => t.NeedsInput), AllTabs.Count(t => t.ProjectTools.Runs.IsJobRunning)));
         // A timed message's tab holds sleep off through its first turn (DESIGN.md §18, "Timed messages").
         _services.TimedMessages.OnTabWork(AllTabs);
+    }
+
+    /// <summary>
+    /// Whose work it is, as the cup's tip and menu say it: the tabs' agents (DESIGN.md §18, "Words"). Again as tabs come
+    /// and go, not only as their work changes, so restored tabs that haven't worked yet count.
+    /// </summary>
+    private void RefreshWho()
+    {
+        var who = WorkingAgents.Of(AllTabs.Select(t => t.Agent));
+        _services.KeepAwake.Who = who;
+        _services.WhenDone.Who = who;
     }
 
     // ---- Every tab's processes, in the header (DESIGN.md §4, "Process monitor") -------------------------------------
@@ -251,7 +284,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// (DESIGN.md §18, "Project files").
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedTab), nameof(SelectedFiles), nameof(SelectedRun), nameof(SelectedEditorLog), nameof(SelectedLog), nameof(SelectedAccount), nameof(ProjectTab))]
+    [NotifyPropertyChangedFor(nameof(SelectedTab), nameof(SelectedFiles), nameof(SelectedRun), nameof(SelectedEditorLog), nameof(SelectedLog), nameof(SelectedAccount), nameof(SelectedAgent), nameof(ProjectTab))]
     public partial IShellTab? Selected { get; set; }
 
     /// <summary>The focused tab when it's a session's; null while nothing, or a Project Files tab, has the focus.</summary>
@@ -316,6 +349,15 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     public partial ConfirmationViewModel? Confirmation { get; set; }
 
     public bool HasConfirmation => Confirmation is not null;
+
+    /// <summary><b>Continue in Codex</b>'s window, open over the window (DESIGN.md §18, "Agents side by side").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHandover))]
+    public partial HandoverViewModel? Handover { get; private set; }
+
+    public bool HasHandover => Handover is not null;
+
+    internal void ShowHandover(HandoverViewModel? handover) => Handover = handover;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTabSettings))]
@@ -450,11 +492,20 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     /// <param name="opened">Runs on the new tab before it's selected and started, such as making it a sub-thread.</param>
     /// <param name="overrides">The tab's own model, effort and mode, set before it's made, which reads them.</param>
+    /// <param name="agent">
+    /// The agent the tab runs (DESIGN.md §18, "A tab's agent"), which the folder remembers for its next new tab; null for
+    /// the one the folder's last new tab used.
+    /// </param>
     /// <param name="select">
     /// Select the new tab, as opening one does; false leaves the tab the user is in selected, as a timed message's does
     /// (DESIGN.md §18, "Timed messages"), unless none is.
     /// </param>
-    public Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true)
+    /// <param name="remember">
+    /// <paramref name="agent"/> becomes the folder's usual, as a choice the user made does; false for a tab Deventry opens
+    /// on its own, such as a timed message's.
+    /// </param>
+    public Task OpenFolderAsync(string folder, Action<TabViewModel>? opened = null, TabOverrides? overrides = null, bool select = true, Core.Agents.IAgentType? agent = null,
+        bool remember = true)
     {
         if (!Directory.Exists(folder))
         {
@@ -462,11 +513,30 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
         var normalized = FolderHistory.Normalize(folder);
         FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
+        if (agent is not null && remember)
+        {
+            AgentsService.Remember(_services.State, normalized, agent);
+            // The folder's new tabs start another agent now, which may not make worktrees, and its rows' icons follow.
+            if (Groups.FirstOrDefault(g => FolderHistory.SamePath(g.Folder, normalized)) is { } group)
+            {
+                RefreshWorktreeOffer(group);
+            }
+            RefreshAgentIcons();
+        }
+        agent ??= AgentsService.ForFolder(_services.State, normalized, _services.NewTabAgent);
+        // The model the new tab picker last chose for the folder and agent, over Settings' (DESIGN.md §4, "Opening a tab").
+        if (overrides?.Model is null && AgentsService.ModelForFolder(_services.State, normalized, agent) is { } model)
+        {
+            overrides ??= new();
+            overrides.Model = model;
+        }
         var state = new TabState
         {
             Folder = normalized,
+            Agent = AgentsService.StateKind(agent),
             SyncToLibrary = _services.Settings.Sessions.SyncNewTabs,
-            RemoteControl = _services.Settings.ClaudeCode.ConnectNewTabsToClaudeApp,
+            // The Claude app reaches only Claude Code's sessions (DESIGN.md §18, "Remote Control").
+            RemoteControl = agent.Features.HasFlag(Core.Agents.AgentFeatures.RemoteControl) && _services.Settings.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
             Overrides = overrides ?? new(),
         };
         var tab = new TabViewModel(_services, this, state, isRestored: false);
@@ -483,6 +553,61 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private Task NewTabInGroupAsync(TabGroupViewModel? group) =>
         group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder);
+
+    /// <summary><b>New Claude Code tab</b> in a group's menu: its next tabs start Claude Code too (DESIGN.md §18, "A tab's agent").</summary>
+    [RelayCommand]
+    private Task NewClaudeCodeTabInGroupAsync(TabGroupViewModel? group) =>
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: AgentsService.Default);
+
+    /// <summary><b>New Codex tab</b> in a group's menu: its next tabs start Codex too, until another agent's.</summary>
+    [RelayCommand]
+    private Task NewCodexTabInGroupAsync(TabGroupViewModel? group) =>
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Deventry.Agents.Codex.CodexAgent.Instance);
+
+    /// <summary><b>New GitHub Copilot tab</b> in a group's menu: its next tabs start Copilot too, until another agent's.</summary>
+    [RelayCommand]
+    private Task NewCopilotTabInGroupAsync(TabGroupViewModel? group) =>
+        group is null ? Task.CompletedTask : OpenFolderAsync(group.Folder, agent: Deventry.Agents.Copilot.CopilotAgent.Instance);
+
+    /// <summary>
+    /// <b>Continue in Codex</b> (or Claude Code) at a usage limit (DESIGN.md §18, "Continuing in the other agent"): a tab of
+    /// <paramref name="agent"/> in <paramref name="from"/>'s folder, beside it, named <paramref name="name"/>, with
+    /// <paramref name="handover"/> as its draft for the user to send.
+    /// </summary>
+    internal Task ContinueInAgentAsync(TabViewModel from, Core.Agents.IAgentType agent, string name, string handover) =>
+        OpenFolderAsync(from.Folder, tab =>
+        {
+            tab.State.UserName = name;
+            tab.ComposerText = handover;
+        }, agent: agent);
+
+    /// <summary>Codex was found, so a group's menu can offer a Codex tab (DESIGN.md §18, "Codex, a second agent").</summary>
+    public bool IsCodexAvailable => AgentsService.CanStart(_services, Deventry.Agents.Codex.CodexAgent.Instance);
+
+    /// <summary>GitHub Copilot CLI was found, so a group's menu can offer a Copilot tab (DESIGN.md §18, "GitHub Copilot CLI, a third agent").</summary>
+    public bool IsCopilotAvailable => AgentsService.CanStart(_services, Deventry.Agents.Copilot.CopilotAgent.Instance);
+
+    /// <summary>Another agent than Claude Code was found: a group's menu offers each agent's tab, Claude Code's among them.</summary>
+    public bool IsOtherAgentAvailable => AgentsService.AllTypes.Skip(1).Any(agent => AgentsService.CanStart(_services, agent));
+
+    /// <summary>
+    /// A group's menu offers a Claude Code tab beside the other agents': Claude Code was found too. Deventry can open
+    /// without it, on another agent (DESIGN.md §11, "The start screen").
+    /// </summary>
+    public bool IsDefaultAgentOffered => IsOtherAgentAvailable && AgentsService.CanStart(_services, AgentsService.Default);
+
+    private void OnAgentsAvailableChanged()
+    {
+        OnPropertyChanged(nameof(IsCodexAvailable));
+        OnPropertyChanged(nameof(IsCopilotAvailable));
+        OnPropertyChanged(nameof(IsOtherAgentAvailable));
+        OnPropertyChanged(nameof(IsDefaultAgentOffered));
+        foreach (var group in Groups)
+        {
+            RefreshWorktreeOffer(group);
+        }
+        RefreshAgentIcons();
+    }
 
     /// <summary>
     /// A tab's folder moved (<b>Choose folder…</b> for a missing folder, DESIGN.md §9): the tab joins that folder's
@@ -507,7 +632,6 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         tab.State.NewWorktree = null;
         AddTab(tab);
         UpdateGroupLabels();
-        OnPropertyChanged(nameof(HasTabs));
         SelectedTab = selected;
         FolderHistory.Touch(_services.State, normalized, _services.Time.GetUtcNow(), _services.Settings.NewTabs.RecentFolderLimit);
         SaveTabs();
@@ -521,10 +645,51 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var index = tab.IsPinned ? group.Tabs.Count(t => t.IsPinned) : group.Tabs.Count;
         group.Tabs.Insert(index, tab);
         OpenTabs.Add(tab);
-        OnPropertyChanged(nameof(HasTabs));
+        RefreshAgentIcons();
         // Its session leaves the group's past sessions (DESIGN.md §4, "Claude Code's projects").
         ApplyClaudeProjects();
         OnTicketTabsChanged();
+        // Files remote clients sent the project's tabs, older than Settings keeps, go (DESIGN.md §18, "Attachments from a client").
+        if (_services.Settings.RemoteClients.KeepAttachments.ToTimeSpan() is { } keep)
+        {
+            var folder = tab.Folder;
+            var now = _services.Time.GetUtcNow();
+            _ = Task.Run(() => ProjectAttachments.Prune(folder, keep, now));
+        }
+    }
+
+    /// <summary>Tabs of more than one agent are open: the Usage window lists each agent (DESIGN.md §18, "Its icon").</summary>
+    public bool HasSeveralAgents { get; private set; }
+
+    /// <summary>
+    /// The agents' icons on the sidebar's rows (DESIGN.md §18, "Agents side by side", D): a group's label shows its
+    /// folder's usual agent while more than one agent is set up, and a tab's row its own agent only when it isn't its
+    /// group's usual. With one agent, rows look as they always have. Again as tabs come and go, a folder's usual changes
+    /// and an agent is set up or lost.
+    /// </summary>
+    private void RefreshAgentIcons()
+    {
+        var several = AllTabs.Select(t => t.Agent.Kind).Distinct().Skip(1).Any();
+        var labels = ReadyAgents().Count > 1;
+        foreach (var group in Groups)
+        {
+            group.UsualAgent = labels ? UsualAgentFor(group.Folder) : null;
+        }
+        foreach (var tab in AllTabs)
+        {
+            tab.ShowsAgentIcon = tab.Agent.Kind != UsualAgentFor(tab.GroupFolder).Kind;
+        }
+        // Which agents' accounts a group's menu has follows its tabs and its usual agent.
+        foreach (var group in Groups)
+        {
+            RefreshGroupAccount(group);
+        }
+        RefreshWho();
+        if (several != HasSeveralAgents)
+        {
+            HasSeveralAgents = several;
+            OnPropertyChanged(nameof(HasSeveralAgents));
+        }
     }
 
     /// <summary>The group of <paramref name="folder"/>, made with its remembered color and name when it isn't open.</summary>
@@ -548,7 +713,6 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         // A pinned group goes up among the pinned ones, and the others keep their place.
         OrderGroups();
         UpdateGroupLabels();
-        OnPropertyChanged(nameof(HasTabs));
         return group;
     }
 
@@ -571,7 +735,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
             Groups.Remove(group);
             UpdateGroupLabels();
         }
-        OnPropertyChanged(nameof(HasTabs));
+        RefreshAgentIcons();
         // A closed tab's session is a past session again (DESIGN.md §4, "Claude Code's projects").
         ApplyClaudeProjects();
     }
@@ -615,7 +779,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// </summary>
     [RelayCommand]
     private Task DuplicateTabAsync(TabViewModel? tab) =>
-        tab is null ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
+        tab is not { OffersCopies: true } ? Task.CompletedTask : OpenCopyAsync(tab.CopyState(CopyPoint.Whole), text: null, images: []);
 
     /// <summary>Opens a tab copying another (<see cref="TabViewModel.CopyState"/>), with a message in its composer.</summary>
     internal Task OpenCopyAsync(TabState state, string? text, IReadOnlyList<MessageImage> images)
@@ -691,7 +855,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     }
 
     /// <summary>A tab's turn reached the usage history: that tab's "this session window" tokens follow.</summary>
-    internal void OnTurnRecorded(string tabId) => AllTabs.FirstOrDefault(t => t.Id == tabId)?.Context.RefreshTokenWindow();
+    internal void OnTurnRecorded(string tabId)
+    {
+        if (AllTabs.FirstOrDefault(t => t.Id == tabId) is { } tab)
+        {
+            tab.Context.RefreshTokenWindow();
+            tab.Tokens.OnTurnRecorded();
+        }
+    }
 
     /// <summary>A plain confirmation over the whole window.</summary>
     internal void Confirm(string title, string message, string confirmText, Func<Task> onConfirm) =>
@@ -1185,7 +1356,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     /// Stops every tab for a restart, as closing Deventry does, but keeps them in the saved state: the new build
     /// brings them back, or this one does if the new build doesn't start.
     /// </summary>
-    public async Task CloseTabsForRestartAsync()
+    public async Task CloseTabsForRestartAsync(ClosingViewModel? closing = null)
     {
         var tabs = AllTabs.ToArray();
         var files = Groups.Select(g => g.Files).OfType<ProjectFilesViewModel>().ToArray();
@@ -1201,11 +1372,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         _services.State.PaneTabIds = panes;
         Groups.Clear();
         OpenTabs.Clear();
-        OnPropertyChanged(nameof(HasTabs));
         await Task.WhenAll(files.Select(f => f.DisposeAsync().AsTask()));
         await Task.WhenAll(tickets.Select(t => t.DisposeAsync().AsTask()));
         // A turn is left as it is, not interrupted, so Claude Code can carry it on after the restart.
-        await Task.WhenAll(tabs.Select(t => t.CloseAsync(killProcesses: true, interruptTurn: false).AsTask()));
+        await StopTabsAsync(tabs, t => t.CloseAsync(killProcesses: true, interruptTurn: false), closing);
         OnTabStatusChanged();
     }
 
@@ -1217,12 +1387,12 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
     public partial bool IsCompact { get; private set; }
 
     /// <summary>
-    /// Settings → Appearance → Style is Claude (DESIGN.md §3, "Visual style"): the view takes the <c>claude</c> class,
-    /// whose styles give the conversation the Claude apps' shapes: rounder cards and code blocks, a rounded composer with
-    /// a round send button. The colors and the replies' serif are app-wide resources.
+    /// Settings → Appearance → Style is Claude or Codex (DESIGN.md §3, "Visual style"): the view takes the <c>rounded</c>
+    /// class, whose styles give the conversation the apps' shapes: rounder cards and code blocks, a big rounded composer
+    /// lifted off the page. The colors and the replies' font are app-wide resources.
     /// </summary>
     [ObservableProperty]
-    public partial bool IsClaudeStyle { get; private set; }
+    public partial bool IsRoundedStyle { get; private set; }
 
     /// <summary>
     /// Settings → Appearance → Full-width conversation (DESIGN.md §14): the view takes the <c>fullwidth</c> class, whose
@@ -1298,6 +1468,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         var parts = where.Split('#', 2);
         return OpenSettingsAtAsync(parts[0], parts.Length > 1 ? parts[1] : null);
     }
+
+    /// <summary>
+    /// <b>What each agent can do</b>, from a tab's menu or Tab settings (DESIGN.md §18, "Agents side by side"): its table in
+    /// Settings → Agents → All agents.
+    /// </summary>
+    [RelayCommand]
+    private Task ShowAgentFeaturesAsync() => OpenSettingsAtAsync(SettingsCategory.AllAgents, ViewModels.Settings.AllAgentsPage.FeaturesKey);
 
     private Task ShowSettingsAsync(string? category, string? key = null) =>
         ShowSettingsWindow is { } show ? show(new SettingsOpening(category, key)) : Task.CompletedTask;
@@ -1389,7 +1566,10 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => ShutDownAsync(null);
+
+    /// <summary>Closing Deventry: every tab stops, at once, each telling <paramref name="closing"/> as it's done.</summary>
+    public async ValueTask ShutDownAsync(ClosingViewModel? closing)
     {
         SaveTabs();
         _services.EditorLogs.Follow([], []);
@@ -1400,6 +1580,26 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
         IdleUnloadTicker.Stop();
         await Task.WhenAll(Groups.Select(g => g.Files).OfType<ProjectFilesViewModel>().ToArray().Select(f => f.DisposeAsync().AsTask()));
         await Task.WhenAll(Groups.Select(g => g.Tickets).OfType<TicketsViewModel>().ToArray().Select(t => t.DisposeAsync().AsTask()));
-        await Task.WhenAll(AllTabs.ToArray().Select(t => t.DisposeAsync().AsTask()));
+        await StopTabsAsync(AllTabs.ToArray(), t => t.DisposeAsync(), closing);
+    }
+
+    /// <summary>Stops <paramref name="tabs"/> all at once, the closing card counting each as it's done (DESIGN.md §13).</summary>
+    private static async Task StopTabsAsync(TabViewModel[] tabs, Func<TabViewModel, ValueTask> stop, ClosingViewModel? closing)
+    {
+        if (tabs.Length > 0)
+        {
+            closing?.StoppingTabs([.. tabs.Select(t => t.DisplayName)]);
+        }
+        await Task.WhenAll(tabs.Select(async t =>
+        {
+            try
+            {
+                await stop(t);
+            }
+            finally
+            {
+                closing?.TabStopped();
+            }
+        }));
     }
 }

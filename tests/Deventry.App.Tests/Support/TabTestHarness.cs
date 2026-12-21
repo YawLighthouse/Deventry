@@ -1,12 +1,14 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Deventry.Agents.ClaudeCode;
+using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.App.Services;
 using Deventry.App.ViewModels;
 using Deventry.Core;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
-using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 using Deventry.Platform.Processes;
 using Deventry.Testing;
@@ -85,6 +87,108 @@ internal sealed class ScriptedTransport : IClaudeTransport
         ["get_context_usage"] = _ => new JsonObject { ["totalTokens"] = 1000, ["maxTokens"] = 200000, ["percentage"] = 0.5 },
     };
 
+    /// <summary>
+    /// Answers to a Codex session's JSON-RPC requests by method (DESIGN.md §18, "Codex, a second agent"): given the params,
+    /// the result; null leaves the request unanswered. A method without one is answered with an empty result.
+    /// </summary>
+    public ConcurrentDictionary<string, Func<JsonObject, JsonObject?>> RpcAnswers { get; } = new()
+    {
+        // Codex's and GitHub Copilot's: each reads its own fields.
+        ["initialize"] = _ => new JsonObject
+        {
+            ["userAgent"] = "deventry/0.169.0 (test)",
+            ["agentInfo"] = new JsonObject { ["name"] = "GitHub Copilot", ["version"] = "1.0.117" },
+            ["agentCapabilities"] = new JsonObject { ["loadSession"] = true },
+        },
+        ["model/list"] = _ => new JsonObject
+        {
+            ["data"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "gpt-fake-1",
+                ["model"] = "gpt-fake-1",
+                ["displayName"] = "GPT Fake 1",
+                ["isDefault"] = true,
+                ["defaultReasoningEffort"] = "low",
+                ["supportedReasoningEfforts"] = new JsonArray(new JsonObject { ["reasoningEffort"] = "low" }, new JsonObject { ["reasoningEffort"] = "high" }),
+            }),
+        },
+        ["account/read"] = _ => new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = "fake@example.com", ["planType"] = "pro" } },
+        ["thread/start"] = _ => new JsonObject { ["thread"] = new JsonObject { ["id"] = CodexThread }, ["model"] = "gpt-fake-1", ["reasoningEffort"] = "low" },
+        ["thread/resume"] = p => new JsonObject { ["thread"] = new JsonObject { ["id"] = p["threadId"]?.GetValue<string>() }, ["model"] = "gpt-fake-1" },
+        ["turn/start"] = _ => new JsonObject { ["turn"] = new JsonObject { ["id"] = CodexTurn, ["status"] = "inProgress" } },
+        // GitHub Copilot's ACP (DESIGN.md §18, "GitHub Copilot CLI, a third agent"). Its prompt is answered as its turn ends.
+        ["session/new"] = _ => CopilotStarted(CopilotSession),
+        ["session/load"] = p => CopilotStarted(p["sessionId"]?.GetValue<string>() ?? CopilotSession),
+        ["session/prompt"] = _ => null,
+    };
+
+    /// <summary>The session a Copilot tab's scripted session starts.</summary>
+    public const string CopilotSession = "copilot-session-1";
+
+    private static JsonObject CopilotStarted(string sessionId) => new()
+    {
+        ["sessionId"] = sessionId,
+        ["models"] = new JsonObject
+        {
+            ["currentModelId"] = "auto",
+            ["availableModels"] = new JsonArray(new JsonObject { ["modelId"] = "auto", ["name"] = "Auto" }, new JsonObject { ["modelId"] = "fake-model", ["name"] = "Fake Model" }),
+        },
+        ["modes"] = new JsonObject
+        {
+            ["currentModeId"] = CopilotModes.Agent,
+            ["availableModes"] = new JsonArray(new JsonObject { ["id"] = CopilotModes.Agent }, new JsonObject { ["id"] = CopilotModes.Plan }, new JsonObject { ["id"] = CopilotModes.Autopilot }),
+        },
+    };
+
+    /// <summary>A GitHub Copilot update in <paramref name="sessionId"/>, as ACP's <c>session/update</c> sends it.</summary>
+    public void EmitCopilotUpdate(JsonObject update, string sessionId = CopilotSession) =>
+        Emit(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = sessionId, ["update"] = update } });
+
+    /// <summary>A complete Copilot turn: its reply, then the answer to its <c>session/prompt</c>, which ends it.</summary>
+    public void EmitCopilotTurn(string reply = "ok")
+    {
+        EmitCopilotUpdate(new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = new JsonObject { ["type"] = "text", ["text"] = reply } });
+        var prompt = Sent.Last(m => m["method"]?.GetValue<string>() == "session/prompt");
+        Emit(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = prompt["id"]!.DeepClone(), ["result"] = new JsonObject { ["stopReason"] = "end_turn" } });
+    }
+
+    /// <summary>An answer to <see cref="RpcAnswers"/> that refuses the request, as Codex refuses one it can't carry out.</summary>
+    public static JsonObject RpcError(string message, int code = -32600) => new() { [RpcErrorKey] = new JsonObject { ["code"] = code, ["message"] = message } };
+
+    private const string RpcErrorKey = "$error";
+
+    /// <summary>The thread a Codex tab's scripted session starts, and the turn it runs.</summary>
+    public const string CodexThread = "codex-thread-1";
+
+    public const string CodexTurn = "codex-turn-1";
+
+    /// <summary>The JSON-RPC methods a Codex session sent, in order.</summary>
+    public IEnumerable<string> SentRpcMethods => Sent.Where(m => m["method"] is not null).Select(m => m["method"]!.GetValue<string>());
+
+    /// <summary>A complete Codex turn on <paramref name="thread"/>: its start, a reply, the tokens it spent and its end.</summary>
+    public void EmitCodexTurn(string reply = "ok", string thread = CodexThread)
+    {
+        Emit(new JsonObject { ["method"] = "turn/started", ["params"] = new JsonObject { ["threadId"] = thread, ["turn"] = new JsonObject { ["id"] = CodexTurn, ["status"] = "inProgress" } } });
+        Emit(new JsonObject { ["method"] = "item/agentMessage/delta", ["params"] = new JsonObject { ["threadId"] = thread, ["itemId"] = "m1", ["delta"] = reply } });
+        Emit(new JsonObject { ["method"] = "item/completed", ["params"] = new JsonObject { ["threadId"] = thread, ["turnId"] = CodexTurn, ["item"] = new JsonObject { ["type"] = "agentMessage", ["id"] = "m1", ["text"] = reply } } });
+        Emit(new JsonObject
+        {
+            ["method"] = "thread/tokenUsage/updated",
+            ["params"] = new JsonObject
+            {
+                ["threadId"] = thread,
+                ["turnId"] = CodexTurn,
+                ["tokenUsage"] = new JsonObject
+                {
+                    ["total"] = new JsonObject { ["inputTokens"] = 1200, ["cachedInputTokens"] = 800, ["outputTokens"] = 40 },
+                    ["last"] = new JsonObject { ["inputTokens"] = 1200, ["cachedInputTokens"] = 800, ["outputTokens"] = 40 },
+                    ["modelContextWindow"] = 258400,
+                },
+            },
+        });
+        Emit(new JsonObject { ["method"] = "turn/completed", ["params"] = new JsonObject { ["threadId"] = thread, ["turn"] = new JsonObject { ["id"] = CodexTurn, ["status"] = "completed" } } });
+    }
+
     public IReadOnlyList<JsonObject> Sent
     {
         get
@@ -123,6 +227,20 @@ internal sealed class ScriptedTransport : IClaudeTransport
         {
             _sent.Add(message);
             _sentBy.Add((process, message));
+        }
+        if (message["method"] is JsonValue method && message["id"] is { } rpcId)
+        {
+            // A Codex session's request: answered as Codex would.
+            var result = RpcAnswers.TryGetValue(method.GetValue<string>(), out var rpc) ? rpc(message["params"] as JsonObject ?? []) : [];
+            if (result?[RpcErrorKey] is JsonObject error)
+            {
+                process.Write(new JsonObject { ["id"] = rpcId.DeepClone(), ["error"] = error.DeepClone() }.ToJsonString());
+            }
+            else if (result is not null)
+            {
+                process.Write(new JsonObject { ["id"] = rpcId.DeepClone(), ["result"] = result }.ToJsonString());
+            }
+            return ValueTask.CompletedTask;
         }
         if (message["type"]?.GetValue<string>() == "control_request")
         {
@@ -295,6 +413,80 @@ internal sealed class ScriptedTransport : IClaudeTransport
             process.Exit(0, "");
             return ValueTask.CompletedTask;
         }
+    }
+}
+
+/// <summary>Starts GitHub Copilot tabs' sessions on the scripted transport, which answers their ACP requests.</summary>
+internal sealed class ScriptedCopilotFactory(ScriptedTransport transport, TimeProvider time) : ICopilotSessionFactory
+{
+    private readonly List<CopilotLaunchOptions> _launches = [];
+
+    public IReadOnlyList<CopilotLaunchOptions> Launches
+    {
+        get
+        {
+            lock (_launches)
+            {
+                return [.. _launches];
+            }
+        }
+    }
+
+    public async Task<CopilotSession> StartAsync(CopilotLaunchOptions options, CancellationToken cancellationToken = default)
+    {
+        var connection = transport.ForSession();
+        lock (_launches)
+        {
+            _launches.Add(options);
+        }
+        var session = new CopilotSession(connection, time);
+        try
+        {
+            await session.StartAsync(options.Start, cancellationToken);
+        }
+        catch
+        {
+            await session.DisposeAsync();
+            throw;
+        }
+        return session;
+    }
+}
+
+/// <summary>Starts Codex tabs' sessions on the scripted transport, which answers their JSON-RPC (DESIGN.md §18, "Codex, a second agent").</summary>
+internal sealed class ScriptedCodexFactory(ScriptedTransport transport, TimeProvider time) : ICodexSessionFactory
+{
+    private readonly List<CodexLaunchOptions> _launches = [];
+
+    public IReadOnlyList<CodexLaunchOptions> Launches
+    {
+        get
+        {
+            lock (_launches)
+            {
+                return [.. _launches];
+            }
+        }
+    }
+
+    public async Task<CodexSession> StartAsync(CodexLaunchOptions options, CancellationToken cancellationToken = default)
+    {
+        var connection = transport.ForSession();
+        lock (_launches)
+        {
+            _launches.Add(options);
+        }
+        var session = new CodexSession(connection, time);
+        try
+        {
+            await session.StartAsync(options.Start, cancellationToken);
+        }
+        catch
+        {
+            await session.DisposeAsync();
+            throw;
+        }
+        return session;
     }
 }
 
@@ -505,7 +697,11 @@ internal sealed class NoPlatform : IPlatformServices
         return Task.FromResult(SavePathToPick);
     }
 
-    public Task OpenUrlAsync(string url)
+    /// <summary>
+    /// What every address that opens comes through, as in the app: <see cref="IPlatformServices.OpenUrlAsync"/> is the
+    /// interface's own, which refuses what isn't a web link before it gets here.
+    /// </summary>
+    public Task OpenUrlAnywayAsync(string url)
     {
         Record(_openedUrls, url);
         return Task.CompletedTask;
@@ -653,16 +849,25 @@ internal sealed class TabTestHarness : IAsyncDisposable
         // Other programs' folders (the Epic launcher's, Unity Hub's) are empty ones here, never the real ones (DESIGN.md §18).
         var otherPrograms = new Core.ProjectTools.ProjectToolPaths(Path.Combine(_root, "home"), Path.Combine(_root, "appdata"), Path.Combine(_root, "localappdata"),
             Path.Combine(_root, "programdata"), Path.Combine(_root, "programfiles"), Path.Combine(_root, "applications"));
-        // Real processes, or the test's, but never p4 unless the test's is FakeP4 (NoRealP4Launcher says why). A real one's
+        // Real processes, or the test's, but never p4 unless the test's is FakeP4, nor codex (NoRealP4Launcher says why). A real one's
         // output is read to its end however long a busy machine takes to get to it: two seconds after it exited, a
         // starved thread pool had read none of git's error. Nothing the tests start leaves a process holding it open.
         Services = new AppServices(AppPaths.Under(_root), launcher is FakeP4 ? launcher : new NoRealP4Launcher(launcher ?? new ProcessLauncher(outputDrainTime: Waiting.Timeout)), Time, Platform, dispatcher ?? new InlineDispatcher(), processTrees: Trees, notifier: Notifier,
             appInstaller: appInstaller, httpHandler: http ?? new OfflineHandler(), appVersion: appVersion ?? TestVersion, loginShell: loginShell,
             projectToolPaths: otherPrograms, sleepBlocker: SleepBlocker, loginItems: LoginItems, systemMotion: SystemMotion,
-            trash: Trash, userPresence: Presence, wakeTimer: WakeTimer, demo: demo, loggerFactory: new TestOutputLoggers());
+            trash: Trash, userPresence: Presence, wakeTimer: WakeTimer, computerPower: ComputerPower, demo: demo, loggerFactory: new TestOutputLoggers());
         Services.Notifications.UseBadge(Notifier);
         // The machine running the tests doesn't decide whether the Claude app is available (its ANTHROPIC_BASE_URL, say).
         Services.RemoteControl.EnvironmentVariable = _ => null;
+        // Nor whether it has Codex (DESIGN.md §18, "Codex, a second agent"): not found, unless a test says it is.
+        Services.Agents.Codex().Find = _ => Task.FromResult(new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
+        // Nor GitHub Copilot CLI (DESIGN.md §18, "GitHub Copilot CLI, a third agent").
+        Services.Agents.Copilot().Find = _ => Task.FromResult(new CopilotLocateResult(null, CopilotInstallProblem.NotFound, "GitHub Copilot CLI wasn't found."));
+        // Ollama's and llama-server's programs aren't found, whatever this machine has, unless a test says where they are.
+        Services.LocalServers.FileExists = _ => false;
+        // Nor is ffmpeg, unless a test uses FakeFfmpeg (DESIGN.md §18, "Videos as frames").
+        Services.Ffmpeg = new Core.Media.FfmpegTools(Services.Launcher, Time, probe: NoFfmpeg.Instance) { ConfiguredPath = () => Services.Settings.Attachments.FfmpegPath };
+        Services.VideoFrames = new Core.Media.VideoFrameMaker(Services.Launcher, Time, Services.Ffmpeg, new ContactSheets());
         // Nor do its organization's managed Claude Code settings (DESIGN.md §7, "Starting mode").
         Services.ClaudeManagedSettingsDirectory = null;
         // Nor its environment, for what Claude Code's configuration says (its DISABLE_PROMPT_CACHING, say).
@@ -677,19 +882,39 @@ internal sealed class TabTestHarness : IAsyncDisposable
         configure?.Invoke(Services.Settings);
         // Never the real installer: it would install Claude Code on the machine running the tests.
         Services.InstallerFactory = () => Installer;
+        Services.Agents.Codex().InstallerFactory = () => CodexInstaller;
         if (updater is not null)
         {
             Services.UpdaterFactory = _ => updater;
-            Services.UseInstall(new Core.Installation.ClaudeInstall("claude", updater.Installed));
+            Services.UseInstall(new ClaudeInstall("claude", updater.Installed));
         }
         Services.ProjectsDirectory = ProjectsDirectory;
         Factory = new ScriptedSessionFactory(Transport, Time);
         Services.UseSessionFactory(Factory);
+        CodexFactory = new ScriptedCodexFactory(Transport, Time);
+        Services.Agents.Codex().UseSessionFactory(CodexFactory);
+        CopilotFactory = new ScriptedCopilotFactory(Transport, Time);
+        Services.Agents.Copilot().UseSessionFactory(CopilotFactory);
         Shell = new ShellViewModel(Services, () => OnAuthenticationRequired());
     }
 
     /// <summary>Claude Code's installer, for the setup screen's Install Claude Code (DESIGN.md §12, "Installing Claude Code").</summary>
     public FakeClaudeInstaller Installer { get; } = new();
+
+    /// <summary>
+    /// ffmpeg and ffprobe found, as <see cref="FakeFfmpeg"/> has them, for making videos into frames (DESIGN.md §18,
+    /// "Videos as frames"), with the real contact sheet.
+    /// </summary>
+    public FakeFfmpeg UseFfmpeg()
+    {
+        var ffmpeg = new FakeFfmpeg();
+        Services.Ffmpeg = new Core.Media.FfmpegTools(ffmpeg, Time, probe: ffmpeg) { ConfiguredPath = () => Services.Settings.Attachments.FfmpegPath };
+        Services.VideoFrames = new Core.Media.VideoFrameMaker(ffmpeg, Time, Services.Ffmpeg, new ContactSheets());
+        return ffmpeg;
+    }
+
+    /// <summary>Codex's installer, for Settings → Agents → Codex (DESIGN.md §18, "Installing and signing in").</summary>
+    public FakeCodexInstaller CodexInstaller { get; } = new();
 
     /// <summary>
     /// Stands in for the user environment each tab's <c>claude</c> starts from, as far as Deventry reads it (DESIGN.md
@@ -714,6 +939,9 @@ internal sealed class TabTestHarness : IAsyncDisposable
 
     /// <summary>Stands in for waking the computer for a timed message (DESIGN.md §18, "Timed messages").</summary>
     public FakeWakeTimer WakeTimer { get; } = new();
+
+    /// <summary>Stands in for shutting the computer down or putting it to sleep once Claude is done (DESIGN.md §9).</summary>
+    public FakeComputerPower ComputerPower { get; } = new();
 
     /// <summary>Stands in for the OS's reduce-motion setting (DESIGN.md §3, "Accessibility").</summary>
     public FakeSystemMotion SystemMotion { get; } = new();
@@ -747,6 +975,10 @@ internal sealed class TabTestHarness : IAsyncDisposable
     public ScriptedTransport Transport { get; } = new();
 
     public ScriptedSessionFactory Factory { get; }
+
+    public ScriptedCodexFactory CodexFactory { get; }
+
+    public ScriptedCopilotFactory CopilotFactory { get; }
 
     public AppServices Services { get; }
 

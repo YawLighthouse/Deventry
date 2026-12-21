@@ -68,6 +68,19 @@ public sealed class SecretToolCredentialStore(string secretTool, IProcessLaunche
         return existed;
     }
 
+    /// <summary>The <c>keyring</c> crate's item, by its <c>service</c> and <c>username</c> attributes.</summary>
+    public async Task<bool> DeleteOtherAsync(string service, string account, CancellationToken cancellationToken = default)
+    {
+        string[] attributes = ["service", service, "username", account];
+        var lookup = await RunAsync(["lookup", .. attributes], null, cancellationToken).ConfigureAwait(false);
+        var result = await RunAsync(["clear", .. attributes], null, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0 && result.StandardError.Trim().Length > 0)
+        {
+            throw new CredentialStoreException($"secret-tool couldn't remove it: {Detail(result)}");
+        }
+        return lookup.ExitCode == 0;
+    }
+
     private async Task<ProcessResult> RunAsync(IReadOnlyList<string> arguments, string? input, CancellationToken cancellationToken)
     {
         try

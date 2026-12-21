@@ -16,6 +16,26 @@ public static class FileAfter
     /// the session's previous change left the file; null for a file that didn't exist.
     /// </summary>
     /// <returns>The text, and whether it's known: an Edit to an unknown base, or one that doesn't fit it, isn't.</returns>
+    public static (string? After, bool Known) Of(Sessions.ToolCall call, JsonObject? input, JsonObject? result, string? @base, bool baseKnown)
+    {
+        if (ChangedFiles.IsFileTool(call.Name))
+        {
+            return Of(call.Name, input, result, @base, baseKnown);
+        }
+        // Another agent's change: a new file's whole content, hunks made to the file as it was, or a find-and-replace.
+        if (call.Hunks is { } hunks)
+        {
+            return baseKnown && ApplyPatch(@base ?? "", UnifiedHunks.ToStructuredPatch(hunks)) is { } patched ? (patched, true) : (null, false);
+        }
+        if (call is { Kind: Sessions.ToolKind.Edit, OldText: { } oldText, NewText: { } newText } && baseKnown)
+        {
+            return oldText.Length == 0 ? (string.IsNullOrEmpty(@base) ? (newText, true) : (null, false))
+                : Replace(@base ?? "", oldText, newText, false) is { } replaced ? (replaced, true) : (null, false);
+        }
+        return call is { Kind: Sessions.ToolKind.Write, Content: { } content } ? (content, true) : (null, false);
+    }
+
+    /// <inheritdoc cref="Of(Sessions.ToolCall, JsonObject?, JsonObject?, string?, bool)"/>
     public static (string? After, bool Known) Of(string toolName, JsonObject? input, JsonObject? result, string? @base, bool baseKnown)
     {
         switch (toolName)
@@ -67,6 +87,10 @@ public static class FileAfter
                 return (null, false);
         }
     }
+
+    /// <summary><paramref name="text"/> with <paramref name="from"/> replaced where it's there once, as <see cref="Replace"/> does; else null.</summary>
+    internal static string? ReplaceOnce(string text, string from, string to) =>
+        Replace(text, from, to, false) is { } first && first == Replace(text, from, to, true) ? first : null;
 
     /// <summary>
     /// <paramref name="text"/> with <paramref name="from"/> replaced, once or everywhere, or null when it isn't there.

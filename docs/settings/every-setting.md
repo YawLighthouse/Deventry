@@ -27,12 +27,12 @@ None of this page syncs, and a tab can't change it for itself.
 | **Also restore unpinned tabs when Deventry starts** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Unload idle tabs to save memory** | Starting and closing | Off | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **After being idle for (minutes)** | Starting and closing | 60 | [Closing and restoring](../tabs/closing-and-restoring.md) |
-| **Confirm before closing a tab where Claude is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
+| **Confirm before closing a tab where its agent is working** | Starting and closing | On | [Closing and restoring](../tabs/closing-and-restoring.md) |
 | **Keep this computer awake** | Keeping the computer awake | Off | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **When**: **Only while Claude has work to finish** or **Whenever Deventry is running** | Keeping the computer awake | Only while Claude has work to finish | [Keeping the computer awake](../away/keeping-the-computer-awake.md) |
 | **Also while tabs are connected to the Claude app** | Keeping the computer awake | On | [The Claude app](../away/the-claude-app.md) |
 | **Also while a remote client is on** | Keeping the computer awake | On | [Remote clients](../away/remote-clients.md#keeping-the-computer-awake) |
-| **Show Claude's service status** | Updates and status | On | [Claude is having problems](../troubleshooting/claude-is-having-problems.md) |
+| **Show the agents' service status** | Updates and status | On | [Claude is having problems](../troubleshooting/claude-is-having-problems.md) |
 | **Check for Deventry updates automatically** | Updates and status | On | [Deventry's updates](../updates/deventrys-updates.md) |
 | **Include pre-releases** | Updates and status | Off | [Deventry's updates](../updates/deventrys-updates.md) |
 
@@ -69,7 +69,7 @@ The page starts with a preview that shows your choices as you make them.
 |---|---|---|---|---|---|
 | **Quieter in-between steps** | Steps and replies | On | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md) |
 | **Indent your messages** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
-| **Indent Claude's steps** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
+| **Indent the agent's steps** | Steps and replies | Off | Yes | No | [Reading the conversation](../conversation/reading-the-conversation.md#indent-your-messages) |
 | **Fold each chain of steps** | Steps and replies | Off | Yes | **Steps** | [Tool calls](../conversation/tool-calls.md#folding-a-chain-of-steps) |
 | **Show tool calls collapsed** | Steps and replies | Off | Yes | No | [Tool calls](../conversation/tool-calls.md#folding-the-calls) |
 | **Show modified files collapsed** | Steps and replies | Off | Yes | No | [The end of a turn](../conversation/the-end-of-a-turn.md#folding-the-files) |
@@ -93,14 +93,14 @@ The page starts with a preview that shows your choices as you make them.
 |---|---|---|---|---|
 | **A tab finishes its turn** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A tab needs permission or an answer** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **A tab's Claude Code stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **A tab's agent stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Usage crosses a warning level, is on pace to run out, or resets** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **Claude Code needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **An agent needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A Claude Code update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Show how many tabs need you** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
-| **Animate it while tabs work or wait** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
+| **Show what tabs are doing with** | The Dock or taskbar icon | Deventry's animations | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
 
 The notification for a check-in is **Notify me when a check-in is sent**, on the Tabs page.
 
@@ -112,50 +112,15 @@ The notification for a check-in is **Notify me when a check-in is sent**, on the
 | Each command's shortcut | Shortcuts | The defaults in [Keyboard shortcuts](../reference/keyboard-shortcuts.md) | Yes | [Keyboard](keyboard.md#changing-a-shortcut) |
 | The list of suffixes, each with a label, its text and an optional shortcut, and **Add suffix** | Quick suffixes | Five: Clarify first, Plan only, Keep it small, Test it and Explain | Yes (as one list) | [Quick suffixes](../composer/quick-suffixes.md) |
 
-## Claude Code
-
-None of this page syncs.
-
-| Setting | Section | Default | Per tab | Explained in |
-|---|---|---|---|---|
-| **Check for Claude Code updates automatically** | Claude Code | On | No | [Claude Code's updates](../updates/claude-codes-updates.md) |
-| **Path to claude** | Claude Code | Found automatically | No | [The first launch](../getting-started/the-first-launch.md) |
-| **Name each tab's session in Claude Code after the tab** | Starting a session | On | No | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
-| **Ask before using a new folder's own configuration** | Starting a session | On | No | [Folder trust](../permissions/folder-trust.md) |
-| **Use my login shell's environment** (macOS and Linux only) | Starting a session | On | No | [Claude can't find a program](../troubleshooting/claude-cant-find-a-program.md) |
-| **Keep copies of files Claude changes, so prompts can be rewound** | Starting a session | On | No | [Rewind and branch](../conversation/rewind-and-branch.md) |
-| **Give Claude a task list** | Starting a session | On | No | [The Tasks page](../plans/the-tasks-page.md) |
-| **Summarize subagents' progress** | Starting a session | Off | No | [The agent map](../plans/the-agent-map.md) |
-| **Fallback model** | Starting a session | None | No | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
-| **Connect new tabs to the Claude app** | Claude app | Off | Own switch (**Connect to the Claude app**) | [The Claude app](../away/the-claude-app.md) |
-
-The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now**, **Update on next launch** and **What's new** ([Claude Code's updates](../updates/claude-codes-updates.md)), and the signed-in account with **Sign in** and **Sign out…** ([Your Claude sign-in](../accounts/your-claude-sign-in.md)).
-
-## Accounts
-
-This page is this machine's own. None of it syncs, and a tab can't change it for itself. Accounts and their keys are on the [Accounts](../accounts/index.md) pages.
-
-| Setting | Section | Default | Explained in |
-|---|---|---|---|
-| **New folders use** | Accounts | Default | [A folder's account](../accounts/a-folders-account.md) |
-| An account's name and tag color | Accounts | Chosen when you add it | [API-key accounts](../accounts/api-key-accounts.md) |
-| **Warn when today's estimated spend passes ($)** and **Warn when this month's estimated spend passes ($)** | Accounts | No warning | [Spend and its warnings](../accounts/spend-and-its-warnings.md) |
-| **Change key…** and **Remove…** | Accounts | | [API-key accounts](../accounts/api-key-accounts.md) |
-| **Add an API key**: a **Name** and the key | Add an API key | No accounts besides Default | [API-key accounts](../accounts/api-key-accounts.md) |
-
 ## Tabs
 
-What each new tab starts with, and the folders you open them in.
+What every tab does at a usage limit, on a long turn and with its processes, and the folders you open them in. What a new tab starts with is its agent's: [Claude Code](#claude-code) and [Codex](#codex) have their own.
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Model** | New tabs start with | Claude Code's default | Yes | Yes (**Model**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
-| **Effort** | New tabs start with | The model's default | Yes | Yes (**Effort**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
-| **Permission mode** | New tabs start with | Claude Code's default, named with the mode it gives | Yes | Yes (**Permission mode**) | [Permission modes](../permissions/permission-modes.md) |
-| **Subagents** | New tabs start with | Claude decides | No | Yes (**Subagents**) | [Subagents](../conversation/subagents.md#discouraging-or-turning-off-subagents) |
 | **Continue tasks when a usage limit resets** | At a usage limit | On | Yes | Yes | [When a limit stops a task](../usage/when-a-limit-stops-a-task.md) |
 | **Use usage credits once a limit is used up** | At a usage limit | Off | Yes | Yes (**Use usage credits**, and the tab's menu) | [Tabs that don't use usage credits](../usage/tabs-that-dont-use-usage-credits.md) |
-| **Check in on long turns** | Check-ins on long turns | On | Yes | Yes (**Use different check-ins for this tab**) | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
+| **Check in on long turns** | Check-ins on long turns | On | Yes | Yes (**Use different check-ins for this tab**, and the tab's menu) | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **After the turn has run (minutes)** | Check-ins on long turns | 15 (0 turns it off) | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **After no output for (minutes)** | Check-ins on long turns | 5 (0 turns it off) | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
 | **Message** | Check-ins on long turns | "Everything OK? Give me a one or two sentence status update: what you're doing, and whether you're stuck or waiting on something." | Yes | Yes | [Check-ins on long turns](../composer/check-ins-on-long-turns.md) |
@@ -194,10 +159,87 @@ None of this page syncs.
 
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
-| **Extra arguments for every claude process** | Running claude | Empty | [Advanced](advanced.md#extra-arguments-for-claude) |
-| **Log protocol traffic**, with **Open log folder** | Running claude | Off | [Advanced](advanced.md#log-protocol-traffic) |
-| **Deventry's data folder**, with **Open data folder** | Running claude | | [Advanced](advanced.md#the-log-and-data-folders) |
+| **Log protocol traffic**, with **Open log folder** | Logs and files | Off | [Advanced](advanced.md#log-protocol-traffic) |
+| **Deventry's data folder**, with **Open data folder** | Logs and files | | [Advanced](advanced.md#the-log-and-data-folders) |
 | What Claude Code sent that Deventry doesn't know, with **Copy diagnostics** | Diagnostics | | [Advanced](advanced.md#diagnostics) |
+
+## All agents
+
+What every agent's tabs share, then what each agent can do. None of this page syncs.
+
+| Setting | Section | Default | Per tab | Explained in |
+|---|---|---|---|---|
+| **Subagents** | Subagents | The agent decides | Yes (**Subagents**) | [Subagents](../conversation/subagents.md#discouraging-or-turning-off-subagents) |
+| **Offer to continue in the other agent** | At a usage limit | Off | No | [Codex's usage](../codex/codex-and-usage.md#continuing-in-the-other-agent) |
+| **Ask before using a new folder's own configuration** | A folder's own configuration | On | No | [Folder trust](../permissions/folder-trust.md) |
+| **Trusted folders**, each with **Remove** | A folder's own configuration | The folders already used here | No | [Folder trust](../permissions/folder-trust.md#settings) |
+
+### What each agent can do
+
+The page ends with **What each agent can do**: what a tab offers depends on its agent. Every agent's tab has the conversation, Changed files, permission prompts, its modes and models, History, subagents and being a sub-thread; besides those, a row for each feature, with each agent's icon and ✓ or — beside it, and **Guide**, which opens its page here. A tab's menu and its **Tab settings…** leave out what its agent can't do and end with a line that says so, with **What each agent can do**, which opens Settings here.
+
+| Feature | Claude Code | Codex | GitHub Copilot |
+|---|---|---|---|
+| [Go back to an earlier message, branch and open a copy](../conversation/rewind-and-branch.md) | ✓ | ✓ | — |
+| [Sync its sessions to your other machines](../history/syncing-a-tab.md) | ✓ | ✓ | — |
+| [Be a thread (any agent's tab can be a sub-thread)](../threads/what-threads-are.md) | ✓ | ✓ | — |
+| [Start in a worktree of its own](../tabs/worktree-tabs.md) | ✓ | — | — |
+| [Run under an API key, a cloud provider or a local model](../accounts/index.md) | ✓ | — | — |
+| [Show its plan's limits, and wait for one to reset](../usage/when-a-limit-stops-a-task.md) | ✓ | ✓ | — |
+| [Message other sessions on this computer with @](../threads/reaching-other-sessions.md) | ✓ | — | — |
+| [Name its tab after the first prompt](../tabs/names-marks-and-pins.md) | ✓ | — | — |
+| [Suggest your next prompt](../composer/prompt-suggestions.md) | ✓ | — | — |
+| [Ultracode](../composer/model-effort-and-output-style.md#ultracode) | ✓ | — | — |
+| [Output styles](../composer/model-effort-and-output-style.md#output-style) | ✓ | — | — |
+| [The prompt cache's countdown](../usage/the-prompt-cache.md) | ✓ | — | — |
+| [Connect to the Claude app](../away/the-claude-app.md) | ✓ | — | — |
+| [Use usage credits past a limit](../usage/tabs-that-dont-use-usage-credits.md) | ✓ | — | — |
+| [Claude Docs](../plans/claude-docs.md) | ✓ | — | — |
+
+## Claude Code
+
+Only what a new Claude Code tab starts with syncs. The rest of the page stays on this machine, accounts and their keys too, which are on the [Accounts](../accounts/index.md) pages.
+
+| Setting | Section | Default | Syncs | Per tab | Explained in |
+|---|---|---|---|---|---|
+| **Check for Claude Code updates automatically** | Claude Code | On | No | No | [Claude Code's updates](../updates/claude-codes-updates.md) |
+| **Path to claude** | Claude Code | Found automatically | No | No | [The first launch](../getting-started/the-first-launch.md) |
+| Default, Claude Code's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Your Claude sign-in](../accounts/your-claude-sign-in.md) |
+| An account's name and tag color | Accounts | Chosen when you add it | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
+| **Warn when today's estimated spend passes ($)** and **Warn when this month's estimated spend passes ($)** | Accounts | No warning | No | No | [Spend and its warnings](../accounts/spend-and-its-warnings.md) |
+| **Change key…** and **Remove…** | Accounts | | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
+| A cloud provider account's **Change settings…** | Accounts | | No | No | [Cloud provider accounts](../accounts/cloud-provider-accounts.md) |
+| **New folders use** | Accounts | Default | No | No | [A folder's account](../accounts/a-folders-account.md) |
+| **Warn before continuing a session under another account** | Accounts | On | No | No | [Moving a tab to another account](../accounts/moving-a-tab-to-another-account.md) |
+| **Add an account**: a **Name**, its **Kind** and the key | Add an account | No accounts besides Default | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
+| **Add an account** for a cloud provider: **Sign in with**, what the provider needs, **Sign in again when the credentials expire** and the models | Add an account | On, for an AWS profile and gcloud | No | No | [Cloud provider accounts](../accounts/cloud-provider-accounts.md) |
+| **Model** | New Claude Code tabs | Claude Code's default | Yes | Yes (**Model**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
+| **Effort** | New Claude Code tabs | The model's default | Yes | Yes (**Effort**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
+| **Permission mode** | New Claude Code tabs | Claude Code's default, named with the mode it gives | Yes | Yes (**Permission mode**) | [Permission modes](../permissions/permission-modes.md) |
+| **Name each tab's session in Claude Code after the tab** | Starting a session | On | No | No | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
+| **Use my login shell's environment** (macOS and Linux only) | Starting a session | On | No | No | [Claude can't find a program](../troubleshooting/claude-cant-find-a-program.md) |
+| **Keep copies of files Claude changes, so prompts can be rewound** | Starting a session | On | No | No | [Rewind and branch](../conversation/rewind-and-branch.md) |
+| **Give Claude a task list** | Starting a session | On | No | No | [The Tasks page](../plans/the-tasks-page.md) |
+| **Summarize subagents' progress** | Starting a session | Off | No | No | [The agent map](../plans/the-agent-map.md) |
+| **Fallback model** | Starting a session | None | No | No | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
+| **Extra arguments for every claude process** | Starting a session | Empty | No | No | [Advanced](advanced.md#extra-arguments-for-claude) |
+| **Connect new tabs to the Claude app** | Claude app | Off | No | Own switch (**Connect to the Claude app**) | [The Claude app](../away/the-claude-app.md) |
+
+The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now**, **Update on next launch** and **What's new** ([Claude Code's updates](../updates/claude-codes-updates.md)), and what an organization has turned off for an account, each with **Remove** ([The Claude app](../away/the-claude-app.md)).
+
+## Codex
+
+None of this page syncs.
+
+| Setting | Section | Default | Per tab | Explained in |
+|---|---|---|---|---|
+| **Path to codex** | Codex | Found automatically | No | [Adding Codex](../codex/adding-codex.md) |
+| **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Accounts | No accounts besides Default | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
+| **Model**, a dropdown of the models Codex offered | New Codex tabs | Codex's own default | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Effort** | New Codex tabs | The model's own | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Mode** | New Codex tabs | Auto | No | [Codex tabs](../codex/codex-tabs.md#modes) |
+
+The page also shows the Codex Deventry found, with **Look again** and **Install Codex**, its own sign-in as **Default**, with **Sign in** and **Sign out** ([Adding Codex](../codex/adding-codex.md)), and each account besides it, with **Remove…** ([Codex accounts](../codex/codex-accounts.md)).
 
 ## Sessions
 
@@ -231,6 +273,20 @@ None of this page syncs, and a tab can't change it for itself.
 | **Command** (for a custom command), with **Test** | Diff tool | Empty | [External diff tools](../changes/external-diff-tools.md) |
 | **Open in the diff window** | Diff tool | Opens the file, as Open files in says (or in the app the OS uses, or the changes in the diff tool) | [The diff view](../changes/the-diff-view.md#opening-the-file) |
 
+## Attachments
+
+None of this page syncs, and a tab can't change it for itself. **Keep attachments** was All clients' **Keep files sent to tabs**.
+
+| Setting | Section | Default | Explained in |
+|---|---|---|---|
+| **Make frames from videos** | Videos | On | [Videos](../composer/videos.md) |
+| **Path to ffmpeg**, with **Install ffmpeg**, **Get ffmpeg** and **Look again** | Videos | Found by itself | [Videos](../composer/videos.md#ffmpeg) |
+| **One frame every** | Videos | 1 second (or 0.5, 2, 5 or 10 seconds) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **At most** | Videos | 40 frames (or 10, 20, 60 or 100) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Largest side** | Videos | 1280 pixels (or 640, 960 or 1920) | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Skip frames that barely change** | Videos | On | [Videos](../composer/videos.md#how-the-frames-are-chosen) |
+| **Keep attachments** | Keeping them | 1 month | [Videos](../composer/videos.md#settings), [Remote clients](../away/remote-clients.md#sending-images-and-files) |
+
 ## Timed messages
 
 None of this page syncs, so two machines never send the same message, and a tab can't change it for itself.
@@ -251,12 +307,12 @@ The first page under **Project tools**: what every kind of project shares. None 
 
 ## Unreal Engine
 
-Each kind of project Deventry knows has a page, which starts with two switches under **Projects**: **Recognize … projects** (off, Deventry treats its projects as plain folders, and their own actions and links still work; the sidebar says *Off* beside the page) and **Tell Claude about … projects**. Its own settings are under **Defaults**. None of them syncs.
+Each kind of project Deventry knows has a page, which starts with two switches under **Projects**: **Recognize … projects** (off, Deventry treats its projects as plain folders, and their own actions and links still work; the sidebar says *Off* beside the page) and **Tell the agents about … projects**. Its own settings are under **Defaults**. None of them syncs.
 
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
-| **Tell Claude about Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
+| **Tell the agents about Unreal Engine projects** | Projects | On | [Unreal Engine](../project-tools/unreal-engine.md) |
 | **Default editor configuration** | Defaults | Development (or DebugGame) | [Unreal Engine](../project-tools/unreal-engine.md) |
 | **Project files for** | Defaults | The OS's own: Visual Studio on Windows, Xcode on macOS, VS Code on Linux | [Unreal Engine](../project-tools/unreal-engine.md) |
 
@@ -265,7 +321,7 @@ Each kind of project Deventry knows has a page, which starts with two switches u
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
-| **Tell Claude about Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
+| **Tell the agents about Unity projects** | Projects | On | [Unity](../project-tools/unity.md) |
 | **Default code optimization** | Defaults | Release (or Debug) | [Unity](../project-tools/unity.md) |
 | **Prefer JSON logging** | Defaults | On | [Editor logs](../project-tools/editor-logs.md#unitys-json-log) |
 
@@ -274,7 +330,7 @@ Each kind of project Deventry knows has a page, which starts with two switches u
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Recognize Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
-| **Tell Claude about Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
+| **Tell the agents about Godot projects** | Projects | On | [Godot](../project-tools/godot.md) |
 | **Godot executable**, with **Browse…** and **Detect** | Defaults | Found automatically | [Godot](../project-tools/godot.md) |
 
 ## Git
@@ -328,6 +384,13 @@ None of this group syncs, and a tab can't change it for itself. A server's token
 | **Find a project's repository from its git remote** | Projects | On | [Tickets](../project-tools/tickets.md#where-a-projects-tickets-come-from) |
 | **Let Deventry change tickets** | Changing tickets | Off | [Tickets](../project-tools/tickets.md#change-a-ticket) |
 
+### Jira
+
+| Setting | Section | Default | Explained in |
+|---|---|---|---|
+| Each server, with **Set token…** (and for Jira Cloud, the email it goes with), and **Add a Jira server…** | Servers | None | [Tickets](../project-tools/tickets.md#sign-in) |
+| **Let Deventry change tickets** | Changing tickets | Off | [Tickets](../project-tools/tickets.md#change-a-ticket) |
+
 ### YouTrack
 
 | Setting | Section | Default | Explained in |
@@ -347,7 +410,7 @@ None of this group syncs, and a tab can't change it for itself. A client's secre
 | **Open new tabs** | What they can do | Off | [Remote clients](../away/remote-clients.md#what-remote-clients-can-do) |
 | **A tab needs permission or an answer** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A tab finishes its turn** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
-| **A tab's Claude Code stops with an error** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
+| **A tab's agent stops with an error** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **Usage alerts and accounts' spend warnings** | Messages | On | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **A project action finishes** | Messages | Off | [Remote clients](../away/remote-clients.md#what-the-bot-sends) |
 | **When**: **While I'm away** or **Always, silently while I'm at the desk** | Messages | While I'm away | [Remote clients](../away/remote-clients.md#when-messages-come) |
@@ -359,12 +422,20 @@ None of this group syncs, and a tab can't change it for itself. A client's secre
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Use a Telegram bot** | The bot | Off | [Remote clients](../away/remote-clients.md#setting-up-a-telegram-bot) |
+| **Send Claude's thinking** | Thinking | Off | [Remote clients](../away/remote-clients.md#claudes-thinking) |
+| **Send the media Claude makes** | Media | Off | [Remote clients](../away/remote-clients.md#media-claude-makes) |
+| **Send the media Claude reads** | Media | Off | [Remote clients](../away/remote-clients.md#media-claude-makes) |
+| **Hold an image or file sent on its own** | Images and files from you | On | [Remote clients](../away/remote-clients.md#sending-images-and-files) |
 
 ### Discord
 
 | Setting | Section | Default | Explained in |
 |---|---|---|---|
 | **Use a Discord bot** | The bot | Off | [Remote clients](../away/remote-clients.md#setting-up-a-discord-bot) |
+| **Send Claude's thinking** | Thinking | Off | [Remote clients](../away/remote-clients.md#claudes-thinking) |
+| **Send the media Claude makes** | Media | Off | [Remote clients](../away/remote-clients.md#media-claude-makes) |
+| **Send the media Claude reads** | Media | Off | [Remote clients](../away/remote-clients.md#media-claude-makes) |
+| **Hold an image or file sent on its own** | Images and files from you | On | [Remote clients](../away/remote-clients.md#sending-images-and-files) |
 
 ## A project's settings
 

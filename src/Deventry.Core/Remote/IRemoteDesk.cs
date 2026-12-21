@@ -2,6 +2,7 @@ namespace Deventry.Core.Remote;
 
 /// <summary>What became of something a client asked the desk to do: done, or why not, in words to show.</summary>
 /// <param name="TabId">The tab it was done in, for a tab it opened.</param>
+/// <param name="Reason">Why it wasn't done, or for one done, what was left out: a file Claude can't read.</param>
 public sealed record RemoteResult(bool Done, string? Reason = null, string? TabId = null)
 {
     public static RemoteResult Ok { get; } = new(true);
@@ -48,6 +49,32 @@ public interface IRemoteDesk
     /// <summary>Holds messages until <paramref name="until"/>, or lets them go again with null.</summary>
     void SetQuiet(DateTimeOffset? until);
 
+    /// <summary>
+    /// The client of <paramref name="kind"/> sends the images, videos and sounds Claude makes as they show in a tab's Media
+    /// window, as its page in Settings says (<b>Send the media Claude makes</b>, off by default); never while
+    /// <see cref="Detail"/> is just what happened.
+    /// </summary>
+    bool SendsImages(string kind);
+
+    /// <summary>
+    /// The client of <paramref name="kind"/> sends those Claude reads too (<b>Send the media Claude reads</b>, off by
+    /// default), such as an image another program wrote; never while <see cref="Detail"/> is just what happened.
+    /// </summary>
+    bool SendsReadImages(string kind);
+
+    /// <summary>
+    /// The client of <paramref name="kind"/> sends each block of the agent's thinking as it's done, silently, as its page
+    /// in Settings says (<b>Send Claude's thinking</b>, off by default); never while <see cref="Detail"/> is just what
+    /// happened.
+    /// </summary>
+    bool SendsThinking(string kind);
+
+    /// <summary>
+    /// The client of <paramref name="kind"/> holds an image or file sent with no words for the next message, as its page
+    /// in Settings says (<b>Hold an image or file sent on its own</b>, on by default).
+    /// </summary>
+    bool HoldsAttachments(string kind);
+
     /// <summary>Something happened. Raised on the UI thread: handlers queue their work and return.</summary>
     event Action<RemoteEvent>? EventRaised;
 
@@ -55,7 +82,8 @@ public interface IRemoteDesk
     Task<IReadOnlyList<RemoteTab>> GetTabsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Sends <paramref name="text"/> to a tab, as typing it at the desk would, from <paramref name="client"/> ("Telegram").</summary>
-    Task<RemoteResult> SendAsync(string tabId, string text, string client, CancellationToken cancellationToken = default);
+    /// <param name="attachments">Images and files sent with it (DESIGN.md §18, "Attachments from a client"); none for words alone.</param>
+    Task<RemoteResult> SendAsync(string tabId, string text, IReadOnlyList<RemoteAttachment> attachments, string client, CancellationToken cancellationToken = default);
 
     /// <summary>Stops the tab's agent, as its <b>Stop</b> does.</summary>
     Task<RemoteResult> StopAsync(string tabId, string client, CancellationToken cancellationToken = default);
@@ -78,6 +106,19 @@ public interface IRemoteDesk
     /// <summary>The favorite folders, then the recent ones, for opening a tab in.</summary>
     Task<IReadOnlyList<RemoteFolder>> GetFoldersAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The agents a tab in <paramref name="folder"/> can start with, the folder's usual first: each that's ready, as the
+    /// new tab picker offers them (DESIGN.md §18, "Agents side by side").
+    /// </summary>
+    Task<IReadOnlyList<RemoteAgent>> GetAgentsAsync(string folder, CancellationToken cancellationToken = default);
+
     /// <summary>Opens a tab in <paramref name="folder"/>, as the folder picker does; its id is the result's.</summary>
-    Task<RemoteResult> OpenTabAsync(string folder, string client, CancellationToken cancellationToken = default);
+    /// <param name="agent">The kind of agent it starts, which becomes the folder's usual; null for the folder's usual.</param>
+    Task<RemoteResult> OpenTabAsync(string folder, string client, string? agent = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancels shutting the computer down or putting it to sleep once Claude is done (DESIGN.md §9, "When Claude is
+    /// done"). At every level of <see cref="Access"/>: it only keeps the computer on.
+    /// </summary>
+    Task<RemoteResult> CancelWhenDoneAsync(string client, CancellationToken cancellationToken = default);
 }

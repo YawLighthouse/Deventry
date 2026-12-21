@@ -39,6 +39,14 @@ public sealed partial class TabGroupViewModel : ObservableObject
 
     private bool? _canMakeWorktrees;
 
+    /// <summary>
+    /// <b>New tab in a worktree</b>, and a ticket's: the folder is in git, and its new tabs start an agent that can begin
+    /// in a worktree of its own, which only Claude Code can (<see cref="Core.Agents.AgentFeatures.Worktrees"/>). The shell
+    /// keeps it current.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool OffersWorktreeTabs { get; set; }
+
     /// <summary>The folder name, or <c>parent/name</c> when two groups would otherwise look the same.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Label))]
@@ -54,13 +62,29 @@ public sealed partial class TabGroupViewModel : ObservableObject
     /// <summary>The user's name for the group, else <see cref="FolderLabel"/>.</summary>
     public string Label => Name ?? FolderLabel;
 
-    /// <summary>The account the group's new tabs use (DESIGN.md §4, "Accounts"); null for Default.</summary>
+    /// <summary>
+    /// The folder's usual agent, which its <b>+</b> opens, on its label while more than one agent is set up (DESIGN.md
+    /// §18, "Agents side by side", D); null hides it. A tab's row shows its own agent only when it isn't this one.
+    /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LabelAccountTag), nameof(HasLabelAccountTag))]
+    [NotifyPropertyChangedFor(nameof(HasUsualAgent), nameof(UsualAgentTip))]
+    public partial Core.Agents.IAgentType? UsualAgent { get; set; }
+
+    public bool HasUsualAgent => UsualAgent is not null;
+
+    public string? UsualAgentTip => UsualAgent is { } agent ? $"New tabs here start {agent.Name}" : null;
+
+    /// <summary>The account the group's new Claude Code tabs use (DESIGN.md §4, "Accounts"); null for Default.</summary>
+    [ObservableProperty]
     public partial ClaudeAccount? Account { get; set; }
 
-    /// <summary>The tag beside the label, for an account other than Default.</summary>
-    public AccountTag? LabelAccountTag => AccountTag.For(Account, showDefault: false);
+    /// <summary>
+    /// The tag beside the label: the account the folder's usual agent's new tabs use, other than Default (DESIGN.md §18,
+    /// "Agents side by side", step 8). The shell keeps it current.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLabelAccountTag))]
+    public partial AccountTag? LabelAccountTag { get; set; }
 
     public bool HasLabelAccountTag => LabelAccountTag is not null;
 
@@ -365,6 +389,6 @@ public sealed record PastSessionRow(HistoryEntry Entry, string Detail)
 /// <summary>One of the group colors, with the name its swatch has for screen readers and in its tip.</summary>
 public sealed record NamedColor(string Name, Color Color)
 {
-    /// <summary>Its name, as a list that picks one (Settings → Accounts) shows and reads it out.</summary>
+    /// <summary>Its name, as a list that picks one (Settings → Claude Code → Accounts) shows and reads it out.</summary>
     public override string ToString() => Name;
 }

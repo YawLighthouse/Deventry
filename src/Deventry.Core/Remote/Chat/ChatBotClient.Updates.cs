@@ -64,9 +64,12 @@ public abstract partial class ChatBotClient
 
     private sealed record ShowButton(string TabId, string PromptId) : Button;
 
-    private sealed record SendPendingButton(string TabId, string Text) : Button;
+    private sealed record SendPendingButton(string TabId, string Text, IReadOnlyList<RemoteAttachment> Files) : Button;
 
     private sealed record FolderButton(string Path) : Button;
+
+    /// <summary><c>/new</c>'s second question: a tab of this agent in the folder (DESIGN.md §18, "Agents side by side").</summary>
+    private sealed record AgentButton(string Path, string Kind, string Name) : Button;
 
     private ChatButton MakeButton(string label, Button action)
     {
@@ -130,32 +133,14 @@ public abstract partial class ChatBotClient
             await HandleCommandAsync(chat, command, argument, cancellationToken).ConfigureAwait(false);
             return;
         }
-        if (message.HasMedia)
+        // A voice message, a sticker, a video: nothing Claude reads.
+        if (message.HasMedia && message.Attachments.Count == 0)
         {
-            await SendAsync(chat, "Only text for now.", replyTo: ReplyTo(message), silent: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await SendAsync(chat, Format.Escape(RemoteMessages.OnlyTextAndFiles), replyTo: ReplyTo(message), silent: true, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
-        if (message.Text?.Trim() is not { Length: > 0 } text)
-        {
-            return;
-        }
-        if (_awaiting.Remove(chat, out var waiting))
-        {
-            await waiting(text, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-        if (message.ReplyTo is { } replied && _messageTabs.TryGetValue((chat, replied), out var tabId))
-        {
-            await SendToTabAsync(chat, tabId, text, ReplyTo(message), cancellationToken).ConfigureAwait(false);
-        }
-        else if (_targets.TryGetValue(chat, out var target))
-        {
-            await SendToTabAsync(chat, target, text, ReplyTo(message), cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            await AskWhichTabAsync(chat, text, ReplyTo(message), cancellationToken).ConfigureAwait(false);
-        }
+        await HandleContentAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A message to reply to: none for a command the service delivered without one.</summary>
@@ -328,26 +313,38 @@ public abstract partial class ChatBotClient
 
     // ---- Talking to a tab -------------------------------------------------------------------------------------------
 
-    private async Task SendToTabAsync(long chat, string tabId, string text, long? replyTo, CancellationToken cancellationToken)
+    private async Task SendToTabAsync(long chat, string tabId, string text, IReadOnlyList<RemoteAttachment> files, long? replyTo, CancellationToken cancellationToken)
     {
-        var result = await Desk.SendAsync(tabId, text, Name, cancellationToken).ConfigureAwait(false);
+        var result = await Desk.SendAsync(tabId, text, files, Name, cancellationToken).ConfigureAwait(false);
         if (!result.Done)
         {
             await SendAsync(chat, Format.Escape(result.Reason ?? "Couldn't send it."), replyTo: replyTo, silent: true, cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
         _engaged.Add(tabId);
+        if (result.Reason is { } leftOut)
+        {
+            // Sent, but some of it couldn't go: a file Claude can't read.
+            await SendAsync(chat, Format.Escape(leftOut), replyTo: replyTo, silent: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
         if (await FindTabAsync(tabId, cancellationToken).ConfigureAwait(false) is not { } tab)
         {
             return;
         }
         // Its message shows what the tab is doing, edited in place: the turn's end is a new one.
-        var heading = $"Sent to {Format.Bold(tab.Name)}.";
+        var images = files.Count(f => Protocol.MessageImage.DetectMediaType(f.Data) is not null);
+        var heading = files.Count == 0 ? $"Sent to {Format.Bold(tab.Name)}."
+            : $"Sent to {Format.Bold(tab.Name)}, with {Format.Escape(RemoteMessages.Things(images, files.Count - images))}.";
         var id = await SendAsync(chat, LiveText(heading, tab), LiveButtons(tab), replyTo, silent: true, tabId: tab.Id, cancellationToken: cancellationToken).ConfigureAwait(false);
         StartLive(chat, id, heading, tab);
+        // A tab waiting on a prompt goes no further until it's answered: it's asked under the status that says so.
+        if (tab.Prompt is { } prompt)
+        {
+            await AskBelowAsync(chat, tab, prompt, cancellationToken).ConfigureAwait(false);
+        }
     }
 
-    private async Task AskWhichTabAsync(long chat, string text, long? replyTo, CancellationToken cancellationToken)
+    private async Task AskWhichTabAsync(long chat, string text, IReadOnlyList<RemoteAttachment> files, long? replyTo, CancellationToken cancellationToken)
     {
         var tabs = (await Desk.GetTabsAsync(cancellationToken).ConfigureAwait(false)).Where(t => !t.IsReadOnly).ToList();
         if (tabs.Count == 0)
@@ -355,7 +352,7 @@ public abstract partial class ChatBotClient
             await SendAsync(chat, "No tabs are open to send that to.", replyTo: replyTo, silent: true, cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
-        var buttons = Rows(tabs.Select(t => MakeButton(t.Name, new SendPendingButton(t.Id, text))), 2);
+        var buttons = Rows(tabs.Select(t => MakeButton(t.Name, new SendPendingButton(t.Id, text, files))), 2);
         await SendAsync(chat, "Which tab is this for?", buttons, replyTo, silent: true, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -443,23 +440,59 @@ public abstract partial class ChatBotClient
                 break;
             case SendPendingButton pending:
                 await Toast(tap, null, cancellationToken).ConfigureAwait(false);
-                _buttons.Remove(key);
+                // The question's other buttons go too, and the files they'd have sent with them.
+                foreach (var other in _buttons.Where(b => b.Value is SendPendingButton p && ReferenceEquals(p.Files, pending.Files) && p.Text == pending.Text)
+                             .Select(b => b.Key).ToList())
+                {
+                    _buttons.Remove(other);
+                }
                 if (tap is { Chat: { } questionChat, MessageId: { } question })
                 {
                     await PacedAsync(token => DeliverButtonsAsync(questionChat, question, null, token), cancellationToken).ConfigureAwait(false);
                 }
-                await SendToTabAsync(chat, pending.TabId, pending.Text, null, cancellationToken).ConfigureAwait(false);
+                await SendToTabAsync(chat, pending.TabId, pending.Text, pending.Files, null, cancellationToken).ConfigureAwait(false);
+                break;
+            case SendHeldButton held:
+                await Toast(tap, null, cancellationToken).ConfigureAwait(false);
+                await SendHeldAsync(held.Chat, timedOut: false, cancellationToken).ConfigureAwait(false);
+                break;
+            case DiscardHeldButton discard:
+                await Toast(tap, null, cancellationToken).ConfigureAwait(false);
+                await TakeHeldAsync(discard.Chat, RemoteMessages.Discarded, cancellationToken).ConfigureAwait(false);
                 break;
             case FolderButton folder:
-                var opened = await Desk.OpenTabAsync(folder.Path, Name, cancellationToken).ConfigureAwait(false);
-                await Toast(tap, opened.Done ? null : opened.Reason, cancellationToken).ConfigureAwait(false);
-                if (opened.Done && opened.TabId is { } openedId && await FindTabAsync(openedId, cancellationToken).ConfigureAwait(false) is { } openedTab)
+                // While more than one agent is ready, which one, the folder's usual first and marked.
+                var agents = await Desk.GetAgentsAsync(folder.Path, cancellationToken).ConfigureAwait(false);
+                if (agents.Count > 1)
                 {
-                    _targets[chat] = openedTab.Id;
-                    await SendAsync(chat, $"Opened {Format.Bold(openedTab.Name)}. Your messages go to it now.", silent: true, tabId: openedTab.Id,
+                    await Toast(tap, null, cancellationToken).ConfigureAwait(false);
+                    var choices = Rows(agents.Select(a => MakeButton(a.IsUsual ? $"★ {a.Name} (usual)" : a.Name, new AgentButton(folder.Path, a.Kind, a.Name))), 1);
+                    await SendAsync(chat, $"Open a tab in {Format.Bold(Formats.FolderName(folder.Path))} with which agent?", choices, silent: true,
                         cancellationToken: cancellationToken).ConfigureAwait(false);
+                    break;
                 }
+                await OpenTabAsync(chat, tap, folder.Path, null, cancellationToken).ConfigureAwait(false);
                 break;
+            case AgentButton agent:
+                await OpenTabAsync(chat, tap, agent.Path, agent, cancellationToken).ConfigureAwait(false);
+                break;
+            case CancelWhenDoneButton:
+                await CancelWhenDoneAsync(tap, cancellationToken).ConfigureAwait(false);
+                break;
+        }
+    }
+
+    /// <summary>Opens a tab in <paramref name="folder"/>, with <paramref name="agent"/> when one was chosen, and sends the chat's messages to it.</summary>
+    private async Task OpenTabAsync(long chat, ChatTap tap, string folder, AgentButton? agent, CancellationToken cancellationToken)
+    {
+        var opened = await Desk.OpenTabAsync(folder, Name, agent?.Kind, cancellationToken).ConfigureAwait(false);
+        await Toast(tap, opened.Done ? null : opened.Reason, cancellationToken).ConfigureAwait(false);
+        if (opened.Done && opened.TabId is { } openedId && await FindTabAsync(openedId, cancellationToken).ConfigureAwait(false) is { } openedTab)
+        {
+            _targets[chat] = openedTab.Id;
+            var with = agent is null ? "" : $" with {Format.Escape(agent.Name)}";
+            await SendAsync(chat, $"Opened {Format.Bold(openedTab.Name)}{with}. Your messages go to it now.", silent: true, tabId: openedTab.Id,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -559,6 +592,16 @@ public abstract partial class ChatBotClient
 
     /// <summary>Sends a file, with a caption as the service writes it. Returns its message's id.</summary>
     protected abstract Task<long> DeliverFileAsync(long chat, string fileName, byte[] content, string caption, bool silent, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends images, up to <see cref="RemoteImage.MostPerAlbum"/>, as one album where the service has them, with a caption
+    /// as the service writes it, as a reply to <paramref name="replyTo"/>. Returns the first message's id.
+    /// </summary>
+    protected abstract Task<long> DeliverImagesAsync(long chat, IReadOnlyList<RemoteImage> images, string caption, long? replyTo, bool silent,
+        CancellationToken cancellationToken);
+
+    /// <summary>Sends a video or a sound, as the service plays it where it can, with a caption as the service writes it. Returns its message's id.</summary>
+    protected abstract Task<long> DeliverMediaFileAsync(long chat, RemoteMediaFile file, string caption, bool silent, CancellationToken cancellationToken);
 
     /// <summary>Answers a tap, with a short note only its sender sees when there's one.</summary>
     protected abstract Task AnswerTapAsync(ChatTap tap, string? text, CancellationToken cancellationToken);

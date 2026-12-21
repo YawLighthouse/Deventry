@@ -1,9 +1,8 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.App.Conversation;
 using Deventry.App.Tests.Support;
 using Deventry.Core.Composer;
-using Deventry.Core.Installation;
 using Deventry.Core.Processes;
-using Deventry.Core.Sessions;
 using Deventry.MockApi;
 
 namespace Deventry.App.Tests;

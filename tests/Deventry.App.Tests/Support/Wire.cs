@@ -34,6 +34,17 @@ internal static class Wire
     public static string Text(string? parent, string text) =>
         Assistant(parent, new JsonObject { ["type"] = "text", ["text"] = text });
 
+    public static string Thinking(string? parent, string thinking) =>
+        Assistant(parent, new JsonObject { ["type"] = "thinking", ["thinking"] = thinking });
+
+    /// <summary>A piece of thinking as it streams, with <c>--include-partial-messages</c>.</summary>
+    public static string ThinkingDelta(string? parent, string thinking) => new JsonObject
+    {
+        ["type"] = "stream_event",
+        ["event"] = new JsonObject { ["type"] = "content_block_delta", ["index"] = 0, ["delta"] = new JsonObject { ["type"] = "thinking_delta", ["thinking"] = thinking } },
+        ["parent_tool_use_id"] = parent,
+    }.ToJsonString();
+
     private static string Assistant(string? parent, JsonObject block) => new JsonObject
     {
         ["type"] = "assistant",

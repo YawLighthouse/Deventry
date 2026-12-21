@@ -147,4 +147,33 @@ public class TimedMessagesUiTests
         Assert.Equal(h.WorkFolder, editor.Folder);
         Assert.Null(h.Services.TimedMessages.TakeEditorRequest());
     }
+
+    [AvaloniaFact]
+    public async Task A_message_with_its_agent_shown_is_added_from_the_drawn_editor()
+    {
+        await using var h = new TabTestHarness(dispatcher: new AvaloniaUiDispatcher());
+        h.Services.RememberModels(Deventry.App.Services.AgentsService.Default,
+            [new Deventry.Core.Sessions.ModelInfo("opus", "claude-opus-5-5", "Opus", null, true, ["low", "high"])]);
+        h.Services.TimedMessages.RequestEditor(TimedMessagesService.NewMessage(h.WorkFolder));
+        using var settings = new SettingsViewModel(h.Services, null, host: h.Shell) { SelectedCategory = SettingsCategory.TimedMessages };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        var editor = Assert.IsType<Deventry.App.ViewModels.Settings.TimedMessageEditor>(settings.TimedMessages.Editor);
+        Assert.True(editor.ShowsAgents);
+        editor.Name = "Morning triage";
+        editor.Text = Text;
+        UiText.Settle(window);
+        Assert.Null(editor.Problem);
+
+        // As the guide's pictures add it: Deventry's command channel clicks the control named Add.
+        var commands = new Deventry.App.Services.Automation.AutomationCommands(_ => null, findByTitle: _ => window);
+        var clicked = commands.Execute(new() { Verb = "click", Name = "Add" });
+        Assert.True(clicked.Ok, clicked.Error);
+        UiText.Settle(window);
+
+        Assert.Null(settings.TimedMessages.Editor);
+        Assert.Single(h.Services.Settings.TimedMessages.Messages);
+        window.Close();
+    }
 }

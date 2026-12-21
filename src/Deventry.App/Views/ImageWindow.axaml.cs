@@ -88,12 +88,7 @@ public partial class ImageWindow : Window
     /// </summary>
     public void ShowBeside(Window owner)
     {
-        if (owner.Screens.ScreenFromWindow(owner) is { } screen)
-        {
-            var area = screen.WorkingArea.ToRect(screen.Scaling);
-            MaxWidth = Math.Max(MinWidth, Math.Min(MaxWidth, area.Width * 0.9));
-            MaxHeight = Math.Max(MinHeight, Math.Min(MaxHeight, area.Height * 0.9));
-        }
+        ScreenRoom.FitTo(this, owner);
         Show(owner);
     }
 

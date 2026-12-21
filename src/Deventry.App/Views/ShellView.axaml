@@ -41,6 +41,20 @@
       <Setter Property="Command" Value="{Binding Assign}" />
       <Setter Property="CommandParameter" Value="{Binding Thread}" />
     </ControlTheme>
+    <!-- New sub-thread with ▸ on a thread (DESIGN.md §18, "Agents side by side"): each agent that can start a tab, the one
+         the thread's next New sub-thread starts ticked. The menu is made again as that changes, so the binding stays one-way. -->
+    <ControlTheme x:Key="SubThreadAgentMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SubThreadAgentMenuItem">
+      <Setter Property="ToggleType" Value="Radio" />
+      <Setter Property="IsChecked" Value="{Binding IsNext, Mode=OneWay}" />
+      <Setter Property="Command" Value="{Binding Open}" />
+      <Setter Property="CommandParameter" Value="{Binding Agent}" />
+    </ControlTheme>
+    <DataTemplate x:Key="SubThreadAgentMenuItemTemplate" DataType="vm:SubThreadAgentMenuItem">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Classes="menuicon" Data="{Binding IconKey, Converter={x:Static conversation:ToolIcons.Geometry}}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
     <!-- Account ▸ in a group's and a tab's menu (DESIGN.md §4, "Accounts"): Default, then each account with its tag's
          color, the one in use ticked. The menu is made again as that changes, so the binding stays one-way. -->
     <ControlTheme x:Key="AccountMenuItemTheme" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:AccountMenuItem">
@@ -48,12 +62,17 @@
       <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
       <Setter Property="Command" Value="{Binding Pick}" />
       <Setter Property="CommandParameter" Value="{Binding Id}" />
+      <!-- With more than one agent's accounts, each agent's name is a section's title (DESIGN.md §18, "Agents side by side") -->
+      <Setter Property="IsEnabled" Value="{Binding IsEntry}" />
     </ControlTheme>
     <DataTemplate x:Key="AccountMenuItemTemplate" DataType="vm:AccountMenuItem">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Ellipse Width="8" Height="8" Fill="{Binding Brush}" IsVisible="{Binding HasBrush}" VerticalAlignment="Center" />
-        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-      </StackPanel>
+      <Panel>
+        <TextBlock Classes="menusection" Text="{Binding Name}" IsVisible="{Binding IsHeader}" Margin="0" />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEntry}">
+          <Ellipse Width="8" Height="8" Fill="{Binding Brush}" IsVisible="{Binding HasBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Panel>
     </DataTemplate>
     <DataTemplate x:Key="MarkMenuItemTemplate" DataType="vm:MarkMenuItem">
       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -210,46 +229,6 @@
         </ItemsControl>
       </StackPanel>
     </DataTemplate>
-    <DataTemplate x:Key="TicketsSquare" DataType="vm:TicketsViewModel">
-      <Button Classes="tab" Classes.selected="{Binding IsSelected}" Width="38" Height="34" Padding="0" HorizontalAlignment="Center"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectTicketsCommand}" CommandParameter="{Binding}"
-              ToolTip.Tip="{Binding RowTip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding DisplayName}">
-        <Path Data="{StaticResource IconTicket}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Stretch="Uniform"
-              HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <Button.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Open beside" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenBesideCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
-                      IsVisible="{Binding !IsShown}" />
-            <MenuItem Header="Close pane" Command="{Binding ClosePaneCommand}" IsVisible="{Binding IsInSplit}" />
-            <Separator />
-            <MenuItem Header="Close" Command="{Binding CloseCommand}" />
-          </ContextMenu>
-        </Button.ContextMenu>
-      </Button>
-    </DataTemplate>
-    <DataTemplate x:Key="ProjectFilesSquare" DataType="vm:ProjectFilesViewModel">
-      <Button Classes="tab" Classes.selected="{Binding IsSelected}" Width="38" Height="34" Padding="0" HorizontalAlignment="Center"
-              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectFilesCommand}" CommandParameter="{Binding}"
-              ToolTip.Tip="{Binding RowTip}" ToolTip.Placement="Right" AutomationProperties.Name="{Binding DisplayName}">
-        <Panel>
-          <Path Data="{StaticResource IconFiles}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="12" Height="12" Stretch="Uniform"
-                HorizontalAlignment="Center" VerticalAlignment="Center" />
-          <Ellipse Width="5" Height="5" Fill="{DynamicResource WarningTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,5,0"
-                   IsVisible="{Binding HasUnsaved}" />
-        </Panel>
-        <Button.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Open beside" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenBesideCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}"
-                      IsVisible="{Binding !IsShown}" />
-            <MenuItem Header="Close pane" Command="{Binding ClosePaneCommand}" IsVisible="{Binding IsInSplit}" />
-            <Separator />
-            <MenuItem Header="Close" Command="{Binding CloseCommand}" />
-          </ContextMenu>
-        </Button.ContextMenu>
-      </Button>
-    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -278,7 +257,7 @@
       <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
     <!-- An account's tag on a group's label and a tab's row (DESIGN.md §4, "Accounts"): its color, softened behind the
-         name; Default's is muted. Rounder in the Claude style. -->
+         name; Default's is muted. Rounder in the Claude and Codex styles. -->
     <Style Selector="Border.accounttag">
       <Setter Property="CornerRadius" Value="3" />
       <Setter Property="BorderThickness" Value="1" />
@@ -297,7 +276,7 @@
     <Style Selector="Border.accounttag.default TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
     </Style>
-    <Style Selector="controls|AppearanceScope.claude Border.accounttag">
+    <Style Selector="controls|AppearanceScope.rounded Border.accounttag">
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="6,0" />
     </Style>
@@ -314,6 +293,16 @@
     </Style>
     <!-- The project's icon (DESIGN.md §18, "Project tools"): 13 pixels, fitted and centred, as a shape stretched into a
          fixed size draws from its top left -->
+    <!-- A tab's agent, before its name while tabs of more than one agent are open (DESIGN.md §18, "Its icon") -->
+    <Style Selector="Path.agenticon">
+      <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="StrokeThickness" Value="1.3" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="Width" Value="11" />
+      <Setter Property="Height" Value="11" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
     <Style Selector="Path.projecticon">
       <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
       <Setter Property="StrokeThickness" Value="1.4" />
@@ -438,7 +427,7 @@
       <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
-    <Style Selector="controls|AppearanceScope.claude Border.taskbadge, controls|AppearanceScope.claude Border.foldbadge">
+    <Style Selector="controls|AppearanceScope.rounded Border.taskbadge, controls|AppearanceScope.rounded Border.foldbadge">
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <!-- What a collapsed tab hides (DESIGN.md §4, "Sidebar"): how many rows, then the most urgent of them in its status
@@ -466,7 +455,7 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="4,0" />
     </Style>
-    <Style Selector="controls|AppearanceScope.claude Border.rowbadge">
+    <Style Selector="controls|AppearanceScope.rounded Border.rowbadge">
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <!-- Subagents running: the chip in the accent, as their rows' highlight is -->
@@ -488,15 +477,15 @@
   </UserControl.Styles>
 
   <!-- Settings → Appearance → Density (DESIGN.md §14): "compact" tightens the rows, the conversation and the composer,
-       through the styles in App.axaml and TabView. Settings → Appearance → Style (DESIGN.md §3): "claude" gives them
-       the Claude apps' shapes. Settings → Appearance → Full-width conversation (DESIGN.md §14): "fullwidth" lets the
+       through the styles in App.axaml and TabView. Settings → Appearance → Style (DESIGN.md §3): "rounded" gives them
+       the Claude and Codex styles' shapes. Settings → Appearance → Full-width conversation (DESIGN.md §14): "fullwidth" lets the
        conversation and the composer fill the tab. Settings → Conversation → Quieter in-between steps (DESIGN.md §18,
        "Conversation cards"): "quietsteps" draws the steps on the way without their cards' tint and outline, and
        Settings → Conversation → Indent your messages: "indentyou" starts your messages' cards further in, and Indent
        Claude's steps: "indentsteps" its thinking, tool calls and subagents. -->
   <controls:AppearanceScope ColumnDefinitions="Auto,*"
                             Classes.compact="{Binding IsCompact}"
-                            Classes.claude="{Binding IsClaudeStyle}"
+                            Classes.rounded="{Binding IsRoundedStyle}"
                             Classes.fullwidth="{Binding IsFullWidth}"
                             Classes.quietsteps="{Binding IsQuietSteps}"
                             Classes.indentyou="{Binding IsIndentYou}"
@@ -598,6 +587,10 @@
                                   ToolTip.Tip="{Binding LabelAccountTag.Name, StringFormat='New tabs here run under {0}', FallbackValue={x:Null}}">
                             <TextBlock Text="{Binding LabelAccountTag.Name, FallbackValue=''}" />
                           </Border>
+                          <!-- The folder's usual agent, which its + opens, while more than one agent is set up (DESIGN.md §18, "Agents side by side") -->
+                          <Path x:Name="GroupAgentIcon" DockPanel.Dock="Left" Classes="agenticon" Margin="0,0,5,0" VerticalAlignment="Center"
+                                IsVisible="{Binding HasUsualAgent}" ToolTip.Tip="{Binding UsualAgentTip}"
+                                Data="{Binding UsualAgent.IconKey, Converter={x:Static conversation:ToolIcons.Geometry}, FallbackValue={x:Null}}" />
                           <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </DockPanel>
                         <Button.ContextMenu>
@@ -608,9 +601,22 @@
                             <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                             </MenuItem>
+                            <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
+                            <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
+                              <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                              <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                              <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
+                            </MenuItem>
                             <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                             <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
-                                      IsVisible="{Binding CanMakeWorktrees}" ToolTip.Tip="A tab whose Claude works in a separate checkout, on its own branch">
+                                      IsVisible="{Binding OffersWorktreeTabs}" ToolTip.Tip="A Claude Code tab that works in a separate checkout, on its own branch">
                               <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconBranch}" /></MenuItem.Icon>
                             </MenuItem>
                             <!-- A message sent at a time, to a new tab here (DESIGN.md §18, "Timed messages") -->
@@ -695,7 +701,9 @@
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenProjectFilesCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconFiles}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.2" Width="11" Height="11" Stretch="Uniform" />
                       </Button>
+                      <!-- Its usual agent; resting the pointer on it shows the tray of every agent that can start a tab (DESIGN.md §4, "Opening a tab") -->
                       <Button Grid.Column="4" Classes="flat" Padding="6" ToolTip.Tip="New tab in this folder" AutomationProperties.Name="New tab in this folder"
+                              PointerEntered="OnNewTabPlusEntered" PointerExited="OnNewTabPlusExited" Click="OnNewTabPlusClicked"
                               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconPlus}" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.4" Width="9" Height="9" Stretch="Uniform" />
                       </Button>
@@ -814,6 +822,10 @@
                                               ToolTip.Tip="{Binding RowAccountTag.Tip, FallbackValue={x:Null}}">
                                         <TextBlock Text="{Binding RowAccountTag.Name, FallbackValue=''}" />
                                       </Border>
+                                      <!-- Its agent, when it isn't its group's usual (DESIGN.md §18, "Its icon", "Agents side by side") -->
+                                      <Path x:Name="TabAgentIcon" DockPanel.Dock="Left" Classes="agenticon" Margin="0,0,5,0" VerticalAlignment="Center"
+                                            IsVisible="{Binding ShowsAgentIcon}" Data="{Binding AgentIconKey, Converter={x:Static conversation:ToolIcons.Geometry}}"
+                                            ToolTip.Tip="{Binding Agent.Name}" />
                                       <Panel>
                                         <!-- Its session starting, with Tab activity's bars: the name shimmers until it's ready -->
                                         <TextBlock Classes="tabname" Classes.starting="{Binding ShowsStartingShimmer}" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding !IsRenaming}" />
@@ -924,7 +936,7 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconMarkFlag}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
-                                    <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                                    <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersCopies}"
                                               ToolTip.Tip="A new tab that carries this session on as a copy">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -979,8 +991,11 @@
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconThread}" /></MenuItem.Icon>
                                       <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                                 ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
-                                      <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
-                                      <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                      <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}"
+                                                ToolTip.Tip="{Binding NewSubThreadTip}" />
+                                      <MenuItem Header="New sub-thread with" ItemsSource="{Binding SubThreadAgents}" IsVisible="{Binding OffersSubThreadAgents}"
+                                                ItemContainerTheme="{StaticResource SubThreadAgentMenuItemTheme}" ItemTemplate="{StaticResource SubThreadAgentMenuItemTemplate}" />
+                                      <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                       <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                       <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />
                                       <MenuItem Header="Show with its sub-threads" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowThreadSideBySideCommand}" CommandParameter="{Binding}"
@@ -1002,6 +1017,11 @@
                                               ToolTip.Tip="{x:Static vm:TabViewModel.UsageCreditsMenuTip}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconCardStats}" /></MenuItem.Icon>
                                     </MenuItem>
+                                    <!-- Whether Deventry checks in on the tab's long turns, or as Settings → Tabs says (DESIGN.md §5, "Check-ins on long turns") -->
+                                    <MenuItem Header="Check in on long turns" ToggleType="CheckBox" IsChecked="{Binding ChecksIn, Mode=OneWay}"
+                                              Command="{Binding ToggleCheckInsCommand}" ToolTip.Tip="{Binding CheckInsMenuTip}">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconChat}" /></MenuItem.Icon>
+                                    </MenuItem>
                                     <!-- Started without the folder's own configuration (DESIGN.md §7, "Folder trust") -->
                                     <MenuItem Header="Trust this folder" Command="{Binding TrustFolderCommand}" IsVisible="{Binding IsWithoutFolderSettings}"
                                               ToolTip.Tip="Start Claude Code again with this folder's own settings, MCP servers and CLAUDE.md">
@@ -1010,6 +1030,10 @@
                                     <MenuItem Header="Export conversation…" Command="{Binding ExportConversationCommand}"
                                               ToolTip.Tip="Save the conversation as a Markdown file or a web page">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolWrite}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Token breakdown…" Command="{Binding ShowTokenBreakdownCommand}"
+                                              ToolTip.Tip="What this tab's tokens went on, turn by turn, in a window of its own">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconTokenBreakdown}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Copy session ID" Command="{Binding CopySessionIdCommand}" IsVisible="{Binding HasSessionId}"
                                               ToolTip.Tip="What claude --resume takes">
@@ -1023,7 +1047,7 @@
                                     <Separator />
                                     <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                                     <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                                    <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                               Command="{Binding ToggleSyncToLibraryCommand}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                                     </MenuItem>
@@ -1031,16 +1055,31 @@
                                     <MenuItem Header="Sync now" Command="{Binding SyncNowCommand}" IsVisible="{Binding SyncToLibrary}"
                                               ToolTip.Tip="{Binding SyncNowTip}" ToolTip.ShowOnDisabled="True" />
                                     <!-- Remote Control (DESIGN.md §18): disabled, with the reason as its tip, when the account can't use it -->
-                                    <MenuItem Header="Connect to the Claude app" ToggleType="CheckBox" IsChecked="{Binding RemoteControl.IsOn, Mode=OneWay}"
+                                    <MenuItem Header="Connect to the Claude app" ToggleType="CheckBox" IsChecked="{Binding RemoteControl.IsOn, Mode=OneWay}" IsVisible="{Binding OffersRemoteControl}"
                                               Command="{Binding RemoteControl.ToggleCommand}" ToolTip.Tip="{Binding RemoteControl.ToggleTip}" ToolTip.ShowOnDisabled="True">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPhone}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Open in the Claude app" Command="{Binding RemoteControl.OpenInClaudeAppCommand}" IsVisible="{Binding RemoteControl.HasUrl}" />
+                                    <!-- Remote clients hear nothing of the tab, and can't reach it (DESIGN.md §18, "Remote clients", "Keeping a tab from them") -->
+                                    <MenuItem Header="Keep from remote clients" ToggleType="CheckBox" IsChecked="{Binding KeepsFromRemoteClients, Mode=OneWay}"
+                                              Command="{Binding ToggleKeepFromRemoteClientsCommand}"
+                                              ToolTip.Tip="Telegram and Discord hear nothing of this tab, its turns, prompts or images, and can't send to it, answer it or stop it">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsRemoteClients}" /></MenuItem.Icon>
+                                    </MenuItem>
                                     <Separator />
                                     <MenuItem Header="Close" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}">
                                       <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
                                     </MenuItem>
                                     <MenuItem Header="Close other tabs" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseOtherTabsCommand}" CommandParameter="{Binding}" />
+                                    <!-- What the tab's agent can't do, said once rather than by missing entries (DESIGN.md §18, "Agents side by side", C) -->
+                                    <Separator IsVisible="{Binding HasMissingFeatures}" />
+                                    <MenuItem Classes="menunote" IsEnabled="False" IsVisible="{Binding HasMissingFeatures}">
+                                      <MenuItem.Header><TextBlock Text="{Binding MissingFeaturesLine}" /></MenuItem.Header>
+                                    </MenuItem>
+                                    <MenuItem Header="What each agent can do" IsVisible="{Binding HasMissingFeatures}"
+                                              Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowAgentFeaturesCommand}">
+                                      <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolAgent}" /></MenuItem.Icon>
+                                    </MenuItem>
                                   </ContextMenu>
                                 </Button.ContextMenu>
                               </Button>
@@ -1304,13 +1343,31 @@
                         <MenuItem Header="New tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewTabInGroupCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPlus}" /></MenuItem.Icon>
                         </MenuItem>
+                        <!-- Each agent that's found, which the folder's next new tabs take too (DESIGN.md §18, "A tab's agent") -->
+                        <MenuItem Header="New Claude Code tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewClaudeCodeTabInGroupCommand}" CommandParameter="{Binding}"
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsDefaultAgentOffered}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentClaudeCode}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="New Codex tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCodexTabInGroupCommand}" CommandParameter="{Binding}"
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCodexAvailable}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCodex}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="New GitHub Copilot tab here" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewCopilotTabInGroupCommand}" CommandParameter="{Binding}"
+                                  IsVisible="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).IsCopilotAvailable}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconAgentCopilot}" /></MenuItem.Icon>
+                        </MenuItem>
                         <!-- Its own git worktree, so its edits don't meet the other tabs' (DESIGN.md §4, "Worktree tabs") -->
                         <MenuItem Header="New tab in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewWorktreeTabCommand}" CommandParameter="{Binding}"
-                                  IsVisible="{Binding CanMakeWorktrees}" ToolTip.Tip="A tab whose Claude works in a separate checkout, on its own branch">
+                                  IsVisible="{Binding OffersWorktreeTabs}" ToolTip.Tip="A Claude Code tab that works in a separate checkout, on its own branch">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconBranch}" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
                         <MenuItem Classes="menusection" Header="Folder" IsEnabled="False" />
+                        <!-- The project's menu, which its icon on the group's row opens in the full sidebar, beside the group's color
+                             (DESIGN.md §18, "Project tools") -->
+                        <MenuItem Header="Project tools…" Click="OnShowProjectMenu" IsVisible="{Binding ProjectTools, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTools}" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Header="Open project files" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenProjectFilesCommand}" CommandParameter="{Binding}">
                           <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconFiles}" /></MenuItem.Icon>
                         </MenuItem>
@@ -1357,20 +1414,7 @@
                       </ContextMenu>
                     </Button.ContextMenu>
                   </Button>
-                  <!-- The project's tools and links (DESIGN.md §18, "Project tools"), as on the group's row -->
-                  <Button x:Name="ProjectSquare" Classes="flat" Width="38" Height="28" Padding="0" HorizontalAlignment="Center"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                          IsVisible="{Binding ProjectTools, Converter={x:Static ObjectConverters.IsNotNull}}"
-                          ToolTip.Tip="{Binding ProjectTools.ButtonTip, FallbackValue={x:Null}}" ToolTip.Placement="Right" AutomationProperties.Name="Project tools">
-                    <ContentControl Content="{Binding ProjectTools}" ContentTemplate="{StaticResource ProjectIcon}" />
-                    <Button.Flyout>
-                      <Flyout Placement="RightEdgeAlignedTop" FlyoutPresenterClasses="sectioned" Opened="OnProjectMenuOpened" Closed="OnProjectMenuClosed">
-                        <ContentControl Content="{Binding ProjectTools}" ContentTemplate="{StaticResource ProjectMenu}" />
-                      </Flyout>
-                    </Button.Flyout>
-                  </Button>
-                  <ContentControl Content="{Binding Files}" IsVisible="{Binding HasFiles}" ContentTemplate="{StaticResource ProjectFilesSquare}" />
-                  <ContentControl Content="{Binding Tickets}" IsVisible="{Binding HasTickets}" ContentTemplate="{StaticResource TicketsSquare}" />
+                  <!-- Only the tabs under it: the project's tools, Project Files and Tickets are in its menu (DESIGN.md §4, "Sidebar") -->
                   <ItemsControl ItemsSource="{Binding Tabs}" IsVisible="{Binding IsExpanded}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -1422,7 +1466,7 @@
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconMarkFlag}" /></MenuItem.Icon>
                               </MenuItem>
                               <MenuItem Header="Clear mark" Command="{Binding ClearMarkCommand}" IsVisible="{Binding HasMark}" />
-                              <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}"
+                              <MenuItem Header="Duplicate tab" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).DuplicateTabCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersCopies}"
                                         ToolTip.Tip="A new tab that carries this session on as a copy">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsTabs}" /></MenuItem.Icon>
                               </MenuItem>
@@ -1466,8 +1510,11 @@
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconThread}" /></MenuItem.Icon>
                                 <MenuItem Header="Make this tab a thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).MakeThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanMakeThread}"
                                           ToolTip.Tip="Its Claude can hand work to other tabs in this folder, its sub-threads, and gets their results back" />
-                                <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
-                                <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}" />
+                                <MenuItem Header="New sub-thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsThread}"
+                                          ToolTip.Tip="{Binding NewSubThreadTip}" />
+                                <MenuItem Header="New sub-thread with" ItemsSource="{Binding SubThreadAgents}" IsVisible="{Binding OffersSubThreadAgents}"
+                                          ItemContainerTheme="{StaticResource SubThreadAgentMenuItemTheme}" ItemTemplate="{StaticResource SubThreadAgentMenuItemTemplate}" />
+                                <MenuItem Header="New sub-thread in a worktree" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).NewSubThreadInWorktreeCommand}" CommandParameter="{Binding}" IsVisible="{Binding OffersSubThreadsInWorktrees}" />
                                 <MenuItem Header="Assign to thread" ItemsSource="{Binding AssignableThreads}" ItemContainerTheme="{StaticResource ThreadMenuItemTheme}" IsVisible="{Binding CanBeAssigned}" />
                                 <MenuItem Header="Go to thread" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).GoToThreadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsSubThread}" />
                                 <MenuItem Header="Show with its sub-threads" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowThreadSideBySideCommand}" CommandParameter="{Binding}"
@@ -1489,6 +1536,11 @@
                                         ToolTip.Tip="{x:Static vm:TabViewModel.UsageCreditsMenuTip}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconCardStats}" /></MenuItem.Icon>
                               </MenuItem>
+                              <!-- Whether Deventry checks in on the tab's long turns, or as Settings → Tabs says (DESIGN.md §5, "Check-ins on long turns") -->
+                              <MenuItem Header="Check in on long turns" ToggleType="CheckBox" IsChecked="{Binding ChecksIn, Mode=OneWay}"
+                                        Command="{Binding ToggleCheckInsCommand}" ToolTip.Tip="{Binding CheckInsMenuTip}">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconChat}" /></MenuItem.Icon>
+                              </MenuItem>
                               <!-- Started without the folder's own configuration (DESIGN.md §7, "Folder trust") -->
                               <MenuItem Header="Trust this folder" Command="{Binding TrustFolderCommand}" IsVisible="{Binding IsWithoutFolderSettings}"
                                         ToolTip.Tip="Start Claude Code again with this folder's own settings, MCP servers and CLAUDE.md">
@@ -1497,6 +1549,10 @@
                               <MenuItem Header="Export conversation…" Command="{Binding ExportConversationCommand}"
                                         ToolTip.Tip="Save the conversation as a Markdown file or a web page">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolWrite}" /></MenuItem.Icon>
+                              </MenuItem>
+                              <MenuItem Header="Token breakdown…" Command="{Binding ShowTokenBreakdownCommand}"
+                                        ToolTip.Tip="What this tab's tokens went on, turn by turn, in a window of its own">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconTokenBreakdown}" /></MenuItem.Icon>
                               </MenuItem>
                               <MenuItem Header="Copy session ID" Command="{Binding CopySessionIdCommand}" IsVisible="{Binding HasSessionId}"
                                         ToolTip.Tip="What claude --resume takes">
@@ -1510,7 +1566,7 @@
                               <Separator />
                               <MenuItem Classes="menusection" Header="Other devices" IsEnabled="False" />
                               <!-- The item ticks itself as it's clicked, then runs the command, so the binding stays one-way -->
-                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}"
+                              <MenuItem Header="Sync to other machines" ToggleType="CheckBox" IsChecked="{Binding SyncToLibrary, Mode=OneWay}" IsVisible="{Binding OffersSessionLibrary}"
                                         Command="{Binding ToggleSyncToLibraryCommand}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSync}" /></MenuItem.Icon>
                               </MenuItem>
@@ -1518,14 +1574,29 @@
                               <MenuItem Header="Sync now" Command="{Binding SyncNowCommand}" IsVisible="{Binding SyncToLibrary}"
                                         ToolTip.Tip="{Binding SyncNowTip}" ToolTip.ShowOnDisabled="True" />
                               <!-- Remote Control (DESIGN.md §18): disabled, with the reason as its tip, when the account can't use it -->
-                              <MenuItem Header="Connect to the Claude app" ToggleType="CheckBox" IsChecked="{Binding RemoteControl.IsOn, Mode=OneWay}"
+                              <MenuItem Header="Connect to the Claude app" ToggleType="CheckBox" IsChecked="{Binding RemoteControl.IsOn, Mode=OneWay}" IsVisible="{Binding OffersRemoteControl}"
                                         Command="{Binding RemoteControl.ToggleCommand}" ToolTip.Tip="{Binding RemoteControl.ToggleTip}" ToolTip.ShowOnDisabled="True">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconPhone}" /></MenuItem.Icon>
                               </MenuItem>
                               <MenuItem Header="Open in the Claude app" Command="{Binding RemoteControl.OpenInClaudeAppCommand}" IsVisible="{Binding RemoteControl.HasUrl}" />
+                              <!-- Remote clients hear nothing of the tab, and can't reach it (DESIGN.md §18, "Remote clients", "Keeping a tab from them") -->
+                              <MenuItem Header="Keep from remote clients" ToggleType="CheckBox" IsChecked="{Binding KeepsFromRemoteClients, Mode=OneWay}"
+                                        Command="{Binding ToggleKeepFromRemoteClientsCommand}"
+                                        ToolTip.Tip="Telegram and Discord hear nothing of this tab, its turns, prompts or images, and can't send to it, answer it or stop it">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconSettingsRemoteClients}" /></MenuItem.Icon>
+                              </MenuItem>
                               <Separator />
                               <MenuItem Header="Close" Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}">
                                 <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconClose}" /></MenuItem.Icon>
+                              </MenuItem>
+                              <!-- What the tab's agent can't do, said once rather than by missing entries (DESIGN.md §18, "Agents side by side", C) -->
+                              <Separator IsVisible="{Binding HasMissingFeatures}" />
+                              <MenuItem Classes="menunote" IsEnabled="False" IsVisible="{Binding HasMissingFeatures}">
+                                <MenuItem.Header><TextBlock Text="{Binding MissingFeaturesLine}" /></MenuItem.Header>
+                              </MenuItem>
+                              <MenuItem Header="What each agent can do" IsVisible="{Binding HasMissingFeatures}"
+                                        Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ShowAgentFeaturesCommand}">
+                                <MenuItem.Icon><Path Classes="menuicon" Data="{StaticResource IconToolAgent}" /></MenuItem.Icon>
                               </MenuItem>
                             </ContextMenu>
                           </Button.ContextMenu>
@@ -1893,7 +1964,8 @@
 
     <!-- History (DESIGN.md §9) -->
     <Border Grid.ColumnSpan="2" Classes="overlay" IsVisible="{Binding IsHistoryOpen}" PointerPressed="OnHistoryOverlayPressed">
-      <ContentControl Content="{Binding History}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,20">
+      <!-- As wide as the window lets it be, up to its own width, centred (HistoryView's MaxWidth) -->
+      <ContentControl Content="{Binding History}" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="24,50,24,20">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:HistoryViewModel">
             <views:HistoryView />
@@ -1924,6 +1996,34 @@
             <Button Content="{Binding SecondaryText}" Command="{Binding SecondaryCommand}" IsVisible="{Binding HasSecondary}" />
             <Button Classes="accent" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+    <!-- Continue in Codex (DESIGN.md §18, "Agents side by side"): what the work's first message carries, before its tab opens -->
+    <Border Grid.ColumnSpan="2" Classes="overlay" IsVisible="{Binding HasHandover}">
+      <Border Classes="dialog" HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" DataContext="{Binding Handover}">
+        <StackPanel Spacing="14" x:DataType="vm:HandoverViewModel">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding Lead}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Parts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HandoverPart">
+                <CheckBox IsChecked="{Binding IsIncluded}" Margin="0,2" AutomationProperties.Name="{Binding Title}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Classes="small muted" Text="{Binding Size}" VerticalAlignment="Center" />
+                  </Grid>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="small muted" Text="{Binding Total}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+              <Button Classes="accent" Content="{Binding OpenText}" Command="{Binding OpenCommand}" IsDefault="True" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Border>

@@ -32,6 +32,19 @@ public sealed class FolderEntry(string path, string? branch, DateTimeOffset? las
 
     public string? Branch { get; } = branch;
 
+    /// <summary>
+    /// The icon of the agent its next new tab starts, while more than one agent can (DESIGN.md §4, "Opening a tab"); null
+    /// otherwise.
+    /// </summary>
+    public string? UsualIconKey { get; init; }
+
+    public bool HasUsualIcon => UsualIconKey is not null;
+
+    /// <summary>The account its next new tab of an agent with accounts runs under, when it isn't Default.</summary>
+    public AccountTag? UsualAccount { get; init; }
+
+    public bool HasUsualAccount => UsualAccount is not null;
+
     public bool HasBranch => Branch is not null;
 
     public bool IsFavorite { get; } = isFavorite;
@@ -79,6 +92,7 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         _services = services;
         _shell = shell;
+        ReadStartWithChoices();
         Refresh();
     }
 
@@ -108,8 +122,7 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         if (entry is { Exists: true })
         {
-            _shell.ClosePicker();
-            await _shell.OpenFolderAsync(entry.Path);
+            await StartAsync(entry.Path);
         }
     }
 
@@ -121,8 +134,7 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
     {
         if (await _services.Platform.PickFolderAsync("Choose a working folder") is { } folder)
         {
-            _shell.ClosePicker();
-            await _shell.OpenFolderAsync(folder);
+            await StartAsync(folder);
         }
     }
 
@@ -181,16 +193,30 @@ public sealed partial class NewTabPickerViewModel : ViewModelBase
         int OpenTabs(string path) => _shell.AllTabs.Count(t => FolderHistory.SamePath(t.GroupFolder, path));
         DateTimeOffset? LastUsed(string path) => state.RecentFolders.FirstOrDefault(r => FolderHistory.SamePath(r.Path, path))?.LastUsed;
 
+        // Each folder's usual agent, while there's more than one to choose, and its account when it isn't Default.
+        var severalAgents = AgentOptions.Count(o => o.IsReady) > 1;
+        FolderEntry Entry(string path, DateTimeOffset? lastUsed, bool isFavorite, int number)
+        {
+            var agent = AgentsService.ForFolder(state, path, _services.NewTabAgent);
+            return new FolderEntry(path, GitInfo.TryGetBranch(path), lastUsed, OpenTabs(path), isFavorite, number, _services.Time)
+            {
+                UsualIconKey = severalAgents ? agent.IconKey : null,
+                UsualAccount = agent.Features.HasFlag(Core.Agents.AgentFeatures.Accounts)
+                    ? AccountTag.For(_services.Accounts.Find(_services.Accounts.ForFolder(path)), showDefault: false)
+                    : null,
+            };
+        }
+
         var number = 1;
         Favorites.Clear();
         foreach (var path in state.FavoriteFolders.Where(Matches))
         {
-            Favorites.Add(new FolderEntry(path, GitInfo.TryGetBranch(path), LastUsed(path), OpenTabs(path), isFavorite: true, number++, _services.Time));
+            Favorites.Add(Entry(path, LastUsed(path), isFavorite: true, number++));
         }
         Recents.Clear();
         foreach (var recent in state.RecentFolders.Where(r => !FolderHistory.IsFavorite(state, r.Path) && Matches(r.Path)))
         {
-            Recents.Add(new FolderEntry(recent.Path, GitInfo.TryGetBranch(recent.Path), recent.LastUsed, OpenTabs(recent.Path), isFavorite: false, number++, _services.Time));
+            Recents.Add(Entry(recent.Path, recent.LastUsed, isFavorite: false, number++));
         }
         Selected = All.FirstOrDefault(e => e.Exists);
         OnPropertyChanged(nameof(HasFavorites));

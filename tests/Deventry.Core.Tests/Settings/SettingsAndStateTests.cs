@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.Protocol;
 using Deventry.Core.Sessions;
@@ -63,14 +64,14 @@ public sealed class SettingsAndStateTests : IDisposable
         var store = new JsonFileStore<AppSettings>(Path.Combine(_root, "settings.json"));
         var settings = new AppSettings();
         settings.Appearance.Theme = ThemeChoice.Dark;
-        settings.NewTabs.DefaultModel = "sonnet";
+        settings.Agents.ClaudeCode().NewTabs.Model = "sonnet";
         settings.QuickSuffixes.Add(new QuickSuffix { Label = "Mine", Text = "Do it my way." });
 
         await store.SaveAsync(settings, TestContext.Current.CancellationToken);
         var loaded = store.Load();
 
         Assert.Equal(ThemeChoice.Dark, loaded.Appearance.Theme);
-        Assert.Equal("sonnet", loaded.NewTabs.DefaultModel);
+        Assert.Equal("sonnet", loaded.Agents.ClaudeCode().NewTabs.Model);
         Assert.Contains(loaded.QuickSuffixes, s => s.Label == "Mine");
         Assert.Contains("\"theme\": \"dark\"", await File.ReadAllTextAsync(store.Path, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
@@ -101,6 +102,27 @@ public sealed class SettingsAndStateTests : IDisposable
 
         settings.Sessions.DeleteOldLibrarySessions = false;
         Assert.Null(settings.Sessions.LibraryRetention());
+    }
+
+    [Theory]
+    [InlineData(null, AppIconStyle.Deventry, "deventry")]
+    [InlineData("true", AppIconStyle.Deventry, "deventry")]
+    [InlineData("false", AppIconStyle.None, "none")]
+    public async Task The_icons_style_carries_on_from_the_switch_it_replaced(string? animateIcon, AppIconStyle style, string written)
+    {
+        var path = Path.Combine(_root, "settings.json");
+        var formerJson = animateIcon is null ? "" : $"\"animateIcon\": {animateIcon}, ";
+        File.WriteAllText(path, $"{{ \"notifications\": {{ {formerJson}\"badge\": false }} }}");
+        var store = new JsonFileStore<AppSettings>(path);
+
+        var settings = store.Load();
+
+        Assert.Equal(style, settings.Notifications.IconStyle);
+        Assert.False(settings.Notifications.Badge);
+        await store.SaveAsync(settings, TestContext.Current.CancellationToken);
+        var saved = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("animateIcon", saved, StringComparison.Ordinal);
+        Assert.Contains($"\"iconStyle\": \"{written}\"", saved, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -207,19 +229,20 @@ public sealed class SettingsAndStateTests : IDisposable
     {
         var store = new JsonFileStore<AppState>(Path.Combine(_root, "state.json"));
         var started = DateTimeOffset.Parse("2026-09-28T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
-        await store.SaveAsync(new AppState
+        var saved = new AppState
         {
             Tabs = [new TabState { Folder = "/work/api", SessionStartedAt = started }],
             Window = new WindowPlacement(40, 60, 1200.5, 800, true),
-            KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", "Most capable", true, ["low", "high"])],
             DismissedClaudeUpdate = "2.1.290",
             NotifiedClaudeUpdate = "2.1.290",
-        }, TestContext.Current.CancellationToken);
+        };
+        saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", "Most capable", true, ["low", "high"])];
+        await store.SaveAsync(saved, TestContext.Current.CancellationToken);
 
         var loaded = store.Load();
 
         Assert.Equal(new WindowPlacement(40, 60, 1200.5, 800, true), loaded.Window);
-        var model = Assert.Single(loaded.KnownModels);
+        var model = Assert.Single(loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
         Assert.Equal(("opus", "Opus", true), (model.Value, model.DisplayName, model.SupportsEffort));
         Assert.Equal(["low", "high"], model.SupportedEffortLevels);
         Assert.Equal("2.1.290", loaded.DismissedClaudeUpdate);

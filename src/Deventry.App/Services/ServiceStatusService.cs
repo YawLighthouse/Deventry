@@ -4,10 +4,11 @@ using Microsoft.Extensions.Logging;
 namespace Deventry.App.Services;
 
 /// <summary>
-/// Claude's service status (DESIGN.md §18, "Service status"): reads status.claude.com at launch and every 5 minutes,
-/// and straight away (at most once a minute) when a tab's request to the Claude API fails on Anthropic's side. A
-/// failed read backs off, 5 minutes, then 10, up to 30, and the status is unknown meanwhile. Runs only while Settings →
-/// General → Show Claude's service status is on. The header's dot and the banner are <c>ServiceStatusViewModel</c>.
+/// An agent's provider's service status (DESIGN.md §18, "Service status"): reads its status page (Claude's is
+/// status.claude.com) once started and every 5 minutes, and straight away (at most once a minute) when a tab's request
+/// fails on the provider's side. A failed read backs off, 5 minutes, then 10, up to 30, and the status is unknown
+/// meanwhile. A page with no feed Deventry can read is always unknown. Runs only while Settings → General → Show the
+/// agents' service status is on. Each agent's dot in the header and the banner are <c>ServiceStatusViewModel</c>'s.
 /// </summary>
 public sealed class ServiceStatusService : IDisposable
 {
@@ -20,7 +21,9 @@ public sealed class ServiceStatusService : IDisposable
     public static readonly TimeSpan TroubleInterval = TimeSpan.FromMinutes(1);
 
     private readonly AppServices _services;
-    private readonly StatusFeed _feed;
+    private readonly StatusFeed? _feed;
+    private readonly string _kind;
+    private readonly bool _isDefault;
     private readonly ILogger _logger;
     private readonly Lock _lock = new();
     private ITimer? _timer;
@@ -35,11 +38,41 @@ public sealed class ServiceStatusService : IDisposable
     private bool _started;
     private bool _disposed;
 
-    public ServiceStatusService(AppServices services, StatusFeed? feed = null)
+    /// <param name="page">The agent's provider's status page (<see cref="Core.Agents.IAgentType.StatusPage"/>).</param>
+    /// <param name="kind">The agent's kind, which its dismissed banner is kept by.</param>
+    /// <param name="isDefault">The default agent's, Claude Code's, whose dismissed banner is kept as it was before agents.</param>
+    public ServiceStatusService(AppServices services, StatusPage page, string kind, bool isDefault, StatusFeed? feed = null)
     {
         _services = services;
-        _feed = feed ?? new StatusFeed(services.Http, services.UserAgent);
+        Page = page;
+        _kind = kind;
+        _isDefault = isDefault;
+        _feed = feed ?? (page.SummaryUrl is { } url ? new StatusFeed(services.Http, services.UserAgent, url) : null);
         _logger = services.Loggers.CreateLogger<ServiceStatusService>();
+    }
+
+    /// <summary>The status page it reads.</summary>
+    public StatusPage Page { get; }
+
+    /// <summary>The banner the user dismissed for this provider, kept with this machine's state.</summary>
+    private ServiceStatusDismissal? Dismissal
+    {
+        get => _isDefault ? _services.State.DismissedServiceStatus : _services.State.DismissedServiceStatuses?.GetValueOrDefault(_kind);
+        set
+        {
+            if (_isDefault)
+            {
+                _services.State.DismissedServiceStatus = value;
+            }
+            else if (value is not null)
+            {
+                (_services.State.DismissedServiceStatuses ??= new(StringComparer.Ordinal))[_kind] = value;
+            }
+            else
+            {
+                _services.State.DismissedServiceStatuses?.Remove(_kind);
+            }
+        }
     }
 
     /// <summary>Started, and the setting is on: the dot shows.</summary>
@@ -55,14 +88,24 @@ public sealed class ServiceStatusService : IDisposable
     public event Action? Changed;
 
     /// <summary>The banner shows: something watched isn't well, and the user hasn't dismissed it.</summary>
-    public bool ShowsBanner => IsActive && Report is { ShowsBanner: true } report && _services.State.DismissedServiceStatus?.Covers(report) != true;
+    public bool ShowsBanner => IsActive && Report is { ShowsBanner: true } report && Dismissal?.Covers(report) != true;
 
-    /// <summary>At launch: checks now and every 5 minutes after, if Settings allows.</summary>
+    /// <summary>
+    /// Checks now and every 5 minutes after, if Settings allows: Claude's at launch, another agent's once it's in use
+    /// (DESIGN.md §6, "The header's agents"). Starting it again does nothing.
+    /// </summary>
     public void Start()
     {
+        if (_started)
+        {
+            return;
+        }
         _started = true;
         OnSettingsChanged();
     }
+
+    /// <summary>It has been started: its agent is in use, or it's Claude's.</summary>
+    public bool IsStarted => _started;
 
     /// <summary>Turning the setting off stops the checks and hides the dot and banner; on checks straight away.</summary>
     public void OnSettingsChanged()
@@ -80,14 +123,15 @@ public sealed class ServiceStatusService : IDisposable
             _nextDue = null;
             _lastStarted = null;
             _failures = 0;
-            if (on)
+            if (on && _feed is not null)
             {
                 _timer = _services.Time.CreateTimer(_ => OnTimer(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             }
         }
         IsActive = on;
-        Report = null;
-        Error = null;
+        // A page with no feed to read is unknown from the start, and stays so.
+        Report = on && _feed is null ? ServiceStatusReport.Unknown(Page, _services.Time.GetUtcNow()) : null;
+        Error = on && _feed is null ? $"Deventry can't read {Page.Host} yet: it has no feed of {Page.Provider}'s status to rely on." : null;
         Changed?.Invoke();
         if (on)
         {
@@ -173,7 +217,7 @@ public sealed class ServiceStatusService : IDisposable
     {
         if (Report is { ShowsBanner: true } report)
         {
-            _services.State.DismissedServiceStatus = ServiceStatusDismissal.Of(report);
+            Dismissal = ServiceStatusDismissal.Of(report);
             _services.SaveState();
             Changed?.Invoke();
         }
@@ -188,8 +232,8 @@ public sealed class ServiceStatusService : IDisposable
         try
         {
             // Off the caller's thread: a timer tick, a tab's event on the UI thread, or the setting.
-            var summary = await Task.Run(() => _feed.GetSummaryAsync()).ConfigureAwait(false);
-            report = ServiceStatusReport.From(summary, _services.Time.GetUtcNow());
+            var summary = await Task.Run(() => _feed!.GetSummaryAsync()).ConfigureAwait(false);
+            report = ServiceStatusReport.From(summary, Page, _services.Time.GetUtcNow());
         }
         catch (StatusFeedException ex)
         {
@@ -198,7 +242,7 @@ public sealed class ServiceStatusService : IDisposable
         catch (Exception ex)
         {
             // Whatever went wrong, the status is only unknown.
-            error = $"Couldn't read status.claude.com: {ex.Message}";
+            error = $"Couldn't read {Page.Host}: {ex.Message}";
         }
         if (error is not null)
         {
@@ -226,12 +270,12 @@ public sealed class ServiceStatusService : IDisposable
             {
                 return;
             }
-            Report = report ?? ServiceStatusReport.Unknown(asOf);
+            Report = report ?? ServiceStatusReport.Unknown(Page, asOf);
             Error = error;
-            if (report is { IsAllClear: true } && _services.State.DismissedServiceStatus is not null)
+            if (report is { IsAllClear: true } && Dismissal is not null)
             {
                 // Back to normal: the next incident shows, whatever it is.
-                _services.State.DismissedServiceStatus = null;
+                Dismissal = null;
                 _services.SaveState();
             }
             Changed?.Invoke();

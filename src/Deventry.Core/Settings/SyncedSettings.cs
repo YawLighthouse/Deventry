@@ -19,6 +19,16 @@ public static class SyncedSettings
     /// </summary>
     public static IReadOnlyList<string> PerMachine { get; } = ["appearance.zoom", "appearance.systemTitleBar"];
 
+    /// <summary>
+    /// What syncs of each agent's own settings (<c>agents.&lt;kind&gt;</c>; DESIGN.md §13, "Agents as plugins"): how its new
+    /// tabs start. Where its program is, and the rest of its own, stay per machine.
+    /// </summary>
+    public static IReadOnlyList<string> AgentSections { get; } = ["newTabs"];
+
+    /// <summary>The paths <see cref="SettingsSync.Flatten"/> copies: the sections, and each of <paramref name="agentKinds"/>' own that sync.</summary>
+    public static IEnumerable<string> PathsToSync(IEnumerable<string> agentKinds) =>
+        [.. Sections, .. agentKinds.SelectMany(kind => AgentSections.Select(section => $"agents.{kind}.{section}"))];
+
     /// <summary>Synced as one value each: the shortcut overrides come and go by command id.</summary>
     public static IReadOnlyList<string> Leaves { get; } = ["keyboard.bindings"];
 
@@ -28,8 +38,12 @@ public static class SyncedSettings
     /// </summary>
     public static bool Syncs(string path)
     {
-        var section = path.Split('.')[0];
-        return Sections.Contains(section, StringComparer.Ordinal)
+        var parts = path.Split('.');
+        if (parts is ["agents", _, var agentSection, ..])
+        {
+            return AgentSections.Contains(agentSection, StringComparer.Ordinal);
+        }
+        return Sections.Contains(parts[0], StringComparer.Ordinal)
             && !PerMachine.Any(p => path == p || path.StartsWith(p + ".", StringComparison.Ordinal));
     }
 }

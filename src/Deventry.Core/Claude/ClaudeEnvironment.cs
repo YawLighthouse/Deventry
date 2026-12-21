@@ -8,14 +8,32 @@ namespace Deventry.Core.Claude;
 public static class ClaudeEnvironment
 {
     /// <summary>
-    /// Variables that Claude Code sets for the processes it starts. If Deventry was itself started from inside a
-    /// Claude Code session, these are inherited and make <c>claude</c> behave as that session's child: in the
-    /// milestone 1 spike it ignored the given credentials and reported "Not logged in". User configuration such as
-    /// <c>CLAUDE_CONFIG_DIR</c> or <c>CLAUDE_CODE_USE_BEDROCK</c> is deliberately not on this list.
-    /// Tracked in compat/surface.yaml.
+    /// Variables that Claude Code sets for the processes it starts, then every other agent's
+    /// (<see cref="Agents.IAgentType.SessionVariables"/>, which the App adds with <see cref="AlsoRemove"/>). If Deventry was
+    /// itself started from inside a Claude Code session, these are inherited and make <c>claude</c> behave as that session's
+    /// child: in the milestone 1 spike it ignored the given credentials and reported "Not logged in". Every agent's are
+    /// removed, so an agent Deventry starts is a session of its own whichever agent Deventry was started from (DESIGN.md
+    /// §13, "Agents as plugins"). User configuration such as <c>CLAUDE_CONFIG_DIR</c>, <c>CLAUDE_CODE_USE_BEDROCK</c> or
+    /// <c>CODEX_HOME</c> is deliberately on none of the lists. Tracked in compat/surface.yaml.
     /// </summary>
-    public static readonly IReadOnlySet<string> SessionVariables = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    public static IReadOnlySet<string> SessionVariables => _registeredVariables;
+
+    private static volatile IReadOnlySet<string> _registeredVariables = new HashSet<string>(ClaudeCodeVariables, StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Lock VariablesLock = new();
+
+    /// <summary>Removes another agent's session variables too, as Claude Code's are.</summary>
+    public static void AlsoRemove(IEnumerable<string> variables)
     {
+        lock (VariablesLock)
+        {
+            _registeredVariables = new HashSet<string>(_registeredVariables.Concat(variables), StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Claude Code's own, which its agent declares as its <c>SessionVariables</c>.</summary>
+    public static IReadOnlyList<string> ClaudeCodeVariables =>
+    [
         "CLAUDECODE",
         "CLAUDE_CODE_ENTRYPOINT",
         "CLAUDE_CODE_CHILD_SESSION",
@@ -31,7 +49,7 @@ public static class ClaudeEnvironment
         "CLAUDE_EFFORT",
         "CLAUDE_AGENT_SDK_VERSION",
         "AI_AGENT",
-    };
+    ];
 
     /// <summary>The current process environment, cleaned, with <paramref name="overrides"/> applied.</summary>
     public static IReadOnlyDictionary<string, string> Create(IReadOnlyDictionary<string, string?>? overrides = null) =>

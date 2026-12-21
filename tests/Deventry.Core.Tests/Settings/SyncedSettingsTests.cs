@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Deventry.Agents.Codex;
+using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.Core.Tests.Settings;
@@ -9,8 +11,12 @@ public class SyncedSettingsTests
     [Fact]
     public void A_setting_syncs_exactly_when_settings_sync_copies_it()
     {
-        var json = JsonSerializer.SerializeToNode(new AppSettings(), JsonFileStore<AppSettings>.Options)!.AsObject();
-        var copied = SettingsSync.Flatten(json, SyncedSettings.Sections, SyncedSettings.Leaves).Keys
+        var settings = new AppSettings();
+        // Every agent's own, as the App has them once each agent has been asked for its settings.
+        settings.Agents.ClaudeCode();
+        settings.Agents.Codex();
+        var json = JsonSerializer.SerializeToNode(settings, JsonFileStore<AppSettings>.Options)!.AsObject();
+        var copied = SettingsSync.Flatten(json, SyncedSettings.PathsToSync([AgentKinds.ClaudeCode, CodexAgent.KindName]), SyncedSettings.Leaves).Keys
             .Where(path => !SyncedSettings.PerMachine.Contains(path, StringComparer.Ordinal))
             .ToHashSet(StringComparer.Ordinal);
         var every = SettingsSync.Flatten(json, json.Select(p => p.Key), SyncedSettings.Leaves).Keys;
@@ -22,9 +28,9 @@ public class SyncedSettingsTests
     [Theory]
     [InlineData("appearance.theme", true)]
     [InlineData("appearance.zoom", false)]
-    [InlineData("newTabs.defaultModel", true)]
+    [InlineData("agents.claude-code.newTabs.model", true)]
     [InlineData("keyboard.bindings", true)]
-    [InlineData("claudeCode.subagents", false)]
+    [InlineData("agents.subagents", false)]
     [InlineData("diffTool.kind", false)]
     [InlineData("projectTools.types", false)]
     [InlineData("git.path", false)]

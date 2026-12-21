@@ -3,6 +3,7 @@ using System.Globalization;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.Core;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Platform.Processes;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -193,7 +194,7 @@ public sealed partial class ProcessMonitorViewModel : ViewModelBase
     partial void OnIsPanelVisibleChanged(bool value) => UpdateSampler();
 
     /// <summary>The session started: follow its <c>claude</c> and what it starts.</summary>
-    internal void AttachTree(ClaudeSession session)
+    internal void AttachTree(IAgentSession session)
     {
         if (_services.ProcessTrees is not { } trees || session.ProcessId is not { } pid)
         {
@@ -266,7 +267,7 @@ public sealed partial class ProcessMonitorViewModel : ViewModelBase
         {
             _processTools.Remove(gone);
         }
-        var running = _host.ToolItems.LastOrDefault(t => t is { Name: "Bash", IsComplete: false });
+        var running = _host.ToolItems.LastOrDefault(t => t is { Call.Kind: ToolKind.Command, IsComplete: false });
         foreach (var snapshot in snapshots.Where(s => !s.IsRoot && !_processTools.ContainsKey(s.Pid)))
         {
             if (running is not null)
@@ -491,7 +492,7 @@ public sealed partial class ProcessMonitorViewModel : ViewModelBase
             // With their command lines when there are servers to know, by their arguments.
             var tree = _tree?.Sample(includeCommandLines: mcpServers.Count > 0) ?? [];
             var servers = McpServerProcesses.Find(tree, mcpServers);
-            return [.. tree.Where(s => !s.IsRoot && !servers.Contains(s.Pid)), .. _host.ProjectJobProcesses(includeCommandLines: false)];
+            return [.. tree.Where(s => !s.IsRoot && !servers.Contains(s.Pid) && !McpServerProcesses.IsConsoleHost(s, tree)), .. _host.ProjectJobProcesses(includeCommandLines: false)];
         }
         catch (Exception)
         {

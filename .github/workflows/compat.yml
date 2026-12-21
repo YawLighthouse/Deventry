@@ -67,7 +67,7 @@ jobs:
           count=$(gh issue list --state all --search "\"Claude Code $VERSION compatibility report\" in:title" --json number --jq length)
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.detect.outputs.new == 'true' && steps.existing.outputs.count == '0'
         with:
           global-json-file: global.json
@@ -89,7 +89,8 @@ jobs:
           claude --help > cli-help-new.txt
 
       # Everything except Live (real tokens). RealCli tests run the new version against the mock API. A test that hangs
-      # fails the run after 10 minutes and names itself.
+      # fails the run after 10 minutes and names itself. Built first, as CI does: otherwise the first projects' tests run
+      # while the rest compile on every core, and measure that. A failed build fails this step and shows in the report.
       - name: Run the tests against it
         id: tests
         if: steps.detect.outputs.new == 'true' && steps.existing.outputs.count == '0'
@@ -97,7 +98,8 @@ jobs:
         timeout-minutes: 25
         run: |
           set -o pipefail
-          dotnet test Deventry.slnx --configuration Release --filter "Category!=Live" --blame-hang-timeout 10m --blame-hang-dump-type none 2>&1 | tee test-output.txt
+          { dotnet build Deventry.slnx --configuration Release \
+            && dotnet test Deventry.slnx --no-build --configuration Release --filter "Category!=Live" --blame-hang-timeout 10m --blame-hang-dump-type none; } 2>&1 | tee test-output.txt
 
       # The whole report, and the issue's copy cut to GitHub's 65,536-character limit (a large docs change can match
       # hundreds of ids, and a diff can run to megabytes).
@@ -163,7 +165,7 @@ jobs:
             echo "Nothing new on main; skipping."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.changed.outputs.run == 'true'
         with:
           global-json-file: global.json
@@ -180,4 +182,5 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: |
           claude --version
-          dotnet test Deventry.slnx --configuration Release --filter "Category=RealCli" --blame-hang-timeout 10m --blame-hang-dump-type none
+          dotnet build Deventry.slnx --configuration Release
+          dotnet test Deventry.slnx --no-build --configuration Release --filter "Category=RealCli" --blame-hang-timeout 10m --blame-hang-dump-type none

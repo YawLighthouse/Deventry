@@ -1,5 +1,5 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Protocol;
-using Deventry.Core.Sessions;
 using Deventry.Core.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
 

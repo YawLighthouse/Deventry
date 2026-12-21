@@ -17,7 +17,16 @@ public sealed class TimedMessage
     /// <summary>The message, as it's sent.</summary>
     public string Text { get; set; } = "";
 
-    /// <summary>A new tab in a worktree of its own, named after the message, rather than in the folder itself.</summary>
+    /// <summary>
+    /// The agent the tab runs, by its kind (<see cref="Agents.IAgentType.Kind"/>); null for Claude Code, as a tab's state
+    /// keeps it, which every message saved before agents was. Its mode, model and effort are that agent's.
+    /// </summary>
+    public string? Agent { get; set; }
+
+    /// <summary>
+    /// A new tab in a worktree of its own, named after the message, rather than in the folder itself: only for an agent
+    /// that makes worktrees, Claude Code.
+    /// </summary>
     public bool InWorktree { get; set; }
 
     /// <summary>The tab's permission mode, or null for what a new tab in the folder starts in.</summary>
@@ -61,6 +70,7 @@ public sealed class TimedMessage
         Name = Name,
         Folder = Folder,
         Text = Text,
+        Agent = Agent,
         InWorktree = InWorktree,
         PermissionMode = PermissionMode,
         Model = Model,

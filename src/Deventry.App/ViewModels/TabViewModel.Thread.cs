@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.Input;
 using Deventry.App.Conversation;
 using Deventry.App.Services;
+using Deventry.Core.Agents;
 using Deventry.Core.Protocol;
 using Deventry.Core.Remote;
-using Deventry.Core.Sessions;
 using Deventry.Core.Threads;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Deventry.App.ViewModels;
 
@@ -67,6 +67,17 @@ public sealed record ThreadMenuItem(TabViewModel Thread, IRelayCommand<TabViewMo
 }
 
 /// <summary>
+/// An agent in a thread's <b>New sub-thread with ▸</b> (DESIGN.md §18, "Agents side by side"): a sub-thread of it, the one
+/// the thread's next <b>New sub-thread</b> starts ticked.
+/// </summary>
+public sealed record SubThreadAgentMenuItem(IAgentType Agent, bool IsNext, IAsyncRelayCommand<IAgentType> Open)
+{
+    public string Name => Agent.Name;
+
+    public string IconKey => Agent.IconKey;
+}
+
+/// <summary>
 /// Threads (DESIGN.md §18): a tab whose Claude hands work to other tabs in its group, its sub-threads, through Claude
 /// Code's own <c>SendMessage</c>. A thread's hook delivers the messages, asks first when it should, and sends one report
 /// once the sub-threads it messaged have finished; a sub-thread takes the messages and reports how its turns ended. The
@@ -93,8 +104,17 @@ public sealed partial class TabViewModel
     /// <summary>A thread with sub-threads, which <b>Show with its sub-threads</b> puts beside it (DESIGN.md §18, "Split panes").</summary>
     public bool HasSubThreads => IsThread && SubThreads.Count > 0;
 
-    /// <summary>Neither a thread nor a sub-thread: it can become a thread. Threads don't nest.</summary>
-    public bool CanMakeThread => !IsThread && !IsSubThread;
+    /// <summary>
+    /// Neither a thread nor a sub-thread, and its agent has a tool to send sub-threads messages with: it can become a
+    /// thread. Threads don't nest.
+    /// </summary>
+    public bool CanMakeThread => !IsThread && !IsSubThread && Offers(AgentFeatures.Threads);
+
+    /// <summary>
+    /// <b>New sub-thread in a worktree</b>: a thread of an agent that makes worktrees, Claude Code, whose sub-thread starts
+    /// Claude Code in one (DESIGN.md §4, "Worktree tabs").
+    /// </summary>
+    public bool OffersSubThreadsInWorktrees => IsThread && Offers(AgentFeatures.Worktrees);
 
     /// <summary>The thread asks the user before its Claude's message goes to a sub-thread.</summary>
     public bool AskBeforeSendingToSubThreads => State.AskBeforeSendingToSubThreads;
@@ -106,6 +126,41 @@ public sealed partial class TabViewModel
     public IReadOnlyList<ThreadMenuItem> AssignableThreads => [.. _shell.ThreadsFor(this).Select(t => new ThreadMenuItem(t, AssignToThreadCommand))];
 
     public bool CanBeAssigned => _shell.ThreadsFor(this).Count > 0;
+
+    /// <summary>The agents a thread's <b>New sub-thread with ▸</b> offers, the one <b>New sub-thread</b> starts ticked; none while only one can start.</summary>
+    public IReadOnlyList<SubThreadAgentMenuItem> SubThreadAgents
+    {
+        get
+        {
+            if (!IsThread)
+            {
+                return [];
+            }
+            var next = _shell.SubThreadAgentFor(this);
+            return [.. _shell.SubThreadAgentChoices().Select(agent => new SubThreadAgentMenuItem(agent, agent.Kind == next.Kind, NewSubThreadWithCommand))];
+        }
+    }
+
+    public bool OffersSubThreadAgents => IsThread && _shell.SubThreadAgentChoices().Count > 0;
+
+    /// <summary><b>New sub-thread</b>'s tip: the agent it starts.</summary>
+    public string NewSubThreadTip => IsThread ? $"A new {_shell.SubThreadAgentFor(this).Name} tab in this folder, as this thread's sub-thread" : "";
+
+    /// <summary>The agent the thread's next <b>New sub-thread</b> starts, from now: the one just chosen.</summary>
+    internal void RememberSubThreadAgent(IAgentType agent)
+    {
+        if (State.SubThreadAgent == agent.Kind)
+        {
+            return;
+        }
+        State.SubThreadAgent = agent.Kind;
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
+        _services.SaveState();
+    }
+
+    [RelayCommand]
+    private Task NewSubThreadWithAsync(IAgentType? agent) => agent is null ? Task.CompletedTask : _shell.NewSubThreadWithAsync(this, agent);
 
     /// <summary>The thread icon's tip on its row.</summary>
     public string ThreadTip => SubThreads.Count switch
@@ -146,10 +201,14 @@ public sealed partial class TabViewModel
     private void ThreadRoleChanged()
     {
         OnPropertyChanged(nameof(IsThread));
+        OnPropertyChanged(nameof(OffersSubThreadsInWorktrees));
         OnPropertyChanged(nameof(ThreadHead));
         OnPropertyChanged(nameof(IsSubThread));
         OnPropertyChanged(nameof(IsFoldedAway));
         OnPropertyChanged(nameof(CanMakeThread));
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(OffersSubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
         OnPropertyChanged(nameof(AskBeforeSendingToSubThreads));
         SubThreadsChanged();
         _services.SaveState();
@@ -160,6 +219,9 @@ public sealed partial class TabViewModel
     {
         OnPropertyChanged(nameof(AssignableThreads));
         OnPropertyChanged(nameof(CanBeAssigned));
+        OnPropertyChanged(nameof(SubThreadAgents));
+        OnPropertyChanged(nameof(OffersSubThreadAgents));
+        OnPropertyChanged(nameof(NewSubThreadTip));
     }
 
     [RelayCommand]
@@ -238,28 +300,53 @@ public sealed partial class TabViewModel
     /// <summary>What the sub-threads it waited on said, for the report.</summary>
     private readonly List<SubThreadReport> _subThreadReports = [];
 
-    /// <summary>The PreToolUse hook every tab registers on <c>SendMessage</c>, with a timeout past the approval window.</summary>
-    private HookRegistration ThreadHook() => new("PreToolUse", SendMessageCall.ToolName, OnSendMessageAsync, ThreadHookTimeout);
+    /// <summary>The gate every tab's launch has on the agent's own <c>SendMessage</c>, with a timeout past the approval window.</summary>
+    private ToolGate ThreadGate() => new(ToolGateKind.ThreadMessage, OnSendMessageAsync, ThreadHookTimeout);
 
     /// <summary>
-    /// Claude calls <c>SendMessage</c>. For one of this thread's sub-threads, Deventry delivers the message itself,
-    /// after asking when it should, and stops Claude Code's own delivery; anything else goes on as it would. Called off
-    /// the UI thread.
+    /// The agent calls its own <c>SendMessage</c> (Claude Code's). For one of this thread's sub-threads, Deventry delivers
+    /// the message itself, after asking when it should, and stops the agent's own delivery; anything else goes on as it
+    /// would. Called off the UI thread.
     /// </summary>
-    private async Task<JsonObject> OnSendMessageAsync(HookInput input, CancellationToken cancellationToken)
+    private async Task<GateDecision> OnSendMessageAsync(PendingToolCall pending, CancellationToken cancellationToken) =>
+        SendMessageCall.From(pending) is { } call && await SendToSubThreadAsync(call, readsAsError: true, cancellationToken) is { } answer
+            ? GateDecision.Deny(answer)
+            : GateDecision.Allow;
+
+    /// <summary>
+    /// Deventry's own tool for a thread's messages (DESIGN.md §18, "Threads"), for an agent without one of its own, such as
+    /// Codex: it goes as Claude Code's <c>SendMessage</c> does at its gate.
+    /// </summary>
+    private ClientTool ThreadClientTool() => new(ThreadMessages.ToolName, ThreadMessages.ToolDescription, ThreadMessages.ToolParameters(), OnThreadToolCallAsync);
+
+    /// <summary>The agent calls Deventry's own tool for a thread's messages. Called off the UI thread.</summary>
+    private async Task<ClientToolAnswer> OnThreadToolCallAsync(JsonObject arguments, CancellationToken cancellationToken)
     {
-        if (SendMessageCall.From(input) is not { } call)
+        if (SendMessageCall.FromArguments(arguments) is not { } send)
         {
-            return HookOutputs.Continue();
+            return new("Not sent: say which sub-thread it's for, as `to`.", false);
         }
+        if (await SendToSubThreadAsync(send, readsAsError: false, cancellationToken) is { } answer)
+        {
+            return new(answer, ThreadMessages.IsDeliveryAnswer(answer));
+        }
+        return new(ThreadMessages.NoSuchSubThread(send.To, await OnUiThreadAsync(() => IsThread ? SubThreadNames : [])), false);
+    }
+
+    /// <summary>
+    /// A message to one of this thread's sub-threads, which Deventry delivers itself, after asking when it should: what
+    /// the agent is told of it. Null when <see cref="SendMessageCall.To"/> isn't one of them.
+    /// </summary>
+    private async Task<string?> SendToSubThreadAsync(SendMessageCall call, bool readsAsError, CancellationToken cancellationToken)
+    {
         var found = await OnUiThreadAsync(() => FindSubThread(call.To));
         if (found is not var (subThread, name))
         {
-            return HookOutputs.Continue();
+            return null;
         }
         if (call.Message.Trim().Length == 0)
         {
-            return HookOutputs.Deny(ThreadMessages.NoSubscriptionNeeded(name));
+            return ThreadMessages.NoSubscriptionNeeded(name);
         }
         if (await OnUiThreadAsync(() => AskBeforeSendingToSubThreads))
         {
@@ -279,12 +366,15 @@ public sealed partial class TabViewModel
             }
             if (send != true)
             {
-                return HookOutputs.Deny(send is null ? ThreadMessages.NotAnswered(name) : ThreadMessages.Declined(name));
+                return send is null ? ThreadMessages.NotAnswered(name) : ThreadMessages.Declined(name);
             }
         }
         var waits = await OnUiThreadAsync(() => SubThreads.Contains(subThread) ? Deliver(subThread, call.Message) : (bool?)null);
-        return HookOutputs.Deny(waits is { } busy ? ThreadMessages.Delivered(name, busy) : ThreadMessages.Gone(name));
+        return waits is { } busy ? ThreadMessages.Delivered(name, busy, readsAsError) : ThreadMessages.Gone(name);
     }
+
+    /// <summary>The tool that sends to a sub-thread, as the tab's agent knows it.</summary>
+    private string ThreadTool => Agent.ThreadTool;
 
     /// <summary>The sub-thread <paramref name="recipient"/> names, and its name; null when this isn't a thread or none does.</summary>
     private (TabViewModel SubThread, string Name)? FindSubThread(string recipient)
@@ -325,7 +415,7 @@ public sealed partial class TabViewModel
         _checkIns.SetWaitingOnUser(true);
         UpdateStatus();
         var remote = ToRemotePrompt(approval);
-        var body = RemoteMessages.PromptLine(remote, Agent);
+        var body = RemoteMessages.PromptLine(remote, AgentShortName);
         _services.Notifications.Notify(NotificationKind.NeedsInput, DisplayName, body, Id);
         _shell.Announce($"{DisplayName}: {body}");
         Remote.OnPromptWaiting(this, remote);
@@ -442,9 +532,9 @@ public sealed partial class TabViewModel
         }
         _threadMessagesSent = 0;
         var name = ThreadHead?.NameOf(this) ?? DisplayName;
-        _threadReply = result.TerminalReason == "aborted_streaming"
+        _threadReply = result.Outcome == TurnOutcome.Stopped
             ? new SubThreadReport(name, SubThreadOutcome.Stopped, LastReplyForThread())
-            : result.IsError
+            : result.Outcome == TurnOutcome.Failed
                 ? new SubThreadReport(name, SubThreadOutcome.Failed, null, result.Result?.Trim())
                 : new SubThreadReport(name, SubThreadOutcome.Finished, result.Result?.Trim());
         if (!HoldsThreadMessages)
@@ -533,7 +623,7 @@ public sealed partial class TabViewModel
             }
             State.ThreadNote = roster;
             _services.SaveState();
-            return ThreadMessages.Note(names);
+            return ThreadMessages.Note(names, ThreadTool);
         }
         if (State.ThreadNote is null)
         {
@@ -541,7 +631,7 @@ public sealed partial class TabViewModel
         }
         State.ThreadNote = null;
         _services.SaveState();
-        return ThreadMessages.NoLongerAThread;
+        return ThreadMessages.NoLongerAThreadFor(ThreadTool);
     }
 
     /// <summary>A message that carried a note was taken back: the next one carries it again.</summary>

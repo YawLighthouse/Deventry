@@ -322,6 +322,49 @@ public sealed partial class MediaGallery : ObservableObject
     /// <summary>Shows a path in a tile's tooltip: inside the tab's folder from there, else in full.</summary>
     public Func<string, string>? ShownPath { get; set; }
 
+    /// <summary>
+    /// Called on the UI thread for each image, video or sound the agent showed live, Claude's or a subagent's, as it's put
+    /// in the gallery: the tab sends it to the remote clients that want it (DESIGN.md §18, "Remote clients", "Media").
+    /// </summary>
+    public Action<MediaEntry>? AgentMediaSeen { get; set; }
+
+    private readonly Lock _findingLock = new();
+    private int _finding;
+    private TaskCompletionSource? _settled;
+
+    /// <summary>
+    /// Completes once every file named so far has been looked for, and put in the gallery if it was found: what a reply
+    /// names is looked for after the reply is whole. For tests, which wait for what a turn named.
+    /// </summary>
+    internal Task SettledAsync()
+    {
+        lock (_findingLock)
+        {
+            return _finding == 0 ? Task.CompletedTask : (_settled ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
+    }
+
+    private void StartFinding()
+    {
+        lock (_findingLock)
+        {
+            _finding++;
+        }
+    }
+
+    private void DoneFinding()
+    {
+        TaskCompletionSource? settled = null;
+        lock (_findingLock)
+        {
+            if (--_finding == 0)
+            {
+                (settled, _settled) = (_settled, null);
+            }
+        }
+        settled?.TrySetResult();
+    }
+
     /// <summary>The section for <paramref name="source"/>.</summary>
     public MediaSection SectionOf(MediaSource source) => source == MediaSource.User ? User : Agent;
 
@@ -426,6 +469,12 @@ public sealed partial class MediaGallery : ObservableObject
         AddNamed(MediaSource.Agent, named, "Named in a reply", reply, reply.SentAt, Reserve(named.Count), live);
 
     /// <summary>
+    /// The place of the latest entry so far: what a message, call or reply after now puts in goes after it, however long
+    /// its file takes to find, so a turn's entries are those between where it started and where it ended.
+    /// </summary>
+    internal long LastPlace => _order;
+
+    /// <summary>
     /// Places for <paramref name="count"/> entries from one message, call or reply, after everything before it: the first
     /// is the one returned, and the rest count down from it, so they show in the order they came, above what's older.
     /// </summary>
@@ -457,6 +506,7 @@ public sealed partial class MediaGallery : ObservableObject
             {
                 continue;
             }
+            StartFinding();
             _ = AddFoundAsync(finding, source, origin, item, at, first - i, generation, live);
         }
     }
@@ -471,22 +521,40 @@ public sealed partial class MediaGallery : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
+            Post(DoneFinding);
             return;
         }
         if (path is null || MediaFiles.KindOf(path) is not { } kind)
         {
+            Post(DoneFinding);
             return;
         }
         Post(() =>
         {
-            if (generation != _generation)
+            try
             {
-                return;
+                if (generation != _generation)
+                {
+                    return;
+                }
+                var entry = new MediaEntry(kind, System.IO.Path.GetFileName(path), origin, path, null, item, at, PathKey(path), order);
+                if (!Put(source, entry, live))
+                {
+                    return;
+                }
+                if (kind == MediaKind.Image && ViewerImages.HasExtension(path) && ThumbnailOfFile is { } make)
+                {
+                    MakeThumbnail(entry, () => make(path));
+                }
+                if (source == MediaSource.Agent && live)
+                {
+                    AgentMediaSeen?.Invoke(entry);
+                }
             }
-            var entry = new MediaEntry(kind, System.IO.Path.GetFileName(path), origin, path, null, item, at, PathKey(path), order);
-            if (Put(source, entry, live) && kind == MediaKind.Image && ViewerImages.HasExtension(path) && ThumbnailOfFile is { } make)
+            finally
             {
-                MakeThumbnail(entry, () => make(path));
+                // After the entry's in, so what waits for it sees it.
+                DoneFinding();
             }
         });
     }
@@ -506,6 +574,10 @@ public sealed partial class MediaGallery : ObservableObject
         else
         {
             entry.Thumbnail = image.Image.Data;
+        }
+        if (source == MediaSource.Agent && live)
+        {
+            AgentMediaSeen?.Invoke(entry);
         }
     }
 

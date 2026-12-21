@@ -24,6 +24,67 @@ public sealed class RemoteClientSettings
         client.Enabled = on;
     }
 
+    /// <summary>The client of <paramref name="kind"/> sends the images, videos and sounds Claude makes: off unless turned on.</summary>
+    public bool SendsImages(string kind) => Clients.TryGetValue(kind, out var client) && client.SendImages;
+
+    /// <summary>Turns sending what Claude makes on or off for the client of <paramref name="kind"/>.</summary>
+    public void SetSendImages(string kind, bool on)
+    {
+        if (!Clients.TryGetValue(kind, out var client))
+        {
+            Clients[kind] = client = new RemoteClientTypeSettings();
+        }
+        client.SendImages = on;
+    }
+
+    /// <summary>The client of <paramref name="kind"/> sends what Claude reads too: off unless turned on.</summary>
+    public bool SendsReadImages(string kind) => Clients.TryGetValue(kind, out var client) && client.SendReadImages;
+
+    /// <summary>Turns sending what Claude reads on or off for the client of <paramref name="kind"/>.</summary>
+    public void SetSendReadImages(string kind, bool on)
+    {
+        if (!Clients.TryGetValue(kind, out var client))
+        {
+            Clients[kind] = client = new RemoteClientTypeSettings();
+        }
+        client.SendReadImages = on;
+    }
+
+    /// <summary>The client of <paramref name="kind"/> sends the agent's thinking as each block is done: off unless turned on.</summary>
+    public bool SendsThinking(string kind) => Clients.TryGetValue(kind, out var client) && client.SendThinking;
+
+    /// <summary>Turns sending the agent's thinking on or off for the client of <paramref name="kind"/>.</summary>
+    public void SetSendThinking(string kind, bool on)
+    {
+        if (!Clients.TryGetValue(kind, out var client))
+        {
+            Clients[kind] = client = new RemoteClientTypeSettings();
+        }
+        client.SendThinking = on;
+    }
+
+    /// <summary>
+    /// The client of <paramref name="kind"/> holds an image or file sent with no words for the next message: on unless
+    /// turned off.
+    /// </summary>
+    public bool HoldsAttachments(string kind) => !Clients.TryGetValue(kind, out var client) || client.HoldAttachments;
+
+    /// <summary>Turns holding attachments on or off for the client of <paramref name="kind"/>.</summary>
+    public void SetHoldAttachments(string kind, bool on)
+    {
+        if (!Clients.TryGetValue(kind, out var client))
+        {
+            Clients[kind] = client = new RemoteClientTypeSettings();
+        }
+        client.HoldAttachments = on;
+    }
+
+    /// <summary>
+    /// <b>Keep attachments</b>: how long the files a client sends a tab stay in the project's <c>.deventry/attachments</c>
+    /// (DESIGN.md §18, "Attachments from a client").
+    /// </summary>
+    public RetentionPeriod KeepAttachments { get; set; } = RetentionPeriod.OneMonth;
+
     /// <summary>Any client is on.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool AnyEnabled => Clients.Values.Any(c => c.Enabled);
@@ -66,6 +127,28 @@ public sealed class RemoteClientSettings
 public sealed class RemoteClientTypeSettings
 {
     public bool Enabled { get; set; }
+
+    /// <summary>
+    /// <b>Send the media Claude makes</b>: the images, videos and sounds Claude makes, as they show in the tab's Media
+    /// window. Off by default; named for the images it first sent alone.
+    /// </summary>
+    public bool SendImages { get; set; }
+
+    /// <summary>
+    /// <b>Send the media Claude reads</b>: those Claude opened too, such as an image another program wrote. Off by default;
+    /// named for the images it first sent alone.
+    /// </summary>
+    public bool SendReadImages { get; set; }
+
+    /// <summary>
+    /// <b>Send Claude's thinking</b>: each block of the agent's thinking in a turn, as it's done, silently. Off by default.
+    /// </summary>
+    public bool SendThinking { get; set; }
+
+    /// <summary>
+    /// <b>Hold an image or file sent on its own</b>: for the message after it, up to ten minutes. On by default.
+    /// </summary>
+    public bool HoldAttachments { get; set; } = true;
 }
 
 /// <summary>What the remote clients keep in <c>state.json</c>: the paired accounts and the bot's name.</summary>

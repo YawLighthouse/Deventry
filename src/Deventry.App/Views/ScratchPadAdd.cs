@@ -12,7 +12,9 @@ namespace Deventry.App.Views;
 
 /// <summary>
 /// <b>Add to scratch pad</b> in a tab (DESIGN.md §18, "Scratch pad"): the menu of text selected in the conversation, with
-/// <b>Copy</b> beside it, and the button in a code block's header. The tab adds the text to its project's pad.
+/// <b>Copy</b> beside it, and the button in a code block's header. The tab adds the text to its project's pad. The menu
+/// with nothing selected is the message's, with <b>Copy</b> for the inline code under the pointer first (DESIGN.md §5,
+/// "Copy and times").
 /// </summary>
 internal static class ScratchPadAdd
 {
@@ -41,7 +43,8 @@ internal static class ScratchPadAdd
         // Tunnel: before a text block's own menu.
         conversation.AddHandler(Control.ContextRequestedEvent, (_, e) =>
         {
-            var at = At(e.Source);
+            // Where the pointer is, for the inline code there; the menu key has none.
+            var at = At(e.Source, e.Source is InputElement source && e.TryGetPosition(source, out var point) ? point : null);
             if (at is { HasText: false } && pressed is { HasText: true } earlier && earlier.Owner == at.Owner)
             {
                 at = earlier;
@@ -58,7 +61,8 @@ internal static class ScratchPadAdd
     /// <summary>
     /// The menu for <paramref name="at"/>: Copy, Quote in reply (DESIGN.md §5, "Copy and times") and Add to scratch pad for
     /// selected text, or for the whole message under the pointer when nothing is selected, with Show as the plan for a
-    /// whole reply (DESIGN.md §5, "Tasks"). Null elsewhere, which leaves a control's own menu to it.
+    /// whole reply (DESIGN.md §5, "Tasks"), after Copy for the inline code under the pointer. Null elsewhere, which leaves
+    /// a control's own menu to it.
     /// </summary>
     internal static ContextMenu? Menu(TabViewModel tab, Selection at)
     {
@@ -75,31 +79,39 @@ internal static class ScratchPadAdd
                 },
             };
         }
+        var menu = new ContextMenu();
+        if (at.Code is { } code)
+        {
+            menu.Items.Add(new MenuItem { Header = $"Copy “{Shown(code)}”", Command = new AsyncRelayCommand(() => tab.CopyTextAsync(code)) });
+        }
         if (at.Message is { } message)
         {
-            var menu = new ContextMenu
+            if (menu.Items.Count > 0)
             {
-                Items =
-                {
-                    new MenuItem { Header = "Copy message", Command = tab.CopyMessageCommand, CommandParameter = message },
-                    new MenuItem { Header = "Quote message", Command = tab.QuoteMessageCommand, CommandParameter = message },
-                    new MenuItem { Header = "Add message to scratch pad", Command = tab.AddMessageToScratchPadCommand, CommandParameter = message },
-                },
-            };
+                menu.Items.Add(new Separator());
+            }
+            menu.Items.Add(new MenuItem { Header = "Copy message", Command = tab.CopyMessageCommand, CommandParameter = message });
+            menu.Items.Add(new MenuItem { Header = "Quote message", Command = tab.QuoteMessageCommand, CommandParameter = message });
+            menu.Items.Add(new MenuItem { Header = "Add message to scratch pad", Command = tab.AddMessageToScratchPadCommand, CommandParameter = message });
             if (message is AssistantTextItem { IsStreaming: false } reply)
             {
                 menu.Items.Add(new MenuItem { Header = "Show as the plan", Command = tab.ShowAsPlanCommand, CommandParameter = reply });
             }
-            return menu;
         }
-        return null;
+        return menu.Items.Count > 0 ? menu : null;
     }
+
+    /// <summary>The most of the code its <b>Copy</b> names: a long command is cut, though it's copied whole.</summary>
+    private const int CodeShown = 40;
+
+    private static string Shown(string code) => code.Length <= CodeShown ? code : $"{code[..(CodeShown - 1)].TrimEnd()}…";
 
     /// <summary>
     /// What's selected where the pointer is: in a reply, across its Markdown (LiveMarkdown's renderer knows the selection);
     /// elsewhere, in the text block. Null outside any.
     /// </summary>
-    internal static Selection? At(object? source)
+    /// <param name="point">Where the pointer is on <paramref name="source"/>, for the inline code there; null without one.</param>
+    internal static Selection? At(object? source, Point? point = null)
     {
         if (source is not Visual visual)
         {
@@ -108,7 +120,7 @@ internal static class ScratchPadAdd
         var message = visual.GetSelfAndVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<ConversationItem>().FirstOrDefault() as MessageItem;
         if (visual.FindAncestorOfType<MarkdownRenderer>(includeSelf: true) is { } renderer)
         {
-            return new Selection(renderer, renderer.SelectedText, message);
+            return new Selection(renderer, renderer.SelectedText, message) { Code = CodeAt(visual, point) };
         }
         if (visual.FindAncestorOfType<SelectableTextBlock>(includeSelf: true) is { } block)
         {
@@ -116,6 +128,13 @@ internal static class ScratchPadAdd
         }
         return message is null ? null : new Selection(visual as Control ?? visual.FindAncestorOfType<Control>()!, null, message);
     }
+
+    /// <summary>The inline code at <paramref name="point"/> on <paramref name="visual"/>, in a reply's Markdown; null off one.</summary>
+    private static string? CodeAt(Visual visual, Point? point) =>
+        point is { } at && visual.FindAncestorOfType<MarkdownTextBlock>(includeSelf: true) is { } block && visual.TranslatePoint(at, block) is { } inBlock
+        && block.GetCodeInlineAt(inBlock)?.Text is { Length: > 0 } code
+            ? code
+            : null;
 
     /// <summary>A code block's <b>Add to scratch pad</b>: its code, fenced in its language.</summary>
     private static void OnClick(object? sender, RoutedEventArgs e)
@@ -132,5 +151,8 @@ internal static class ScratchPadAdd
     internal sealed record Selection(Control Owner, string? Text, MessageItem? Message)
     {
         public bool HasText => !string.IsNullOrWhiteSpace(Text);
+
+        /// <summary>The inline code under the pointer, as the reply has it: <c>/reload</c>.</summary>
+        public string? Code { get; init; }
     }
 }

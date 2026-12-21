@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
-using Deventry.Core.Diffs;
 using Deventry.Core.Docs;
 using Deventry.Core.Media;
 using Deventry.Core.Protocol;
@@ -196,8 +195,21 @@ public sealed class ConversationBuilder
     /// <summary>Show messages Deventry skipped as rows with their JSON: protocol logging is on (DESIGN.md §16).</summary>
     public bool ShowUnsupportedMessages { get; set; }
 
+    /// <summary>
+    /// Called as a block of the agent's own thinking is done, with its text and how long it took when that's known: live,
+    /// not from a transcript, and not a subagent's. The tab tells the remote clients (DESIGN.md §18, "Remote clients",
+    /// "Thinking").
+    /// </summary>
+    public Action<string, TimeSpan?>? ThinkingDone { get; set; }
+
     /// <summary>Opens an MCP server's link in the browser, for its requests that ask the user to finish something there.</summary>
     public Func<string, Task>? OpenUrl { get; set; }
+
+    /// <summary>
+    /// Opens an MCP server's link that isn't a web page, a file or an app's own scheme, once the user read its warning
+    /// and chose <b>Open anyway</b> (DESIGN.md §7, "MCP servers asking for input").
+    /// </summary>
+    public Func<string, Task>? OpenUrlAnyway { get; set; }
 
     /// <summary>
     /// Show a row for every hook run (Settings → Sessions). Off, only runs that fail, or print something while they
@@ -213,6 +225,26 @@ public sealed class ConversationBuilder
     /// What a prompt Claude Code withdraws says: "Answered in the Claude app" while the tab is connected to it (DESIGN.md
     /// §18, "Remote Control"). Null, or no function, keeps <see cref="PromptItem.WithdrawnOutcome"/>.
     /// </summary>
+    /// <summary>What the prompt cards call the agent: "Claude", "Codex" (DESIGN.md §18, "Words").</summary>
+    public string AgentName
+    {
+        get => _prompts.AgentName;
+        set => _prompts.AgentName = value;
+    }
+
+    /// <summary>
+    /// A call to claude.ai's Docs connector gets its doc's link, a row on the Tasks page and one at the turn's end: the
+    /// tab's agent has the connector (<see cref="Core.Agents.AgentFeatures.ClaudeDocs"/>; DESIGN.md §5, "Claude Docs").
+    /// </summary>
+    public bool ShowsClaudeDocs { get; set; } = true;
+
+    /// <summary>A plan card offers <b>Approve, accept edits</b>, a mode only Claude Code has.</summary>
+    public bool OffersAcceptingEdits
+    {
+        get => _prompts.OffersAcceptingEdits;
+        set => _prompts.OffersAcceptingEdits = value;
+    }
+
     public Func<string?>? WithdrawnOutcome
     {
         get => _prompts.WithdrawnOutcome;
@@ -314,6 +346,7 @@ public sealed class ConversationBuilder
             IsFromThread = isFromThread,
             Via = via,
             ThreadNote = threadNote,
+            AgentName = AgentName,
             MentionNote = mentionNote,
             Mentioned = mentioned ?? [],
             SubagentNote = subagentNote?.Note,
@@ -569,7 +602,7 @@ public sealed class ConversationBuilder
 
             case ElicitationRequested elicitation:
                 _blocks.Close();
-                Items.Add(_prompts.Add(elicitation.Request, OpenUrl));
+                Items.Add(_prompts.Add(elicitation.Request, OpenUrl, OpenUrlAnyway));
                 break;
 
             case ElicitationCancelled withdrawn:
@@ -615,7 +648,7 @@ public sealed class ConversationBuilder
                 _blocks.Close();
                 _carriedOnNoted = false;
                 _retryNote = null;
-                ApplyTurnCompleted(completed.Result, completed.Usage);
+                ApplyTurnCompleted(completed.Result, completed.Usage, completed.Calls);
                 _agents?.OnTurnCompleted();
                 break;
 
@@ -693,7 +726,12 @@ public sealed class ConversationBuilder
                     {
                         _blocks.AppendThinking(thinking.Thinking);
                     }
-                    _blocks.CloseThinking();
+                    var thought = _blocks.CloseThinking();
+                    // The whole block, as the message has it: a model that keeps its thinking to itself sends it empty.
+                    if (_parent is null && !IsReplaying && thinking.Thinking.Trim() is { Length: > 0 } done)
+                    {
+                        ThinkingDone?.Invoke(done, thought?.Duration);
+                    }
                     break;
 
                 case TextBlock text:
@@ -750,11 +788,11 @@ public sealed class ConversationBuilder
                     }
                     if (_agents is not null && _agent is not null)
                     {
-                        _agents.OnToolUse(_agent, toolUse.Id, toolUse.Name, toolUse.Input);
+                        _agents.OnToolUse(_agent, toolUse.Id, toolUse.Call, toolUse.Input);
                     }
-                    if (toolUse.Name is "Agent" or "Task")
+                    if (toolUse.Call.Kind == ToolKind.Agent)
                     {
-                        var subagent = new SubagentItem(toolUse.Id, toolUse.Name, toolUse.Input);
+                        var subagent = new SubagentItem(toolUse.Id, toolUse.Name, toolUse.Input, toolUse.Call);
                         StampCall(subagent);
                         var child = new ConversationBuilder(subagent.Items, todoList: null, _modelName) { _parent = this, _todoList = _todoList };
                         // Its traffic fills its group and its node in the agent map, under this agent.
@@ -769,7 +807,7 @@ public sealed class ConversationBuilder
                     }
                     else
                     {
-                        var tool = new ToolUseItem(toolUse.Id, toolUse.Name, toolUse.Input);
+                        var tool = new ToolUseItem(toolUse.Id, toolUse.Name, toolUse.Input, toolUse.Call);
                         StampCall(tool);
                         _toolUses[toolUse.Id] = tool;
                         AddToolCard(tool);
@@ -826,7 +864,7 @@ public sealed class ConversationBuilder
     /// <summary>A file a tool reads or changes, for <see cref="FilePaths"/>.</summary>
     private void TrackFile(ToolUseBlock toolUse)
     {
-        if ((toolUse.Input.GetString("file_path") ?? toolUse.Input.GetString("notebook_path")) is { Length: > 0 } path)
+        if (toolUse.Call.Path is { Length: > 0 } path)
         {
             var files = Root._filePaths;
             files.Remove(path);
@@ -837,8 +875,8 @@ public sealed class ConversationBuilder
     /// <summary>A file change counts toward the task in progress, once it's made (DESIGN.md §5, "What each task did").</summary>
     private void TrackTaskFile(ToolUseBlock toolUse)
     {
-        if (_todoList is not null && ChangedFiles.IsFileTool(toolUse.Name)
-            && (toolUse.Input.GetString("file_path") ?? toolUse.Input.GetString("notebook_path")) is { } path
+        if (_todoList is not null && toolUse.Call.IsFileChange
+            && toolUse.Call.Path is { } path
             && _todoList.TaskFor(AgentChain()) is { } task)
         {
             _taskFiles[toolUse.Id] = (task, path);
@@ -922,7 +960,7 @@ public sealed class ConversationBuilder
                     tool.Images = ToolImages.From(tool.Name, tool.Input, result, message.ToolUseResult);
                 }
                 AddToolMedia(tool);
-                if (!failed && ClaudeDocCall.MayBe(tool.Name))
+                if (!failed && ShowsClaudeDocs && ClaudeDocCall.MayBe(tool.Name))
                 {
                     ShowDoc(tool, result.Text);
                 }
@@ -955,10 +993,10 @@ public sealed class ConversationBuilder
             return;
         }
         // A Read of an image has the image itself, which is what Claude saw.
-        IReadOnlyList<ReplyFileReference> named = tool.Images.Count > 0 ? [] : tool.Name switch
+        IReadOnlyList<ReplyFileReference> named = tool.Images.Count > 0 ? [] : tool.Call.Kind switch
         {
-            "Bash" or "PowerShell" when tool.Input.GetString("command") is { } command => MediaFiles.InCommand(command),
-            "Read" or "Write" or "Edit" or "MultiEdit" when tool.Input.GetString("file_path") is { Length: > 0 } path && MediaFiles.KindOf(path) is not null =>
+            ToolKind.Command when tool.Call.Command is { } command => MediaFiles.InCommand(command),
+            ToolKind.Read or ToolKind.Write or ToolKind.Edit when tool.Call.Path is { Length: > 0 } path && MediaFiles.KindOf(path) is not null =>
                 [new ReplyFileReference(path, path)],
             _ => [],
         };
@@ -1019,7 +1057,7 @@ public sealed class ConversationBuilder
         }
     }
 
-    private void ApplyTurnCompleted(ResultMessage result, ModelUsageTotals usage)
+    private void ApplyTurnCompleted(ResultMessage result, ModelUsageTotals usage, TurnCallLog calls)
     {
         var tasksChanged = _tasksChangedThisTurn;
         _tasksChangedThisTurn = false;
@@ -1029,7 +1067,7 @@ public sealed class ConversationBuilder
         TurnTasksSummary = null;
         // A plan still waiting can't be answered once its turn is over.
         _todoList?.EndWaitingPlans();
-        if (result.TerminalReason == "aborted_streaming")
+        if (result.Outcome == Core.Agents.TurnOutcome.Stopped)
         {
             AddNote("Stopped.", NoteKind.Warning);
             AddTurnDocs();
@@ -1054,7 +1092,7 @@ public sealed class ConversationBuilder
             Items.Add(TurnTasksSummary);
         }
         AddTurnDocs();
-        if (TurnSummaryItem.For(result, usage, _modelName, toolCalls) is { } summary)
+        if (TurnSummaryItem.For(result, usage, _modelName, toolCalls, calls) is { } summary)
         {
             summary.IsFilesCollapsed = CollapseModifiedFiles;
             if (Clock is { } clock)
