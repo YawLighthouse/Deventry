@@ -177,7 +177,7 @@
       "deventry.platform": {
         "type": "Project",
         "dependencies": {
-          "Deventry.Core": "[1.2.0, )",
+          "Deventry.Core": "[1.3.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.14, )",
           "Tmds.DBus.Protocol": "[0.94.1, )"
         }
