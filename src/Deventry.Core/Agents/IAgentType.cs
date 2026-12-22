@@ -52,6 +52,15 @@ public interface IAgentType
     /// </summary>
     Status.StatusPage StatusPage { get; }
 
+    /// <summary>What each of its releases changed, for an update's <b>What's new</b> (DESIGN.md §12); null when there's no such page.</summary>
+    string? ChangelogUrl => null;
+
+    /// <summary>
+    /// The newest version of it Deventry was tested with (DESIGN.md §16, "Tested versions"), which the update card says when
+    /// the installed one is older; null when it doesn't track one.
+    /// </summary>
+    Version? LastTestedVersion => null;
+
     /// <summary>Its icon, by its key in the App's resources: the tab's row, menus and the header.</summary>
     string IconKey { get; }
 

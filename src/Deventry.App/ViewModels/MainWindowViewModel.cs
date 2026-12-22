@@ -241,9 +241,8 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         }
     }
 
-    /// <summary>The sidebar's "Claude Code … is ready" badge and Settings' update section (DESIGN.md §12).</summary>
-    [ObservableProperty]
-    public partial ClaudeUpdateViewModel? Updates { get; set; }
+    /// <summary>Each found agent's "… is ready" badge at the sidebar's foot and update section in Settings (DESIGN.md §12).</summary>
+    public IReadOnlyList<AgentUpdateViewModel> AgentUpdates => _shell?.AgentUpdates ?? [];
 
     /// <summary>The main UI, once an agent is ready.</summary>
     public ShellViewModel? Shell => _shell;
@@ -485,17 +484,22 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         }
     }
 
-    /// <summary>Checks for Claude Code updates at launch and every few hours, and shows the sidebar's badge (DESIGN.md §12).</summary>
+    /// <summary>
+    /// Checks for each found agent's updates at launch and every few hours, and shows its badge at the sidebar's foot
+    /// (DESIGN.md §12); an agent found later, from the start screen or Settings, gets its own then.
+    /// </summary>
     private void StartUpdateChecks(ShellViewModel shell)
     {
-        if (services.ClaudeUpdates is not { } updates)
+        foreach (var updates in services.AgentUpdates)
         {
-            return;
+            ShowUpdates(shell, updates);
         }
-        var viewModel = new ClaudeUpdateViewModel(services, updates, () => shell.RunningVersions);
-        shell.RunningVersionsChanged += viewModel.Refresh;
-        Updates = viewModel;
-        shell.Updates = viewModel;
+        services.AgentUpdatesAdded += updates => ShowUpdates(shell, updates);
+    }
+
+    private void ShowUpdates(ShellViewModel shell, AgentUpdateService updates)
+    {
+        shell.ShowUpdates(new AgentUpdateViewModel(services, updates, () => shell.RunningVersionsOf(updates.Agent)));
         updates.Start();
     }
 
@@ -546,7 +550,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 Usage?.OpenPanelCommand.Execute(null);
                 break;
             case NotificationKind.UpdateReady:
-                Updates?.RequestOpen();
+                AgentUpdates.FirstOrDefault(u => u.HasBadge)?.RequestOpen();
                 break;
             case NotificationKind.SignIn:
                 // At launch the sign-in screen is already showing; later, the banner's dialog, ready to start.
@@ -743,7 +747,10 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         RemoteClients.Dispose();
         Usage?.Dispose();
         Spend?.Dispose();
-        Updates?.Dispose();
+        foreach (var updates in AgentUpdates)
+        {
+            updates.Dispose();
+        }
         _shell?.NewBuild?.Dispose();
         SourceUpdate?.Dispose();
         SourceUpdates?.Dispose();

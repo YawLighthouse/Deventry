@@ -186,9 +186,9 @@ public class SettingsWindowTests
         UnrealFixture.Write(h.Root, h.WorkFolder);
         var tab = await h.OpenTabAsync();
         await Waiting.UntilAsync(() => tab.ProjectTools.Project is not null, "the project", poll: () => Dispatcher.UIThread.RunJobs());
-        var updates = new ClaudeUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions);
+        var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersionsOf(h.Services.ClaudeUpdates!.Agent));
         await h.Services.ClaudeUpdates!.CheckNowAsync();
-        using var settings = new SettingsViewModel(h.Services, "me@example.com", updates, host: h.Shell);
+        using var settings = new SettingsViewModel(h.Services, "me@example.com", [updates], host: h.Shell);
         var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
         window.Show();
 

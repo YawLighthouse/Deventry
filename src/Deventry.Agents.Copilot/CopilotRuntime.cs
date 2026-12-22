@@ -99,6 +99,11 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         return result;
     }
 
+    /// <summary><c>copilot --version</c>, npm's newest, and <c>copilot update</c> (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new AgentProgramUpdater(CopilotUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
+            _context.Environment, CopilotUpdates.Variables, _context.Releases);
+
     /// <summary>Uses the Copilot at <paramref name="install"/>: its tabs can start, and it can sign in.</summary>
     public void UseInstall(CopilotInstall install)
     {

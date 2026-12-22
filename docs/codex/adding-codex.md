@@ -9,7 +9,7 @@ summary: "Installing Codex, signing in to it, and what Deventry sets up for it."
 
 Deventry runs the Codex you have installed, signed in with your own ChatGPT account. It can install Codex for you, and sign you in the way Codex's own `codex login` does.
 
-{% include shot.html name="guide/codex/settings-codex" alt="Settings → Agents → Codex: Found, with Codex's version and where it is, and Look again; Path to codex; Accounts, with Default signed in using ChatGPT and Sign out, and Add an account; and New Codex tabs, with their Model and Mode." %}
+{% include shot.html name="guide/codex/settings-codex" alt="Settings → Agents → Codex: Found, with Codex's version and where it is, and Look again; its installed version and how it was installed, with Check now; Updates; Path to codex; Accounts, with Default signed in using ChatGPT and Sign out, and Add an account; and New Codex tabs, with their Model and Mode." %}
 
 ## Installing Codex
 
@@ -22,6 +22,10 @@ Deventry looks for Codex as it starts: on your `PATH`, and where Codex's install
 The start screen offers the same, when no agent is ready yet: choose **Codex** in its **Agent** list for **Install Codex**, then **Sign in to Codex** ([The first launch](../getting-started/the-first-launch.md#the-start-screen)). Once Codex is signed in, Deventry opens on it, with or without Claude Code, and a folder's new tabs start Codex.
 
 If Codex is somewhere Deventry doesn't look, type its path in **Path to codex**, then click **Look again**.
+
+## Keeping Codex up to date
+
+Once Codex is found, Deventry checks for a new version at launch and every 4 hours, and a badge at the sidebar's foot says when one is out, with **Update now**, which runs `codex update` (or Homebrew's upgrade, or for Codex from npm shows the command to run). Under **Found**, Settings shows the installed version and how it was installed, with **Check now**. **Updates** chooses whether Deventry tells you, installs new versions by itself, or doesn't check: see [Your agents' updates](../updates/agents-updates.md).
 
 ## Signing in
 
@@ -42,6 +46,7 @@ In a Perforce workspace, files are read-only until they're checked out. With Set
 
 Settings → Agents → **Codex**:
 
+- **Updates**: **Tell me when there's one** (the default), **Install them automatically** or **Don't check**; see [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically).
 - **Path to codex**: empty finds Codex by itself.
 - **Model**: the model new Codex tabs start with; **Codex's default** leaves the choice to Codex. It's a dropdown of the models Codex last offered on this machine (they're known once a Codex tab has started): pick one.
 - **Effort**: how hard the chosen model thinks in a new Codex tab, one of the levels it offers; empty uses the model's own. It applies to new sessions only, not to one picked up where it was left, and each tab can change it ([Tab settings](../tabs/tab-settings.md)).

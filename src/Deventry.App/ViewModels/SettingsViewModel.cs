@@ -68,11 +68,12 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 
     /// <param name="opening">Where the window opens (DESIGN.md §14). Without it, it opens where it was last left, or at General.</param>
     /// <param name="host">The main window, whose tabs' own settings the pages count; null in some tests.</param>
-    public SettingsViewModel(AppServices services, string? accountText, ClaudeUpdateViewModel? updates = null, SettingsOpening? opening = null, ISettingsHost? host = null)
+    /// <param name="updates">Each found agent's updates, the sidebar's badges' (DESIGN.md §12).</param>
+    public SettingsViewModel(AppServices services, string? accountText, IReadOnlyList<AgentUpdateViewModel>? updates = null, SettingsOpening? opening = null, ISettingsHost? host = null)
     {
         _services = services;
         _host = host;
-        _context = new SettingsContext(services, host is null ? null : host.TabsWithOwn);
+        _context = new SettingsContext(services, host is null ? null : host.TabsWithOwn) { Updates = updates ?? [] };
         General = new GeneralPage(_context);
         Appearance = new AppearancePage(_context);
         Conversation = new ConversationPage(_context);
@@ -81,7 +82,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Tabs = new TabsPage(_context);
         Usage = new UsagePage(_context);
         AllAgents = new AllAgentsPage(_context);
-        ClaudeCode = new ClaudeCodePage(_context, accountText, updates);
+        ClaudeCode = new ClaudeCodePage(_context, accountText);
         Codex = new CodexPage(_context);
         Copilot = new CopilotPage(_context);
         Sessions = new SessionsPage(_context);

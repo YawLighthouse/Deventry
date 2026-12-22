@@ -40,6 +40,9 @@ public sealed record AgentContext
 
     /// <summary>This Deventry is a demo (DESIGN.md §11, "Demo mode"): an agent may stand in for itself.</summary>
     public bool IsDemo { get; init; }
+
+    /// <summary>Where an agent learns which version is out (DESIGN.md §12, "Detecting an update"); null: it isn't asked.</summary>
+    public NpmReleases? Releases { get; init; }
 }
 
 /// <summary>
@@ -76,6 +79,12 @@ public interface IAgentRuntime
     /// folder of its own; null for one that resumes a transcript wherever it is.
     /// </summary>
     IAgentSessionStore? Store { get; }
+
+    /// <summary>
+    /// Optional: checking for and installing the updates of its program at <paramref name="program"/> (DESIGN.md §12), the
+    /// one found or one too old to use; null for an agent Deventry doesn't update.
+    /// </summary>
+    IAgentUpdater? UpdaterFor(string program) => null;
 }
 
 /// <summary>

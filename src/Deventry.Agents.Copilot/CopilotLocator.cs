@@ -57,8 +57,7 @@ public sealed partial class CopilotLocator(IProcessLauncher launcher, TimeProvid
             return new CopilotLocateResult(null, CopilotInstallProblem.VersionUnreadable, $"Running '{path} --version' failed: {ex.Message}", path);
         }
         var output = result.StandardOutput + "\n" + result.StandardError;
-        var match = VersionPattern().Match(output);
-        if (!match.Success || !Version.TryParse(match.Value, out var version))
+        if (ParseVersion(output) is not { } version)
         {
             return new CopilotLocateResult(null, CopilotInstallProblem.VersionUnreadable,
                 output.Trim() is { Length: > 0 } printed ? $"Couldn't read the version from '{printed}'." : $"'{path} --version' printed no version.", path);
@@ -100,6 +99,10 @@ public sealed partial class CopilotLocator(IProcessLauncher launcher, TimeProvid
             yield return candidate;
         }
     }
+
+    /// <summary>Reads a version like <c>GitHub Copilot CLI 1.0.128.</c>; null when there's none.</summary>
+    public static Version? ParseVersion(string output) =>
+        VersionPattern().Match(output) is { Success: true } match && Version.TryParse(match.Value, out var version) ? version : null;
 
     [GeneratedRegex(@"\d+\.\d+\.\d+")]
     private static partial Regex VersionPattern();

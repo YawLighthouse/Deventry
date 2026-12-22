@@ -2610,7 +2610,7 @@ items:
   - id: "CHANGELOG.md"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.App/Agents/ClaudeCode/ClaudeUpdateService.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeCodeAgent.cs
     test: ClaudeUpdateTests
     fallback: The update dialog's "What's new" link. If the file moves in the anthropics/claude-code repository, point the link at the repository's releases page.
 

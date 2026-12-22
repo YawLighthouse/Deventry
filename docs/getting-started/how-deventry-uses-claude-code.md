@@ -64,7 +64,7 @@ Both are small model calls that count toward your usage, and the tab's token cou
 - Deventry needs Claude Code {{ site.claude_code.minimum }} or later and was last tested with {{ site.claude_code.tested }}. Newer versions are allowed.
 - It decides what to offer from what Claude Code says it can do, not from its version number.
 - When Claude Code sends something Deventry doesn't know, it's skipped and counted, and the session carries on. Settings → Advanced → **Diagnostics** counts them: see [Diagnostics and logs](../troubleshooting/diagnostics-and-logs.md).
-- A tab keeps running the version of Claude Code it started with. See [Claude Code's updates](../updates/claude-codes-updates.md).
+- A tab keeps running the version of Claude Code it started with. See [Your agents' updates](../updates/agents-updates.md).
 
 ## See also
 

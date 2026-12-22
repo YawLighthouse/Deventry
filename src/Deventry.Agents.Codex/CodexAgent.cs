@@ -33,6 +33,11 @@ public sealed class CodexAgent : IAgentType
     /// </summary>
     public StatusPage StatusPage { get; } = new("Codex", "https://status.openai.com", null, []);
 
+    /// <summary>Codex's releases on GitHub, each with what it changed (DESIGN.md §12).</summary>
+    public string? ChangelogUrl => "https://github.com/openai/codex/releases";
+
+    public Version? LastTestedVersion => CodexLocator.LastTestedVersion;
+
     public AgentFeatures Features => AgentFeatures.Threads | AgentFeatures.Copies | AgentFeatures.SessionLibrary | AgentFeatures.PlanLimits;
 
     // No FolderConfiguration of its own: Codex loads a project's .codex layer (its config.toml's MCP servers, hooks.json,

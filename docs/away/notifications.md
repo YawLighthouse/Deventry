@@ -22,7 +22,7 @@ Every switch is on by default. They're under **Notify me when** in Settings → 
 | **A tab's agent stops with an error** | A tab's Claude Code exited unexpectedly or couldn't start. | Why, such as *Claude Code stopped unexpectedly (exit code 3).* |
 | **Usage crosses a warning level, is on pace to run out, or resets** | A [usage alert](../usage/alerts.md). | The alert's own text. |
 | **An agent needs me to sign in** | Claude Code asks to sign in again. | *Your tabs are waiting until you sign in again.* |
-| **A Claude Code update is ready** | An update to Claude Code has been installed or is waiting for you ([Claude Code's updates](../updates/claude-codes-updates.md)). | The version, and what to do. It comes once for each version. |
+| **An agent's update is ready** | A new version of Claude Code, Codex or GitHub Copilot is waiting for you, or was installed, by itself if you chose that ([Your agents' updates](../updates/agents-updates.md)). | The agent and its version, and what to do. It comes once for each version. |
 | **A project action finishes** | A long [project action](../project-tools/using-project-tools.md), such as a build, ended or failed. | *Build editor failed (exit code 6).* A job you stopped doesn't notify. |
 | **A timed message is sent or skipped** | A [timed message](timed-messages.md) was sent to its tab, is waiting for you to trust the folder, couldn't be sent, or was skipped because the computer slept through its time. | *Timed message sent: Morning triage in starfall*, or why it wasn't. |
 
@@ -63,7 +63,7 @@ These are the notifications on this computer. Pushes to a phone are separate: th
 | **A tab's agent stops with an error** | On | Settings → Notifications |
 | **Usage crosses a warning level, is on pace to run out, or resets** | On | Settings → Notifications |
 | **An agent needs me to sign in** | On | Settings → Notifications |
-| **A Claude Code update is ready** | On | Settings → Notifications |
+| **An agent's update is ready** | On | Settings → Notifications |
 | **A project action finishes** | On | Settings → Notifications |
 | **A timed message is sent or skipped** | On | Settings → Notifications |
 | **Notify me when a check-in is sent** | Off | Settings → Tabs → Check-ins on long turns |

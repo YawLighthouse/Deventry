@@ -124,6 +124,11 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         return result;
     }
 
+    /// <summary><c>codex --version</c>, npm's or Homebrew's newest, and the install method's update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new AgentProgramUpdater(CodexUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
+            _context.Environment, new Dictionary<string, string?>(Variables.Concat(CodexUpdates.Variables)), _context.Releases);
+
     /// <summary>Uses the Codex at <paramref name="install"/>: its tabs can start, and it can sign in.</summary>
     public void UseInstall(CodexInstall install)
     {

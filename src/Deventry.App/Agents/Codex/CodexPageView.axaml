@@ -3,6 +3,7 @@
              xmlns:settings="using:Deventry.App.ViewModels.Settings"
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:c="using:Deventry.App.Controls"
+             xmlns:views="using:Deventry.App.Views.Settings"
              x:Class="Deventry.App.Views.Settings.CodexPageView" ClipToBounds="False"
              x:DataType="settings:CodexPage">
   <!-- Codex, in Agents (DESIGN.md §18, "Codex, a second agent") -->
@@ -21,6 +22,14 @@
                        IsVisible="{Binding Setup.InstallOutput, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.codex.version" Title="{Binding Updates.VersionText, FallbackValue=''}" IsVisible="{Binding HasUpdates}">
+        <c:SettingRow.Details>
+          <views:AgentUpdatesView DataContext="{Binding Updates}" />
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.codex.updates">
+        <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedItem="{Binding UpdatesChoice}" />
       </c:SettingRow>
       <c:SettingRow Key="agents.codex.path" IsStacked="True">
         <TextBox Classes="mono" Text="{Binding CodexPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to codex" />

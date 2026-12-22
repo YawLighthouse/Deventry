@@ -71,6 +71,19 @@ items:
     docs: https://learn.chatgpt.com/docs/developer-commands
     test: FakeCodexTests
     fallback: Read as the first X.Y.Z in the text, so formatting changes are tolerated.
+  - id: "codex update"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
+    docs: https://developers.openai.com/codex/cli/reference
+    test: AgentProgramUpdaterTests
+    fallback: "Run for the copy Codex's own installer put in place (DESIGN.md §12, \"Each agent's updates\"), with CODEX_NON_INTERACTIVE. One it can't update says so, and the update card shows it. npm's copy gets the npm command to run instead, since Deventry starts the program inside npm's package, and Homebrew's brew upgrade."
+  - id: "@openai/codex dist-tags"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs, src/Deventry.Core/Agents/NpmReleases.cs
+    test: AgentProgramUpdaterTests
+    fallback: "npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install. If Update now then finds nothing newer, that version isn't offered again, a newer one is; if the registry can't be read, no update shows until one is installed."
   - id: "codex login, codex login status, codex logout"
     kind: command
     status: documented
@@ -107,9 +120,9 @@ items:
   - id: "CODEX_NON_INTERACTIVE"
     kind: env
     status: undocumented
-    usedIn: src/Deventry.Agents.Codex/CodexInstaller.cs
+    usedIn: src/Deventry.Agents.Codex/CodexInstaller.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
     test: CodexInstallerTests
-    fallback: "Set for the installer, which has no terminal to ask in. Without it the installer may wait for an answer: the install times out and says so, and the docs' command still works in a terminal."
+    fallback: "Set for the installer, and for codex update, which has no terminal to ask in either. Without it the installer may wait for an answer: the install times out and says so, and the docs' command still works in a terminal."
 
   # --- Requests Deventry sends ---------------------------------------------------------------------------
   - id: initialize

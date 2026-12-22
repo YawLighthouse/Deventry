@@ -25,7 +25,7 @@ This policy covers Deventry, the desktop app for Claude Code, however you got it
 Deventry itself reaches a few services, none of them ours, and sends them nothing about you:
 
 - **GitHub**, to check for a new version of Deventry and download it. The check is a plain request, without signing in. A copy from the Microsoft Store doesn't check: the Store updates it. You can turn the check off in Settings → General.
-- **npm** (registry.npmjs.org), to see whether a newer Claude Code is out when it was installed with its native installer or npm. It's a plain request, without signing in. You can turn it off in Settings → Agents → Claude Code.
+- **npm** (registry.npmjs.org), to see whether a newer version of Claude Code, Codex or GitHub Copilot is out. It's a plain request for their release tags, without signing in. You can turn it off for each agent in Settings → Agents.
 - **Anthropic's status page** (status.claude.com), to show when Claude is having problems. You can turn it off in Settings → General.
 - **An image's own address**, only when you choose **Load image** on a web image in a reply.
 

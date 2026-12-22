@@ -53,6 +53,12 @@ public interface IAgentUi
     /// <summary>The view that draws <see cref="CreateSetup"/>'s panel (<see cref="AgentSetupTemplate"/>).</summary>
     Avalonia.Controls.Control CreateSetupView();
 
+    /// <summary>
+    /// Stops what the App runs of the agent in the background before an update that can't replace a running program
+    /// (WinGet; DESIGN.md §12), such as Claude Code's utility session, which starts again when next needed.
+    /// </summary>
+    Task BeforeUpdateAsync(Services.AppServices services) => Task.CompletedTask;
+
     // ---- Its part of a tab's start, which is one for every agent (TabViewModel.Start.cs) --------------------------------
 
     /// <summary>

@@ -143,7 +143,7 @@ public class OrganizationRulesTests
     public async Task Settings_lists_the_rules_and_removes_one()
     {
         await using var h = new TabTestHarness();
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         Assert.False(page.HasOrganizationRules);
 
         h.Services.RemoteControl.UseAccount(Account("me@example.com", "Example"));

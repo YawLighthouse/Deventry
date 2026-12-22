@@ -105,16 +105,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
                 _ = tab.OnTakenOverAsync(machine);
             }
         };
-        if (_services.ClaudeUpdates is { } updates)
+        _services.AgentVersionsChanged += () =>
         {
-            updates.Changed += () =>
+            foreach (var tab in AllTabs)
             {
-                foreach (var tab in AllTabs)
-                {
-                    tab.OnClaudeVersionsChanged();
-                }
-            };
-        }
+                tab.OnAgentVersionsChanged();
+            }
+        };
         // Signing in with another account can make Remote Control available, or not (DESIGN.md §18).
         _services.RemoteControl.AvailabilityChanged += () =>
         {
@@ -161,12 +158,32 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     public ShortcutTips Tips => _services.Tips;
 
-    /// <summary>The Claude Code update badge at the foot of the sidebar (DESIGN.md §12); null until update checks start.</summary>
-    [ObservableProperty]
-    public partial ClaudeUpdateViewModel? Updates { get; set; }
+    /// <summary>Each found agent's update badge at the foot of the sidebar (DESIGN.md §12), in the agents' order.</summary>
+    public ObservableCollection<AgentUpdateViewModel> AgentUpdates { get; } = [];
 
-    /// <summary>The Claude Code version each running tab uses (DESIGN.md §12).</summary>
-    public IReadOnlyCollection<Version> RunningVersions => AllTabs.Select(t => t.RunningVersion).OfType<Version>().ToArray();
+    /// <summary>
+    /// Shows <paramref name="updates"/>' badge, in place of the agent's earlier one (a program found elsewhere), and keeps
+    /// it following the agent's running tabs.
+    /// </summary>
+    public void ShowUpdates(AgentUpdateViewModel updates)
+    {
+        if (AgentUpdates.FirstOrDefault(u => u.Agent.Kind == updates.Agent.Kind) is { } earlier)
+        {
+            WatchBadge(earlier, null);
+            RunningVersionsChanged -= earlier.Refresh;
+            AgentUpdates.Remove(earlier);
+            earlier.Dispose();
+        }
+        AgentUpdates.Insert(AgentUpdates.Count(u => AgentOrder(u.Agent) < AgentOrder(updates.Agent)), updates);
+        RunningVersionsChanged += updates.Refresh;
+        WatchBadge(null, updates);
+    }
+
+    private static int AgentOrder(IAgentType agent) => AgentsService.AllTypes.ToList().FindIndex(a => a.Kind == agent.Kind);
+
+    /// <summary>The version of <paramref name="agent"/> each of its running tabs uses (DESIGN.md §12).</summary>
+    public IReadOnlyCollection<Version> RunningVersionsOf(IAgentType agent) =>
+        AllTabs.Where(t => t.Agent.Kind == agent.Kind).Select(t => t.RunningVersion).OfType<Version>().ToArray();
 
     /// <summary>Raised when a tab starts or stops its process, or learns its Claude Code version.</summary>
     public event Action? RunningVersionsChanged;
@@ -1273,9 +1290,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>One of the badges shows, so the sidebar's foot does, under its line (DESIGN.md §4, "Sidebar").</summary>
     public bool HasFootBadge =>
-        Updates?.HasBadge == true || NewBuild?.HasBadge == true || SourceUpdate?.HasBadge == true || AppUpdate?.HasBadge == true;
-
-    partial void OnUpdatesChanged(ClaudeUpdateViewModel? oldValue, ClaudeUpdateViewModel? newValue) => WatchBadge(oldValue, newValue);
+        AgentUpdates.Any(u => u.HasBadge) || NewBuild?.HasBadge == true || SourceUpdate?.HasBadge == true || AppUpdate?.HasBadge == true;
 
     partial void OnNewBuildChanged(NewBuildViewModel? oldValue, NewBuildViewModel? newValue) => WatchBadge(oldValue, newValue);
 

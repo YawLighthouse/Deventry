@@ -311,7 +311,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 
 | Page | Covers | From |
 |---|---|---|
-| Claude Code's updates | The badge, what **Update now** does for each way of installing it, **Update on next launch**, **Dismiss**, tabs keeping their version until they restart, updates turned off. | [§12](DESIGN.md#12-claude-code-updates) |
+| Your agents' updates | Each agent's badge, **Updates** (**Tell me when there's one**, **Install them automatically**, **Don't check**), why the agents' own updaters don't run in Deventry's tabs, what **Update now** does for each agent and each way of installing it, **Update on next launch**, **Dismiss**, tabs keeping their version until they restart, updates turned off, the check on npm. | [§12](DESIGN.md#12-claude-code-updates), [Each agent's updates](DESIGN.md#each-agents-updates) |
 | Deventry's updates | **Check for Deventry updates automatically** and **Include pre-releases**, the badge, **Restart to update**, **Update when idle**, **Skip this version**, copies that can't update themselves, upgrading from 0.1.0; what's new in each version is in the changelog. | [Updating Deventry](DESIGN.md#updating-deventry) |
 | When an update fails | What comes back, installing by hand, moving Deventry to Applications. | [Updating Deventry](DESIGN.md#updating-deventry) |
 

@@ -6,9 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Keep every agent up to date, or have Deventry do it.** Each agent's page in Settings → Agents has **Updates**: **Tell me when there's one**, as before, **Install them automatically**, or **Don't check**. Installing them automatically puts a new version of Claude Code, Codex or GitHub Copilot in place as soon as Deventry finds it, and a notification says so; open tabs keep the version they started with, and new tabs use the new one. It matters because the agents' own updates don't run in Deventry's tabs, so if you only use them here, they otherwise stay on the version you installed. **Check for Claude Code updates automatically** turned off is now **Don't check**. See [Your agents' updates](https://deventry.app/updates/agents-updates/#tell-me-or-install-them-automatically).
+- **Codex's and GitHub Copilot's updates.** A new version of Codex or GitHub Copilot CLI brings a badge at the sidebar's foot, as Claude Code's does, with **Update now**, **What's new** and **Dismiss**, and their pages in Settings → Agents show the installed version, how it was installed, and **Check now**. **Update now** runs `codex update` or `copilot update`, Homebrew's upgrade, or for Codex from npm shows the command to run. The notification **A Claude Code update is ready** is now **An agent's update is ready**. See [Your agents' updates](https://deventry.app/updates/agents-updates/).
+
 ### Fixed
 
-- **A new Claude Code version shows even when Claude Code doesn't update itself.** Installed with the native installer or npm, Claude Code seems to update itself only when it's started in a terminal, so if you only use it in Deventry, or have its updates turned off, a new version never brought the badge at the sidebar's foot, nor its new models to the model menu: Deventry only noticed a version once Claude Code had installed it. It now asks npm which version Claude Code's release channel is on, and the badge says *Claude Code 2.1.354 is ready*, with **Update now** in its card. See [Claude Code's updates](https://deventry.app/updates/claude-codes-updates/#when-deventry-checks).
+- **A new Claude Code version shows even when Claude Code doesn't update itself.** Installed with the native installer or npm, Claude Code seems to update itself only when it's started in a terminal, so if you only use it in Deventry, or have its updates turned off, a new version never brought the badge at the sidebar's foot, nor its new models to the model menu: Deventry only noticed a version once Claude Code had installed it. It now asks npm which version Claude Code's release channel is on, and the badge says *Claude Code 2.1.354 is ready*, with **Update now** in its card. See [Your agents' updates](https://deventry.app/updates/agents-updates/#when-deventry-checks).
 
 ## [1.2.0] - 2026-12-20
 

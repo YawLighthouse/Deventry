@@ -77,7 +77,7 @@ public class ClaudeUpdateTests
         var plan = ClaudeUpdatePlan.For(report, "/bin/claude", null, new Probe());
 
         Assert.True(report.UpdatesBlocked);
-        Assert.Equal(ClaudeUpdateKind.None, plan.Kind);
+        Assert.Equal(AgentUpdateKind.None, plan.Kind);
         Assert.False(plan.CanRun);
         Assert.Contains("DISABLE_UPDATES", plan.Note);
     }
@@ -92,12 +92,12 @@ public class ClaudeUpdateTests
     {
         var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse($"Running: {installType} (2.1.284)"), "/home/me/.local/bin/claude", null, new Probe());
 
-        Assert.Equal(ClaudeUpdateKind.SelfUpdate, plan.Kind);
+        Assert.Equal(AgentUpdateKind.SelfUpdate, plan.Kind);
         Assert.Equal(method, plan.Method);
         Assert.Equal("/home/me/.local/bin/claude", plan.Command!.FileName);
         Assert.Equal(["update"], plan.Command.Arguments);
         Assert.Null(plan.Check);
-        Assert.False(plan.NeedsClaudeStopped);
+        Assert.False(plan.NeedsAgentStopped);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class ClaudeUpdateTests
     {
         var plan = ClaudeUpdatePlan.For(null, "/bin/claude", null, new Probe());
 
-        Assert.Equal(ClaudeUpdateKind.SelfUpdate, plan.Kind);
+        Assert.Equal(AgentUpdateKind.SelfUpdate, plan.Kind);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class ClaudeUpdateTests
         var report = ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: homebrew\nPath: /opt/homebrew/Caskroom/claude-code@latest/2.1.284/claude");
         var plan = ClaudeUpdatePlan.For(report, "/opt/homebrew/bin/claude", null, new Probe("/opt/homebrew/bin/brew"));
 
-        Assert.Equal(ClaudeUpdateKind.Homebrew, plan.Kind);
+        Assert.Equal(AgentUpdateKind.Homebrew, plan.Kind);
         Assert.Equal("Homebrew (claude-code@latest)", plan.Method);
         Assert.Equal("/opt/homebrew/bin/brew", plan.Command!.FileName);
         Assert.Equal(["upgrade", "claude-code@latest"], plan.Command.Arguments);
@@ -138,7 +138,7 @@ public class ClaudeUpdateTests
         var report = ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: homebrew");
         var plan = ClaudeUpdatePlan.For(report, "/usr/local/bin/claude", null, new Probe());
 
-        Assert.Equal(ClaudeUpdateKind.Manual, plan.Kind);
+        Assert.Equal(AgentUpdateKind.Manual, plan.Kind);
         Assert.Equal("brew upgrade claude-code", plan.ManualCommand);
     }
 
@@ -148,8 +148,8 @@ public class ClaudeUpdateTests
         var report = ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: winget");
         var plan = ClaudeUpdatePlan.For(report, @"C:\Users\me\AppData\Local\Microsoft\WinGet\Links\claude.exe", null, new Probe(@"C:\Users\me\AppData\Local\Microsoft\WindowsApps\winget.exe"));
 
-        Assert.Equal(ClaudeUpdateKind.WinGet, plan.Kind);
-        Assert.True(plan.NeedsClaudeStopped);
+        Assert.Equal(AgentUpdateKind.WinGet, plan.Kind);
+        Assert.True(plan.NeedsAgentStopped);
         Assert.Equal(["upgrade", "--id", "Anthropic.ClaudeCode", "--exact", "--accept-source-agreements", "--accept-package-agreements"], plan.Command!.Arguments);
         Assert.Equal(["list", "--id", "Anthropic.ClaudeCode", "--exact", "--upgrade-available", "--accept-source-agreements"], plan.Check!.Arguments);
     }
@@ -163,7 +163,7 @@ public class ClaudeUpdateTests
         var report = ClaudeDoctor.Parse($"Running: package-manager (2.1.284)\nPackage manager: {packageManager}");
         var plan = ClaudeUpdatePlan.For(report, "/usr/bin/claude", null, new Probe());
 
-        Assert.Equal(ClaudeUpdateKind.Manual, plan.Kind);
+        Assert.Equal(AgentUpdateKind.Manual, plan.Kind);
         Assert.Equal(method, plan.Method);
         Assert.False(plan.CanRun);
         Assert.Equal(command, plan.CommandText);
@@ -174,7 +174,7 @@ public class ClaudeUpdateTests
     {
         var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: mise"), "/x/claude", null, new Probe());
 
-        Assert.Equal(ClaudeUpdateKind.None, plan.Kind);
+        Assert.Equal(AgentUpdateKind.None, plan.Kind);
         Assert.Contains("mise", plan.Note);
     }
 
@@ -229,8 +229,8 @@ public class ClaudeUpdateTests
 
         Assert.Null(check.Error);
         Assert.Equal(new Version(2, 1, 290), check.InstalledVersion);
-        Assert.Equal(ClaudeInstallType.Native, check.Doctor!.InstallType);
-        Assert.Equal(ClaudeUpdateKind.SelfUpdate, check.Plan.Kind);
+        Assert.Equal("Native installer", check.Plan.Method);
+        Assert.Equal(AgentUpdateKind.SelfUpdate, check.Plan.Kind);
         Assert.Null(check.AvailableVersion);
         Assert.All(launcher.Started, s => Assert.Equal(temp.Path, s.WorkingDirectory));
         Assert.All(launcher.Started, s => Assert.NotNull(s.Environment));

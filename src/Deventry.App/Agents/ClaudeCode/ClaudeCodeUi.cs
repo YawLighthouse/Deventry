@@ -26,6 +26,9 @@ public sealed class ClaudeCodeUi : IAgentUi
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.ClaudeCodeSetupView();
 
+    /// <summary>Deventry's hidden utility session is a running <c>claude</c> too, which WinGet couldn't replace.</summary>
+    public Task BeforeUpdateAsync(Services.AppServices services) => services.StopUtilitySessionAsync();
+
     /// <summary>Whether to carry the session on under another account, and to trust the folder's own configuration (DESIGN.md §7).</summary>
     public Task<bool> PrepareStartAsync(TabViewModel tab, AgentStart start) => tab.PrepareClaudeCodeStartAsync(start);
 

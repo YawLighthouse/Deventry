@@ -100,11 +100,12 @@ public static class DemoHome
         settings.General.CheckForAppUpdates = false;
         settings.General.ShowServiceStatus = false;
         settings.Agents.ClaudeCode().Path = options.ClaudePath;
-        settings.Agents.ClaudeCode().CheckForUpdates = false;
+        settings.Agents.ClaudeCode().Updates = AgentUpdateMode.Off;
         settings.Agents.UseLoginShellEnvironment = false;
         foreach (var (demo, path) in options.Agents)
         {
             demo.Type.SettingsIn(settings.Agents).Path = path ?? NotInTheDemo(demo.Type);
+            demo.Type.SettingsIn(settings.Agents).Updates = AgentUpdateMode.Off;
         }
         foreach (var agent in options.WithoutStandIn)
         {

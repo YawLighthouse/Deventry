@@ -17,6 +17,9 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
         Section("installed", "GitHub Copilot",
         [
             Info("agents.copilot.found", "Found", keywords: ["installed", "version", "look again", "copilot cli"]),
+            Info("agents.copilot.version", "Installed version", keywords: ["installed with", "update now", "what's new"]),
+            Setting("agents.copilot.updates", "Updates", s => s.Agents.Copilot().Updates, (s, v) => s.Agents.Copilot().Updates = v,
+                AgentUpdateChoice.Description, keywords: [.. AgentUpdateChoice.Keywords, "update copilot", "copilot update"]),
             Setting("agents.copilot.path", "Path to copilot", s => s.Agents.Copilot().Path, (s, v) => s.Agents.Copilot().Path = v,
                 "Empty finds GitHub Copilot CLI by itself: on your PATH, or where its installers put it.", keywords: ["executable", "binary", "location", "github"]),
         ], description: "GitHub's coding agent. Deventry runs it through its Agent Client Protocol endpoint, a tab at a time.");
@@ -154,6 +157,25 @@ public sealed partial class CopilotPage : SettingsPage, IDisposable
     {
         get => Settings.Agents.Copilot().Host;
         set => Set(string.IsNullOrWhiteSpace(value) ? null : CopilotHost.Normalize(value) ?? value.Trim(), v => Settings.Agents.Copilot().Host = v);
+    }
+
+    // ---- Its updates --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Version, install method, update checks and <b>Update now</b> (DESIGN.md §12): the sidebar's badge's. Null before
+    /// GitHub Copilot is found.
+    /// </summary>
+    public AgentUpdateViewModel? Updates => Context.UpdatesOf(CopilotAgent.Instance);
+
+    public bool HasUpdates => Updates is not null;
+
+    public IReadOnlyList<AgentUpdateChoice> UpdateChoices => AgentUpdateChoice.All;
+
+    /// <summary><b>Updates</b>: tell, install by themselves, or don't check (DESIGN.md §12, "Each agent's updates").</summary>
+    public AgentUpdateChoice UpdatesChoice
+    {
+        get => AgentUpdateChoice.Of(Settings.Agents.Copilot().Updates);
+        set => Set(value?.Mode ?? AgentUpdateMode.Tell, v => Settings.Agents.Copilot().Updates = v);
     }
 
     // ---- New Copilot tabs ----------------------------------------------------------------------------------------------
