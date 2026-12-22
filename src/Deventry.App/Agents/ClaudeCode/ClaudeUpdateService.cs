@@ -6,7 +6,8 @@ namespace Deventry.App.Services;
 
 /// <summary>
 /// Claude Code updates (DESIGN.md §12): checks at launch and every few hours with <c>claude --version</c>,
-/// <c>claude doctor</c> and the package manager, runs <b>Update now</b>, and keeps <b>Update on next launch</b>.
+/// <c>claude doctor</c> and the package manager or npm's release tags, runs <b>Update now</b>, and keeps <b>Update on next
+/// launch</b>.
 /// Open tabs are never restarted; they keep the version they started with.
 /// </summary>
 public sealed class ClaudeUpdateService : IAsyncDisposable
@@ -46,6 +47,12 @@ public sealed class ClaudeUpdateService : IAsyncDisposable
 
     /// <summary>The version <b>Update now</b> last found up to date; a native install can't say so before it runs.</summary>
     public Version? UpToDateVersion { get; private set; }
+
+    /// <summary>
+    /// A version npm's release tags named that <b>Update now</b> then didn't install: its installer doesn't have it yet. It
+    /// isn't offered again; a newer one is.
+    /// </summary>
+    public Version? NotInstallableVersion { get; private set; }
 
     /// <summary><b>Update on next launch</b> is waiting for the next start.</summary>
     public bool IsUpdateScheduled => _services.State.UpdateClaudeOnNextLaunch;
@@ -148,6 +155,7 @@ public sealed class ClaudeUpdateService : IAsyncDisposable
         IsUpdating = true;
         Changed?.Invoke();
         var before = InstalledVersion;
+        var offered = LatestCheck.AvailableVersion;
         ClaudeUpdateResult result;
         try
         {
@@ -168,6 +176,10 @@ public sealed class ClaudeUpdateService : IAsyncDisposable
             InstalledVersion = version;
         }
         UpToDateVersion = result.Succeeded && result.Version == before ? before : null;
+        if (UpToDateVersion is not null && plan.Kind == ClaudeUpdateKind.SelfUpdate && offered > before)
+        {
+            NotInstallableVersion = offered;
+        }
         Changed?.Invoke();
         await CheckNowAsync(offerUpdateAgain: false);
         return result;

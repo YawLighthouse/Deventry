@@ -1,3 +1,4 @@
+using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
@@ -7,7 +8,10 @@ namespace Deventry.Agents.ClaudeCode;
 /// <summary>What a check found (DESIGN.md §12, "Detecting an update").</summary>
 /// <param name="InstalledVersion">From <c>claude --version</c>: what new tabs will run.</param>
 /// <param name="Doctor">The <c>claude doctor</c> report, or null if it couldn't be read.</param>
-/// <param name="AvailableVersion">A newer version the package manager has but hasn't installed (Homebrew, WinGet).</param>
+/// <param name="AvailableVersion">
+/// A newer version than the one installed: what Homebrew or WinGet has, or, for an install that updates itself, what npm's
+/// release tags name for its channel, which its own updater may not have installed (it may be off).
+/// </param>
 /// <param name="Error">Why the check failed, when it did.</param>
 public sealed record ClaudeUpdateCheck(
     Version? InstalledVersion,
@@ -31,8 +35,8 @@ public interface IClaudeUpdater
 }
 
 /// <summary>
-/// Runs <c>claude --version</c> and <c>claude doctor</c>, asks Homebrew or WinGet about newer versions, and runs the
-/// update command for the install method (DESIGN.md §12). Everything goes through <see cref="IProcessLauncher"/>.
+/// Runs <c>claude --version</c> and <c>claude doctor</c>, asks Homebrew, WinGet or npm's release tags about newer versions,
+/// and runs the update command for the install method (DESIGN.md §12). Every command goes through <see cref="IProcessLauncher"/>.
 /// </summary>
 /// <param name="workingDirectory">
 /// Where the commands run. <c>claude doctor</c> reads the settings files of its working folder, so this is a neutral
@@ -42,6 +46,7 @@ public interface IClaudeUpdater
 /// <param name="userEnvironment">
 /// The user environment every command starts from, Homebrew and WinGet too (DESIGN.md §13). Null: Deventry's own.
 /// </param>
+/// <param name="releases">Where an install that updates itself learns what's out. Null: it isn't asked.</param>
 public sealed class ClaudeUpdater(
     string claudePath,
     string workingDirectory,
@@ -49,7 +54,8 @@ public sealed class ClaudeUpdater(
     TimeProvider timeProvider,
     IFileProbe? probe = null,
     IReadOnlyDictionary<string, string?>? environmentOverrides = null,
-    UserEnvironment? userEnvironment = null)
+    UserEnvironment? userEnvironment = null,
+    NpmReleases? releases = null)
     : IClaudeUpdater
 {
     private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(20);
@@ -92,6 +98,12 @@ public sealed class ClaudeUpdater(
             {
                 // Package manager checks are a bonus; the installed version is still worth reporting.
             }
+        }
+        else if (plan.Kind == ClaudeUpdateKind.SelfUpdate && releases is not null)
+        {
+            // There's no command that only checks: claude update installs what it finds. Its auto-updater may be off,
+            // so without this a newer version would go unnoticed until it was installed (DESIGN.md §12).
+            available = await releases.GetAsync(ClaudeUpdatePlan.NpmPackage, ClaudeUpdatePlan.ReleaseTag(doctor), cancellationToken).ConfigureAwait(false);
         }
         if (available is not null && installed is not null && available <= installed)
         {

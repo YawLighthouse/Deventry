@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new Claude Code version shows even when Claude Code doesn't update itself.** Installed with the native installer or npm, Claude Code seems to update itself only when it's started in a terminal, so if you only use it in Deventry, or have its updates turned off, a new version never brought the badge at the sidebar's foot, nor its new models to the model menu: Deventry only noticed a version once Claude Code had installed it. It now asks npm which version Claude Code's release channel is on, and the badge says *Claude Code 2.1.354 is ready*, with **Update now** in its card. See [Claude Code's updates](https://deventry.app/updates/claude-codes-updates/#when-deventry-checks).
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

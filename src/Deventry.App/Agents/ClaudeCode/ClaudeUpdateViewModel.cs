@@ -124,12 +124,18 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
         var plan = check?.Plan;
         var running = _runningVersions();
         var oldest = running.Count > 0 ? running.Min() : null;
+        var doctor = check?.Doctor;
+        // A version npm named that the installer turned out not to have yet isn't offered again.
+        var offered = check?.AvailableVersion is { } newer && !(_updates.NotInstallableVersion >= newer) ? newer : null;
 
-        if (check?.AvailableVersion is { } available && available > installed)
+        if (offered is { } available && available > installed)
         {
             ReadyVersion = available;
             IsReadyInstalled = false;
-            DetailText = $"Claude Code {available} is available from {plan?.Method ?? "your package manager"}. You have {installed}."
+            DetailText = (plan is { Kind: ClaudeUpdateKind.SelfUpdate }
+                    ? $"Claude Code {available} is out. You have {installed}."
+                        + (doctor is { AutoUpdates: not null, AutoUpdatesEnabled: false } ? " Its own updates are off, so it won't install it by itself." : "")
+                    : $"Claude Code {available} is available from {plan?.Method ?? "your package manager"}. You have {installed}.")
                 + (installed < ClaudeLocator.LastTestedVersion ? $" Deventry was last tested with {ClaudeLocator.LastTestedVersion}." : "");
         }
         else if (oldest is not null && installed > oldest)
@@ -147,7 +153,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
         }
 
         var tabRunning = running.Count > 0;
-        var upToDate = _updates.UpToDateVersion == installed && !(check?.AvailableVersion > installed);
+        var upToDate = _updates.UpToDateVersion == installed && !(offered > installed);
         Plan = plan;
         IsBusy = _updates.IsChecking || _updates.IsUpdating;
         CanUpdateNow = plan is { CanRun: true } && !(plan.NeedsClaudeStopped && tabRunning) && !upToDate;
@@ -158,7 +164,6 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
             ? "WinGet can't replace Claude Code while a tab is running it. Update on next launch updates it the next time Deventry starts, before any tab starts."
             : plan?.Note;
 
-        var doctor = check?.Doctor;
         VersionText = plan is null ? $"Claude Code {installed}" : $"Claude Code {installed}, installed with: {plan.Method}";
         // DESIGN.md §16, "Tested versions": a quiet note either way, nothing more. Only the minimum version is required.
         if (installed > ClaudeLocator.LastTestedVersion)
@@ -192,6 +197,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
             _services.SaveState();
             _services.Notifications.Notify(NotificationKind.UpdateReady, BadgeText, IsReadyInstalled
                 ? "New tabs use it. Open tabs keep their version until you close them."
+                : Plan is { Kind: ClaudeUpdateKind.SelfUpdate } ? "Update it from Deventry."
                 : $"Update it from Deventry: {Plan?.Method ?? "your package manager"} has it.");
         }
     }
@@ -213,7 +219,9 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
             Output = _output.ToString();
         });
         ResultText = !result.Succeeded ? result.Message
-            : _updates.UpToDateVersion is { } upToDate ? $"Claude Code {upToDate} is up to date."
+            : _updates.UpToDateVersion is { } upToDate && _updates.NotInstallableVersion > upToDate
+                ? $"Claude Code's installer doesn't have {_updates.NotInstallableVersion} yet. {upToDate} is the newest it has."
+            : _updates.UpToDateVersion is { } current ? $"Claude Code {current} is up to date."
             : $"{result.Message} New tabs use it.";
         if (!result.Succeeded && Plan is { NeedsClaudeStopped: true })
         {

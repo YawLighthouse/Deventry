@@ -224,7 +224,7 @@ public sealed class AppServices : IAsyncDisposable
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
         UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
-            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment);
+            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment, releases: new NpmReleases(Http, UserAgent, Time));
         InstallerFactory = () => new ClaudeInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
             ClaudeVariables, UserEnvironment);
         SettingsChanged += (_, _) =>

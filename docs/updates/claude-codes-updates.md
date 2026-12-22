@@ -13,7 +13,7 @@ How Claude Code updates depends on how it was installed. Deventry looks at how y
 
 A small badge appears at the foot of the sidebar: *Claude Code 2.1.290 is ready*. With the sidebar collapsed it's an icon. It appears when:
 
-- your package manager has a newer version than the one installed, or
+- a newer version than the one installed is out: your package manager has it, or, for the native installer and npm, Claude Code has released it, or
 - the installed version is newer than the one an open tab is running.
 
 Choose it to open a card with the current and the new version, **What's new in Claude Code** (a link to Claude Code's changelog), and the actions that apply:
@@ -28,7 +28,7 @@ Settings → Claude Code shows the same details and actions, plus the install me
 
 | How Claude Code was installed | How it updates | What Deventry does |
 |---|---|---|
-| The native installer | Updates itself in the background. The new version is used the next time a `claude` starts. | Tells you an update is installed. **Update now** runs `claude update`. |
+| The native installer | Updates itself in the background when you start it in a terminal, unless that's turned off; not, it seems, in Deventry's tabs. The new version is used the next time a `claude` starts. | Tells you an update is out, or installed. **Update now** runs `claude update`. |
 | npm | Updates itself, if the npm global folder is writable. | The same. If it can't update, the card shows the fix `claude doctor` suggests. |
 | Homebrew | Doesn't update itself. | **Update now** runs `brew upgrade claude-code`, or `claude-code@latest` for that cask. |
 | WinGet | Doesn't update itself. | **Update now** runs `winget upgrade Anthropic.ClaudeCode`. Windows locks a running program, so this fails while a tab runs it, and **Update on next launch** takes its place. |
@@ -48,7 +48,10 @@ A tab running an older version says so in its tooltip: *Running Claude Code 2.1.
 
 ## When Deventry checks
 
-At launch and every 4 hours, Deventry asks Claude Code for its version and for what `claude doctor` reports. For Homebrew and WinGet it also asks the package manager what's newer. A native install has no way to ask, so Deventry relies on Claude Code's own updater and notices the new version.
+At launch and every 4 hours, Deventry asks Claude Code for its version and for what `claude doctor` reports. For Homebrew and WinGet it also asks the package manager what's newer. For the native installer and npm, it asks npm which version Claude Code's release channel is on, since `claude update` can't say without installing it. That way you hear of a new version, and the models that come with it, even when Claude Code doesn't update itself: when its own updates are off, or when you only use it in Deventry, since it seems to update itself only when it's started in a terminal.
+
+- If **Update now** then finds nothing newer, Claude Code's installer doesn't have that version yet. The card says so, and the badge waits for the next version.
+- Without a connection to npm, Deventry notices a new version once Claude Code's own updater has installed it.
 
 - **Check for Claude Code updates automatically** in Settings → Claude Code turns the checks off. **Check now** there runs one.
 - If updates are turned off in Claude Code itself (`DISABLE_UPDATES`, set directly or by managed settings), Deventry shows the version and doesn't offer to update.

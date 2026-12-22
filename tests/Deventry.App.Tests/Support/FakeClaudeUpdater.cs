@@ -8,8 +8,14 @@ internal sealed class FakeClaudeUpdater(Version installed) : IClaudeUpdater
 {
     public Version Installed { get; set; } = installed;
 
-    /// <summary>What the package manager has, if newer.</summary>
+    /// <summary>What the package manager has, or npm's release tags name, if newer.</summary>
     public Version? Available { get; set; }
+
+    /// <summary>What updating installs, when the installer doesn't have <see cref="Available"/> yet.</summary>
+    public Version? InstallerHas { get; set; }
+
+    /// <summary><c>claude doctor</c>'s <c>Auto-updates:</c>.</summary>
+    public string AutoUpdates { get; set; } = "enabled";
 
     public ClaudeUpdateKind Kind { get; set; } = ClaudeUpdateKind.SelfUpdate;
 
@@ -34,7 +40,7 @@ internal sealed class FakeClaudeUpdater(Version installed) : IClaudeUpdater
     public Task<ClaudeUpdateCheck> CheckAsync(CancellationToken cancellationToken = default)
     {
         Checks++;
-        var doctor = new ClaudeDoctorReport { InstallType = ClaudeInstallType.Native, Version = Installed, AutoUpdates = "enabled", Channel = "latest", Warnings = [new DoctorWarning("Something is off", "Run claude install")] };
+        var doctor = new ClaudeDoctorReport { InstallType = ClaudeInstallType.Native, Version = Installed, AutoUpdates = AutoUpdates, Channel = "latest", Warnings = [new DoctorWarning("Something is off", "Run claude install")] };
         return Task.FromResult(new ClaudeUpdateCheck(Installed, doctor, Plan, Available is { } a && a > Installed ? a : null, DateTimeOffset.Parse("2026-09-28T12:00:00Z")));
     }
 
@@ -49,8 +55,11 @@ internal sealed class FakeClaudeUpdater(Version installed) : IClaudeUpdater
         {
             return Task.FromResult(new ClaudeUpdateResult(false, Installed, "'claude update' failed (exit code 1). Error: Failed to install native update"));
         }
-        Installed = Available ?? new Version(2, 1, 290);
-        Available = null;
+        Installed = InstallerHas ?? Available ?? new Version(2, 1, 290);
+        if (InstallerHas is null)
+        {
+            Available = null;
+        }
         return Task.FromResult(new ClaudeUpdateResult(true, Installed, $"Claude Code {Installed} is installed."));
     }
 }

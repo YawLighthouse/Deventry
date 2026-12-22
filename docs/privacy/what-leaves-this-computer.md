@@ -17,6 +17,7 @@ What Claude Code sends is Claude Code's. Each tab runs the real `claude`, which 
 |---|---|---|---|
 | The update check | GitHub, for Deventry's releases | At launch and every 6 hours. It sends nothing but the request, and doesn't sign in. | Settings → General → **Check for Deventry updates automatically** |
 | Downloading an update | GitHub | Only when you choose to download. | Don't download |
+| Claude Code's update check | npm (registry.npmjs.org), for the version Claude Code's release channel is on | At launch and every 4 hours, when Claude Code was installed with its native installer or npm. A plain request, with Deventry's name and version, and doesn't sign in. | Settings → Agents → Claude Code → **Check for Claude Code updates automatically** |
 | Claude's status | status.claude.com | At launch, then every 5 minutes, and sooner when a tab's request fails on Anthropic's side. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
 | GitHub Copilot's status | githubstatus.com | Every 5 minutes while you're signed in to Copilot or have a Copilot tab open. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
 | A web image in a reply | The image's own address | Only when you click **Load image**. | Don't click it |

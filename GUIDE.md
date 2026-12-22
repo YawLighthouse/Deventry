@@ -335,7 +335,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 | Page | Covers | From |
 |---|---|---|
 | Where Deventry keeps things | The data folder on each OS and `DEVENTRY_HOME`, what's in it (settings, state, usage history, drafts, unsaved edits, logs, downloads), files sent to a tab from a remote client and videos' frames in its project's `.deventry/attachments`, the session library's contents, and Claude Code's own files. | [Storage](DESIGN.md#storage), [§9](DESIGN.md#9-sessions-history-restore--sync), [Usage history](DESIGN.md#usage-history) |
-| What leaves this computer | The session library and its synced folder, usage sharing, settings sync, the status pages, the update check. What Claude Code sends is Claude Code's. | [Session library](DESIGN.md#session-library-sync-across-machines), [Sharing across machines](DESIGN.md#sharing-across-machines), [Service status](DESIGN.md#service-status), [Updating Deventry](DESIGN.md#updating-deventry) |
+| What leaves this computer | The session library and its synced folder, usage sharing, settings sync, the status pages, the update check, Claude Code's update check on npm. What Claude Code sends is Claude Code's. | [Session library](DESIGN.md#session-library-sync-across-machines), [Sharing across machines](DESIGN.md#sharing-across-machines), [Service status](DESIGN.md#service-status), [Updating Deventry](DESIGN.md#updating-deventry), [Detecting an update](DESIGN.md#detecting-an-update) |
 | Passwords and keys | Perforce passwords and API keys in the OS's credential store, never synced or logged; a cloud provider's own key in its tabs' environment. | [Perforce ticket handling](DESIGN.md#perforce-ticket-handling), [Accounts](DESIGN.md#accounts) |
 
 ### Reference (`reference/`)

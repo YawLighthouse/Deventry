@@ -1,4 +1,5 @@
 using Deventry.Agents.ClaudeCode;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 using Deventry.Core.Tests.Support;
@@ -9,6 +10,8 @@ namespace Deventry.Core.Tests.Installation;
 /// <summary>Claude Code update handling (DESIGN.md §12): reading <c>claude doctor</c>, picking the update command, checking.</summary>
 public class ClaudeUpdateTests
 {
+    private const string ClaudeCodeTags = "https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags";
+
     private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "doctor", "2.1.284", name));
 
     // ---- claude doctor -------------------------------------------------------------------------------------------
@@ -253,6 +256,87 @@ public class ClaudeUpdateTests
 
         Assert.Equal(new Version(2, 1, 290), check.AvailableVersion);
         Assert.Equal("/opt/homebrew/bin/brew", launcher.Started[^1].FileName);
+    }
+
+    [Theory]
+    [InlineData("latest", "2.1.354")]
+    [InlineData("stable", "2.1.352")]
+    public async Task Check_asks_npm_what_an_install_that_updates_itself_would_install(string channel, string expected)
+    {
+        using var temp = new TempFolder();
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = spec => spec.Arguments switch
+            {
+                ["--version"] => new ProcessResult(0, "2.1.301 (Claude Code)", ""),
+                ["doctor"] => new ProcessResult(0, $"Running: native (2.1.301)\nAuto-updates: disabled (config)\nAuto-update channel: {channel}", ""),
+                _ => new ProcessResult(1, "", ""),
+            },
+        };
+        var npm = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"stable":"2.1.352","latest":"2.1.354"}""");
+        using var http = new HttpClient(npm);
+        var updater = new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
+            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+
+        var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+
+        // Its own updater is off, so only npm says a newer version is out.
+        Assert.Equal(Version.Parse(expected), check.AvailableVersion);
+        Assert.Null(check.Error);
+    }
+
+    [Fact]
+    public async Task Npm_naming_the_installed_version_or_none_offers_nothing()
+    {
+        using var temp = new TempFolder();
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = spec => spec.Arguments switch
+            {
+                ["--version"] => new ProcessResult(0, "2.1.354 (Claude Code)", ""),
+                ["doctor"] => new ProcessResult(0, "Running: native (2.1.354)", ""),
+                _ => new ProcessResult(1, "", ""),
+            },
+        };
+        var npm = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"latest":"2.1.354"}""");
+        using var http = new HttpClient(npm);
+        using var unreachable = new HttpClient(new FakeHttpHandler());
+
+        var same = await new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
+            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
+        var failed = await new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
+            releases: new NpmReleases(unreachable, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(same.AvailableVersion);
+        // A registry that can't say is no problem worth reporting: the check goes on as before.
+        Assert.Null(failed.AvailableVersion);
+        Assert.Null(failed.Error);
+    }
+
+    [Fact]
+    public async Task A_package_manager_install_isnt_checked_against_npm()
+    {
+        using var temp = new TempFolder();
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = spec => spec.Arguments switch
+            {
+                ["--version"] => new ProcessResult(0, "2.1.284 (Claude Code)", ""),
+                ["doctor"] => new ProcessResult(0, "Running: package-manager (2.1.284)\nPackage manager: homebrew\nPath: /opt/homebrew/Caskroom/claude-code/2.1.284/claude", ""),
+                ["outdated", ..] => new ProcessResult(0, """{"casks":[]}""", ""),
+                _ => new ProcessResult(1, "", ""),
+            },
+        };
+        var npm = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"latest":"2.1.354"}""");
+        using var http = new HttpClient(npm);
+        var updater = new ClaudeUpdater("/opt/homebrew/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe("/opt/homebrew/bin/brew"),
+            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+
+        var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+
+        // Homebrew installs what Homebrew has, which may not be npm's newest yet.
+        Assert.Null(check.AvailableVersion);
+        Assert.Empty(npm.Requests);
     }
 
     [Fact]

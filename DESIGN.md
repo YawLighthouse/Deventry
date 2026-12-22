@@ -34,6 +34,7 @@ Deventry does not replace Claude Code. It runs the real `claude` CLI as a child 
 | Dependency | Claude Code CLI | Not bundled: Deventry runs the user's own. It finds `claude` on `PATH` (on macOS and Linux, the login shell's `PATH`, [§13](#login-shell-environment)), in the usual install folders or at a path set in Settings, checks its version on launch against a minimum supported version, and when it's missing or too old, its panel on the start screen says so ([§11](#the-start-screen)). When it's missing, the panel can install it with Claude Code's own installer, and says when the Claude desktop app, which isn't Claude Code, is installed ([§12](#installing-claude-code)). Sign-in is handled inside Deventry (see [§11](#11-sign-in)). Deventry can also open without it, on another agent that's ready. |
 | Optional | ffmpeg and ffprobe | Not bundled: the user's own, found on `PATH` or where installers put it, or at a path set in Settings → Attachments, which can install it with WinGet or Homebrew. Only for making a video dropped on the composer into frames ([§18](#videos-as-frames)). |
 | Service status | Each agent's provider's public status page: status.claude.com, and githubstatus.com once GitHub Copilot is in use | Read for each agent's status dot in the header and the incident banner: its Statuspage summary, with no sign-in. Settings → General turns it off. [§18](#service-status). |
+| Agent releases | npm's registry (registry.npmjs.org) | Read for the version an agent's release channel is on, when its own installer can't say without installing it: Claude Code's native and npm installs. Its release tags alone, with no sign-in. Its update checks' setting turns it off. [§12](#detecting-an-update). |
 | Packaging | Windows: MSIX. macOS: signed, notarized `.app` in a `.dmg`. | [Below](#packaging-and-signing). |
 | User Guide | Jekyll with Just the Docs, on GitHub Pages | https://deventry.app, built from `docs/` and `CHANGELOG.md` on `main` by a workflow. Planned ([below](#user-guide)). |
 
@@ -2218,7 +2219,7 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 
 | Install method | How Claude Code updates | What Deventry offers |
 |---|---|---|
-| Native installer (the default) | Updates itself in the background. The new version is used the next time a `claude` process starts. | Tell the user an update is installed. **Update now** runs `claude update`. |
+| Native installer (the default) | Updates itself in the background, unless that's turned off, when it's started in a terminal (not, it seems, in Deventry's `-p` sessions: see below). The new version is used the next time a `claude` process starts. | Tell the user an update is out (npm's release tags say so) or installed. **Update now** runs `claude update`. |
 | npm | Updates itself, if the npm global folder is writable. | Same as native. If `claude doctor` says it can't update, show the fix it suggests. |
 | Homebrew | Doesn't update itself. | **Update now** runs `brew upgrade claude-code`, or `claude-code@latest` if that is the cask installed. |
 | WinGet | Doesn't update itself. | **Update now** runs `winget upgrade Anthropic.ClaudeCode`. Windows locks a running executable, so this fails while any tab is running. In that case Deventry offers **Update on next launch**, which runs the upgrade at the next start, before any tab starts its process. |
@@ -2254,13 +2255,17 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 - For Homebrew and WinGet, Deventry checks with the package manager:
   - Homebrew: `brew outdated --cask --greedy --json=v2 <cask>`, which reads Homebrew's local index, so it knows what Homebrew last fetched.
   - WinGet: `winget list --id Anthropic.ClaudeCode --exact --upgrade-available`. Not `winget upgrade --id …`, which would install the update.
-- There is no documented "check only" command for native installs, so Deventry relies on the auto-updater and notices the new version with `claude --version`.
+- There is no documented "check only" command for native and npm installs: `claude update` installs what it finds. So Deventry asks npm's registry which version the install's channel is on, the tag that `Auto-update channel:` names (`stable`, else `latest`), from `https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags`, a few dozen bytes read without signing in (`NpmReleases`, in Core for every agent). Claude Code publishes every release there, so it's what the native installer would install.
+  - Without it, a newer version went unnoticed until Claude Code's own updater had installed it, and never when that was off (`DISABLE_AUTOUPDATER`). Nor, it seems, when Claude Code only ever ran in Deventry: its updater runs in a `claude` started in a terminal, and not in the `-p` sessions Deventry's tabs start. Seen on 2026-12-21 with 2.1.301 on Windows, used daily in Deventry: `claude doctor` said `Auto-updates: enabled` and `Last update attempt: success → 2.1.301 (2026-10-16)`, while npm's `latest` was 2.1.354. The docs say only that it checks "on startup and periodically while running". New models came with versions Deventry didn't say were out: Opus 5.6 came with 2.1.354.
+  - The badge then says *"Claude Code 2.1.354 is out. You have 2.1.301."*, and that its own updates are off when `claude doctor` says so, with **Update now**.
+  - If **Update now** then finds nothing newer, the installer doesn't have npm's version yet. Deventry says so, and doesn't offer that version again; a newer one is.
+  - If the registry can't be read, the check goes on without it, as a package manager's does, and notices the new version with `claude --version` once the auto-updater has installed it.
 - If updates are turned off (`DISABLE_UPDATES`, set directly or through managed settings), Deventry shows the version but doesn't offer to update.
 
 ### Applying it
 
 - A small, non-blocking badge appears at the foot of the sidebar: *"Claude Code 2.1.290 is ready"* (an icon when the sidebar is collapsed). Clicking it shows the current and new version, a link to the Claude Code changelog, and the actions from the table above.
-  - It appears when the package manager has a newer version than the one installed, or when the installed version is newer than the one an open tab is running.
+  - It appears when the package manager, or npm's release tags for a native or npm install, has a newer version than the one installed, or when the installed version is newer than the one an open tab is running.
   - **Dismiss** hides it until a newer version comes along, across restarts too: the dismissed version is saved with this machine's state. It also goes away once no open tab runs an older version.
   - Settings → Claude Code shows the same details and actions, plus the install method, auto-update state, channel, last update attempt and `claude doctor`'s warnings.
 - **Open tabs are never restarted.** Each tab's `claude` process keeps running the version it started with until the tab is closed. Deventry doesn't restart tabs to apply an update, automatically or otherwise.

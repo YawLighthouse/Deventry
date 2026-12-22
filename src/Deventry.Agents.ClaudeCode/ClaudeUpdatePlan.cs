@@ -29,8 +29,8 @@ public enum ClaudeUpdateKind
 /// <param name="Command">What <b>Update now</b> runs, or null when Deventry doesn't run anything.</param>
 /// <param name="ManualCommand">A command to show instead, for installs that need admin rights.</param>
 /// <param name="Check">
-/// Asks the package manager whether a newer version is available (Homebrew and WinGet only; native installs update
-/// themselves, and <c>claude doctor</c> reports the result).
+/// Asks the package manager whether a newer version is available (Homebrew and WinGet only; an install that updates itself
+/// is checked against npm's release tags instead, <see cref="ReleaseTag"/>).
 /// </param>
 /// <param name="Note">Why there's no update action, when there isn't one.</param>
 public sealed partial record ClaudeUpdatePlan(
@@ -44,6 +44,16 @@ public sealed partial record ClaudeUpdatePlan(
     public const string WinGetPackage = "Anthropic.ClaudeCode";
 
     public const string DefaultCask = "claude-code";
+
+    /// <summary>Claude Code's package on npm, whose release tags say what an install that updates itself would install.</summary>
+    public const string NpmPackage = "@anthropic-ai/claude-code";
+
+    /// <summary>
+    /// The npm tag for the install's release channel (<c>claude doctor</c>'s <c>Auto-update channel:</c>): <c>stable</c> or
+    /// <c>latest</c>, which is also what an unknown channel gets.
+    /// </summary>
+    public static string ReleaseTag(ClaudeDoctorReport? report) =>
+        string.Equals(report?.Channel, "stable", StringComparison.OrdinalIgnoreCase) ? "stable" : "latest";
 
     public bool CanRun => Command is not null;
 

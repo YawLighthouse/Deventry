@@ -91,6 +91,51 @@ public class ClaudeUpdateTests
     }
 
     [Fact]
+    public async Task A_release_an_install_that_updates_itself_hasnt_installed_is_offered()
+    {
+        // npm's release tags name it; Claude Code's own updater is off, so it would never install it by itself.
+        var updater = new FakeClaudeUpdater(Old) { Available = New, AutoUpdates = "disabled (config)" };
+        await using var h = new TabTestHarness(updater: updater);
+        var updates = Updates(h);
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+
+        Assert.Equal(New, updates.ReadyVersion);
+        Assert.False(updates.IsReadyInstalled);
+        Assert.StartsWith("Claude Code 2.1.290 is out. You have 2.1.284. Its own updates are off, so it won't install it by itself.", updates.DetailText);
+        Assert.True(updates.CanUpdateNow);
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Equal("Claude Code 2.1.290 is installed. New tabs use it.", updates.ResultText);
+        Assert.Equal(New, h.Services.InstalledClaudeVersion);
+        Assert.False(updates.HasBadge);
+    }
+
+    [Fact]
+    public async Task A_release_the_installer_doesnt_have_yet_isnt_offered_again()
+    {
+        var updater = new FakeClaudeUpdater(Old) { Available = New, InstallerHas = Old, UpdateOutput = ["Claude Code is up to date (2.1.284)"] };
+        await using var h = new TabTestHarness(updater: updater);
+        var updates = Updates(h);
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+        Assert.True(updates.HasBadge);
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Equal("Claude Code's installer doesn't have 2.1.290 yet. 2.1.284 is the newest it has.", updates.ResultText);
+        Assert.False(updates.HasBadge);
+        Assert.False(updates.CanUpdateNow);
+
+        // npm still names it at the next check, which doesn't bring the badge back; a newer release does.
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.False(updates.HasBadge);
+        updater.Available = new Version(2, 1, 300);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        await TabTestHarness.Eventually(() => updates.ReadyVersion == new Version(2, 1, 300), "the newer release");
+        Assert.True(updates.HasBadge);
+    }
+
+    [Fact]
     public async Task Settings_says_whether_the_installed_version_is_older_or_newer_than_the_last_tested_one()
     {
         await using var h = new TabTestHarness();

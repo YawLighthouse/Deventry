@@ -2544,7 +2544,7 @@ items:
     usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
-    fallback: Only shown in Settings; nothing depends on it.
+    fallback: "Picks the npm release tag a native or npm install is checked against (`stable`, else `latest`). Without it, the check uses `latest`, which is also what an install on `stable` gets a little sooner."
   - id: "Last update attempt:"
     kind: field
     status: documented
@@ -2564,6 +2564,13 @@ items:
     usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdaterTests
+  - id: "@anthropic-ai/claude-code dist-tags"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs, src/Deventry.Core/Agents/NpmReleases.cs
+    docs: https://code.claude.com/docs/en/setup
+    test: NpmReleasesTests
+    fallback: "A native or npm install is checked against npm's `latest` or `stable` tag (`registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags`), taking it that the native installer has each version npm has. If npm names one `claude update` then doesn't install, Deventry stops offering it until a newer one comes; if the registry can't be read, the check finds updates only once Claude Code's own updater has installed them, as before."
   - id: "Successfully updated from"
     kind: field
     status: documented
