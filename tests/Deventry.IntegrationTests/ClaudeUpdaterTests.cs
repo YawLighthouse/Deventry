@@ -33,10 +33,10 @@ public sealed class ClaudeUpdaterTests : IDisposable
 
         Assert.Null(before.Error);
         Assert.Equal(new Version(2, 1, 284), before.InstalledVersion);
-        Assert.Equal(ClaudeInstallType.Native, updater.LastDoctor!.InstallType);
-        Assert.Equal(ClaudeUpdateKind.SelfUpdate, updater.LastPlan!.Kind);
-        Assert.Equal([new DoctorWarning("This is fake-claude", "Nothing to fix")], updater.LastDoctor.Warnings);
+        Assert.Equal("Native installer", before.Plan.Method);
+        Assert.Equal(AgentUpdateKind.SelfUpdate, before.Plan.Kind);
         Assert.Equal([new AgentUpdateWarning("This is fake-claude", "Nothing to fix")], before.Warnings);
+        Assert.Equal("claude doctor", before.WarningsFrom);
         Assert.True(result.Succeeded, result.Message);
         Assert.Equal(new Version(2, 1, 290), result.Version);
         Assert.Contains("Successfully updated from 2.1.284 to version 2.1.290", lines);
@@ -63,7 +63,7 @@ public sealed class ClaudeUpdaterTests : IDisposable
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(ClaudeUpdateKind.None, updater.LastPlan!.Kind);
+        Assert.Equal(AgentUpdateKind.None, check.Plan.Kind);
         Assert.Equal(new Version(2, 1, 284), check.InstalledVersion);
     }
 
@@ -87,12 +87,10 @@ public sealed class ClaudeUpdaterTests : IDisposable
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(check.Error);
-        Assert.NotNull(updater.LastDoctor);
         Assert.Equal(located.Install.Version, check.InstalledVersion);
-        Assert.Equal(located.Install.Version, updater.LastDoctor.Version);
-        Assert.NotEqual(ClaudeInstallType.Unknown, updater.LastDoctor.InstallType);
-        Assert.NotNull(updater.LastDoctor.AutoUpdates);
-        Assert.NotNull(updater.LastDoctor.Channel);
+        Assert.NotEqual("Unknown", check.Plan.Method);
+        Assert.NotNull(check.AutoUpdates);
+        Assert.NotNull(check.Channel);
     }
 
     private ClaudeUpdater FakeUpdater(Dictionary<string, string?> environment) =>

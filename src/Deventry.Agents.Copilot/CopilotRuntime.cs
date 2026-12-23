@@ -19,7 +19,6 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         Models = new AgentModelCatalog(CopilotAgent.KindName, context, CopilotModels.Merge);
         History = new CopilotAgentHistory(() => Home);
         Find = path => Locator.LocateAsync(path);
-        UpdaterFactory = install => new CopilotUpdater(install.Path, context);
         // No session of this Deventry's is running yet: the instructions' folders a Deventry that ended without closing
         // its tabs left go now.
         CopilotInstructions.DeleteAll(context.Paths.DataDirectory);
@@ -61,12 +60,6 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
     /// <summary>The Copilot Deventry found, once it has looked and found one it can use.</summary>
     public CopilotInstall? Install { get; private set; }
 
-    /// <summary>Makes the updater for the Copilot found (DESIGN.md §12). Tests replace it: the real one would update Copilot on the machine running them.</summary>
-    public Func<CopilotInstall, IAgentUpdates?> UpdaterFactory { get; set; }
-
-    /// <summary>Its updates, once it's found: WinGet, Homebrew, or the command its other installers need.</summary>
-    public IAgentUpdates? Updates { get; private set; }
-
     /// <summary>Starts Copilot tabs' sessions, once Copilot is found; null until then.</summary>
     public ICopilotSessionFactory? Sessions { get; private set; }
 
@@ -106,7 +99,6 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
                 Install = null;
                 Sessions = null;
                 Auth = null;
-                Updates = null;
                 SignedIn = null;
                 Account = null;
             }
@@ -114,6 +106,11 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         });
         return result;
     }
+
+    /// <summary><c>copilot --version</c>, the package manager's or npm's newest, and the update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new AgentProgramUpdater(CopilotUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
+            _context.Environment, CopilotUpdates.Variables, _context.Releases);
 
     /// <summary>Uses the Copilot at <paramref name="install"/>: its tabs can start, and it can sign in.</summary>
     public void UseInstall(CopilotInstall install)
@@ -126,7 +123,6 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         Install = install;
         Sessions = new CopilotSessionFactory(install.Path, _context.Launcher, _context.Time, _context.Loggers, _context.Environment);
         Auth = new CopilotAuth(install.Path, _context.Launcher, _context.Time, () => _context.Settings().Copilot().Host, _context.Environment);
-        Updates = UpdaterFactory(install);
     }
 
     /// <summary>For tests: Copilot tabs' sessions come from <paramref name="factory"/> instead of a real <c>copilot</c>.</summary>

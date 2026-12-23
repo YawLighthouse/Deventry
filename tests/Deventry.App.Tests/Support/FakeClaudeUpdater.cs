@@ -1,24 +1,29 @@
-using Deventry.Agents.ClaudeCode;
 using Deventry.Core.Agents;
 using Deventry.Core.Processes;
 
 namespace Deventry.App.Tests.Support;
 
-/// <summary>Plays Claude Code's installation for update tests (DESIGN.md §12): what checks find and what updating does.</summary>
-internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdates
+/// <summary>Plays an agent's installation for update tests (DESIGN.md §12): what checks find and what updating does.</summary>
+internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdater
 {
     public Version Installed { get; set; } = installed;
 
-    /// <summary>What the package manager or the release feed has, if newer.</summary>
+    /// <summary>What the package manager has, or npm's release tags name, if newer.</summary>
     public Version? Available { get; set; }
 
-    /// <summary>Whether a check learns the newest version; false is a check that can't say, as when the feed can't be reached.</summary>
     public bool KnowsLatest { get; set; } = true;
 
-    public ClaudeUpdateKind Kind { get; set; } = ClaudeUpdateKind.SelfUpdate;
+    public string? CheckError { get; set; }
 
-    /// <summary>How a self-updating install was installed, in words.</summary>
     public string Method { get; set; } = "Native installer";
+
+    /// <summary>What updating installs, when the installer doesn't have <see cref="Available"/> yet.</summary>
+    public Version? InstallerHas { get; set; }
+
+    /// <summary><c>claude doctor</c>'s <c>Auto-updates:</c>.</summary>
+    public string AutoUpdates { get; set; } = "enabled";
+
+    public AgentUpdateKind Kind { get; set; } = AgentUpdateKind.SelfUpdate;
 
     public int Checks { get; private set; }
 
@@ -29,28 +34,26 @@ internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdates
 
     public bool UpdateFails { get; set; }
 
-    /// <summary>The update finds nothing newer on the install's channel, though the check named a newer version.</summary>
-    public bool UpdateIsUpToDate { get; set; }
-
-    public string? ChangelogUrl => ClaudeUpdater.Changelog;
-
     public AgentUpdatePlan Plan => Kind switch
     {
-        ClaudeUpdateKind.Homebrew => new AgentUpdatePlan("Homebrew (claude-code)", new ProcessStartSpec("brew", ["upgrade", "claude-code"])),
-        ClaudeUpdateKind.WinGet => new AgentUpdatePlan("WinGet", new ProcessStartSpec("winget.exe", ["upgrade", "--id", "Anthropic.ClaudeCode"])) { NeedsAgentStopped = true },
-        ClaudeUpdateKind.Manual => new AgentUpdatePlan("apt", ManualCommand: "sudo apt update && sudo apt upgrade claude-code"),
-        ClaudeUpdateKind.None => new AgentUpdatePlan("Native installer", Note: "Updates are turned off on this machine (DISABLE_UPDATES)."),
-        _ => new AgentUpdatePlan(Method, new ProcessStartSpec("claude", ["update"])),
+        AgentUpdateKind.Homebrew => new AgentUpdatePlan(Kind, "Homebrew (claude-code)", new ProcessStartSpec("brew", ["upgrade", "claude-code"])),
+        AgentUpdateKind.WinGet => new AgentUpdatePlan(Kind, "WinGet", new ProcessStartSpec("winget.exe", ["upgrade", "--id", "Anthropic.ClaudeCode"])),
+        AgentUpdateKind.Manual => new AgentUpdatePlan(Kind, "apt", ManualCommand: "sudo apt update && sudo apt upgrade claude-code"),
+        AgentUpdateKind.None => new AgentUpdatePlan(Kind, "Native installer", Note: "Updates are turned off on this machine (DISABLE_UPDATES)."),
+        _ => new AgentUpdatePlan(Kind, Method, new ProcessStartSpec("claude", ["update"])),
     };
 
     public Task<AgentUpdateCheck> CheckAsync(CancellationToken cancellationToken = default)
     {
         Checks++;
-        var latest = Available is { } a && a > Installed ? a : KnowsLatest ? Installed : null;
-        return Task.FromResult(new AgentUpdateCheck(Installed, Plan, latest, DateTimeOffset.Parse("2026-09-28T12:00:00Z"))
+        return Task.FromResult(new AgentUpdateCheck(Installed, Plan, KnowsLatest ? Available ?? Installed : null,
+            DateTimeOffset.Parse("2026-09-28T12:00:00Z"), CheckError)
         {
-            Details = ["Auto-updates: enabled · channel: latest"],
+            AutoUpdates = AutoUpdates,
+            AutoUpdatesOff = !AutoUpdates.StartsWith("enabled", StringComparison.Ordinal),
+            Channel = "latest",
             Warnings = [new AgentUpdateWarning("Something is off", "Run claude install")],
+            WarningsFrom = "claude doctor",
         });
     }
 
@@ -65,12 +68,11 @@ internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdates
         {
             return Task.FromResult(new AgentUpdateResult(false, Installed, "'claude update' failed (exit code 1). Error: Failed to install native update"));
         }
-        if (UpdateIsUpToDate)
+        Installed = InstallerHas ?? Available ?? Installed;
+        if (InstallerHas is null)
         {
-            return Task.FromResult(new AgentUpdateResult(true, Installed, $"Claude Code {Installed} is installed."));
+            Available = null;
         }
-        Installed = Available ?? Installed;
-        Available = null;
         return Task.FromResult(new AgentUpdateResult(true, Installed, $"Claude Code {Installed} is installed."));
     }
 }

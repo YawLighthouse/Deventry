@@ -2,7 +2,6 @@ using Deventry.Agents.Codex;
 using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
-using Deventry.Core.ProjectTools;
 using Deventry.Core.Tests.Support;
 
 namespace Deventry.Core.Tests.Codex;
@@ -17,14 +16,11 @@ public sealed class CodexUpdaterTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
-    public async Task Its_own_install_runs_the_installer_again_once_the_feed_has_a_newer_version()
+    public async Task Its_own_install_offers_codex_update_once_the_feed_has_a_newer_version()
     {
         var launcher = Answering(version: "codex-cli 0.179.0");
         _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0","draft":false,"prerelease":false,"assets":[]}""");
-        var updater = new CodexUpdater(@"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", Context(launcher), os: ToolOS.Windows)
-        {
-            Files = new Probe(),
-        };
+        var updater = Updater(@"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", launcher, new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -32,6 +28,7 @@ public sealed class CodexUpdaterTests : IDisposable
         Assert.Equal((new Version(0, 179, 0), new Version(0, 180, 0)), (check.InstalledVersion, check.AvailableVersion));
         Assert.Equal("Codex's installer", check.Plan.Method);
         Assert.True(check.Plan.CanRun);
+        Assert.Equal(["update"], check.Plan.Command!.Arguments);
         Assert.False(check.Plan.NeedsAgentStopped);
         var request = Assert.Single(_feed.Requests);
         Assert.Equal(LatestRelease, request.RequestUri!.AbsoluteUri);
@@ -45,10 +42,7 @@ public sealed class CodexUpdaterTests : IDisposable
     public async Task Up_to_date_offers_no_update()
     {
         _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0"}""");
-        var updater = new CodexUpdater("/home/me/.local/bin/codex", Context(Answering(version: "codex-cli 0.180.0")), os: ToolOS.Linux)
-        {
-            Files = new Probe(),
-        };
+        var updater = Updater("/home/me/.local/bin/codex", Answering(version: "codex-cli 0.180.0"), new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -74,7 +68,7 @@ public sealed class CodexUpdaterTests : IDisposable
         {
             _feed.OnJson(LatestRelease, json);
         }
-        var updater = new CodexUpdater("/home/me/.local/bin/codex", Context(Answering("codex-cli 0.179.0")), os: ToolOS.Linux);
+        var updater = Updater("/home/me/.local/bin/codex", Answering("codex-cli 0.179.0"));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -89,10 +83,7 @@ public sealed class CodexUpdaterTests : IDisposable
         var launcher = Answering(version: "codex-cli 0.179.0", other: spec => spec.Arguments is ["outdated", ..]
             ? new ProcessResult(1, """{"formulae":[],"casks":[{"name":"codex","current_version":"0.180.0"}]}""", "")
             : null);
-        var updater = new CodexUpdater("/opt/homebrew/Caskroom/codex/0.179.0/codex", Context(launcher), os: ToolOS.MacOS)
-        {
-            Files = new Probe("/opt/homebrew/bin/brew"),
-        };
+        var updater = Updater("/opt/homebrew/Caskroom/codex/0.179.0/codex", launcher, new Probe("/opt/homebrew/bin/brew"));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -112,10 +103,7 @@ public sealed class CodexUpdaterTests : IDisposable
         var launcher = Answering("codex-cli 0.179.0", spec => spec.Arguments is ["outdated", ..]
             ? new ProcessResult(current ? 0 : 1, output, "")
             : null);
-        var updater = new CodexUpdater("/opt/homebrew/Caskroom/codex/0.179.0/codex", Context(launcher), os: ToolOS.MacOS)
-        {
-            Files = new Probe("/opt/homebrew/bin/brew"),
-        };
+        var updater = Updater("/opt/homebrew/Caskroom/codex/0.179.0/codex", launcher, new Probe("/opt/homebrew/bin/brew"));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -127,15 +115,12 @@ public sealed class CodexUpdaterTests : IDisposable
     public async Task An_npm_install_checks_GitHub_but_shows_the_npm_command_to_run()
     {
         _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0"}""");
-        var updater = new CodexUpdater("/usr/lib/node_modules/@openai/codex/bin/codex.js", Context(Answering(version: "codex-cli 0.179.0")), os: ToolOS.Linux)
-        {
-            Files = new Probe(),
-        };
+        var updater = Updater("/usr/lib/node_modules/@openai/codex/bin/codex.js", Answering(version: "codex-cli 0.179.0"), new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.False(check.Plan.CanRun);
-        Assert.Equal(CodexUpdater.NpmCommand, check.Plan.ManualCommand);
+        Assert.Equal(CodexUpdates.NpmCommand, check.Plan.ManualCommand);
         Assert.Equal(new Version(0, 180, 0), check.AvailableVersion);
         Assert.Single(_feed.Requests);
     }
@@ -153,8 +138,8 @@ public sealed class CodexUpdaterTests : IDisposable
             }
             return null;
         });
-        var updater = new CodexUpdater("/opt/homebrew/Caskroom/codex/0.179.0/codex", Context(launcher), os: ToolOS.MacOS) { Files = new Probe("/opt/homebrew/bin/brew") };
-        var plan = new AgentUpdatePlan("Homebrew (codex)", new ProcessStartSpec("/opt/homebrew/bin/brew", ["upgrade", "--cask", "codex"]));
+        var updater = Updater("/opt/homebrew/Caskroom/codex/0.179.0/codex", launcher, new Probe("/opt/homebrew/bin/brew"));
+        var plan = new AgentUpdatePlan(AgentUpdateKind.Homebrew, "Homebrew (codex)", new ProcessStartSpec("/opt/homebrew/bin/brew", ["upgrade", "--cask", "codex"]));
         var lines = new List<string>();
 
         var result = await updater.UpdateAsync(plan, line => { lock (lines) { lines.Add(line); } }, TestContext.Current.CancellationToken);
@@ -172,19 +157,9 @@ public sealed class CodexUpdaterTests : IDisposable
         Respond = spec => spec.Arguments is ["--version"] ? new ProcessResult(0, version(), "") : other?.Invoke(spec) ?? new ProcessResult(1, "", "unexpected"),
     };
 
-    private AgentContext Context(IProcessLauncher launcher) => new()
-    {
-        Launcher = launcher,
-        Http = new HttpClient(_feed),
-        UserAgent = "Deventry/1.0.0",
-        Time = TimeProvider.System,
-        Loggers = Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
-        Paths = new AppPaths(_temp.Path, _temp.Path),
-        Settings = () => new AgentsSettings(),
-        State = () => new AgentsState(),
-        SaveState = () => { },
-        Post = action => action(),
-    };
+    private AgentProgramUpdater Updater(string path, IProcessLauncher launcher, IFileProbe? files = null) =>
+        new(CodexUpdates.Program, path, _temp.Path, launcher, TimeProvider.System, environmentOverrides: CodexUpdates.Variables,
+            releases: new AgentReleaseFeed(new HttpClient(_feed), "Deventry/1.0.0", TimeProvider.System)) { Files = files ?? new Probe() };
 
     private sealed class Probe(params string[] files) : IFileProbe
     {

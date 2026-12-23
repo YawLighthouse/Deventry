@@ -28,7 +28,10 @@ public sealed class AgentSettingsPagesTests
             var sections = page.Groups.Select(g => g.Key).ToList();
             Assert.Equal("installed", sections[0]);
             Assert.True(sections.IndexOf("accounts") < sections.IndexOf("newTabs") && sections.IndexOf("newTabs") < sections.IndexOf("sessions"), kind);
-            Assert.Equal([$"agents.{kind}.version", $"agents.{kind}.checkForUpdates", $"agents.{kind}.path"], Keys(page, "installed"));
+            Assert.Equal([$"agents.{kind}.version", $"agents.{kind}.updates", $"agents.{kind}.path"], Keys(page, "installed"));
+            Assert.Equal(AgentUpdateMode.Tell, page.UpdatesChoice.Mode);
+            page.UpdatesChoice = AgentUpdateChoice.Of(AgentUpdateMode.Install);
+            Assert.Equal(AgentUpdateMode.Install, page.Agent.SettingsIn(h.Services.Settings.Agents).Updates);
             Assert.Equal([$"agents.{kind}.newTabs.model", $"agents.{kind}.newTabs.effort", $"agents.{kind}.newTabs.mode"], Keys(page, "newTabs"));
             var extra = page.FindGroup("sessions")!.Items[^1];
             Assert.Equal((page.ExtraArgumentsKey, $"Extra arguments when a tab starts {page.ProgramName}"), (extra.Key, extra.Title));
@@ -105,7 +108,7 @@ public sealed class AgentSettingsPagesTests
         runtime.Find = path => Task.FromResult(path == program
             ? new CopilotLocateResult(new CopilotInstall(program, updater.Installed), null, null)
             : new CopilotLocateResult(null, CopilotInstallProblem.NotFound, "That path doesn't exist.", path));
-        runtime.UpdaterFactory = _ => updater;
+        h.Services.UpdaterFactory = (agent, _) => agent == CopilotAgent.Instance ? updater : null;
         using var updates = new AgentUpdateViewModel(h.Services, h.Services.UpdatesFor(CopilotAgent.Instance), () => []);
         using var settings = new SettingsViewModel(h.Services, null, [updates]);
         var page = settings.Copilot;
@@ -226,15 +229,13 @@ public sealed class AgentSettingsPagesTests
                 Interlocked.Increment(ref _looked);
                 return Task.FromResult(new CodexLocateResult(new CodexInstall(path, Installed), null, null));
             };
-            runtime.UpdaterFactory = _ => new Updates(this);
+            h.Services.UpdaterFactory = (agent, _) => agent == CodexAgent.Instance ? new Updates(this) : null;
             await runtime.LocateCodexAsync();
         }
 
-        private sealed class Updates(FakeInstallation installation) : IAgentUpdates
+        private sealed class Updates(FakeInstallation installation) : IAgentUpdater
         {
-            private static readonly AgentUpdatePlan Route = new("Homebrew (codex)", new ProcessStartSpec("brew", ["upgrade", "--cask", "codex"]));
-
-            public string? ChangelogUrl => "https://example.com/changelog";
+            private static readonly AgentUpdatePlan Route = new(AgentUpdateKind.Homebrew, "Homebrew (codex)", new ProcessStartSpec("brew", ["upgrade", "--cask", "codex"]));
 
             public async Task<AgentUpdateCheck> CheckAsync(CancellationToken cancellationToken = default)
             {

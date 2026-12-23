@@ -11,33 +11,32 @@ namespace Deventry.Core.Agents;
 /// a channel on npm or the latest published release on GitHub. One request per check, through Deventry's own client;
 /// never in a demo, which is offline (DESIGN.md §11, "Demo mode").
 /// </summary>
-public static partial class AgentReleaseFeed
+public sealed partial class AgentReleaseFeed(HttpClient http, string userAgent, TimeProvider time)
 {
     public const string Registry = "https://registry.npmjs.org";
+    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
 
     /// <summary>The answer for <paramref name="package"/>, such as <c>{"stable":"2.1.352","latest":"2.1.356"}</c>.</summary>
     public static string DistTagsUrl(string package) => $"{Registry}/-/package/{package}/dist-tags";
 
     /// <summary>
-    /// The version npm's <paramref name="tag"/> names for <paramref name="package"/>; null when there's no client, it's a
-    /// demo, the registry can't be reached or doesn't say. Never throws but for cancellation.
+    /// The version npm's <paramref name="tag"/> names for <paramref name="package"/>; null if the registry can't say.
     /// </summary>
-    public static async Task<Version?> NpmVersionAsync(AgentContext context, string package, string tag, CancellationToken cancellationToken = default)
+    public async Task<Version?> NpmVersionAsync(string package, string tag, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, DistTagsUrl(package));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        var json = await ReadAsync(context, request, cancellationToken).ConfigureAwait(false);
+        var json = await ReadAsync(request, cancellationToken).ConfigureAwait(false);
         return json is null ? null : ParseDistTag(json, tag);
     }
 
     /// <summary>The latest stable release, with the agent's tag prefix removed. Don't mistake a prerelease for a stable version.</summary>
-    public static async Task<Version?> GitHubVersionAsync(AgentContext context, string repository, string tagPrefix, CancellationToken cancellationToken = default)
+    public async Task<Version?> GitHubVersionAsync(string repository, string tagPrefix, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repository}/releases/latest");
-        request.Headers.UserAgent.ParseAdd(context.UserAgent);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        var json = await ReadAsync(context, request, cancellationToken).ConfigureAwait(false);
+        var json = await ReadAsync(request, cancellationToken).ConfigureAwait(false);
         if (json is null || ParseObject(json) is not { } release
             || release["draft"]?.GetValueKind() is not (null or JsonValueKind.False)
             || release["prerelease"]?.GetValueKind() is not (null or JsonValueKind.False)
@@ -49,23 +48,22 @@ public static partial class AgentReleaseFeed
         return ParseReleaseVersion(tag.AsSpan(tagPrefix.Length));
     }
 
-    private static async Task<string?> ReadAsync(AgentContext context, HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<string?> ReadAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (context.Http is not { } http || context.IsDemo)
-        {
-            return null;
-        }
+        using var deadline = new CancellationTokenSource(RequestTimeout, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
         {
-            using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            request.Headers.UserAgent.ParseAdd(userAgent);
+            using var response = await http.SendAsync(request, linked.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
-            return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return await response.Content.ReadAsStringAsync(linked.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
-            || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return null;
         }

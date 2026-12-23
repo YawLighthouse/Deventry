@@ -77,15 +77,14 @@ public abstract partial class AgentSettingsPage : SettingsPage, IDisposable
         Info($"agents.{Kind}.version", "Installed version",
             keywords: ["installed with", "version", "check now", "update now", "what's new", "look again", "install", .. keywords ?? []]),
         .. HasUpdateChecks
-            ? [Setting($"agents.{Kind}.checkForUpdates", $"Check for {Agent.Name} updates automatically",
-                s => Agent.SettingsIn(s.Agents).CheckForUpdates, (s, v) => Agent.SettingsIn(s.Agents).CheckForUpdates = v,
-                "At launch and every few hours. Open tabs keep the version they started with.", keywords: ["update", "version", "auto-update"])]
+            ? [Setting(UpdatesKey, "Updates", s => Agent.SettingsIn(s.Agents).Updates, (s, v) => Agent.SettingsIn(s.Agents).Updates = v,
+                AgentUpdateChoice.Description, keywords: [.. AgentUpdateChoice.Keywords, $"update {Agent.Name}"])]
             : Array.Empty<SettingItem>(),
         Setting($"agents.{Kind}.path", $"Path to {ProgramName}", s => Agent.SettingsIn(s.Agents).Path, (s, v) => Agent.SettingsIn(s.Agents).Path = v,
             PathDescription, keywords: ["executable", "binary", "location"]),
     ], description);
 
-    /// <summary>Deventry can check for and install the agent's updates: its page has <b>Check for updates automatically</b>.</summary>
+    /// <summary>Deventry can check for and install the agent's updates: its page has <b>Updates</b>.</summary>
     protected virtual bool HasUpdateChecks => true;
 
     /// <summary>What an empty path does, and when a change takes effect.</summary>
@@ -93,7 +92,7 @@ public abstract partial class AgentSettingsPage : SettingsPage, IDisposable
 
     public string VersionKey => $"agents.{Kind}.version";
 
-    public string CheckForUpdatesKey => $"agents.{Kind}.checkForUpdates";
+    public string UpdatesKey => $"agents.{Kind}.updates";
 
     public string PathKey => $"agents.{Kind}.path";
 
@@ -117,10 +116,18 @@ public abstract partial class AgentSettingsPage : SettingsPage, IDisposable
     /// </summary>
     public virtual object? NotFound => null;
 
-    public bool CheckForUpdates
+    public IReadOnlyList<AgentUpdateChoice> UpdateChoices => AgentUpdateChoice.All;
+
+    public AgentUpdateChoice UpdatesChoice
     {
-        get => AgentSettings.CheckForUpdates;
-        set => Set(value, v => AgentSettings.CheckForUpdates = v);
+        get => AgentUpdateChoice.Of(AgentSettings.Updates);
+        set
+        {
+            if (value is not null)
+            {
+                Set(value.Mode, v => AgentSettings.Updates = v);
+            }
+        }
     }
 
     /// <summary>Empty finds the agent by itself.</summary>

@@ -192,12 +192,11 @@ public sealed class AppServices : IAsyncDisposable
             SaveState = SaveState,
             Post = dispatcher.Post,
             IsDemo = Demo is not null,
-            Http = Http,
-            UserAgent = UserAgent,
+            Releases = new AgentReleaseFeed(Http, UserAgent, timeProvider),
         };
         Agents = new AgentRuntimes(AgentsService.AllTypes, agentContext);
         Agents.ClaudeCode().Locate = path => Locator.LocateAsync(path);
-        Agents.ClaudeCode().Variables = ClaudeVariables;
+        Agents.ClaudeCode().Variables = () => ClaudeVariables;
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
@@ -227,10 +226,7 @@ public sealed class AppServices : IAsyncDisposable
             new ServiceStatusService(this, agent.StatusPage, agent.Kind, isDefault: agent.Kind == AgentsService.Default.Kind))];
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
-        UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
-            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment,
-            latestOnChannel: (channel, cancellationToken) => AgentReleaseFeed.NpmVersionAsync(agentContext, ClaudeUpdater.NpmPackage, channel, cancellationToken));
-        Agents.ClaudeCode().UpdaterFactory = CreateUpdater;
+        UpdaterFactory = (agent, program) => Agents.For(agent).UpdaterFor(program);
         InstallerFactory = () => new ClaudeInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
             ClaudeVariables, UserEnvironment);
         // Each agent's updates, which follow its runtime as it's found (DESIGN.md §12).
@@ -471,10 +467,10 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>The logs the tabs' projects' editors write, read as they're written (DESIGN.md §18, "Editor logs").</summary>
     public EditorLogService EditorLogs { get; }
 
-    /// <summary>Makes Claude Code's updater for a <c>claude</c> path (DESIGN.md §12). Tests replace it.</summary>
-    internal Func<string, IAgentUpdates> UpdaterFactory { get; set; }
+    /// <summary>Makes the updater for an agent's program (DESIGN.md §12); null for one Deventry doesn't update. Tests replace it.</summary>
+    internal Func<IAgentType, string, IAgentUpdater?> UpdaterFactory { get; set; }
 
-    public IAgentUpdates CreateUpdater(string claudePath) => UpdaterFactory(claudePath);
+    public IAgentUpdater? CreateUpdater(IAgentType agent, string program) => UpdaterFactory(agent, program);
 
     /// <summary>Makes Claude Code's installer for the setup screen (DESIGN.md §12, "Installing Claude Code"). Tests replace it.</summary>
     internal Func<IClaudeInstaller> InstallerFactory { get; set; }

@@ -41,7 +41,7 @@ public class AgentContractsTests
         var settings = JsonSerializer.Deserialize<AppSettings>("""{"agents":{"claude-code":{"path":42}}}""", JsonFileStore<AppSettings>.Options)!;
 
         Assert.Null(settings.Agents.ClaudeCode().Path);
-        Assert.True(settings.Agents.ClaudeCode().CheckForUpdates);
+        Assert.Equal(AgentUpdateMode.Tell, settings.Agents.ClaudeCode().Updates);
     }
 
     [Fact]

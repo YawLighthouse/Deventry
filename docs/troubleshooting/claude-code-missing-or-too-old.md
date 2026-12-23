@@ -45,7 +45,7 @@ If **Path to claude**, or a file you chose with **Choose claude…**, is one of 
 The screen says which version Deventry found. Deventry needs {{ site.claude_code.minimum }} or later.
 
 - Choose **Update now**. It runs the update for the way Claude Code was installed and shows the output. When it works, Deventry checks again by itself.
-- If **Update now** isn't offered, or fails, update Claude Code yourself and choose **Check again**. [Your agents' updates](../updates/agents-updates.md#claude-code) has the command for each way of installing it.
+- If **Update now** isn't offered, or fails, update Claude Code yourself and choose **Check again**. [Your agents' updates](../updates/agents-updates.md) has the command for each way of installing it.
 
 ## Claude Code didn't respond
 

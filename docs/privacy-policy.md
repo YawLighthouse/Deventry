@@ -8,7 +8,7 @@ redirect_from: /privacy-policy.html
 
 # Privacy policy
 
-Last updated · October 23, 2026
+Last updated · December 22, 2026
 
 This policy covers Deventry, the desktop app for Claude Code, however you got it: from the Microsoft Store, from its [Downloads page](downloads.md), or built from its source. It also covers this website. We've kept it short and in plain English.
 
@@ -25,6 +25,7 @@ This policy covers Deventry, the desktop app for Claude Code, however you got it
 Deventry itself reaches a few services, none of them ours, and sends them nothing about you:
 
 - **GitHub**, to check for a new version of Deventry and download it. The check is a plain request, without signing in. A copy from the Microsoft Store doesn't check: the Store updates it. You can turn the check off in Settings → General.
+- **npm** (registry.npmjs.org) for Claude Code's and GitHub Copilot's release tags, or **GitHub** (api.github.com) for Codex's latest stable release. These checks don't sign in. Where Homebrew or WinGet can check, Deventry asks the package manager instead. Turn off automatic checks for each agent in Settings → Agents → **Updates** → **Don't check**.
 - **Anthropic's status page** (status.claude.com), to show when Claude is having problems. You can turn it off in Settings → General.
 - **An image's own address**, only when you choose **Load image** on a web image in a reply.
 

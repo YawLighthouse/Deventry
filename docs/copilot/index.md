@@ -19,7 +19,9 @@ Under **Accounts**, **Default** is your own sign-in: **Sign in** runs Copilot's 
 
 {% include unreleased.html %}
 
-With **Check for GitHub Copilot updates automatically** on, as it is by default, Deventry asks at launch and every 4 hours whether a newer Copilot is out, and offers it with a badge at the foot of the sidebar; **Check now** asks at once ([Your agents' updates](../updates/agents-updates.md#github-copilot)). Under **Sessions**, **Extra arguments when a tab starts copilot** adds arguments after Deventry's own to the `copilot` each Copilot tab starts ([Advanced](../settings/advanced.md#extra-arguments)).
+Set **Updates** to **Tell me when there's one** (the default), **Install them automatically** or **Don't check**. **Check now** looks for Copilot again and checks for a newer version even with automatic checks off. See [Your agents' updates](../updates/agents-updates.md#github-copilot).
+
+Under **Sessions**, **Extra arguments when a tab starts copilot** adds arguments after Deventry's own to the `copilot` each Copilot tab starts ([Advanced](../settings/advanced.md#extra-arguments)).
 
 ## Auto (Fusion) tiers
 

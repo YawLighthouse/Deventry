@@ -41,14 +41,12 @@ public sealed record AgentContext
     /// <summary>This Deventry is a demo (DESIGN.md §11, "Demo mode"): an agent may stand in for itself.</summary>
     public bool IsDemo { get; init; }
 
-    /// <summary>
-    /// Deventry's one HTTP client (<c>AppServices.Http</c>), for the little an agent reads from the web itself, such as the
-    /// newest version of its CLI (<see cref="AgentReleaseFeed"/>). Null: none, as in tests that don't give one.
-    /// </summary>
-    public HttpClient? Http { get; init; }
-
-    /// <summary>Deventry's name and version for requests to GitHub.</summary>
-    public string UserAgent { get; init; } = "Deventry";
+    /// <summary>Where an agent learns which version is out (DESIGN.md §12, "Detecting an update"); null: it isn't asked.</summary>
+    public AgentReleaseFeed? Releases
+    {
+        get => IsDemo ? null : field;
+        init;
+    }
 }
 
 /// <summary>
@@ -87,10 +85,10 @@ public interface IAgentRuntime
     IAgentSessionStore? Store { get; }
 
     /// <summary>
-    /// Optional, once it's found: checking for and installing its updates (DESIGN.md §12), for its version in Settings, the
-    /// sidebar's badge and the update notification; null for one Deventry can't update, and until it's found.
+    /// Optional: checking for and installing the updates of its program at <paramref name="program"/> (DESIGN.md §12), the
+    /// one found or one too old to use; null for an agent Deventry doesn't update.
     /// </summary>
-    IAgentUpdates? Updates => null;
+    IAgentUpdater? UpdaterFor(string program) => null;
 }
 
 /// <summary>

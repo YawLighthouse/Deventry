@@ -44,16 +44,12 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     public ClaudeLocateResult? Found { get; private set; }
 
     /// <summary>The App's environment overrides, including the stand-in in a demo.</summary>
-    public IReadOnlyDictionary<string, string?>? Variables { get; set; }
+    public Func<IReadOnlyDictionary<string, string?>>? Variables { get; set; }
 
-    /// <summary>
-    /// Makes the updater for the <c>claude</c> at a path: the App's, which knows the variables every <c>claude</c> Deventry
-    /// runs has, and what tests give it. Without one, Deventry doesn't update Claude Code.
-    /// </summary>
-    public Func<string, IAgentUpdates>? UpdaterFactory { get; set; }
-
-    /// <summary>Its updates (DESIGN.md §12), once it's found: <c>claude doctor</c>, the package manager or npm's feed.</summary>
-    public IAgentUpdates? Updates { get; private set; }
+    /// <summary><c>claude --version</c>, <c>claude doctor</c> and the install method's update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new ClaudeUpdater(program, context.Paths.UtilityDirectory, context.Launcher, context.Time, context.Environment?.Probe,
+            Variables?.Invoke(), context.Environment, context.Releases);
 
     /// <summary>Starts Claude Code tabs' sessions, once found; null until then.</summary>
     public IClaudeSessionFactory? Sessions { get; private set; }
@@ -86,17 +82,15 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
             if (Install?.Path != install.Path)
             {
                 Sessions = new ClaudeSessionFactory(install.Path, context.Launcher, context.Time, context.Loggers, context.Diagnostics, context.Environment);
-                Auth = new ClaudeAuth(install.Path, context.Launcher, context.Time, environment: Variables, userEnvironment: context.Environment);
+                Auth = new ClaudeAuth(install.Path, context.Launcher, context.Time, environment: Variables?.Invoke(), userEnvironment: context.Environment);
             }
             Install = install;
-            Updates = UpdaterFactory?.Invoke(install.Path);
         }
         else
         {
             Install = null;
             Sessions = null;
             Auth = null;
-            Updates = null;
         }
         Changed?.Invoke();
     }

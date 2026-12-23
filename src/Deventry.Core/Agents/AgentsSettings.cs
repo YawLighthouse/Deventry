@@ -101,10 +101,23 @@ public abstract class AgentSettings
     public string? Path { get; set; }
 
     /// <summary>
-    /// Check for its updates at launch and every few hours (DESIGN.md §12), for an agent whose runtime has
-    /// <see cref="IAgentRuntime.Updates"/>. On by default.
+    /// Whether Deventry checks for its updates, tells the user, or installs them too (DESIGN.md §12). This computer's.
     /// </summary>
-    public bool CheckForUpdates { get; set; } = true;
+    public AgentUpdateMode Updates { get; set; } = AgentUpdateMode.Tell;
+
+    /// <summary>The older update switch, read once and never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CheckForUpdates
+    {
+        get => null;
+        set
+        {
+            if (value == false)
+            {
+                Updates = AgentUpdateMode.Off;
+            }
+        }
+    }
 
     /// <summary>
     /// Command-line arguments the user adds to the program each tab of it starts, after Deventry's own (DESIGN.md §14):

@@ -27,7 +27,6 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
             : Locator.LocateAsync(path);
         InstallerFactory = () => new CodexInstaller(ToolOSExtensions.Current, context.Paths.UtilityDirectory, context.Launcher, context.Time,
             context.Environment?.Probe, context.Environment);
-        UpdaterFactory = install => new CodexUpdater(install.Path, context, Variables);
     }
 
     public IAgentType Type => CodexAgent.Instance;
@@ -104,12 +103,6 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     public ICodexInstaller CreateInstaller() => InstallerFactory();
 
-    /// <summary>Makes the updater for the Codex found (DESIGN.md §12). Tests replace it: the real one would update Codex on the machine running them.</summary>
-    public Func<CodexInstall, IAgentUpdates?> UpdaterFactory { get; set; }
-
-    /// <summary>Its updates, once it's found: its installer again, Homebrew, or the command npm needs.</summary>
-    public IAgentUpdates? Updates { get; private set; }
-
     public Task LocateAsync(CancellationToken cancellationToken = default) => LocateCodexAsync();
 
     /// <summary>
@@ -131,12 +124,16 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
                 Install = null;
                 Sessions = null;
                 Auth = null;
-                Updates = null;
             }
             Changed?.Invoke();
         });
         return result;
     }
+
+    /// <summary><c>codex --version</c>, GitHub's or Homebrew's newest, and the install method's update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new AgentProgramUpdater(CodexUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
+            _context.Environment, new Dictionary<string, string?>(Variables.Concat(CodexUpdates.Variables)), _context.Releases);
 
     /// <summary>Uses the Codex at <paramref name="install"/>: its tabs can start, and it can sign in.</summary>
     public void UseInstall(CodexInstall install)
@@ -144,7 +141,6 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         Install = install;
         Sessions = new CodexSessionFactory(install.Path, _context.Launcher, _context.Time, _context.Loggers, _context.Diagnostics, _context.Environment);
         Auth = new CodexAuth(install.Path, _context.Launcher, _context.Time, _context.Environment, Variables);
-        Updates = UpdaterFactory(install);
     }
 
     /// <summary>For tests: Codex tabs' sessions come from <paramref name="factory"/> instead of a real <c>codex</c>.</summary>

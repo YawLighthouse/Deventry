@@ -101,7 +101,7 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
             _services.Agents.ClaudeCode().UseResult(result);
             // Too old: the same Update now as the header (DESIGN.md §12, "Minimum version").
             var update = result is { Problem: ClaudeInstallProblem.TooOld, Install: { } old }
-                ? output => UpdateAsync(old.Path, output)
+                ? output => UpdateAsync(old.Path, output, belowMinimum: true)
                 : (Func<Action<string>, Task<AgentUpdateResult>>?)null;
             SignIn = null;
             Install = new ClaudeInstallViewModel(result, _services.Platform, LocateAsync, update, () => LocateAsync(path), InstallFor(_services, result));
@@ -204,7 +204,7 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
     }
 
     /// <summary>Checks how <paramref name="claudePath"/> was installed, then runs its update command.</summary>
-    private Task<AgentUpdateResult> UpdateAsync(string claudePath, Action<string>? onOutput) =>
-        AgentUpdateService.UpdateOnceAsync(_services.CreateUpdater(claudePath), Agent.Name,
-            onOutput is null ? null : line => _services.Dispatcher.Post(() => onOutput(line)));
+    private Task<AgentUpdateResult> UpdateAsync(string claudePath, Action<string>? onOutput, bool belowMinimum = false) =>
+        AgentUpdateService.UpdateOnceAsync(_services.CreateUpdater(Agent, claudePath), Agent.Name,
+            onOutput is null ? null : line => _services.Dispatcher.Post(() => onOutput(line)), belowMinimum);
 }

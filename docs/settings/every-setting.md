@@ -96,7 +96,7 @@ The page starts with a preview that shows your choices as you make them.
 | **A tab's agent stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Usage crosses a warning level, is on pace to run out, or resets** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **An agent needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **An agent update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **An agent's update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Show how many tabs need you** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
@@ -202,7 +202,7 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Check for Claude Code updates automatically** | Claude Code | On | No | No | [Your agents' updates](../updates/agents-updates.md#when-deventry-checks) |
+| **Updates** | Claude Code | Tell me when there's one | No | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
 | **Path to claude** | Claude Code | Found automatically | No | No | [The first launch](../getting-started/the-first-launch.md) |
 | Default, Claude Code's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Your Claude sign-in](../accounts/your-claude-sign-in.md) |
 | An account's name and tag color | Accounts | Chosen when you add it | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
@@ -233,7 +233,7 @@ Laid out as every agent's page is ([The Settings window](the-settings-window.md)
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Check for Codex updates automatically** | Codex | On | No | No | [Your agents' updates](../updates/agents-updates.md#codex) |
+| **Updates** | Codex | Tell me when there's one | No | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
 | **Path to codex** | Codex | Found automatically | No | No | [Adding Codex](../codex/adding-codex.md) |
 | Default, Codex's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Adding Codex](../codex/adding-codex.md#signing-in) |
 | **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Add an account | No accounts besides Default | No | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
@@ -250,7 +250,7 @@ Laid out as every agent's page is. Only what a new GitHub Copilot tab starts wit
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Check for GitHub Copilot updates automatically** | GitHub Copilot | On | No | No | [Your agents' updates](../updates/agents-updates.md#github-copilot) |
+| **Updates** | GitHub Copilot | Tell me when there's one | No | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
 | **Path to copilot** | GitHub Copilot | Found automatically | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
 | Default, Copilot's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
 | **GitHub host** | Accounts | github.com | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |

@@ -13,6 +13,32 @@ namespace Deventry.Core.Agents;
 /// </summary>
 public static partial class PackageManagers
 {
+    /// <summary>Check both the launcher and the file it points at: either can identify the installation.</summary>
+    public static bool IsIn(string program, string? resolved, string folder) =>
+        program.Replace('\\', '/').Contains(folder, StringComparison.OrdinalIgnoreCase)
+        || resolved?.Replace('\\', '/').Contains(folder, StringComparison.OrdinalIgnoreCase) == true;
+
+    public static AgentUpdatePlan HomebrewPlan(HomebrewPackage package, IFileProbe probe)
+    {
+        var method = $"Homebrew ({package.Name})";
+        return FindBrew(package.Prefix, probe) is { } brew
+            ? new AgentUpdatePlan(AgentUpdateKind.Homebrew, method, BrewUpgrade(brew, package), Check: BrewOutdated(brew, package))
+            : new AgentUpdatePlan(AgentUpdateKind.Manual, method, ManualCommand: $"brew upgrade {package.Name}");
+    }
+
+    public static AgentUpdatePlan WinGetPlan(string packageId, IFileProbe probe) =>
+        FindWinGet(probe) is { } winget
+            ? new AgentUpdatePlan(AgentUpdateKind.WinGet, "WinGet", WinGetUpgrade(winget, packageId), Check: WinGetList(winget, packageId))
+            : new AgentUpdatePlan(AgentUpdateKind.Manual, "WinGet", ManualCommand: $"winget upgrade --id {packageId}");
+
+    /// <summary>Read the reply, not the exit code: brew can fail for an upgrade, WinGet for no upgrade.</summary>
+    public static Version? ReadCheck(AgentUpdatePlan plan, string output, Version? installed) => plan switch
+    {
+        { Kind: AgentUpdateKind.Homebrew, Check.Arguments: [.., var package] } => ParseBrewOutdated(output, package, installed),
+        { Kind: AgentUpdateKind.WinGet, Check.Arguments: ["list", "--id", var id, ..] } => ParseWinGetList(output, id, installed),
+        _ => null,
+    };
+
     /// <summary>
     /// <c>brew</c>: beside a Caskroom or Cellar the program is in (<paramref name="homebrewPrefix"/>), then on PATH, then
     /// where Homebrew installs itself.

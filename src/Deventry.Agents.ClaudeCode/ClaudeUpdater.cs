@@ -6,10 +6,8 @@ using Deventry.Core.Processes;
 namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
-/// Claude Code's updates (DESIGN.md §12), as every agent's are (<see cref="IAgentUpdates"/>): runs <c>claude --version</c>
-/// and <c>claude doctor</c>, asks Homebrew or WinGet about newer versions, or npm's release feed for an install that
-/// updates itself, and runs the update command for the install method. Every process goes through
-/// <see cref="IProcessLauncher"/>.
+/// Runs <c>claude --version</c> and <c>claude doctor</c>, asks Homebrew, WinGet or npm's release tags about newer versions,
+/// and runs the update command for the install method (DESIGN.md §12). Every command goes through <see cref="IProcessLauncher"/>.
 /// </summary>
 /// <param name="workingDirectory">
 /// Where the commands run. <c>claude doctor</c> reads the settings files of its working folder, so this is a neutral
@@ -19,11 +17,7 @@ namespace Deventry.Agents.ClaudeCode;
 /// <param name="userEnvironment">
 /// The user environment every command starts from, Homebrew and WinGet too (DESIGN.md §13). Null: Deventry's own.
 /// </param>
-/// <param name="latestOnChannel">
-/// The newest version on a release channel (<c>latest</c> or <c>stable</c>, as <c>claude doctor</c> names it), from npm's
-/// feed (<see cref="AgentReleaseFeed"/>); null when it can't say. Without it, an install that updates itself never knows
-/// what's newest, and <b>Update now</b> isn't offered.
-/// </param>
+/// <param name="releases">Where an install that updates itself learns what's out. Null: it isn't asked.</param>
 public sealed class ClaudeUpdater(
     string claudePath,
     string workingDirectory,
@@ -32,29 +26,15 @@ public sealed class ClaudeUpdater(
     IFileProbe? probe = null,
     IReadOnlyDictionary<string, string?>? environmentOverrides = null,
     UserEnvironment? userEnvironment = null,
-    Func<string, CancellationToken, Task<Version?>>? latestOnChannel = null)
-    : IAgentUpdates
+    AgentReleaseFeed? releases = null)
+    : IAgentUpdater
 {
-    /// <summary>Claude Code's package on npm, whose release feed names the newest version on each channel.</summary>
-    public const string NpmPackage = "@anthropic-ai/claude-code";
-
-    /// <summary>The changelog <b>What's new</b> opens (DESIGN.md §16, "What's watched").</summary>
-    public const string Changelog = "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md";
-
     private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DoctorTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan UpdateTimeout = TimeSpan.FromMinutes(15);
 
     private readonly IFileProbe _probe = probe ?? FileProbe.Instance;
-
-    public string? ChangelogUrl => Changelog;
-
-    /// <summary>The <c>claude doctor</c> report the last check read, or null if it couldn't be read.</summary>
-    public ClaudeDoctorReport? LastDoctor { get; private set; }
-
-    /// <summary>The plan the last check chose, as Claude Code's own (its kind and check).</summary>
-    public ClaudeUpdatePlan? LastPlan { get; private set; }
 
     public async Task<AgentUpdateCheck> CheckAsync(CancellationToken cancellationToken = default)
     {
@@ -78,53 +58,28 @@ public sealed class ClaudeUpdater(
             try
             {
                 var result = await RunAsync(check, CheckTimeout, cancellationToken).ConfigureAwait(false);
-                latest = plan.Kind switch
-                {
-                    ClaudeUpdateKind.Homebrew => ClaudeUpdateOutput.ParseBrewOutdated(result.StandardOutput, check.Arguments[^1], installed),
-                    ClaudeUpdateKind.WinGet => ClaudeUpdateOutput.ParseWinGetList(result.StandardOutput, installed),
-                    _ => null,
-                };
+                latest = PackageManagers.ReadCheck(plan, result.StandardOutput, installed);
             }
             catch (Exception ex) when (IsRunFailure(ex))
             {
                 // Package manager checks are a bonus; the installed version is still worth reporting.
             }
         }
-        else if (plan.ReadsLatestFromFeed && latestOnChannel is not null)
+        else if (plan.Kind != AgentUpdateKind.None && releases is not null)
         {
-            latest = await latestOnChannel(Channel(doctor), cancellationToken).ConfigureAwait(false);
+            // There's no command that only checks: claude update installs what it finds. Its auto-updater may be off,
+            // so without this a newer version would go unnoticed until it was installed (DESIGN.md §12).
+            latest = await releases.NpmVersionAsync(ClaudeUpdatePlan.NpmPackage, ClaudeUpdatePlan.ReleaseTag(doctor), cancellationToken).ConfigureAwait(false);
         }
-        LastDoctor = doctor;
-        LastPlan = plan;
-        return new AgentUpdateCheck(installed, plan.ToAgentPlan(), latest, timeProvider.GetUtcNow(), error)
+        return new AgentUpdateCheck(installed, plan, latest, timeProvider.GetUtcNow(), error)
         {
-            Details = Details(doctor),
-            Warnings = doctor?.Warnings.Select(w => new AgentUpdateWarning(w.Issue, w.Fix)).ToList() ?? [],
+            AutoUpdates = doctor?.AutoUpdates,
+            AutoUpdatesOff = doctor is { AutoUpdates: not null, AutoUpdatesEnabled: false },
+            Channel = doctor?.Channel,
+            LastAttempt = doctor?.LastUpdateAttempt,
+            Warnings = [.. (doctor?.Warnings ?? []).Select(w => new AgentUpdateWarning(w.Issue, w.Fix))],
+            WarningsFrom = "claude doctor",
         };
-    }
-
-    /// <summary>The release channel <c>claude doctor</c> says this install follows, as npm's feed tags it: <c>latest</c> unless it says <c>stable</c>.</summary>
-    public static string Channel(ClaudeDoctorReport? doctor) =>
-        string.Equals(doctor?.Channel?.Trim(), "stable", StringComparison.OrdinalIgnoreCase) ? "stable" : "latest";
-
-    /// <summary>What <c>claude doctor</c> says about updating, under the version in Settings.</summary>
-    private static IReadOnlyList<string> Details(ClaudeDoctorReport? doctor)
-    {
-        if (doctor is null)
-        {
-            return [];
-        }
-        var details = new List<string>
-        {
-            doctor.Channel is { } channel
-                ? $"Auto-updates: {doctor.AutoUpdates ?? "unknown"} · channel: {channel}"
-                : $"Auto-updates: {doctor.AutoUpdates ?? "unknown"}",
-        };
-        if (doctor.LastUpdateAttempt is { } attempt)
-        {
-            details.Add($"Last update attempt: {attempt}");
-        }
-        return details;
     }
 
     public async Task<AgentUpdateResult> UpdateAsync(AgentUpdatePlan plan, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
@@ -157,7 +112,7 @@ public sealed class ClaudeUpdater(
         try
         {
             var result = await RunAsync(new ProcessStartSpec(claudePath, ["--version"]), VersionTimeout, cancellationToken).ConfigureAwait(false);
-            return ClaudeLocator.TryParseVersion(result.StandardOutput, out var version) ? version : null;
+            return result.ExitCode == 0 && ClaudeLocator.TryParseVersion(result.StandardOutput, out var version) ? version : null;
         }
         catch (Exception ex) when (IsRunFailure(ex))
         {

@@ -44,7 +44,7 @@ Deventry starts every `claude` with your environment (on macOS and Linux with yo
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | Pass through to the Default account's tabs. A key or token also means the Claude app isn't available. |
 | `CLAUDE_CODE_USE_BEDROCK` and the other cloud provider switches | Pass through. Claude through a cloud provider can't use the Claude app. |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | Passes through. Claude Code then makes no title for the session, so the tab keeps its folder's name. |
-| `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` | Pass through. They turn Claude Code's own updates off. See [Your agents' updates](../updates/agents-updates.md#claude-code). |
+| `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` | Pass through. `DISABLE_UPDATES` blocks updates from Deventry too. `DISABLE_AUTOUPDATER` stops only Claude Code's own background updates. See [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically). |
 | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | Passes through. It limits how deeply subagents nest (three layers by default), so the agent map can be shallower. See [The agent map](../plans/the-agent-map.md). |
 
 Deventry also sets some variables itself on every `claude` it starts:

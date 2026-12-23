@@ -28,7 +28,7 @@ public sealed class DemoHomeTests : IDisposable
         var settings = new JsonFileStore<AppSettings>(written.Paths.SettingsFile).Load();
         Assert.Equal(("deventry-itself", AppStyle.Claude), (settings.Agents.ClaudeCode().Path, settings.Appearance.Style));
         // Nothing that would reach the network.
-        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.Agents.ClaudeCode().CheckForUpdates);
+        Assert.False(settings.General.CheckForAppUpdates || settings.General.ShowServiceStatus || settings.Agents.ClaudeCode().Updates != AgentUpdateMode.Off);
         var state = new JsonFileStore<AppState>(written.Paths.StateFile).Load();
         Assert.Equal(7, state.Tabs.Count);
         Assert.Equal("tab-grapple", state.SelectedTabId);

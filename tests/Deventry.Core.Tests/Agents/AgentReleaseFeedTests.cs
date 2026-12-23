@@ -1,4 +1,7 @@
+using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.Core.Agents;
+using Deventry.Core.Processes;
 using Deventry.Core.Tests.Support;
 
 namespace Deventry.Core.Tests.Agents;
@@ -58,7 +61,7 @@ public sealed class AgentReleaseFeedTests : IDisposable
     {
         var http = new FakeHttpHandler().OnJson("https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags", """{"stable":"2.1.352","latest":"2.1.356"}""");
 
-        var version = await AgentReleaseFeed.NpmVersionAsync(Context(http), "@anthropic-ai/claude-code", "stable", TestContext.Current.CancellationToken);
+        var version = await Context(http).Releases!.NpmVersionAsync("@anthropic-ai/claude-code", "stable", TestContext.Current.CancellationToken);
 
         Assert.Equal(new Version(2, 1, 352), version);
         Assert.Single(http.Requests);
@@ -69,8 +72,8 @@ public sealed class AgentReleaseFeedTests : IDisposable
     {
         var http = new FakeHttpHandler().On("https://registry.npmjs.org/-/package/@github/copilot/dist-tags", _ => throw new HttpRequestException("offline"));
 
-        Assert.Null(await AgentReleaseFeed.NpmVersionAsync(Context(http), "@github/copilot", "latest", TestContext.Current.CancellationToken));
-        Assert.Null(await AgentReleaseFeed.NpmVersionAsync(Context(new FakeHttpHandler()), "@github/copilot", "latest", TestContext.Current.CancellationToken));
+        Assert.Null(await Context(http).Releases!.NpmVersionAsync("@github/copilot", "latest", TestContext.Current.CancellationToken));
+        Assert.Null(await Context(new FakeHttpHandler()).Releases!.NpmVersionAsync("@github/copilot", "latest", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -78,17 +81,23 @@ public sealed class AgentReleaseFeedTests : IDisposable
     {
         var http = new FakeHttpHandler();
 
-        foreach (var context in new[] { Context(http) with { IsDemo = true }, Context(http) with { Http = null } })
+        foreach (var context in new[] { Context(http) with { IsDemo = true }, Context(http) with { Releases = null } })
         {
-            Assert.Null(await AgentReleaseFeed.NpmVersionAsync(context, "@github/copilot", "latest", TestContext.Current.CancellationToken));
-            Assert.Null(await AgentReleaseFeed.GitHubVersionAsync(context, "openai/codex", "rust-v", TestContext.Current.CancellationToken));
+            foreach (var agent in new[] { CopilotUpdates.Program, CodexUpdates.Program })
+            {
+                var updater = new AgentProgramUpdater(agent, Path.Combine(_temp.Path, ".local", "bin", agent.Name), _temp.Path, context.Launcher,
+                    context.Time, releases: context.Releases);
+                var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+                Assert.Equal(AgentUpdateKind.SelfUpdate, check.Plan.Kind);
+                Assert.False(check.KnowsLatest);
+            }
         }
         Assert.Empty(http.Requests);
     }
 
     private AgentContext Context(HttpMessageHandler http) => new()
     {
-        Launcher = new FakeProcessLauncher(),
+        Launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(0, "1.0.129", "") },
         Time = TimeProvider.System,
         Loggers = Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
         Paths = new AppPaths(_temp.Path, _temp.Path),
@@ -96,6 +105,6 @@ public sealed class AgentReleaseFeedTests : IDisposable
         State = () => new AgentsState(),
         SaveState = () => { },
         Post = action => action(),
-        Http = new HttpClient(http),
+        Releases = new AgentReleaseFeed(new HttpClient(http), "Deventry", TimeProvider.System),
     };
 }

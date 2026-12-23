@@ -52,6 +52,15 @@ public interface IAgentType
     /// </summary>
     Status.StatusPage StatusPage { get; }
 
+    /// <summary>What each of its releases changed, for an update's <b>What's new</b> (DESIGN.md §12); null when there's no such page.</summary>
+    string? ChangelogUrl => null;
+
+    /// <summary>
+    /// The newest version of it Deventry was tested with (DESIGN.md §16, "Tested versions"), which the update card says when
+    /// the installed one is older; null when it doesn't track one.
+    /// </summary>
+    Version? LastTestedVersion => null;
+
     /// <summary>Its icon, by its key in the App's resources: the tab's row, menus and the header.</summary>
     string IconKey { get; }
 
@@ -78,12 +87,6 @@ public interface IAgentType
 
     /// <summary>Its own settings among the agents' (<c>agents.&lt;kind&gt;</c>), as its own type.</summary>
     AgentSettings SettingsIn(AgentsSettings settings);
-
-    /// <summary>
-    /// The newest version of its CLI Deventry has been tested with (DESIGN.md §16, "Tested versions"), which its version in
-    /// Settings is compared with: a quiet note either way. Null for one with none recorded yet.
-    /// </summary>
-    Version? LastTestedVersion => null;
 
     /// <summary>The agent on this machine: one for each running Deventry, made as it starts.</summary>
     IAgentRuntime CreateRuntime(AgentContext context);

@@ -17,6 +17,7 @@ What Claude Code sends is Claude Code's. Each tab runs the real `claude`, which 
 |---|---|---|---|
 | The update check | GitHub, for Deventry's releases | At launch and every 6 hours. It sends nothing but the request, and doesn't sign in. | Settings → General → **Check for Deventry updates automatically** |
 | Downloading an update | GitHub | Only when you choose to download. | Don't download |
+| Your agents' update checks | npm (registry.npmjs.org) for Claude Code's and GitHub Copilot's release tags, GitHub (api.github.com) for Codex's latest stable release | At launch, every 4 hours and when you choose **Check now**. Where Homebrew or WinGet can check, Deventry asks it instead. Requests to npm and GitHub include Deventry's name and version and don't sign in. | For automatic checks: Settings → Agents → Claude Code, Codex or GitHub Copilot → **Updates** → **Don't check** |
 | Claude's status | status.claude.com | At launch, then every 5 minutes, and sooner when a tab's request fails on Anthropic's side. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
 | GitHub Copilot's status | githubstatus.com | Every 5 minutes while you're signed in to Copilot or have a Copilot tab open. A plain request, with Deventry's name and version. | Settings → General → **Show the agents' service status** |
 | A web image in a reply | The image's own address | Only when you click **Load image**. | Don't click it |
@@ -24,7 +25,7 @@ What Claude Code sends is Claude Code's. Each tab runs the real `claude`, which 
 
 A copy from the Microsoft Store doesn't check GitHub's releases: the Store updates it. A source build doesn't either: it fetches from its checkout's remote instead. See [Deventry's updates](../updates/deventrys-updates.md), [Running from source](../getting-started/running-from-source.md#when-there-are-new-commits), [Claude is having problems](../troubleshooting/claude-is-having-problems.md) and [Images](../conversation/images.md).
 
-Deventry also starts other programs for you, such as `git`, `p4`, diff tools and, to check for Claude Code updates, `claude` itself and Homebrew or WinGet, with the same environment `claude` has. They talk to whatever they'd talk to in your terminal, such as your git remote, your Perforce server or a package source.
+Deventry also starts other programs for you, such as `git`, `p4`, diff tools and, for [your agents' updates](../updates/agents-updates.md), the agents themselves and Homebrew or WinGet. They talk to whatever they'd talk to in your terminal, such as your git remote, your Perforce server or a package source.
 
 ## Through the session library
 

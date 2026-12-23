@@ -91,7 +91,7 @@ public class ClaudeUpdateTests
 
         Assert.Equal(New, updates.ReadyVersion);
         Assert.True(updates.CanUpdateNow);
-        Assert.Contains("available from Native installer. You have 2.1.284", updates.DetailText);
+        Assert.StartsWith("Claude Code 2.1.290 is out. You have 2.1.284.", updates.DetailText);
 
         await updates.UpdateNowCommand.ExecuteAsync(null);
 
@@ -102,13 +102,14 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task An_update_for_an_install_Deventry_cant_place_doesnt_say_where_it_comes_from()
     {
-        var updater = new FakeClaudeUpdater(Old) { Available = New, Method = AgentUpdatePlan.UnknownMethod };
+        var updater = new FakeClaudeUpdater(Old) { Available = New, Method = "Unknown" };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
 
         Assert.StartsWith("Claude Code 2.1.290 is out. You have 2.1.284.", updates.DetailText);
     }
+
     [Fact]
     public async Task The_badge_goes_away_when_the_old_tab_closes()
     {
@@ -128,7 +129,7 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task A_package_manager_update_is_offered_and_applied()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.Homebrew, Available = New };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.Homebrew, Available = New };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
@@ -182,7 +183,7 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task WinGet_waits_for_the_next_launch_while_a_tab_runs()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.WinGet, Available = New };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.WinGet, Available = New };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.OpenTabAsync();
@@ -205,7 +206,7 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task WinGet_updates_now_when_no_tab_runs()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.WinGet, Available = New };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.WinGet, Available = New };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
@@ -217,7 +218,7 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task Linux_packages_show_the_command_to_run_once_a_newer_version_is_out()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.Manual };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.Manual };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
@@ -238,7 +239,7 @@ public class ClaudeUpdateTests
     [Fact]
     public async Task Turned_off_updates_show_the_version_but_offer_nothing()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.None };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.None };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
@@ -262,15 +263,15 @@ public class ClaudeUpdateTests
 
         Assert.True(settings.ClaudeCode.HasUpdates);
         Assert.Same(updates, settings.ClaudeCode.Updates);
-        Assert.Equal(["Auto-updates: enabled · channel: latest"], updates.Details);
+        Assert.Equal("Auto-updates: enabled · channel: latest", updates.AutoUpdateText);
         Assert.Equal([new AgentUpdateWarning("Something is off", "Run claude install")], updates.Warnings);
-        Assert.Equal("Claude Code reports:", updates.WarningsTitle);
+        Assert.Equal("claude doctor found:", updates.WarningsTitle);
     }
 
     [Fact]
     public async Task Dismissing_hides_the_badge_until_a_newer_version()
     {
-        var updater = new FakeClaudeUpdater(Old) { Kind = ClaudeUpdateKind.Homebrew, Available = New };
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.Homebrew, Available = New };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
@@ -304,7 +305,7 @@ public class ClaudeUpdateTests
         await TabTestHarness.Eventually(() => updater.Checks == 2, "the next check");
         await service.LastCheck!;
 
-        h.Services.Settings.Agents.ClaudeCode().CheckForUpdates = false;
+        h.Services.Settings.Agents.ClaudeCode().Updates = AgentUpdateMode.Off;
         h.Services.SaveSettings();
         h.Time.Advance(AgentUpdateService.CheckInterval * 2);
         // A tick starts its check at once, so a check it started is the last one.
@@ -322,7 +323,7 @@ public class ClaudeUpdateTests
 
         await updates.OpenChangelogCommand.ExecuteAsync(null);
 
-        Assert.Equal([ClaudeUpdater.Changelog], h.Platform.OpenedUrls);
+        Assert.Equal(ClaudeCodeAgent.Instance.ChangelogUrl, Assert.Single(h.Platform.OpenedUrls));
     }
 
     [Fact]
@@ -361,25 +362,48 @@ public class ClaudeUpdateTests
     }
 
     [Fact]
-    public async Task Update_now_goes_once_it_finds_the_version_up_to_date_until_the_next_check()
+    public async Task A_release_an_install_that_updates_itself_hasnt_installed_is_offered()
     {
-        // The feed names a release the install's channel doesn't have yet, so claude update finds nothing newer.
-        var updater = new FakeClaudeUpdater(Old) { Available = New, UpdateIsUpToDate = true, UpdateOutput = ["Claude Code is up to date (2.1.284)"] };
+        // npm's release tags name it; Claude Code's own updater is off, so it would never install it by itself.
+        var updater = new FakeClaudeUpdater(Old) { Available = New, AutoUpdates = "disabled (config)" };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
         await h.Services.ClaudeUpdates!.CheckNowAsync();
+
+        Assert.Equal(New, updates.ReadyVersion);
+        Assert.False(updates.IsReadyInstalled);
+        Assert.StartsWith("Claude Code 2.1.290 is out. You have 2.1.284. Its own updates are off, so it won't install it by itself.", updates.DetailText);
         Assert.True(updates.CanUpdateNow);
 
         await updates.UpdateNowCommand.ExecuteAsync(null);
 
-        Assert.Single(updater.Updates);
-        Assert.Equal(Old, h.Services.InstalledClaudeVersion);
-        Assert.False(updates.CanUpdateNow);
-        Assert.Equal("Claude Code 2.1.284 is up to date.", updates.ResultText);
+        Assert.Equal("Claude Code 2.1.290 is installed. New tabs use it.", updates.ResultText);
+        Assert.Equal(New, h.Services.InstalledClaudeVersion);
+        Assert.False(updates.HasBadge);
+    }
 
-        // Check now, or the next scheduled check, offers it again.
+    [Fact]
+    public async Task A_release_the_installer_doesnt_have_yet_isnt_offered_again()
+    {
+        var updater = new FakeClaudeUpdater(Old) { Available = New, InstallerHas = Old, UpdateOutput = ["Claude Code is up to date (2.1.284)"] };
+        await using var h = new TabTestHarness(updater: updater);
+        using var updates = Updates(h);
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+        Assert.True(updates.HasBadge);
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Equal("Claude Code's installer doesn't have 2.1.290 yet. 2.1.284 is the newest it has.", updates.ResultText);
+        Assert.False(updates.HasBadge);
+        Assert.False(updates.CanUpdateNow);
+
+        // npm still names it at the next check, which doesn't bring the badge back; a newer release does.
         await updates.CheckNowCommand.ExecuteAsync(null);
-        await TabTestHarness.Eventually(() => updates.CanUpdateNow, "Update now to come back");
+        Assert.False(updates.HasBadge);
+        updater.Available = new Version(2, 1, 300);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        await TabTestHarness.Eventually(() => updates.ReadyVersion == new Version(2, 1, 300), "the newer release");
+        Assert.True(updates.HasBadge);
     }
 
     [Fact]
@@ -401,7 +425,7 @@ public class ClaudeUpdateTests
         var path = Path.Combine(h.Root, "other claude");
         File.WriteAllText(path, "");
         h.Services.Agents.ClaudeCode().Locate = configured => h.Services.Locator.LocateAsync(configured);
-        h.Services.UpdaterFactory = program => program == path ? selected : previous;
+        h.Services.UpdaterFactory = (_, program) => program == path ? selected : previous;
         settings.ClaudeCode.ProgramPath = path;
 
         await InlineDispatcher.RunAsync(() => updates.CheckNowCommand.ExecuteAsync(null));
@@ -452,7 +476,7 @@ public class ClaudeUpdateTests
         Assert.Equal(0, h.Installer.Installs);
 
         var installed = new FakeClaudeUpdater(New);
-        h.Services.UpdaterFactory = _ => installed;
+        h.Services.UpdaterFactory = (_, _) => installed;
         await InlineDispatcher.RunAsync(() => missing.InstallCommand.ExecuteAsync(null));
 
         Assert.Equal(1, h.Installer.Installs);

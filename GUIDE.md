@@ -311,7 +311,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 
 | Page | Covers | From |
 |---|---|---|
-| Your agents' updates | Claude Code's, Codex's and GitHub Copilot's: a badge for each, **Check now**, **Update now** only once a newer version is out and what it does for each way of installing each agent, **Update on next launch**, **Dismiss**, **What's new**, tabs keeping their version until they restart, when Deventry checks, updates turned off. | [§12](DESIGN.md#12-claude-code-updates) |
+| Your agents' updates | Claude Code's, Codex's and GitHub Copilot's: **Tell me when there's one**, **Install them automatically** or **Don't check**. A badge for each, **Check now** to find the program again, **Update now** only once a newer version is out and what it does for each way of installing each agent, **Update on next launch**, **Dismiss**, **What's new**, tabs keeping their version until they restart, when Deventry checks. | [§12](DESIGN.md#12-claude-code-updates), [Each agent's updates](DESIGN.md#each-agents-updates) |
 | Deventry's updates | **Check for Deventry updates automatically** and **Include pre-releases**, the badge, **Restart to update**, **Update when idle**, **Skip this version**, copies that can't update themselves, upgrading from 0.1.0; what's new in each version is in the changelog. | [Updating Deventry](DESIGN.md#updating-deventry) |
 | When an update fails | What comes back, installing by hand, moving Deventry to Applications. | [Updating Deventry](DESIGN.md#updating-deventry) |
 
@@ -335,7 +335,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 | Page | Covers | From |
 |---|---|---|
 | Where Deventry keeps things | The data folder on each OS and `DEVENTRY_HOME`, what's in it (settings, state, usage history, drafts, unsaved edits, logs, downloads), files sent to a tab from a remote client and videos' frames in its project's `.deventry/attachments`, the session library's contents, and Claude Code's own files. | [Storage](DESIGN.md#storage), [§9](DESIGN.md#9-sessions-history-restore--sync), [Usage history](DESIGN.md#usage-history) |
-| What leaves this computer | The session library and its synced folder, usage sharing, settings sync, the status pages, the update check. What Claude Code sends is Claude Code's. | [Session library](DESIGN.md#session-library-sync-across-machines), [Sharing across machines](DESIGN.md#sharing-across-machines), [Service status](DESIGN.md#service-status), [Updating Deventry](DESIGN.md#updating-deventry) |
+| What leaves this computer | The session library and its synced folder, usage sharing, settings sync, the status pages, Deventry's update check and the agents' checks with npm, GitHub or a package manager. What Claude Code sends is Claude Code's. | [Session library](DESIGN.md#session-library-sync-across-machines), [Sharing across machines](DESIGN.md#sharing-across-machines), [Service status](DESIGN.md#service-status), [Updating Deventry](DESIGN.md#updating-deventry), [Detecting an update](DESIGN.md#detecting-an-update) |
 | Passwords and keys | Perforce passwords and API keys in the OS's credential store, never synced or logged; a cloud provider's own key in its tabs' environment. | [Perforce ticket handling](DESIGN.md#perforce-ticket-handling), [Accounts](DESIGN.md#accounts) |
 
 ### Reference (`reference/`)
