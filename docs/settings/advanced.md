@@ -55,4 +55,4 @@ Both stay on this machine, and can't be overridden per tab. **Reset to defaults*
 ## See also
 
 - [Every setting](every-setting.md) for the other pages.
-- [Claude Code's updates](../updates/claude-codes-updates.md) for the version Deventry found.
+- [Your agents' updates](../updates/agents-updates.md) for the version Deventry found.

@@ -17,6 +17,10 @@ Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens y
 
 **New GitHub Copilot tabs** sets the model, effort and mode a new Copilot tab starts with. **Model** lists the models your account has, with **Copilot's default** first. **Effort** is one of the chosen model's levels, **The model's default** unless you choose one. It applies to new sessions only, not to a conversation you pick up again.
 
+## Keeping Copilot up to date
+
+Once Copilot is found, Deventry checks for a new version at launch and every 4 hours, since Copilot's own updates are off in Deventry's tabs, so a tab doesn't change under you. A badge at the sidebar's foot says when one is out, with **Update now**, which runs `copilot update`. Settings → Agents → **GitHub Copilot** shows the installed version and how it was installed, with **Check now**, and **Updates** chooses whether Deventry tells you, installs new versions by itself, or doesn't check: see [Your agents' updates](../updates/agents-updates.md).
+
 ## Auto (Fusion) tiers
 
 With **Auto (Fusion)**, Copilot chooses a model for each turn. The effort button next to the model sets the **tier** instead. Choose **Standard**, **High** or **Max** there or in **Tab settings…**. Copilot takes a tier only when it starts, so Deventry waits for the current turn and any queued messages to finish, then restarts Copilot in that tab with the same conversation and permission mode. Your other tabs and new-tab settings don't change.

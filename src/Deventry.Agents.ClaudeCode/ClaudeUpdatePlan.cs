@@ -1,87 +1,59 @@
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
 using Deventry.Core.Json;
 using Deventry.Core.Processes;
 
 namespace Deventry.Agents.ClaudeCode;
 
-public enum ClaudeUpdateKind
-{
-    /// <summary>Updates are turned off, or Deventry doesn't know how this installation updates.</summary>
-    None,
-    /// <summary>Native and npm installs: <c>claude update</c>. They also update themselves in the background.</summary>
-    SelfUpdate,
-    /// <summary><c>brew upgrade claude-code</c> (or <c>claude-code@latest</c>).</summary>
-    Homebrew,
-    /// <summary><c>winget upgrade Anthropic.ClaudeCode</c>. Fails while any <c>claude</c> is running.</summary>
-    WinGet,
-    /// <summary>apt, dnf and apk need admin rights: show the command, don't run it.</summary>
-    Manual,
-}
-
 /// <summary>
 /// How to update this Claude Code installation (DESIGN.md §12, the install method table): the command Deventry runs for
-/// <b>Update now</b>, or the one it shows the user.
+/// <b>Update now</b>, or the one it shows the user, as Core's <see cref="AgentUpdatePlan"/>.
 /// </summary>
-/// <param name="Method">The install method in words, for Settings and the update dialog.</param>
-/// <param name="Command">What <b>Update now</b> runs, or null when Deventry doesn't run anything.</param>
-/// <param name="ManualCommand">A command to show instead, for installs that need admin rights.</param>
-/// <param name="Check">
-/// Asks the package manager whether a newer version is available (Homebrew and WinGet only; native installs update
-/// themselves, and <c>claude doctor</c> reports the result).
-/// </param>
-/// <param name="Note">Why there's no update action, when there isn't one.</param>
-public sealed partial record ClaudeUpdatePlan(
-    ClaudeUpdateKind Kind,
-    string Method,
-    ProcessStartSpec? Command = null,
-    string? ManualCommand = null,
-    ProcessStartSpec? Check = null,
-    string? Note = null)
+public static partial class ClaudeUpdatePlan
 {
     public const string WinGetPackage = "Anthropic.ClaudeCode";
 
     public const string DefaultCask = "claude-code";
 
-    public bool CanRun => Command is not null;
+    /// <summary>Claude Code's package on npm, whose release tags say what an install that updates itself would install.</summary>
+    public const string NpmPackage = "@anthropic-ai/claude-code";
 
     /// <summary>
-    /// Windows locks a running executable, so a WinGet upgrade fails while any <c>claude</c> is running; Deventry then
-    /// offers <b>Update on next launch</b> (DESIGN.md §12).
+    /// The npm tag for the install's release channel (<c>claude doctor</c>'s <c>Auto-update channel:</c>): <c>stable</c> or
+    /// <c>latest</c>, which is also what an unknown channel gets.
     /// </summary>
-    public bool NeedsClaudeStopped => Kind == ClaudeUpdateKind.WinGet;
-
-    /// <summary>The command as the user would type it.</summary>
-    public string? CommandText => ManualCommand ?? (Command is { } command ? string.Join(' ', [Path.GetFileNameWithoutExtension(command.FileName), .. command.Arguments]) : null);
+    public static string ReleaseTag(ClaudeDoctorReport? report) =>
+        string.Equals(report?.Channel, "stable", StringComparison.OrdinalIgnoreCase) ? "stable" : "latest";
 
     /// <summary>
     /// Picks the plan from <c>claude doctor</c>'s report. <paramref name="resolvedClaudePath"/> is the real file behind
     /// the <c>claude</c> launcher, which shows the Homebrew cask (<c>…/Caskroom/claude-code@latest/…</c>).
     /// </summary>
-    public static ClaudeUpdatePlan For(ClaudeDoctorReport? report, string claudePath, string? resolvedClaudePath, IFileProbe probe)
+    public static AgentUpdatePlan For(ClaudeDoctorReport? report, string claudePath, string? resolvedClaudePath, IFileProbe probe)
     {
         if (report is { UpdatesBlocked: true })
         {
-            return new ClaudeUpdatePlan(ClaudeUpdateKind.None, MethodName(report), Note: "Updates are turned off on this machine (DISABLE_UPDATES).");
+            return new AgentUpdatePlan(AgentUpdateKind.None, MethodName(report), Note: "Updates are turned off on this machine (DISABLE_UPDATES).");
         }
         switch (report?.InstallType)
         {
             case ClaudeInstallType.Development:
-                return new ClaudeUpdatePlan(ClaudeUpdateKind.None, "A development build", Note: "Development builds don't update.");
+                return new AgentUpdatePlan(AgentUpdateKind.None, "A development build", Note: "Development builds don't update.");
             case ClaudeInstallType.PackageManager:
                 return ForPackageManager(report, claudePath, resolvedClaudePath, probe);
             default:
                 // Native and npm installs, and anything doctor couldn't tell: claude update works out its own install.
-                return new ClaudeUpdatePlan(
-                    ClaudeUpdateKind.SelfUpdate,
+                return new AgentUpdatePlan(
+                    AgentUpdateKind.SelfUpdate,
                     report is null ? "Unknown" : MethodName(report),
                     new ProcessStartSpec(claudePath, ["update"]));
         }
     }
 
-    private static ClaudeUpdatePlan ForPackageManager(ClaudeDoctorReport report, string claudePath, string? resolvedClaudePath, IFileProbe probe)
+    private static AgentUpdatePlan ForPackageManager(ClaudeDoctorReport report, string claudePath, string? resolvedClaudePath, IFileProbe probe)
     {
         switch (report.PackageManager)
         {
@@ -92,9 +64,9 @@ public sealed partial record ClaudeUpdatePlan(
                     var brew = FindBrew(caskPath is null ? null : CaskPattern().Match(caskPath).Groups[1].Value, probe);
                     var method = $"Homebrew ({cask})";
                     return brew is null
-                        ? new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, method, ManualCommand: $"brew upgrade {cask}")
-                        : new ClaudeUpdatePlan(
-                            ClaudeUpdateKind.Homebrew,
+                        ? new AgentUpdatePlan(AgentUpdateKind.Manual, method, ManualCommand: $"brew upgrade {cask}")
+                        : new AgentUpdatePlan(
+                            AgentUpdateKind.Homebrew,
                             method,
                             new ProcessStartSpec(brew, ["upgrade", cask]),
                             Check: new ProcessStartSpec(brew, ["outdated", "--cask", "--greedy", "--json=v2", cask]));
@@ -104,22 +76,22 @@ public sealed partial record ClaudeUpdatePlan(
                     var winget = probe.FindOnPath("winget.exe") ?? KnownPath(probe, @"%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe");
                     const string agree = "--accept-source-agreements";
                     return winget is null
-                        ? new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "WinGet", ManualCommand: $"winget upgrade {WinGetPackage}")
-                        : new ClaudeUpdatePlan(
-                            ClaudeUpdateKind.WinGet,
+                        ? new AgentUpdatePlan(AgentUpdateKind.Manual, "WinGet", ManualCommand: $"winget upgrade {WinGetPackage}")
+                        : new AgentUpdatePlan(
+                            AgentUpdateKind.WinGet,
                             "WinGet",
                             new ProcessStartSpec(winget, ["upgrade", "--id", WinGetPackage, "--exact", agree, "--accept-package-agreements"]),
                             Check: new ProcessStartSpec(winget, ["list", "--id", WinGetPackage, "--exact", "--upgrade-available", agree]));
                 }
             case "deb":
-                return new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "apt", ManualCommand: "sudo apt update && sudo apt upgrade claude-code");
+                return new AgentUpdatePlan(AgentUpdateKind.Manual, "apt", ManualCommand: "sudo apt update && sudo apt upgrade claude-code");
             case "rpm":
-                return new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "dnf", ManualCommand: "sudo dnf upgrade claude-code");
+                return new AgentUpdatePlan(AgentUpdateKind.Manual, "dnf", ManualCommand: "sudo dnf upgrade claude-code");
             case "apk":
-                return new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "apk", ManualCommand: "apk update && apk upgrade claude-code");
+                return new AgentUpdatePlan(AgentUpdateKind.Manual, "apk", ManualCommand: "apk update && apk upgrade claude-code");
             default:
                 var name = report.PackageManager is { Length: > 0 } pm && pm != "unknown" ? pm : "a package manager";
-                return new ClaudeUpdatePlan(ClaudeUpdateKind.None, name, Note: $"Update Claude Code with {name}, the way you installed it.");
+                return new AgentUpdatePlan(AgentUpdateKind.None, name, Note: $"Update Claude Code with {name}, the way you installed it.");
         }
     }
 

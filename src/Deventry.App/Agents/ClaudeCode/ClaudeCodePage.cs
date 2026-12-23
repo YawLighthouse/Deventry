@@ -13,15 +13,14 @@ namespace Deventry.App.ViewModels.Settings;
 /// </summary>
 public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
 {
-    public ClaudeCodePage(SettingsContext context, string? accountText, ClaudeUpdateViewModel? updates) : base(context, SettingsCategory.ClaudeCode)
+    public ClaudeCodePage(SettingsContext context, string? accountText) : base(context, SettingsCategory.ClaudeCode)
     {
         AccountText = accountText ?? "Not signed in";
-        Updates = updates;
         Section("installed", "Claude Code",
         [
             Info("agents.claude-code.version", "Installed version", keywords: ["installed with", "update now", "claude doctor", "what's new"]),
-            Setting("agents.claude-code.checkForUpdates", "Check for Claude Code updates automatically", s => s.Agents.ClaudeCode().CheckForUpdates, (s, v) => s.Agents.ClaudeCode().CheckForUpdates = v,
-                "At launch and every few hours. Open tabs keep the version they started with.", keywords: ["update claude code", "version"]),
+            Setting("agents.claude-code.updates", "Updates", s => s.Agents.ClaudeCode().Updates, (s, v) => s.Agents.ClaudeCode().Updates = v,
+                AgentUpdateChoice.Description, keywords: [.. AgentUpdateChoice.Keywords, "update claude code"]),
             Setting("agents.claude-code.path", "Path to claude", s => s.Agents.ClaudeCode().Path, (s, v) => s.Agents.ClaudeCode().Path = v,
                 "Empty finds Claude Code by itself. A change takes effect the next time Deventry starts.", keywords: ["executable", "binary", "location"]),
         ]);
@@ -131,15 +130,21 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
 
     public bool HasAccount => Account is not null;
 
-    /// <summary>Version, install method, update checks and <b>Update now</b> (DESIGN.md §12, §14). Null before Claude Code is found.</summary>
-    public ClaudeUpdateViewModel? Updates { get; }
+    /// <summary>
+    /// Version, install method, update checks and <b>Update now</b> (DESIGN.md §12): the sidebar's badge's. Null before
+    /// Claude Code is found.
+    /// </summary>
+    public AgentUpdateViewModel? Updates => Context.UpdatesOf(ClaudeCodeAgent.Instance);
 
     public bool HasUpdates => Updates is not null;
 
-    public bool CheckForUpdates
+    public IReadOnlyList<AgentUpdateChoice> UpdateChoices => AgentUpdateChoice.All;
+
+    /// <summary><b>Updates</b>: tell, install by themselves, or don't check (DESIGN.md §12, "Each agent's updates").</summary>
+    public AgentUpdateChoice UpdatesChoice
     {
-        get => Settings.Agents.ClaudeCode().CheckForUpdates;
-        set => Set(value, v => Settings.Agents.ClaudeCode().CheckForUpdates = v);
+        get => AgentUpdateChoice.Of(Settings.Agents.ClaudeCode().Updates);
+        set => Set(value?.Mode ?? AgentUpdateMode.Tell, v => Settings.Agents.ClaudeCode().Updates = v);
     }
 
     public string InstalledText => Services.Install is { } install

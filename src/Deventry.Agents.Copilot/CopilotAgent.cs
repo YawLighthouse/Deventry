@@ -38,6 +38,9 @@ public sealed class CopilotAgent : IAgentType
         new("Copilot's model providers", name => name.Equals("Copilot AI Model Providers", StringComparison.OrdinalIgnoreCase)),
     ]);
 
+    /// <summary>GitHub Copilot CLI's releases, each with what it changed (DESIGN.md §12).</summary>
+    public string? ChangelogUrl => "https://github.com/github/copilot-cli/releases";
+
     public AgentFeatures Features => AgentFeatures.None;
 
     /// <summary>Copilot's plans bill premium requests, not tokens: it has no <see cref="IAgentType.Pricing"/>.</summary>

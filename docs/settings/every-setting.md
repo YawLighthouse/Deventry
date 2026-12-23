@@ -96,7 +96,7 @@ The page starts with a preview that shows your choices as you make them.
 | **A tab's agent stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Usage crosses a warning level, is on pace to run out, or resets** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **An agent needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **A Claude Code update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **An agent's update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Show how many tabs need you** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
@@ -202,7 +202,7 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Check for Claude Code updates automatically** | Claude Code | On | No | No | [Claude Code's updates](../updates/claude-codes-updates.md) |
+| **Updates** | Claude Code | Tell me when there's one | No | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
 | **Path to claude** | Claude Code | Found automatically | No | No | [The first launch](../getting-started/the-first-launch.md) |
 | Default, Claude Code's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Your Claude sign-in](../accounts/your-claude-sign-in.md) |
 | An account's name and tag color | Accounts | Chosen when you add it | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
@@ -225,7 +225,7 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 | **Extra arguments for every claude process** | Starting a session | Empty | No | No | [Advanced](advanced.md#extra-arguments-for-claude) |
 | **Connect new tabs to the Claude app** | Claude app | Off | No | Own switch (**Connect to the Claude app**) | [The Claude app](../away/the-claude-app.md) |
 
-The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now**, **Update on next launch** and **What's new** ([Claude Code's updates](../updates/claude-codes-updates.md)), and what an organization has turned off for an account, each with **Remove** ([The Claude app](../away/the-claude-app.md)).
+The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now**, **Update on next launch** and **What's new** ([Your agents' updates](../updates/agents-updates.md)), and what an organization has turned off for an account, each with **Remove** ([The Claude app](../away/the-claude-app.md)).
 
 ## Codex
 
@@ -233,6 +233,7 @@ None of this page syncs.
 
 | Setting | Section | Default | Per tab | Explained in |
 |---|---|---|---|---|
+| **Updates** | Codex | Tell me when there's one | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
 | **Path to codex** | Codex | Found automatically | No | [Adding Codex](../codex/adding-codex.md) |
 | **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Accounts | No accounts besides Default | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
 | **Model**, a dropdown of the models Codex offered | New Codex tabs | Codex's own default | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
@@ -240,6 +241,21 @@ None of this page syncs.
 | **Mode** | New Codex tabs | Auto | No | [Codex tabs](../codex/codex-tabs.md#modes) |
 
 The page also shows the Codex Deventry found, with **Look again** and **Install Codex**, its own sign-in as **Default**, with **Sign in** and **Sign out** ([Adding Codex](../codex/adding-codex.md)), and each account besides it, with **Remove…** ([Codex accounts](../codex/codex-accounts.md)).
+
+## GitHub Copilot
+
+None of this page syncs.
+
+| Setting | Section | Default | Per tab | Explained in |
+|---|---|---|---|---|
+| **Updates** | GitHub Copilot | Tell me when there's one | No | [Your agents' updates](../updates/agents-updates.md#tell-me-or-install-them-automatically) |
+| **Path to copilot** | GitHub Copilot | Found automatically | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
+| **GitHub host** | Account | github.com | No | [GitHub Copilot](../copilot/index.md) |
+| **Model** | New GitHub Copilot tabs | Copilot's default | Yes (Tab settings) | [GitHub Copilot](../copilot/index.md) |
+| **Effort** | New GitHub Copilot tabs | The model's default | Yes (Tab settings) | [GitHub Copilot](../copilot/index.md#auto-fusion-tiers) |
+| **Mode** | New GitHub Copilot tabs | Agent | Yes | [GitHub Copilot](../copilot/index.md) |
+
+The page also shows the installed GitHub Copilot CLI and how it was installed, with **Check now**, **Update now** and **What's new** ([Your agents' updates](../updates/agents-updates.md)).
 
 ## Sessions
 

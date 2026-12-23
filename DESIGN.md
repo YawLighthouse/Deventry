@@ -34,6 +34,7 @@ Deventry does not replace Claude Code. It runs the real `claude` CLI as a child 
 | Dependency | Claude Code CLI | Not bundled: Deventry runs the user's own. It finds `claude` on `PATH` (on macOS and Linux, the login shell's `PATH`, [§13](#login-shell-environment)), in the usual install folders or at a path set in Settings, checks its version on launch against a minimum supported version, and when it's missing or too old, its panel on the start screen says so ([§11](#the-start-screen)). When it's missing, the panel can install it with Claude Code's own installer, and says when the Claude desktop app, which isn't Claude Code, is installed ([§12](#installing-claude-code)). Sign-in is handled inside Deventry (see [§11](#11-sign-in)). Deventry can also open without it, on another agent that's ready. |
 | Optional | ffmpeg and ffprobe | Not bundled: the user's own, found on `PATH` or where installers put it, or at a path set in Settings → Attachments, which can install it with WinGet or Homebrew. Only for making a video dropped on the composer into frames ([§18](#videos-as-frames)). |
 | Service status | Each agent's provider's public status page: status.claude.com, and githubstatus.com once GitHub Copilot is in use | Read for each agent's status dot in the header and the incident banner: its Statuspage summary, with no sign-in. Settings → General turns it off. [§18](#service-status). |
+| Agent releases | npm's registry (registry.npmjs.org) | Read for the version an agent's release is on, when its own installer can't say without installing it: Claude Code's native and npm installs, Codex's and GitHub Copilot CLI's. Its release tags alone, with no sign-in. Each agent's **Updates** → **Don't check** turns it off. [§12](#each-agents-updates). |
 | Packaging | Windows: MSIX. macOS: signed, notarized `.app` in a `.dmg`. | [Below](#packaging-and-signing). |
 | User Guide | Jekyll with Just the Docs, on GitHub Pages | https://deventry.app, built from `docs/` and `CHANGELOG.md` on `main` by a workflow. Planned ([below](#user-guide)). |
 
@@ -2063,7 +2064,7 @@ Native OS notifications (Windows toast, macOS User Notifications). Each type can
 - A tab's process errored or exited unexpectedly.
 - Usage alerts: **Usage crosses a warning level, is on pace to run out, or resets** (see [§6](#6-token-burn-awareness)).
 - Claude Code needs you to sign in (see [§11](#11-sign-in)).
-- **A Claude Code update is ready** (see [§12](#12-claude-code-updates)). Deventry's own updates don't notify: they show only the badge at the sidebar's foot ([§2](#updating-deventry)).
+- **An agent's update is ready**: Claude Code's, Codex's or GitHub Copilot's, or one installed by itself (see [§12](#each-agents-updates)). Deventry's own updates don't notify: they show only the badge at the sidebar's foot ([§2](#updating-deventry)).
 - A project action finishes: a build or other long job ended or failed (see [§18](#project-tools)).
 
 Clicking a notification brings Deventry to the front and goes to the relevant tab or screen. Notifications are skipped when Deventry is focused and that tab is already on screen: selected, or beside it ([§18](#split-panes)). The Dock (macOS), taskbar (Windows) and a dock or panel that follows the launcher API (Linux) show a badge with the number of tabs needing input.
@@ -2218,7 +2219,7 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 
 | Install method | How Claude Code updates | What Deventry offers |
 |---|---|---|
-| Native installer (the default) | Updates itself in the background. The new version is used the next time a `claude` process starts. | Tell the user an update is installed. **Update now** runs `claude update`. |
+| Native installer (the default) | Updates itself in the background, unless that's turned off, when it's started in a terminal (not, it seems, in Deventry's `-p` sessions: see below). The new version is used the next time a `claude` process starts. | Tell the user an update is out (npm's release tags say so) or installed. **Update now** runs `claude update`. |
 | npm | Updates itself, if the npm global folder is writable. | Same as native. If `claude doctor` says it can't update, show the fix it suggests. |
 | Homebrew | Doesn't update itself. | **Update now** runs `brew upgrade claude-code`, or `claude-code@latest` if that is the cask installed. |
 | WinGet | Doesn't update itself. | **Update now** runs `winget upgrade Anthropic.ClaudeCode`. Windows locks a running executable, so this fails while any tab is running. In that case Deventry offers **Update on next launch**, which runs the upgrade at the next start, before any tab starts its process. |
@@ -2249,18 +2250,22 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 
 ### Detecting an update
 
-- On launch and every 4 hours, Deventry runs `claude --version` and `claude doctor`. **Check for Claude Code updates automatically** in Settings → Claude Code turns this off, and **Check now** runs it by hand.
+- On launch and every 4 hours, Deventry runs `claude --version` and `claude doctor`. **Updates** → **Don't check** in Settings → Agents → Claude Code turns this off, and **Check now** runs it by hand ([below](#each-agents-updates)).
 - Each tab knows which version it is running: the installed version when its process started, confirmed by `claude_code_version` in its `system/init` message. If the installed version is newer, that tab is running an old version.
 - For Homebrew and WinGet, Deventry checks with the package manager:
   - Homebrew: `brew outdated --cask --greedy --json=v2 <cask>`, which reads Homebrew's local index, so it knows what Homebrew last fetched.
   - WinGet: `winget list --id Anthropic.ClaudeCode --exact --upgrade-available`. Not `winget upgrade --id …`, which would install the update.
-- There is no documented "check only" command for native installs, so Deventry relies on the auto-updater and notices the new version with `claude --version`.
+- There is no documented "check only" command for native and npm installs: `claude update` installs what it finds. So Deventry asks npm's registry which version the install's channel is on, the tag that `Auto-update channel:` names (`stable`, else `latest`), from `https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags`, a few dozen bytes read without signing in (`NpmReleases`, in Core for every agent). Claude Code publishes every release there, so it's what the native installer would install.
+  - Without it, a newer version went unnoticed until Claude Code's own updater had installed it, and never when that was off (`DISABLE_AUTOUPDATER`). Nor, it seems, when Claude Code only ever ran in Deventry: its updater runs in a `claude` started in a terminal, and not in the `-p` sessions Deventry's tabs start. Seen on 2026-12-21 with 2.1.301 on Windows, used daily in Deventry: `claude doctor` said `Auto-updates: enabled` and `Last update attempt: success → 2.1.301 (2026-10-16)`, while npm's `latest` was 2.1.354. The docs say only that it checks "on startup and periodically while running". New models came with versions Deventry didn't say were out: Opus 5.6 came with 2.1.354.
+  - The badge then says *"Claude Code 2.1.354 is out. You have 2.1.301."*, and that its own updates are off when `claude doctor` says so, with **Update now**.
+  - If **Update now** then finds nothing newer, the installer doesn't have npm's version yet. Deventry says so, and doesn't offer that version again; a newer one is.
+  - If the registry can't be read, the check goes on without it, as a package manager's does, and notices the new version with `claude --version` once the auto-updater has installed it.
 - If updates are turned off (`DISABLE_UPDATES`, set directly or through managed settings), Deventry shows the version but doesn't offer to update.
 
 ### Applying it
 
 - A small, non-blocking badge appears at the foot of the sidebar: *"Claude Code 2.1.290 is ready"* (an icon when the sidebar is collapsed). Clicking it shows the current and new version, a link to the Claude Code changelog, and the actions from the table above.
-  - It appears when the package manager has a newer version than the one installed, or when the installed version is newer than the one an open tab is running.
+  - It appears when the package manager, or npm's release tags for a native or npm install, has a newer version than the one installed, or when the installed version is newer than the one an open tab is running.
   - **Dismiss** hides it until a newer version comes along, across restarts too: the dismissed version is saved with this machine's state. It also goes away once no open tab runs an older version.
   - Settings → Claude Code shows the same details and actions, plus the install method, auto-update state, channel, last update attempt and `claude doctor`'s warnings.
 - **Open tabs are never restarted.** Each tab's `claude` process keeps running the version it started with until the tab is closed. Deventry doesn't restart tabs to apply an update, automatically or otherwise.
@@ -2273,6 +2278,24 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 - **Minimum version.** Deventry declares the lowest Claude Code version it supports. If the installed version is older, its panel on the start screen asks you to update before any of its tabs starts, with the same **Update now** action.
 
 > **Not yet tested on a real machine:** the Homebrew and WinGet checks and upgrades. Their commands and output parsing are covered by unit tests with recorded output; `claude update` and `claude doctor` are also covered with `fake-claude` and the real CLI.
+
+### Each agent's updates
+
+✅ Built 2026-12-21, asked for by the user after Opus 5.6 didn't show: Claude Code's updates, above, for every agent, with installing them automatically. Decided with them: **Tell me** by default, Deventry's setting wins over an agent's own updates being off, and the fix to the check first.
+
+- **The contract.** `IAgentRuntime.UpdaterFor(program)` gives an `IAgentUpdater` (Core's `Agents/AgentUpdates.cs`) for the agent's program, the one found or one too old to use: a check (`AgentUpdateCheck`: the installed version, the newer one out, the plan, and what the agent says of its own updates and its diagnosis) and running the plan (`AgentUpdatePlan`: its kind, its method in words, the command, the package manager's check, a command to show, or why there's none). An agent without one isn't updated. The App keeps an `AgentUpdateService` for each agent found (`AppServices.UpdatesFor`), made as its runtime finds its program, and again for a program found elsewhere, and an `AgentUpdateViewModel` for each: the badge at the sidebar's foot, and the section on its Settings page (`Views/Settings/AgentUpdatesView`). What an agent's App half stops before an update that can't replace a running program is its own (`IAgentUi.BeforeUpdateAsync`: Claude Code's utility session).
+- **Why it matters.** The agents' own updaters don't run in Deventry's tabs. Claude Code's seems to run only in a `claude` started in a terminal ([above](#detecting-an-update)), and Deventry starts GitHub Copilot with `--no-auto-update` and `COPILOT_AUTO_UPDATE=false`, so a tab doesn't change under it. For someone who only uses them in Deventry, Deventry's updates are the only ones.
+- **Claude Code** keeps everything above: `claude doctor`, the plan for each install method, **Update on next launch**.
+- **Codex and GitHub Copilot CLI** share `AgentProgramUpdater` (Core), with what differs given by each agent (`AgentProgram`: its name, its npm package, reading `--version`, and the plan for how its program was installed): `--version` for what's installed, npm's `latest` tag for what's out (Homebrew's newest for a Homebrew install), and the plan's command.
+  - **Codex** (`CodexUpdates`): its own installer's copy runs `codex update` (documented: "when the installed release supports self-update"), with `CODEX_NON_INTERACTIVE`, as **Install Codex** has. Homebrew's (a `Caskroom` or `Cellar` path behind the launcher) runs `brew upgrade`. npm's shows `npm install -g @openai/codex@latest` to run: Deventry starts the program inside npm's package (`CodexLocator`), which `codex update` may not know as npm's, and Windows wouldn't let npm replace it while a tab runs it. Its installer keeps each version in a folder of its own behind a `current` junction, so updating it while a tab runs is safe.
+  - **GitHub Copilot CLI** (`CopilotUpdates`): `copilot update`, however it was installed. Seen on 2026-12-21 with 1.0.128 from npm on Windows: it put 1.0.129 in Copilot's package cache, `%LOCALAPPDATA%\copilot\pkg\win32-x64\1.0.129`, outside `COPILOT_HOME`, and `copilot --version` with `COPILOT_AUTO_UPDATE=false` then said 1.0.129, though the docs say that variable keeps a newer cached version from running. `copilot version` checks without installing, but npm's tag keeps every agent's check one small request.
+- **Settings.** Each agent's page has **Updates** (`agents.<kind>.updates`, this computer's):
+  - **Tell me when there's one**, the default: the badge, and a notification once for each version, as before.
+  - **Install them automatically**: once a check finds a newer version, Deventry runs the plan by itself and says when it's installed: a notification once for the version, rather than the badge's *is ready* first. Where the plan needs the agent stopped (WinGet) and a tab runs it, it schedules **Update on next launch** instead. A plan that needs admin rights, or a command the user runs, still only tells. One that fails isn't tried again by itself (`AutomaticFailedVersion`); the badge offers it, with what went wrong. It goes ahead even when the agent's own updates are off (`DISABLE_AUTOUPDATER`, `"autoUpdates": false`): the user chose it in Deventry. Only `DISABLE_UPDATES`, which blocks `claude update` itself, stops it, as it stops **Update now**.
+  - **Don't check**: no checks and no badge; **Check now** still runs one. **Check for Claude Code updates automatically** turned off becomes this, read once from an older `settings.json`.
+- **State.** Each agent's **Update on next launch**, dismissed version and notified version are in its agent state (`agents.<kind>` in `state.json`). Claude Code's, kept beside the agents' state before, move there as an older `state.json` is read.
+- **Tabs.** Every agent's tab keeps the version it started on (`TabViewModel.RunningVersion`), and its info card says, under the agent's name, when a newer one is installed.
+- **Not yet tried for real:** **Install them automatically** with a real Claude Code, Codex and Copilot; `codex update` on each kind of install; Copilot installed with WinGet or Homebrew; two agents' badges at once.
 
 ## 13. Architecture
 
@@ -3170,6 +3193,9 @@ Deventry has to keep working when Claude Code adds things it doesn't know about 
     - **Agents side by side ([§18](#agents-side-by-side)).** Decided 2026-12-05 from eight mockups: choosing the agent wherever a tab starts, continuing at a limit in another agent, what a tab says about what its agent can't do, folder trust for every agent, the agent's icon on rows, Copilot's premium requests, accounts for Codex, and settings' words. In eight steps.
     - **Videos as frames ([§18](#videos-as-frames)).** ✅ Built 2026-12-10, asked for by the user. A video dropped on the composer, pasted or picked is made into frames with the user's own ffmpeg, in the project's `.deventry/attachments`, with a contact sheet and a summary Claude reads first, named by a line after what's typed; the frames are compared in .NET so those that barely change are skipped, and the summary says where each changed. Settings → Attachments is new: **Make frames from videos**, **Path to ffmpeg** with **Install ffmpeg** (WinGet or Homebrew), **Get ffmpeg** and **Look again**, the frames' options, and **Keep attachments**, moved from All clients.
       - **Still to verify:** **Install ffmpeg** with real WinGet and Homebrew (so far each command was only shown, and run against a fake), dropping a video on a real composer on each system, and real videos from phones and screen recorders (so far on Windows, with videos ffmpeg makes itself).
+
+    - **Each agent's updates ([§12](#each-agents-updates)).** ✅ Built 2026-12-21, asked for by the user after Opus 5.6 didn't show in the model list: Claude Code 2.1.301 hadn't updated itself in two months of running only in Deventry. First the check: npm's release tags for what's out, where `claude update` can't say. Then the contract, `IAgentUpdater`, for Claude Code, Codex and GitHub Copilot CLI, a badge and a Settings section for each, and **Updates** on each agent's page: **Tell me when there's one**, **Install them automatically** or **Don't check**.
+      - **Still to verify:** installing automatically with each real agent, `codex update` on its installer's, Homebrew's and npm's copies, and Copilot from WinGet and Homebrew.
 
 ## 18. Future Features
 

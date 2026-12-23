@@ -3,6 +3,7 @@
              xmlns:settings="using:Deventry.App.ViewModels.Settings"
              xmlns:vm="using:Deventry.App.ViewModels"
              xmlns:c="using:Deventry.App.Controls"
+             xmlns:views="using:Deventry.App.Views.Settings"
              x:Class="Deventry.App.Views.Settings.CopilotPageView" ClipToBounds="False"
              x:DataType="settings:CopilotPage">
   <!-- GitHub Copilot, in Agents (DESIGN.md §18, "GitHub Copilot CLI, a third agent") -->
@@ -10,6 +11,14 @@
     <c:SettingsSection Key="installed">
       <c:SettingRow Key="agents.copilot.found" Description="{Binding FoundText}">
         <Button Content="Look again" Command="{Binding LookAgainCommand}" IsEnabled="{Binding !IsBusy}" />
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.version" Title="{Binding Updates.VersionText, FallbackValue=''}" IsVisible="{Binding HasUpdates}">
+        <c:SettingRow.Details>
+          <views:AgentUpdatesView DataContext="{Binding Updates}" />
+        </c:SettingRow.Details>
+      </c:SettingRow>
+      <c:SettingRow Key="agents.copilot.updates">
+        <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedItem="{Binding UpdatesChoice}" />
       </c:SettingRow>
       <c:SettingRow Key="agents.copilot.path" IsStacked="True">
         <TextBox Classes="mono" Text="{Binding CopilotPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to copilot" />

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Deventry.Core.Agents;
 using Deventry.Core.Development;
 using Deventry.Core.Protocol;
@@ -233,10 +234,10 @@ public sealed class SettingsAndStateTests : IDisposable
         {
             Tabs = [new TabState { Folder = "/work/api", SessionStartedAt = started }],
             Window = new WindowPlacement(40, 60, 1200.5, 800, true),
-            DismissedClaudeUpdate = "2.1.290",
-            NotifiedClaudeUpdate = "2.1.290",
         };
         saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", "Most capable", true, ["low", "high"])];
+        saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).DismissedUpdate = "2.1.290";
+        saved.Agents.Get<AgentState>("codex").NotifiedUpdate = "0.179.0";
         await store.SaveAsync(saved, TestContext.Current.CancellationToken);
 
         var loaded = store.Load();
@@ -245,8 +246,43 @@ public sealed class SettingsAndStateTests : IDisposable
         var model = Assert.Single(loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
         Assert.Equal(("opus", "Opus", true), (model.Value, model.DisplayName, model.SupportsEffort));
         Assert.Equal(["low", "high"], model.SupportedEffortLevels);
-        Assert.Equal("2.1.290", loaded.DismissedClaudeUpdate);
+        Assert.Equal("2.1.290", loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).DismissedUpdate);
+        Assert.Equal("0.179.0", loaded.Agents.Get<AgentState>("codex").NotifiedUpdate);
         Assert.Equal(started, loaded.Tabs.Single().SessionStartedAt);
+    }
+
+    /// <summary>Before every agent had updates, Claude Code's were kept beside the agents' state; they move in, whichever comes first.</summary>
+    [Theory]
+    [InlineData("""{"updateClaudeOnNextLaunch":true,"agents":{"claude-code":{"knownModels":[]}},"dismissedClaudeUpdate":"2.1.290","notifiedClaudeUpdate":"2.1.291"}""")]
+    [InlineData("""{"agents":{"claude-code":{"knownModels":[]}},"updateClaudeOnNextLaunch":true,"dismissedClaudeUpdate":"2.1.290","notifiedClaudeUpdate":"2.1.291"}""")]
+    [InlineData("""{"updateClaudeOnNextLaunch":true,"dismissedClaudeUpdate":"2.1.290","notifiedClaudeUpdate":"2.1.291"}""")]
+    public async Task Claude_Codes_update_state_moves_into_its_agent_state(string older)
+    {
+        var path = Path.Combine(_root, "state.json");
+        await File.WriteAllTextAsync(path, older, TestContext.Current.CancellationToken);
+        var store = new JsonFileStore<AppState>(path);
+
+        var loaded = store.Load();
+        var claude = loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode);
+
+        Assert.Equal((true, "2.1.290", "2.1.291"), (claude.UpdateOnNextLaunch, claude.DismissedUpdate, claude.NotifiedUpdate));
+        await store.SaveAsync(loaded, TestContext.Current.CancellationToken);
+        var written = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("ClaudeUpdate", written, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("updateClaudeOnNextLaunch", written, StringComparison.Ordinal);
+        Assert.Equal("2.1.290", store.Load().Agents.Get<AgentState>(AgentKinds.ClaudeCode).DismissedUpdate);
+    }
+
+    [Fact]
+    public void Claude_Codes_update_checks_turned_off_are_its_updates_off()
+    {
+        var off = JsonSerializer.Deserialize<AppSettings>("""{"agents":{"claude-code":{"checkForUpdates":false}}}""", JsonFileStore<AppSettings>.Options)!;
+        var on = JsonSerializer.Deserialize<AppSettings>("""{"agents":{"claude-code":{"checkForUpdates":true}}}""", JsonFileStore<AppSettings>.Options)!;
+
+        Assert.Equal(AgentUpdateMode.Off, off.Agents.ClaudeCode().Updates);
+        Assert.Equal(AgentUpdateMode.Tell, on.Agents.ClaudeCode().Updates);
+        Assert.DoesNotContain("checkForUpdates", JsonSerializer.Serialize(off, JsonFileStore<AppSettings>.Options), StringComparison.Ordinal);
+        Assert.Contains("\"updates\": \"off\"", JsonSerializer.Serialize(off, JsonFileStore<AppSettings>.Options), StringComparison.Ordinal);
     }
 
     [Fact]

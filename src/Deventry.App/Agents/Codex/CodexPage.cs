@@ -15,6 +15,9 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
         Section("installed", "Codex",
         [
             Info("agents.codex.found", "Found", keywords: ["installed", "version", "look again", "install codex"]),
+            Info("agents.codex.version", "Installed version", keywords: ["installed with", "update now", "what's new"]),
+            Setting("agents.codex.updates", "Updates", s => s.Agents.Codex().Updates, (s, v) => s.Agents.Codex().Updates = v,
+                AgentUpdateChoice.Description, keywords: [.. AgentUpdateChoice.Keywords, "update codex"]),
             Setting("agents.codex.path", "Path to codex", s => s.Agents.Codex().Path, (s, v) => s.Agents.Codex().Path = v,
                 "Empty finds Codex by itself: on your PATH, or where its installer puts it.", keywords: ["executable", "binary", "location", "openai"]),
         ], description: "OpenAI's coding agent. Deventry runs it through codex app-server, a tab at a time.");
@@ -56,6 +59,25 @@ public sealed partial class CodexPage : SettingsPage, IDisposable
     {
         get => Settings.Agents.Codex().Path;
         set => Set(string.IsNullOrWhiteSpace(value) ? null : value.Trim(), v => Settings.Agents.Codex().Path = v);
+    }
+
+    // ---- Its updates --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Version, install method, update checks and <b>Update now</b> (DESIGN.md §12): the sidebar's badge's. Null before
+    /// Codex is found.
+    /// </summary>
+    public AgentUpdateViewModel? Updates => Context.UpdatesOf(CodexAgent.Instance);
+
+    public bool HasUpdates => Updates is not null;
+
+    public IReadOnlyList<AgentUpdateChoice> UpdateChoices => AgentUpdateChoice.All;
+
+    /// <summary><b>Updates</b>: tell, install by themselves, or don't check (DESIGN.md §12, "Each agent's updates").</summary>
+    public AgentUpdateChoice UpdatesChoice
+    {
+        get => AgentUpdateChoice.Of(Settings.Agents.Codex().Updates);
+        set => Set(value?.Mode ?? AgentUpdateMode.Tell, v => Settings.Agents.Codex().Updates = v);
     }
 
     // ---- New Codex tabs ------------------------------------------------------------------------------------------------

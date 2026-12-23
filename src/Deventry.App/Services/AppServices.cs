@@ -192,8 +192,16 @@ public sealed class AppServices : IAsyncDisposable
             SaveState = SaveState,
             Post = dispatcher.Post,
             IsDemo = Demo is not null,
+            // What's out, for the agents whose installers can't say without installing it (DESIGN.md §12). A demo doesn't ask.
+            Releases = Demo is null ? new NpmReleases(Http, UserAgent, timeProvider) : null,
         });
         Agents.ClaudeCode().Locate = path => Locator.LocateAsync(path);
+        Agents.ClaudeCode().Variables = () => ClaudeVariables;
+        // Each agent's updates, once it's found (DESIGN.md §12, "Each agent's updates").
+        foreach (var runtime in Agents.All)
+        {
+            runtime.Changed += () => FollowUpdates(runtime);
+        }
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
@@ -223,8 +231,7 @@ public sealed class AppServices : IAsyncDisposable
             new ServiceStatusService(this, agent.StatusPage, agent.Kind, isDefault: agent.Kind == AgentsService.Default.Kind))];
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
-        UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
-            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment);
+        UpdaterFactory = (agent, program) => Agents.For(agent).UpdaterFor(program);
         InstallerFactory = () => new ClaudeInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
             ClaudeVariables, UserEnvironment);
         SettingsChanged += (_, _) =>
@@ -236,7 +243,10 @@ public sealed class AppServices : IAsyncDisposable
             ScratchPads.OnSettingsChanged();
             Mascot.OnSettingsChanged();
             Games.OnSettingsChanged();
-            ClaudeUpdates?.OnSettingsChanged();
+            foreach (var updates in AgentUpdates)
+            {
+                updates.OnSettingsChanged();
+            }
             Notifications.OnSettingsChanged();
             KeepAwake.OnSettingsChanged();
             RemoteClients.OnSettingsChanged();
@@ -460,21 +470,70 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>The logs the tabs' projects' editors write, read as they're written (DESIGN.md §18, "Editor logs").</summary>
     public EditorLogService EditorLogs { get; }
 
-    /// <summary>Makes the updater for a <c>claude</c> path (DESIGN.md §12). Tests replace it.</summary>
-    internal Func<string, IClaudeUpdater> UpdaterFactory { get; set; }
+    /// <summary>Makes the updater for an agent's program (DESIGN.md §12); null for one Deventry doesn't update. Tests replace it.</summary>
+    internal Func<IAgentType, string, IAgentUpdater?> UpdaterFactory { get; set; }
 
-    public IClaudeUpdater CreateUpdater(string claudePath) => UpdaterFactory(claudePath);
+    public IAgentUpdater? CreateUpdater(IAgentType agent, string program) => UpdaterFactory(agent, program);
 
     /// <summary>Makes Claude Code's installer for the setup screen (DESIGN.md §12, "Installing Claude Code"). Tests replace it.</summary>
     internal Func<IClaudeInstaller> InstallerFactory { get; set; }
 
     public IClaudeInstaller CreateInstaller() => InstallerFactory();
 
-    /// <summary>Claude Code update checks and <b>Update now</b>, once Claude Code has been found.</summary>
-    public ClaudeUpdateService? ClaudeUpdates { get; private set; }
+    private readonly Dictionary<string, AgentUpdateService> _updates = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// <paramref name="agent"/>'s update checks and <b>Update now</b> (DESIGN.md §12), once it has been found; null before,
+    /// or for one Deventry doesn't update.
+    /// </summary>
+    public AgentUpdateService? UpdatesFor(IAgentType agent) => _updates.GetValueOrDefault(agent.Kind);
+
+    /// <summary>Every found agent's updates, in the agents' order.</summary>
+    public IReadOnlyList<AgentUpdateService> AgentUpdates => [.. AgentsService.AllTypes.Select(UpdatesFor).OfType<AgentUpdateService>()];
+
+    /// <summary>An agent's updates began, or changed for another program: the window makes its badge (on the UI thread).</summary>
+    public event Action<AgentUpdateService>? AgentUpdatesAdded;
+
+    /// <summary>Something about an agent's updates changed, such as its installed version (on the UI thread).</summary>
+    public event Action? AgentVersionsChanged;
+
+    /// <summary>Claude Code's update checks and <b>Update now</b>, once Claude Code has been found.</summary>
+    public AgentUpdateService? ClaudeUpdates => UpdatesFor(Agents.ClaudeCode().Type);
 
     /// <summary>The Claude Code version new tabs start with.</summary>
-    public Version? InstalledClaudeVersion => ClaudeUpdates?.InstalledVersion ?? Install?.Version;
+    public Version? InstalledClaudeVersion => InstalledVersion(Agents.ClaudeCode().Type);
+
+    /// <summary>The version of <paramref name="agent"/> its new tabs start with: from its last check, else as it was found.</summary>
+    public Version? InstalledVersion(IAgentType agent) =>
+        UpdatesFor(agent)?.InstalledVersion ?? Agents.For(agent).Installation.Current?.Version;
+
+    /// <summary>Gives a found agent's program update checks of its own, or a new program (found elsewhere) new ones.</summary>
+    private void FollowUpdates(IAgentRuntime runtime)
+    {
+        if (runtime.Installation.Current is not { } install)
+        {
+            return;
+        }
+        if (UpdatesFor(runtime.Type) is { } known && known.Program == install.Path)
+        {
+            // Found again, perhaps updated by itself since.
+            known.Found(install.Version);
+            return;
+        }
+        if (CreateUpdater(runtime.Type, install.Path) is not { } updater)
+        {
+            return;
+        }
+        var previous = UpdatesFor(runtime.Type);
+        var updates = new AgentUpdateService(this, runtime.Type, updater, install.Path, install.Version);
+        _updates[runtime.Type.Kind] = updates;
+        updates.Changed += () => AgentVersionsChanged?.Invoke();
+        if (previous is not null)
+        {
+            _ = previous.DisposeAsync().AsTask();
+        }
+        AgentUpdatesAdded?.Invoke(updates);
+    }
 
     /// <summary>Runs git for "working tree vs HEAD" and the library's uncommitted-changes check (DESIGN.md §8, §9).</summary>
     public GitWorkingTree Git { get; }
@@ -772,11 +831,8 @@ public sealed class AppServices : IAsyncDisposable
         return Usage;
     }
 
-    public void UseInstall(ClaudeInstall install)
-    {
-        Agents.ClaudeCode().UseInstall(install, ClaudeVariables);
-        ClaudeUpdates = new ClaudeUpdateService(this, CreateUpdater(install.Path), install.Version);
-    }
+    /// <summary>Uses the <c>claude</c> at <paramref name="install"/>; its update checks follow (<see cref="UpdatesFor"/>).</summary>
+    public void UseInstall(ClaudeInstall install) => Agents.ClaudeCode().UseInstall(install, ClaudeVariables);
 
     /// <summary>What Claude Code has sent that Deventry doesn't know yet, for Settings → Advanced → Diagnostics (DESIGN.md §16).</summary>
     public ProtocolDiagnostics Diagnostics { get; } = new();
@@ -939,11 +995,11 @@ public sealed class AppServices : IAsyncDisposable
         EditorLogs.Dispose();
         // The servers Deventry started for Ollama and llama.cpp accounts: nothing else was using them.
         await LocalServers.DisposeAsync();
-        if (ClaudeUpdates is not null)
+        foreach (var updates in AgentUpdates)
         {
-            await ClaudeUpdates.DisposeAsync();
-            ClaudeUpdates = null;
+            await updates.DisposeAsync();
         }
+        _updates.Clear();
         if (Usage is not null)
         {
             await Usage.DisposeAsync();

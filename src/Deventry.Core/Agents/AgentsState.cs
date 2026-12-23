@@ -66,4 +66,16 @@ public class AgentState
 {
     /// <summary>The models it last offered on this machine (<see cref="IAgentModelCatalog"/>).</summary>
     public List<ModelInfo> KnownModels { get; set; } = [];
+
+    /// <summary>
+    /// <b>Update on next launch</b>: run its update at the next start, before any of its tabs starts its process, because
+    /// WinGet can't replace a running program (DESIGN.md §12).
+    /// </summary>
+    public bool UpdateOnNextLaunch { get; set; }
+
+    /// <summary>The version whose update badge the user dismissed: hidden until a newer one (DESIGN.md §12).</summary>
+    public string? DismissedUpdate { get; set; }
+
+    /// <summary>The version the last "update ready" notification was for: once per version (DESIGN.md §10).</summary>
+    public string? NotifiedUpdate { get; set; }
 }

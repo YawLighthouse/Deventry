@@ -48,6 +48,11 @@ public sealed class ClaudeCodeAgent : IAgentType
         WatchedComponent.Named("claude.ai"),
     ]);
 
+    /// <summary>Claude Code's changelog (DESIGN.md §16, "What's watched").</summary>
+    public string? ChangelogUrl => "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md";
+
+    public Version? LastTestedVersion => ClaudeLocator.LastTestedVersion;
+
     public string IconKey => "IconAgentClaudeCode";
 
     /// <summary>Anthropic's list prices; Claude Code also prices its own turns, which its records keep.</summary>

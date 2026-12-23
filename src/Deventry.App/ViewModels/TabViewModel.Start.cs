@@ -129,6 +129,8 @@ public partial class TabViewModel
             // A new session has none of the old one's tasks.
             Tasks.Clear();
             ProcessMonitor.AttachTree(session);
+            // The installed version is what just started (DESIGN.md §12); Claude Code's system/init confirms it with the first turn.
+            SetRunningVersion(_services.InstalledVersion(Agent));
             Effort = State.Overrides.Effort ?? launch.Effort;
             PermissionMode = session.PermissionMode;
             _modelId = session.Model;

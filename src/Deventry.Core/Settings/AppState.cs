@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Deventry.Core.Accounts;
 using Deventry.Core.Agents;
 using Deventry.Core.Development;
@@ -234,11 +235,13 @@ public sealed class AppState
     /// <summary>What settings sync last saw or published, per setting path (DESIGN.md §14).</summary>
     public SettingsSyncState? SettingsSync { get; set; }
 
-    /// <summary>
-    /// <b>Update on next launch</b>: run the Claude Code update at the next start, before any tab starts its process,
-    /// because WinGet can't replace a running <c>claude</c> (DESIGN.md §12).
-    /// </summary>
-    public bool UpdateClaudeOnNextLaunch { get; set; }
+    /// <summary>Claude Code's <b>Update on next launch</b>, as an older state.json had it: its agent state's now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? UpdateClaudeOnNextLaunch
+    {
+        get => null;
+        set => MoveClaudeUpdate(s => s.UpdateOnNextLaunch = value == true);
+    }
 
     /// <summary>
     /// For a source build of Deventry: restart into a new build by itself once no tab is working, instead of asking
@@ -251,16 +254,46 @@ public sealed class AppState
     /// last offered, with their effort levels, so Settings lists what it has rather than a fixed list (DESIGN.md §14), and
     /// a tab that hasn't started names its model. Kept per machine, since the agents' versions differ between them.
     /// </summary>
-    public AgentsState Agents { get; set; } = new();
+    public AgentsState Agents
+    {
+        get;
+        set
+        {
+            field = value;
+            // What an older state.json kept for Claude Code's updates goes into its agent state, whichever came first.
+            foreach (var move in _claudeUpdateMoves)
+            {
+                move(field.Get<AgentState>(AgentKinds.ClaudeCode));
+            }
+        }
+    } = new();
+
+    private readonly List<Action<AgentState>> _claudeUpdateMoves = [];
+
+    private void MoveClaudeUpdate(Action<AgentState> move)
+    {
+        _claudeUpdateMoves.Add(move);
+        move(Agents.Get<AgentState>(AgentKinds.ClaudeCode));
+    }
 
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
 
-    /// <summary>The Claude Code version whose update badge the user dismissed: hidden until a newer one (DESIGN.md §12).</summary>
-    public string? DismissedClaudeUpdate { get; set; }
+    /// <summary>The Claude Code version whose update badge was dismissed, as an older state.json had it: its agent state's now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DismissedClaudeUpdate
+    {
+        get => null;
+        set => MoveClaudeUpdate(s => s.DismissedUpdate = value);
+    }
 
-    /// <summary>The Claude Code version the last "update ready" notification was for: once per version (DESIGN.md §10).</summary>
-    public string? NotifiedClaudeUpdate { get; set; }
+    /// <summary>The Claude Code version last notified, as an older state.json had it: its agent state's now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NotifiedClaudeUpdate
+    {
+        get => null;
+        set => MoveClaudeUpdate(s => s.NotifiedUpdate = value);
+    }
 
     /// <summary>The Deventry release the user chose to skip: not offered again until a newer one (DESIGN.md §2).</summary>
     public string? SkippedAppUpdate { get; set; }

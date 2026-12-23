@@ -1,7 +1,6 @@
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Deventry.Agents.ClaudeCode;
 using Deventry.App.Services;
 using Deventry.Core;
 using Deventry.Core.Agents;
@@ -9,25 +8,29 @@ using Deventry.Core.Agents;
 namespace Deventry.App.ViewModels;
 
 /// <summary>
-/// The header's "Claude Code 2.1.290 is ready" badge and its dialog, and the update part of Settings → Claude Code
-/// (DESIGN.md §12, "Applying it").
+/// One agent's "Claude Code 2.1.290 is ready" badge at the sidebar's foot and its card, and the update part of its page in
+/// Settings → Agents (DESIGN.md §12, "Applying it", "Each agent's updates").
 /// </summary>
-public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
+public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
 {
     private readonly AppServices _services;
-    private readonly ClaudeUpdateService _updates;
-    private readonly Func<IReadOnlyCollection<Version>> _runningVersions;
+    private readonly AgentUpdateService _updates;
     private readonly StringBuilder _output = new();
 
-    /// <param name="runningVersions">The Claude Code version each running tab uses.</param>
-    public ClaudeUpdateViewModel(AppServices services, ClaudeUpdateService updates, Func<IReadOnlyCollection<Version>> runningVersions)
+    /// <param name="runningVersions">The version each of the agent's running tabs uses; by default, what the service was told.</param>
+    public AgentUpdateViewModel(AppServices services, AgentUpdateService updates, Func<IReadOnlyCollection<Version>>? runningVersions = null)
     {
         _services = services;
         _updates = updates;
-        _runningVersions = runningVersions;
+        if (runningVersions is not null)
+        {
+            updates.RunningVersions = runningVersions;
+        }
         _updates.Changed += Refresh;
         Refresh();
     }
+
+    public IAgentType Agent => _updates.Agent;
 
     /// <summary>The version the badge announces, or null when there's nothing to announce.</summary>
     [ObservableProperty]
@@ -40,20 +43,30 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
 
     public bool HasBadge => ReadyVersion is { } ready && !(Dismissed >= ready);
 
+    private AgentState State => _services.State.Agents.Get<AgentState>(Agent.Kind);
+
     /// <summary>Saved on this machine, so a dismissed badge and a sent notification stay that way after a restart.</summary>
-    private Version? Dismissed => Version.TryParse(_services.State.DismissedClaudeUpdate, out var version) ? version : null;
+    private Version? Dismissed => Version.TryParse(State.DismissedUpdate, out var version) ? version : null;
 
-    private Version? Notified => Version.TryParse(_services.State.NotifiedClaudeUpdate, out var version) ? version : null;
+    private Version? Notified => Version.TryParse(State.NotifiedUpdate, out var version) ? version : null;
 
-    public string BadgeText => $"Claude Code {ReadyVersion} is ready";
+    public string BadgeText => $"{Agent.Name} {ReadyVersion} is ready";
 
-    public string Title => ReadyVersion is null ? "Claude Code" : BadgeText;
+    public string Title => ReadyVersion is null ? Agent.Name : BadgeText;
+
+    /// <summary>The badge's name for screen readers: "Claude Code update".</summary>
+    public string BadgeName => $"{Agent.Name} update";
+
+    /// <summary>The card's link to what each release changed: "What's new in Claude Code".</summary>
+    public string ChangelogText => $"What's new in {Agent.Name}";
+
+    public bool HasChangelog => Agent.ChangelogUrl is not null;
 
     [ObservableProperty]
     public partial string DetailText { get; private set; } = "";
 
     [ObservableProperty]
-    public partial ClaudeUpdatePlan? Plan { get; private set; }
+    public partial AgentUpdatePlan? Plan { get; private set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UpdateNowCommand))]
@@ -66,7 +79,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IsUpdateScheduled { get; private set; }
 
-    /// <summary>A command to run by hand (apt, dnf, apk, or a package manager Deventry couldn't find).</summary>
+    /// <summary>A command to run by hand (apt, dnf, apk, npm, or a package manager Deventry couldn't find).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasManualCommand))]
     public partial string? ManualCommand { get; private set; }
@@ -95,7 +108,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string? ResultText { get; private set; }
 
-    // ---- For Settings → Claude Code ---------------------------------------------------------------------------
+    // ---- For its page in Settings → Agents --------------------------------------------------------------------------
 
     [ObservableProperty]
     public partial string VersionText { get; private set; } = "";
@@ -109,12 +122,16 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string CheckStatusText { get; private set; } = "";
 
-    /// <summary>Problems <c>claude doctor</c> found, with its fixes (DESIGN.md §12: show the fix npm installs suggest).</summary>
+    /// <summary>Problems the agent's own diagnosis found, with its fixes (DESIGN.md §12: show the fix npm installs suggest).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWarnings))]
-    public partial IReadOnlyList<DoctorWarning> Warnings { get; private set; } = [];
+    public partial IReadOnlyList<AgentUpdateWarning> Warnings { get; private set; } = [];
 
     public bool HasWarnings => Warnings.Count > 0;
+
+    /// <summary>"claude doctor found:", over <see cref="Warnings"/>.</summary>
+    [ObservableProperty]
+    public partial string WarningsTitle { get; private set; } = "";
 
     /// <summary>Works out what to announce and offer. Also called when tabs start or stop.</summary>
     public void Refresh()
@@ -122,61 +139,67 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
         var check = _updates.LatestCheck;
         var installed = _updates.InstalledVersion;
         var plan = check?.Plan;
-        var running = _runningVersions();
+        var running = _updates.RunningVersions();
         var oldest = running.Count > 0 ? running.Min() : null;
+        var lastTested = Agent.LastTestedVersion;
+        // A version npm named that the installer turned out not to have yet isn't offered again.
+        var offered = _updates.OfferedVersion;
 
-        if (check?.AvailableVersion is { } available && available > installed)
+        if (offered is { } available)
         {
             ReadyVersion = available;
             IsReadyInstalled = false;
-            DetailText = $"Claude Code {available} is available from {plan?.Method ?? "your package manager"}. You have {installed}."
-                + (installed < ClaudeLocator.LastTestedVersion ? $" Deventry was last tested with {ClaudeLocator.LastTestedVersion}." : "");
+            DetailText = (plan is { Kind: AgentUpdateKind.Homebrew or AgentUpdateKind.WinGet }
+                    ? $"{Agent.Name} {available} is available from {plan.Method}. You have {installed}."
+                    : $"{Agent.Name} {available} is out. You have {installed}."
+                        + (check is { AutoUpdatesOff: true } ? " Its own updates are off, so it won't install it by itself." : ""))
+                + (lastTested is not null && installed < lastTested ? $" Deventry was last tested with {lastTested}." : "");
         }
         else if (oldest is not null && installed > oldest)
         {
             ReadyVersion = installed;
             IsReadyInstalled = true;
-            DetailText = $"Claude Code {installed} is installed. New tabs use it; open tabs keep running {oldest} until you close them. "
+            DetailText = $"{Agent.Name} {installed} is installed. New tabs use it; open tabs keep running {oldest} until you close them. "
                 + "To move a tab to the new version, close it and open a new one, or reopen its session from History. Pinned tabs pick it up the next time Deventry starts.";
         }
         else
         {
             ReadyVersion = null;
             IsReadyInstalled = false;
-            DetailText = $"Claude Code {installed} is installed.";
+            DetailText = $"{Agent.Name} {installed} is installed.";
         }
 
         var tabRunning = running.Count > 0;
-        var upToDate = _updates.UpToDateVersion == installed && !(check?.AvailableVersion > installed);
+        var upToDate = _updates.UpToDateVersion == installed && offered is null;
         Plan = plan;
         IsBusy = _updates.IsChecking || _updates.IsUpdating;
-        CanUpdateNow = plan is { CanRun: true } && !(plan.NeedsClaudeStopped && tabRunning) && !upToDate;
-        CanUpdateOnNextLaunch = plan is { CanRun: true, NeedsClaudeStopped: true } && tabRunning && !upToDate;
+        CanUpdateNow = plan is { CanRun: true } && !(plan.NeedsAgentStopped && tabRunning) && !upToDate;
+        CanUpdateOnNextLaunch = plan is { CanRun: true, NeedsAgentStopped: true } && tabRunning && !upToDate;
         IsUpdateScheduled = _updates.IsUpdateScheduled;
-        ManualCommand = plan is { Kind: ClaudeUpdateKind.Manual } ? plan.CommandText : null;
+        ManualCommand = plan is { Kind: AgentUpdateKind.Manual } ? plan.CommandText : null;
         Note = CanUpdateOnNextLaunch
-            ? "WinGet can't replace Claude Code while a tab is running it. Update on next launch updates it the next time Deventry starts, before any tab starts."
+            ? $"WinGet can't replace {Agent.Name} while a tab is running it. Update on next launch updates it the next time Deventry starts, before any tab starts."
             : plan?.Note;
 
-        var doctor = check?.Doctor;
-        VersionText = plan is null ? $"Claude Code {installed}" : $"Claude Code {installed}, installed with: {plan.Method}";
+        VersionText = plan is null ? $"{Agent.Name} {installed}" : $"{Agent.Name} {installed}, installed with: {plan.Method}";
         // DESIGN.md §16, "Tested versions": a quiet note either way, nothing more. Only the minimum version is required.
-        if (installed > ClaudeLocator.LastTestedVersion)
+        if (lastTested is not null && installed > lastTested)
         {
-            VersionText += $". Newer than the last tested version ({ClaudeLocator.LastTestedVersion})";
+            VersionText += $". Newer than the last tested version ({lastTested})";
         }
-        else if (installed < ClaudeLocator.LastTestedVersion)
+        else if (lastTested is not null && installed < lastTested)
         {
-            VersionText += $". Older than the last tested version ({ClaudeLocator.LastTestedVersion}); updating is recommended";
+            VersionText += $". Older than the last tested version ({lastTested}); updating is recommended";
         }
-        AutoUpdateText = doctor is null ? null
-            : doctor.Channel is { } channel ? $"Auto-updates: {doctor.AutoUpdates ?? "unknown"} · channel: {channel}"
-            : $"Auto-updates: {doctor.AutoUpdates ?? "unknown"}";
-        LastAttemptText = doctor?.LastUpdateAttempt is { } attempt ? $"Last update attempt: {attempt}" : null;
-        Warnings = doctor?.Warnings ?? [];
+        AutoUpdateText = check?.AutoUpdates is not { } autoUpdates ? null
+            : check.Channel is { } channel ? $"Auto-updates: {autoUpdates} · channel: {channel}"
+            : $"Auto-updates: {autoUpdates}";
+        LastAttemptText = check?.LastAttempt is { } attempt ? $"Last update attempt: {attempt}" : null;
+        Warnings = check?.Warnings ?? [];
+        WarningsTitle = $"{check?.WarningsFrom ?? Agent.Name} found:";
         CheckStatusText = _updates.IsChecking ? "Checking…"
-            : _updates.IsUpdating ? "Updating…"
-            : check is null ? (_services.Settings.Agents.ClaudeCode().CheckForUpdates ? "Not checked yet." : "Automatic checks are off.")
+            : _updates.IsUpdating ? (_updates.IsInstallingAutomatically ? "Installing the update by itself…" : "Updating…")
+            : check is null ? (_updates.Mode == AgentUpdateMode.Off ? "Automatic checks are off." : "Not checked yet.")
             : check.Error is { } error ? $"The last check had a problem: {error}"
             : ReadyVersion is { } ready ? $"{ready} is ready. Checked {Ago(check.CheckedAt)}."
             : $"Up to date. Checked {Ago(check.CheckedAt)}.";
@@ -185,18 +208,21 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
             ResultText = result.Message;
         }
         OnPropertyChanged(nameof(HasBadge));
-        if (ReadyVersion is { } readyVersion && !(Notified >= readyVersion) && !(Dismissed >= readyVersion))
+        // Once per version (DESIGN.md §10). One that installs by itself says so when it's installed instead.
+        if (ReadyVersion is { } readyVersion && !(Notified >= readyVersion) && !(Dismissed >= readyVersion)
+            && !(!IsReadyInstalled && (_updates.WillInstall || _updates.IsInstallingAutomatically)))
         {
-            // Once per version (DESIGN.md §10).
-            _services.State.NotifiedClaudeUpdate = readyVersion.ToString();
+            State.NotifiedUpdate = readyVersion.ToString();
             _services.SaveState();
             _services.Notifications.Notify(NotificationKind.UpdateReady, BadgeText, IsReadyInstalled
                 ? "New tabs use it. Open tabs keep their version until you close them."
-                : $"Update it from Deventry: {Plan?.Method ?? "your package manager"} has it.");
+                : Plan is { Kind: AgentUpdateKind.Homebrew or AgentUpdateKind.WinGet } ? $"Update it from Deventry: {Plan.Method} has it."
+                : Plan is { Kind: AgentUpdateKind.Manual } ? "See how to update it in Deventry."
+                : "Update it from Deventry.");
         }
     }
 
-    /// <summary>Asks the sidebar to open the update dialog, for a clicked notification.</summary>
+    /// <summary>Asks the sidebar to open the update card, for a clicked notification.</summary>
     public event Action? OpenRequested;
 
     public void RequestOpen() => OpenRequested?.Invoke();
@@ -213,11 +239,13 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
             Output = _output.ToString();
         });
         ResultText = !result.Succeeded ? result.Message
-            : _updates.UpToDateVersion is { } upToDate ? $"Claude Code {upToDate} is up to date."
+            : _updates.UpToDateVersion is { } upToDate && _updates.NotInstallableVersion > upToDate
+                ? $"{Agent.Name}'s installer doesn't have {_updates.NotInstallableVersion} yet. {upToDate} is the newest it has."
+            : _updates.UpToDateVersion is { } current ? $"{Agent.Name} {current} is up to date."
             : $"{result.Message} New tabs use it.";
-        if (!result.Succeeded && Plan is { NeedsClaudeStopped: true })
+        if (!result.Succeeded && Plan is { NeedsAgentStopped: true })
         {
-            // A WinGet upgrade fails while claude is running; offer the next launch instead.
+            // A WinGet upgrade fails while the agent is running; offer the next launch instead.
             CanUpdateOnNextLaunch = true;
         }
     }
@@ -240,7 +268,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
     private bool CanCheck() => !IsBusy;
 
     [RelayCommand]
-    private Task OpenChangelogAsync() => _services.Platform.OpenUrlAsync(ClaudeUpdateService.ChangelogUrl);
+    private Task OpenChangelogAsync() => Agent.ChangelogUrl is { } url ? _services.Platform.OpenUrlAsync(url) : Task.CompletedTask;
 
     [RelayCommand]
     private Task CopyManualCommandAsync() => ManualCommand is { } command ? _services.Platform.SetClipboardTextAsync(command) : Task.CompletedTask;
@@ -249,7 +277,7 @@ public sealed partial class ClaudeUpdateViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void Dismiss()
     {
-        _services.State.DismissedClaudeUpdate = ReadyVersion?.ToString();
+        State.DismissedUpdate = ReadyVersion?.ToString();
         _services.SaveState();
         OnPropertyChanged(nameof(HasBadge));
     }

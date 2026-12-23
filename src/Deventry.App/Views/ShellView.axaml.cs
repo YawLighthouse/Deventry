@@ -17,7 +17,8 @@ public partial class ShellView : UserControl
 {
     private TopLevel? _topLevel;
     private ShellViewModel? _shell;
-    private ClaudeUpdateViewModel? _updates;
+    private readonly Dictionary<AgentUpdateViewModel, Action> _watchedUpdates = [];
+    private ShellViewModel? _updatesShell;
 
     private const double DragThreshold = 6;
 
@@ -520,35 +521,51 @@ public partial class ShellView : UserControl
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ShellViewModel.Updates))
-        {
-            WatchUpdates();
-        }
-        else if (e.PropertyName == nameof(ShellViewModel.FindInFiles))
+        if (e.PropertyName == nameof(ShellViewModel.FindInFiles))
         {
             BringForwardForFindInFiles();
         }
     }
 
-    /// <summary>A clicked "update ready" notification opens the badge's dialog (DESIGN.md §12).</summary>
+    /// <summary>A clicked "update ready" notification opens its agent's badge's card (DESIGN.md §12).</summary>
     private void WatchUpdates()
     {
-        if (_updates is not null)
+        if (!ReferenceEquals(_updatesShell, _shell))
         {
-            _updates.OpenRequested -= OpenUpdateDialog;
+            if (_updatesShell is not null)
+            {
+                _updatesShell.AgentUpdates.CollectionChanged -= OnAgentUpdatesChanged;
+            }
+            _updatesShell = _shell;
+            if (_updatesShell is not null)
+            {
+                _updatesShell.AgentUpdates.CollectionChanged += OnAgentUpdatesChanged;
+            }
         }
-        _updates = _shell?.Updates;
-        if (_updates is not null)
+        OnAgentUpdatesChanged(null, null);
+    }
+
+    private void OnAgentUpdatesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs? e)
+    {
+        var current = _updatesShell?.AgentUpdates.ToList() ?? [];
+        foreach (var (updates, open) in _watchedUpdates.Where(w => !current.Contains(w.Key)).ToList())
         {
-            _updates.OpenRequested += OpenUpdateDialog;
+            updates.OpenRequested -= open;
+            _watchedUpdates.Remove(updates);
+        }
+        foreach (var updates in current.Where(u => !_watchedUpdates.ContainsKey(u)))
+        {
+            void Open() => OpenUpdateDialog(updates);
+            updates.OpenRequested += Open;
+            _watchedUpdates[updates] = Open;
         }
     }
 
-    private void OpenUpdateDialog()
+    private void OpenUpdateDialog(AgentUpdateViewModel updates)
     {
-        if (UpdateBadge.IsVisible)
+        if (UpdateBadges.ContainerFromItem(updates)?.GetVisualDescendants().OfType<Button>().FirstOrDefault() is { IsVisible: true } badge)
         {
-            UpdateBadge.Flyout?.ShowAt(UpdateBadge);
+            badge.Flyout?.ShowAt(badge);
         }
     }
 
@@ -991,7 +1008,7 @@ public partial class ShellView : UserControl
         {
             return Task.CompletedTask;
         }
-        var settings = new SettingsViewModel(main.Services, main.AccountText, main.Updates, opening, _shell)
+        var settings = new SettingsViewModel(main.Services, main.AccountText, main.AgentUpdates, opening, _shell)
         {
             Account = main.Account,
             AppUpdates = main.AppUpdate,

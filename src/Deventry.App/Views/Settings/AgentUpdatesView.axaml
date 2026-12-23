@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:agents="using:Deventry.Core.Agents"
+             x:Class="Deventry.App.Views.Settings.AgentUpdatesView"
+             x:DataType="vm:AgentUpdateViewModel">
+  <!-- An agent's updates on its page in Settings → Agents, under its installed version (DESIGN.md §12, "Each agent's updates") -->
+  <StackPanel Spacing="8">
+    <TextBlock Classes="muted small" Text="{Binding AutoUpdateText}" TextWrapping="Wrap" IsVisible="{Binding AutoUpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="muted small" Text="{Binding LastAttemptText}" TextWrapping="Wrap" IsVisible="{Binding LastAttemptText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border Classes="settingsnote" IsVisible="{Binding HasWarnings}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="small" Text="{Binding WarningsTitle}" />
+        <ItemsControl ItemsSource="{Binding Warnings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="agents:AgentUpdateWarning">
+              <StackPanel Margin="0,2">
+                <TextBlock Classes="small warning" Text="{Binding Issue}" TextWrapping="Wrap" />
+                <SelectableTextBlock Classes="muted small" Text="{Binding Fix, StringFormat='Fix: {0}'}" TextWrapping="Wrap"
+                                     IsVisible="{Binding Fix, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted small" Text="{Binding CheckStatusText}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" IsVisible="{Binding ReadyVersion, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button Content="Check now" Command="{Binding CheckNowCommand}" />
+      <Button Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" IsVisible="{Binding CanUpdateNow}" />
+      <Button Classes="accent" Content="Update on next launch" Command="{Binding UpdateOnNextLaunchCommand}"
+              IsVisible="{Binding CanUpdateOnNextLaunch}" IsEnabled="{Binding !IsUpdateScheduled}" />
+      <Button Content="Don't update on next launch" Command="{Binding CancelUpdateOnNextLaunchCommand}" IsVisible="{Binding IsUpdateScheduled}" />
+      <Button Classes="flat" Content="What's new" Command="{Binding OpenChangelogCommand}" IsVisible="{Binding HasChangelog}" />
+    </WrapPanel>
+    <TextBlock Classes="muted small" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+    <StackPanel Spacing="4" IsVisible="{Binding HasManualCommand}">
+      <TextBlock Classes="small" Text="Run this in a terminal to update:" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <Border Classes="settingsnote" Padding="8,6">
+          <SelectableTextBlock Classes="output" Text="{Binding ManualCommand}" />
+        </Border>
+        <Button Grid.Column="1" Content="Copy" Command="{Binding CopyManualCommandCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </StackPanel>
+    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+    <Border Classes="settingsnote" Padding="8,6" MaxHeight="180" IsVisible="{Binding HasOutput}">
+      <ScrollViewer>
+        <SelectableTextBlock Classes="output" Text="{Binding Output}" />
+      </ScrollViewer>
+    </Border>
+    <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

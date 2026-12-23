@@ -20,7 +20,7 @@ public class SettingsDefaultsTests
         s.Sessions.DeleteOldLibrarySessions = false;
         s.Sessions.KeepLibrarySessionDays = 40;
         s.Sessions.LibraryFolder = Path.Combine(h.Root, "library");
-        s.Agents.ClaudeCode().CheckForUpdates = false;
+        s.Agents.ClaudeCode().Updates = AgentUpdateMode.Off;
         s.Agents.ClaudeCode().Path = "/opt/claude";
         s.Agents.ClaudeCode().NewTabs.Model = "opus";
         s.NewTabs.RecentFolderLimit = 5;
@@ -54,7 +54,7 @@ public class SettingsDefaultsTests
         Assert.Equal(15m, settings.Sessions.KeepLibrarySessionDays);
         // Where the library lives is its own decision, not a reset.
         Assert.Equal(Path.Combine(h.Root, "library"), s.Sessions.LibraryFolder);
-        Assert.True(s.Agents.ClaudeCode().CheckForUpdates);
+        Assert.Equal(AgentUpdateMode.Tell, s.Agents.ClaudeCode().Updates);
         Assert.Null(s.Agents.ClaudeCode().Path);
         Assert.Null(s.Agents.ClaudeCode().NewTabs.Model);
         Assert.Equal(20, s.NewTabs.RecentFolderLimit);

@@ -56,6 +56,14 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     /// </summary>
     public Func<string?, Task<ClaudeLocateResult>>? Locate { get; set; }
 
+    /// <summary>What every <c>claude</c> Deventry runs has in its environment, its update commands' too: the App's.</summary>
+    public Func<IReadOnlyDictionary<string, string?>>? Variables { get; set; }
+
+    /// <summary><c>claude --version</c>, <c>claude doctor</c> and the install method's update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new ClaudeUpdater(program, context.Paths.UtilityDirectory, context.Launcher, context.Time, context.Environment?.Probe,
+            Variables?.Invoke(), context.Environment, context.Releases);
+
     public async Task LocateAsync(CancellationToken cancellationToken = default)
     {
         if (Locate is not { } locate)

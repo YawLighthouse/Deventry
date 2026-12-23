@@ -15,7 +15,10 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
 {
     private readonly MainWindowViewModel _window;
     private readonly AppServices _services;
-    private ClaudeUpdateResult? _launchUpdate;
+    private AgentUpdateResult? _launchUpdate;
+
+    /// <summary>What Deventry keeps for Claude Code, <b>Update on next launch</b> among it (DESIGN.md §12).</summary>
+    private AgentState ClaudeState => _services.State.Agents.Get<AgentState>(ClaudeCodeAgent.Instance.Kind);
 
     public ClaudeCodeSetupViewModel(MainWindowViewModel window) : base(ClaudeCodeAgent.Instance)
     {
@@ -89,10 +92,10 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
     {
         State = AgentSetupState.Looking;
         var result = await _services.Locator.LocateAsync(path);
-        if (result.Install is { } found && _services.State.UpdateClaudeOnNextLaunch)
+        if (result.Install is { } found && ClaudeState.UpdateOnNextLaunch)
         {
             // Update on next launch (DESIGN.md §12): before any tab or the utility session starts a claude process.
-            _services.State.UpdateClaudeOnNextLaunch = false;
+            ClaudeState.UpdateOnNextLaunch = false;
             _services.SaveState();
             _window.ShowStarting("Updating Claude Code…");
             _launchUpdate = await UpdateAsync(found.Path, null);
@@ -103,7 +106,7 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
             // Too old: the same Update now as the header (DESIGN.md §12, "Minimum version").
             var update = result is { Problem: ClaudeInstallProblem.TooOld, Install: { } old }
                 ? output => UpdateAsync(old.Path, output)
-                : (Func<Action<string>, Task<ClaudeUpdateResult>>?)null;
+                : (Func<Action<string>, Task<AgentUpdateResult>>?)null;
             // Missing, or only the desktop app's or npm's: Install Claude Code (DESIGN.md §12, "Installing Claude Code").
             var install = result.Problem is ClaudeInstallProblem.NotFound or ClaudeInstallProblem.DesktopApp or ClaudeInstallProblem.UnsupportedLauncher
                 ? new SetupInstall(_services.CreateInstaller().CommandText, InstallAsync)
@@ -203,22 +206,25 @@ public sealed partial class ClaudeCodeSetupViewModel : AgentSetupViewModel
     }
 
     /// <summary>Checks how <paramref name="claudePath"/> was installed, then runs its update command.</summary>
-    private async Task<ClaudeUpdateResult> UpdateAsync(string claudePath, Action<string>? onOutput)
+    private async Task<AgentUpdateResult> UpdateAsync(string claudePath, Action<string>? onOutput)
     {
         try
         {
-            var updater = _services.CreateUpdater(claudePath);
+            if (_services.CreateUpdater(ClaudeCodeAgent.Instance, claudePath) is not { } updater)
+            {
+                return new AgentUpdateResult(false, null, "Deventry can't update this installation.");
+            }
             var check = await Task.Run(() => updater.CheckAsync());
             if (!check.Plan.CanRun)
             {
-                return new ClaudeUpdateResult(false, check.InstalledVersion,
+                return new AgentUpdateResult(false, check.InstalledVersion,
                     check.Plan.ManualCommand is { } manual ? $"Run this to update Claude Code: {manual}" : check.Plan.Note ?? "Deventry can't update this installation.");
             }
             return await Task.Run(() => updater.UpdateAsync(check.Plan, onOutput is null ? null : line => _services.Dispatcher.Post(() => onOutput(line))));
         }
         catch (Exception ex)
         {
-            return new ClaudeUpdateResult(false, null, $"The update failed: {ex.Message}");
+            return new AgentUpdateResult(false, null, $"The update failed: {ex.Message}");
         }
     }
 }

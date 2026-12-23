@@ -442,9 +442,9 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
             if (RunningVersion is { } running)
             {
                 // DESIGN.md §12: open tabs keep the version they started with.
-                rows.Add(_services.InstalledClaudeVersion is { } installed && installed > running
-                    ? new InfoRow("Claude Code", $"Running {running}; {installed} is installed. New tabs use {installed}.")
-                    : new InfoRow("Claude Code", running.ToString()));
+                rows.Add(_services.InstalledVersion(Agent) is { } installed && installed > running
+                    ? new InfoRow(Agent.Name, $"Running {running}; {installed} is installed. New tabs use {installed}.")
+                    : new InfoRow(Agent.Name, running.ToString()));
             }
             if (Context.Detail is { } context)
             {
@@ -471,7 +471,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
-    /// <summary>The Claude Code version this tab's process runs, while it runs (DESIGN.md §12).</summary>
+    /// <summary>The version of its agent this tab's process runs, while it runs (DESIGN.md §12).</summary>
     public Version? RunningVersion { get; private set; }
 
     private void SetRunningVersion(Version? version)
@@ -484,8 +484,8 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
-    /// <summary>The installed Claude Code version changed: the info card may need its "is installed" note.</summary>
-    public void OnClaudeVersionsChanged() => OnPropertyChanged(nameof(InfoRows));
+    /// <summary>An agent's installed version changed: the info card may need its "is installed" note.</summary>
+    public void OnAgentVersionsChanged() => OnPropertyChanged(nameof(InfoRows));
 
     /// <summary>
     /// The tab the keyboard, the header and Joulene on the composer follow: the focused pane's, with tabs side by side

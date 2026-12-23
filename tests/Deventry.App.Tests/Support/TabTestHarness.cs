@@ -883,9 +883,10 @@ internal sealed class TabTestHarness : IAsyncDisposable
         // Never the real installer: it would install Claude Code on the machine running the tests.
         Services.InstallerFactory = () => Installer;
         Services.Agents.Codex().InstallerFactory = () => CodexInstaller;
+        // Never a real updater either: only a test's own plays an agent's installation (DESIGN.md §12).
+        Services.UpdaterFactory = (agent, _) => agent.Kind == Services.Agents.ClaudeCode().Type.Kind ? updater : null;
         if (updater is not null)
         {
-            Services.UpdaterFactory = _ => updater;
             Services.UseInstall(new ClaudeInstall("claude", updater.Installed));
         }
         Services.ProjectsDirectory = ProjectsDirectory;

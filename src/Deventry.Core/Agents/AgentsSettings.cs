@@ -100,6 +100,12 @@ public abstract class AgentSettings
     /// <summary>Its program; null finds it automatically.</summary>
     public string? Path { get; set; }
 
+    /// <summary>
+    /// Whether Deventry checks for its updates at launch and every few hours, says so, or installs them too (DESIGN.md §12,
+    /// "Each agent's updates"). This computer's, since each has its own installation.
+    /// </summary>
+    public AgentUpdateMode Updates { get; set; } = AgentUpdateMode.Tell;
+
     /// <summary>How its new tabs start. Synced through the session library with the new tabs' other settings.</summary>
     public AgentNewTabSettings NewTabs { get; set; } = new();
 }
