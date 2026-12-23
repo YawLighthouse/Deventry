@@ -68,7 +68,8 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 
     /// <param name="opening">Where the window opens (DESIGN.md §14). Without it, it opens where it was last left, or at General.</param>
     /// <param name="host">The main window, whose tabs' own settings the pages count; null in some tests.</param>
-    public SettingsViewModel(AppServices services, string? accountText, ClaudeUpdateViewModel? updates = null, SettingsOpening? opening = null, ISettingsHost? host = null)
+    /// <param name="updates">Each agent's version and updates, as the sidebar's badges show them; null in some tests.</param>
+    public SettingsViewModel(AppServices services, string? accountText, IReadOnlyList<AgentUpdateViewModel>? updates = null, SettingsOpening? opening = null, ISettingsHost? host = null)
     {
         _services = services;
         _host = host;
@@ -81,9 +82,8 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Tabs = new TabsPage(_context);
         Usage = new UsagePage(_context);
         AllAgents = new AllAgentsPage(_context);
-        ClaudeCode = new ClaudeCodePage(_context, accountText, updates);
-        Codex = new CodexPage(_context);
-        Copilot = new CopilotPage(_context);
+        AgentPages = [.. AgentsService.AllUis.Select(ui => ui.CreateSettingsPage(_context, updates?.FirstOrDefault(u => u.Agent.Kind == ui.Type.Kind)))];
+        ClaudeCode.AccountText = accountText ?? "Not signed in";
         Sessions = new SessionsPage(_context);
         Files = new FilesPage(_context);
         Attachments = new AttachmentsPage(_context);
@@ -111,7 +111,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         Advanced = new AdvancedPage(_context, ClaudeCode);
         _groups = SettingsSidebar.Groups(types, services.RemoteClients.Types, services.Tickets.Types);
         Categories = [.. _groups.SelectMany(g => g.Categories)];
-        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, ClaudeCode, Codex, Copilot, Sessions, Files, Attachments, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
+        SettingsPage[] pages = [General, Appearance, Conversation, Notifications, Keyboard, Tabs, Usage, Advanced, AllAgents, .. AgentPages, Sessions, Files, Attachments, TimedMessages, AllTools, .. ProjectTypes, Git, Perforce, AllTicketProviders, .. TicketProviders, AllClients, .. Clients];
         _categoryPages = [.. Categories.Select(category => pages.Single(p => p.Title == category))];
         foreach (var page in _categoryPages)
         {
@@ -150,9 +150,10 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             provider.Dispose();
         }
-        ClaudeCode.Dispose();
-        Codex.Dispose();
-        Copilot.Dispose();
+        foreach (var agent in AgentPages)
+        {
+            agent.Dispose();
+        }
         TimedMessages.Dispose();
         Git.Dispose();
         Attachments.Dispose();
@@ -193,12 +194,18 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     /// <summary>What every agent shares, before each agent's page (DESIGN.md §18, "Codex, a second agent").</summary>
     public AllAgentsPage AllAgents { get; }
 
+    /// <summary>A page for each agent, after All agents, in the App's order (DESIGN.md §14, "Each agent's page").</summary>
+    public IReadOnlyList<AgentSettingsPage> AgentPages { get; }
+
+    /// <summary>The page of <paramref name="agent"/>.</summary>
+    public AgentSettingsPage AgentPage(Core.Agents.IAgentType agent) => AgentPages.Single(p => p.Agent.Kind == agent.Kind);
+
     /// <summary>Claude Code, with the accounts its tabs run under.</summary>
-    public ClaudeCodePage ClaudeCode { get; }
+    public ClaudeCodePage ClaudeCode => AgentPages.OfType<ClaudeCodePage>().Single();
 
-    public CodexPage Codex { get; }
+    public CodexPage Codex => AgentPages.OfType<CodexPage>().Single();
 
-    public CopilotPage Copilot { get; }
+    public CopilotPage Copilot => AgentPages.OfType<CopilotPage>().Single();
 
     public TabsPage Tabs { get; }
 

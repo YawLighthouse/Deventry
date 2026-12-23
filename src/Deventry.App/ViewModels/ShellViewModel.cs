@@ -105,13 +105,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
                 _ = tab.OnTakenOverAsync(machine);
             }
         };
-        if (_services.ClaudeUpdates is { } updates)
+        foreach (var updates in _services.AgentUpdates)
         {
             updates.Changed += () =>
             {
-                foreach (var tab in AllTabs)
+                foreach (var tab in AllTabs.Where(t => t.Agent.Kind == updates.Agent.Kind))
                 {
-                    tab.OnClaudeVersionsChanged();
+                    tab.OnAgentVersionsChanged();
                 }
             };
         }
@@ -161,14 +161,21 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     public ShortcutTips Tips => _services.Tips;
 
-    /// <summary>The Claude Code update badge at the foot of the sidebar (DESIGN.md §12); null until update checks start.</summary>
+    /// <summary>
+    /// Each agent's update badge at the foot of the sidebar (DESIGN.md §12), in the App's order of the agents; empty until
+    /// update checks start.
+    /// </summary>
     [ObservableProperty]
-    public partial ClaudeUpdateViewModel? Updates { get; set; }
+    public partial IReadOnlyList<AgentUpdateViewModel> AgentUpdates { get; set; } = [];
 
-    /// <summary>The Claude Code version each running tab uses (DESIGN.md §12).</summary>
-    public IReadOnlyCollection<Version> RunningVersions => AllTabs.Select(t => t.RunningVersion).OfType<Version>().ToArray();
+    /// <summary><paramref name="agent"/>'s update badge, once update checks start.</summary>
+    public AgentUpdateViewModel? UpdatesFor(IAgentType agent) => AgentUpdates.FirstOrDefault(u => u.Agent.Kind == agent.Kind);
 
-    /// <summary>Raised when a tab starts or stops its process, or learns its Claude Code version.</summary>
+    /// <summary>The version of <paramref name="agent"/> each of its running tabs uses (DESIGN.md §12).</summary>
+    public IReadOnlyCollection<Version> RunningVersions(IAgentType agent) =>
+        AllTabs.Where(t => t.Agent.Kind == agent.Kind).Select(t => t.RunningVersion).OfType<Version>().ToArray();
+
+    /// <summary>Raised when a tab starts or stops its process, or learns its agent's version.</summary>
     public event Action? RunningVersionsChanged;
 
     internal void OnRunningVersionsChanged() => RunningVersionsChanged?.Invoke();
@@ -1273,9 +1280,21 @@ public sealed partial class ShellViewModel : ViewModelBase, IAsyncDisposable
 
     /// <summary>One of the badges shows, so the sidebar's foot does, under its line (DESIGN.md §4, "Sidebar").</summary>
     public bool HasFootBadge =>
-        Updates?.HasBadge == true || NewBuild?.HasBadge == true || SourceUpdate?.HasBadge == true || AppUpdate?.HasBadge == true;
+        AgentUpdates.Any(u => u.HasBadge) || NewBuild?.HasBadge == true || SourceUpdate?.HasBadge == true || AppUpdate?.HasBadge == true;
 
-    partial void OnUpdatesChanged(ClaudeUpdateViewModel? oldValue, ClaudeUpdateViewModel? newValue) => WatchBadge(oldValue, newValue);
+    partial void OnAgentUpdatesChanged(IReadOnlyList<AgentUpdateViewModel> oldValue, IReadOnlyList<AgentUpdateViewModel> newValue)
+    {
+        // Null before the first is set.
+        foreach (var updates in (IReadOnlyList<AgentUpdateViewModel>?)oldValue ?? [])
+        {
+            updates.PropertyChanged -= OnBadgeChanged;
+        }
+        foreach (var updates in newValue)
+        {
+            updates.PropertyChanged += OnBadgeChanged;
+        }
+        OnPropertyChanged(nameof(HasFootBadge));
+    }
 
     partial void OnNewBuildChanged(NewBuildViewModel? oldValue, NewBuildViewModel? newValue) => WatchBadge(oldValue, newValue);
 

@@ -27,6 +27,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
             : Locator.LocateAsync(path);
         InstallerFactory = () => new CodexInstaller(ToolOSExtensions.Current, context.Paths.UtilityDirectory, context.Launcher, context.Time,
             context.Environment?.Probe, context.Environment);
+        UpdaterFactory = install => new CodexUpdater(install.Path, context, Variables);
     }
 
     public IAgentType Type => CodexAgent.Instance;
@@ -103,6 +104,12 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     public ICodexInstaller CreateInstaller() => InstallerFactory();
 
+    /// <summary>Makes the updater for the Codex found (DESIGN.md §12). Tests replace it: the real one would update Codex on the machine running them.</summary>
+    public Func<CodexInstall, IAgentUpdates?> UpdaterFactory { get; set; }
+
+    /// <summary>Its updates, once it's found: its installer again, Homebrew, or the command npm needs.</summary>
+    public IAgentUpdates? Updates { get; private set; }
+
     public Task LocateAsync(CancellationToken cancellationToken = default) => LocateCodexAsync();
 
     /// <summary>
@@ -119,6 +126,13 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
             {
                 UseInstall(install);
             }
+            else if (Install is not null)
+            {
+                Install = null;
+                Sessions = null;
+                Auth = null;
+                Updates = null;
+            }
             Changed?.Invoke();
         });
         return result;
@@ -130,6 +144,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         Install = install;
         Sessions = new CodexSessionFactory(install.Path, _context.Launcher, _context.Time, _context.Loggers, _context.Diagnostics, _context.Environment);
         Auth = new CodexAuth(install.Path, _context.Launcher, _context.Time, _context.Environment, Variables);
+        Updates = UpdaterFactory(install);
     }
 
     /// <summary>For tests: Codex tabs' sessions come from <paramref name="factory"/> instead of a real <c>codex</c>.</summary>

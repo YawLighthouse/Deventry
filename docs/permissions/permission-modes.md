@@ -46,7 +46,7 @@ As in a terminal, a project's own files can't make a tab start in Bypass permiss
 
 A tab that comes back after a restart, or after signing in, isn't given a mode. Claude Code brings back Plan mode for a session that ended in it, and a tab that comes back in Manual is quietly switched to Auto if it can be. The mode you picked during the last run isn't restored.
 
-Settings that come only from an organization's managed settings through MDM, the Windows registry or the claude.ai console aren't read, and neither is `--settings` among Settings → Claude Code's **Extra arguments for every claude process**. A tab can still start in Auto while those say otherwise, but Claude Code enforces `disableAutoMode` from any of them.
+Settings that come only from an organization's managed settings through MDM, the Windows registry or the claude.ai console aren't read, and neither is `--settings` among Settings → Claude Code's **Extra arguments when a tab starts claude**. A tab can still start in Auto while those say otherwise, but Claude Code enforces `disableAutoMode` from any of them.
 
 ## Settings
 

@@ -59,6 +59,7 @@ public sealed class CodexSessionStarter(ICodexSessionFactory factory, IReadOnlyD
             ],
             EnvironmentOverrides = environment,
             ProtocolLogPath = launch.ProtocolLogPath,
+            ExtraArguments = launch.ExtraArguments,
         };
         CodexSession session;
         try

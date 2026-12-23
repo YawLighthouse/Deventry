@@ -27,7 +27,7 @@ public sealed class CodexHeaderViewModel(MainWindowViewModel window) : AgentHead
     public override IReadOnlyList<AgentHeaderAction> Actions =>
     [
         .. UsageWindowAction is { } usage ? [usage] : Array.Empty<AgentHeaderAction>(),
-        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Codex}#account")] : Array.Empty<AgentHeaderAction>(),
+        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Codex}#accounts")] : Array.Empty<AgentHeaderAction>(),
     ];
 
     /// <summary>"Pro plan" for <c>pro</c>, as Codex names its plans; null for none.</summary>

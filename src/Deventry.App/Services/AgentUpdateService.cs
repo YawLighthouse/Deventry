@@ -1,0 +1,387 @@
+using Deventry.Core.Agents;
+using Microsoft.Extensions.Logging;
+
+namespace Deventry.App.Services;
+
+/// <summary>
+/// One agent's updates (DESIGN.md §12), alike for every agent: checks at launch and every few hours, runs <b>Update now</b>,
+/// and keeps <b>Update on next launch</b>. What's newest and how to update are the agent's own, from its runtime once it's
+/// found (<see cref="IAgentRuntime.Updates"/>); until then, and for an agent Deventry can't update, there's nothing to check.
+/// Open tabs are never restarted; they keep the version they started with. <see cref="AppServices"/> makes one for each
+/// agent, which lasts as long as Deventry does.
+/// </summary>
+public sealed class AgentUpdateService : IAsyncDisposable
+{
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(4);
+
+    private readonly AppServices _services;
+    private readonly IAgentRuntime _runtime;
+    private readonly ILogger _logger;
+    private readonly Lock _checkLock = new();
+    private ITimer? _timer;
+    private Task? _checking;
+    private IAgentUpdates? _checkingWith;
+    private bool _started;
+
+    public AgentUpdateService(AppServices services, IAgentRuntime runtime)
+    {
+        _services = services;
+        _runtime = runtime;
+        _logger = services.Loggers.CreateLogger<AgentUpdateService>();
+        runtime.Changed += OnRuntimeChanged;
+        OnRuntimeChanged();
+    }
+
+    public IAgentType Agent => _runtime.Type;
+
+    /// <summary>The agent's own checking and updating, for the program found; null until it's found, or when Deventry can't update it.</summary>
+    public IAgentUpdates? Updater { get; private set; }
+
+    /// <summary>Deventry can check for and install this agent's updates.</summary>
+    public bool IsAvailable => Updater is not null;
+
+    /// <summary>What's new in each version, for <b>What's new</b>; null when the agent has no changelog.</summary>
+    public string? ChangelogUrl => Updater?.ChangelogUrl;
+
+    /// <summary>The version new tabs start with: from when it was found, then from each check. Only read on the UI thread.</summary>
+    public Version? InstalledVersion { get; private set; }
+
+    /// <summary>The latest check, or null before the first one finishes.</summary>
+    public AgentUpdateCheck? LatestCheck { get; private set; }
+
+    public bool IsChecking { get; private set; }
+
+    public bool IsLookingAgain { get; private set; }
+
+    public string? LookupError { get; private set; }
+
+    public bool IsUpdating { get; private set; }
+
+    /// <summary>How the last <b>Update now</b> (or the update at launch) went.</summary>
+    public AgentUpdateResult? LastResult { get; private set; }
+
+    /// <summary>
+    /// The version <b>Update now</b> last found up to date: it said so though the check named a newer one, as when a release
+    /// isn't on the install's channel yet. <b>Update now</b> stays away until the next check.
+    /// </summary>
+    public Version? UpToDateVersion { get; private set; }
+
+    private AgentState State => _services.State.Agents.Get<AgentState>(Agent.Kind);
+
+    /// <summary><b>Update on next launch</b> is waiting for the next start.</summary>
+    public bool IsUpdateScheduled => State.UpdateOnNextLaunch;
+
+    /// <summary>Checks run on their own: Settings' <b>Check for updates automatically</b>, for this agent.</summary>
+    public bool ChecksAutomatically => Agent.SettingsIn(_services.Settings.Agents).CheckForUpdates;
+
+    /// <summary>Raised on the UI thread whenever anything above changes.</summary>
+    public event Action? Changed;
+
+    /// <summary>
+    /// The agent was found, found again or lost: checks follow the program found now, which a check of the last one no
+    /// longer says anything about.
+    /// </summary>
+    private void OnRuntimeChanged()
+    {
+        var found = _runtime.Installation.Current?.Version;
+        if (ReferenceEquals(_runtime.Updates, Updater) && (Updater is not null || found == InstalledVersion))
+        {
+            return;
+        }
+        Updater = _runtime.Updates;
+        IsChecking = false;
+        LookupError = null;
+        if (found != InstalledVersion)
+        {
+            UpToDateVersion = null;
+        }
+        InstalledVersion = found;
+        LatestCheck = null;
+        if (_started)
+        {
+            StopTimer();
+            OnSettingsChanged();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Starts checking at launch and every few hours, if Settings allows it.</summary>
+    public void Start()
+    {
+        _started = true;
+        OnSettingsChanged();
+    }
+
+    public void OnSettingsChanged()
+    {
+        if (!_started)
+        {
+            return;
+        }
+        if (ChecksAutomatically && IsAvailable && LookupError is null)
+        {
+            // Check now and Update now already check the program they find. Don't queue a second check at once.
+            _timer ??= _services.Time.CreateTimer(_ => _services.Dispatcher.Post(CheckAutomatically), null,
+                IsLookingAgain ? CheckInterval : TimeSpan.Zero, CheckInterval);
+        }
+        else
+        {
+            StopTimer();
+        }
+        Changed?.Invoke();
+    }
+
+    private void CheckAutomatically()
+    {
+        if (_started && ChecksAutomatically)
+        {
+            _ = CheckNowAsync();
+        }
+    }
+
+    private void StopTimer()
+    {
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    /// <summary>For tests: the check under way or last run, to wait for it to finish.</summary>
+    internal Task? LastCheck
+    {
+        get
+        {
+            lock (_checkLock)
+            {
+                return _checking;
+            }
+        }
+    }
+
+    /// <summary>Settings' Check now uses the path in Settings, even if the agent wasn't found at launch.</summary>
+    public async Task LocateAndCheckAsync()
+    {
+        LastResult = null;
+        await LocateAsync();
+        await CheckNowAsync();
+    }
+
+    private async Task LocateAsync()
+    {
+        IsLookingAgain = true;
+        LookupError = null;
+        LatestCheck = null;
+        Changed?.Invoke();
+        try
+        {
+            await AgentsService.LocateAsync(_services, _runtime);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't look for {Agent}.", Agent.Name);
+            LookupError = $"Couldn't look for {Agent.Name}: {ex.Message}";
+        }
+        finally
+        {
+            OnSettingsChanged();
+            IsLookingAgain = false;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Checks the program already found. Share a running check only if it's for that same program.</summary>
+    public Task CheckNowAsync(bool offerUpdateAgain = true)
+    {
+        if (IsLookingAgain || IsUpdating || LookupError is not null || Updater is not { } updater)
+        {
+            return Task.CompletedTask;
+        }
+        lock (_checkLock)
+        {
+            if (ReferenceEquals(updater, _checkingWith) && _checking is { IsCompleted: false } running)
+            {
+                return running;
+            }
+            _checkingWith = updater;
+            return _checking = RunCheckAsync(updater, offerUpdateAgain);
+        }
+    }
+
+    private async Task RunCheckAsync(IAgentUpdates updater, bool offerUpdateAgain)
+    {
+        IsChecking = true;
+        Changed?.Invoke();
+        AgentUpdateCheck check;
+        try
+        {
+            check = await Task.Run(() => updater.CheckAsync());
+            if (check.Error is { } error)
+            {
+                _logger.LogWarning("{Agent} update check: {Error}", Agent.Name, error);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't check for {Agent} updates.", Agent.Name);
+            check = new AgentUpdateCheck(null, new AgentUpdatePlan(AgentUpdatePlan.UnknownMethod), null, _services.Time.GetUtcNow(), ex.Message);
+        }
+        if (!ReferenceEquals(updater, Updater))
+        {
+            return;
+        }
+        IsChecking = false;
+        if (!IsLookingAgain && LookupError is null)
+        {
+            if (offerUpdateAgain)
+            {
+                UpToDateVersion = null;
+            }
+            LatestCheck = check;
+            if (check.InstalledVersion is { } installed)
+            {
+                InstalledVersion = installed;
+            }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// <b>Update now</b>: runs the install method's update command and reports the new version. An update that can't replace
+    /// the running program first stops the agent's background processes (<see cref="Agents.IAgentUi.StopBackgroundAsync"/>);
+    /// they start again when next needed. The caller offers <b>Update on next launch</b> instead while a tab is running.
+    /// </summary>
+    /// <param name="onOutput">Each line of the command's output, on the UI thread.</param>
+    public async Task<AgentUpdateResult> UpdateNowAsync(Action<string>? onOutput = null)
+    {
+        if (Updater is not { } updater)
+        {
+            return new AgentUpdateResult(false, null, $"Deventry can't update {Agent.Name} here.");
+        }
+        if (LatestCheck is null)
+        {
+            await CheckNowAsync();
+        }
+        if (!ReferenceEquals(updater, Updater) || LatestCheck is not { AvailableVersion: not null, Plan: { CanRun: true } plan }
+            || UpToDateVersion == InstalledVersion)
+        {
+            return new AgentUpdateResult(false, null, LatestCheck?.Plan.Note ?? "Deventry can't update this installation.");
+        }
+        IsUpdating = true;
+        Changed?.Invoke();
+        var before = InstalledVersion;
+        AgentUpdateResult result;
+        try
+        {
+            if (plan.NeedsAgentStopped)
+            {
+                await AgentsService.Ui(Agent).StopBackgroundAsync(_services);
+            }
+            result = await Task.Run(() => updater.UpdateAsync(plan, onOutput is null ? null : line => _services.Dispatcher.Post(() => onOutput(line))));
+        }
+        catch (Exception ex)
+        {
+            result = new AgentUpdateResult(false, null, $"The update failed: {ex.Message}");
+        }
+        if (result.Succeeded)
+        {
+            await LocateAsync();
+            if (LookupError is not null || _runtime.Installation.Current is null)
+            {
+                result = new AgentUpdateResult(false, null, LookupError ?? $"The update finished, but Deventry couldn't find {Agent.Name} again.");
+            }
+        }
+        IsUpdating = false;
+        LastResult = result;
+        if (!result.Succeeded && result.Version is { } version)
+        {
+            InstalledVersion = version;
+        }
+        UpToDateVersion = result.Succeeded && _runtime.Installation.Current?.Version == before ? before : null;
+        Changed?.Invoke();
+        await CheckNowAsync(offerUpdateAgain: false);
+        return result;
+    }
+
+    /// <summary><b>Update on next launch</b>: saved with this machine's state, and run before any of its tabs starts.</summary>
+    public void ScheduleUpdateOnNextLaunch(bool scheduled = true)
+    {
+        State.UpdateOnNextLaunch = scheduled;
+        _services.SaveState();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// <b>Update on next launch</b>, once the agent is found at launch and before any of its tabs starts: runs the update
+    /// its install method allows, and reports it with the next <see cref="Changed"/>. Nothing when none is waiting.
+    /// </summary>
+    /// <returns>True when an update ran, so the agent should be looked for again.</returns>
+    public async Task<bool> RunLaunchUpdateAsync(Action? starting = null)
+    {
+        if (!TakeLaunchUpdate() || Updater is not { } updater)
+        {
+            return false;
+        }
+        starting?.Invoke();
+        RecordLaunchUpdate(await UpdateOnceAsync(updater, Agent.Name));
+        return true;
+    }
+
+    /// <summary>
+    /// <b>Update on next launch</b> was waiting: it's taken, so it runs once, whether or not it works. False when none was.
+    /// </summary>
+    public bool TakeLaunchUpdate()
+    {
+        if (!State.UpdateOnNextLaunch)
+        {
+            return false;
+        }
+        State.UpdateOnNextLaunch = false;
+        _services.SaveState();
+        return true;
+    }
+
+    /// <summary>
+    /// Checks how <paramref name="updater"/>'s program was installed, then runs its update command, or says how to update
+    /// it when Deventry can't: for an update at launch, and for a program too old to use (DESIGN.md §12, "Minimum version").
+    /// </summary>
+    /// <param name="onOutput">Each line of the command's output, on the thread it's read on.</param>
+    public static async Task<AgentUpdateResult> UpdateOnceAsync(IAgentUpdates updater, string agentName, Action<string>? onOutput = null)
+    {
+        try
+        {
+            var check = await Task.Run(() => updater.CheckAsync());
+            if (!check.Plan.CanRun)
+            {
+                return new AgentUpdateResult(false, check.InstalledVersion, check.Plan.ManualCommand is { } manual
+                    ? $"Run this to update {agentName}: {manual}"
+                    : check.Plan.Note ?? "Deventry can't update this installation.");
+            }
+            return await Task.Run(() => updater.UpdateAsync(check.Plan, onOutput));
+        }
+        catch (Exception ex)
+        {
+            return new AgentUpdateResult(false, null, $"The update failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>The update that ran at launch, so the badge and Settings can report it.</summary>
+    public void RecordLaunchUpdate(AgentUpdateResult result)
+    {
+        LastResult = result;
+        if (result.Version is { } version)
+        {
+            InstalledVersion = version;
+        }
+        Changed?.Invoke();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _started = false;
+        _runtime.Changed -= OnRuntimeChanged;
+        if (_timer is not null)
+        {
+            await _timer.DisposeAsync();
+            _timer = null;
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
@@ -19,7 +20,11 @@ public sealed class AgentsState : IJsonOnSerializing
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Saved { get; set; }
 
-    /// <summary>The state of the agent of <paramref name="kind"/>, as its own type: the same object every time.</summary>
+    /// <summary>
+    /// The state of the agent of <paramref name="kind"/>, as its own type: the same object every time. Asked for as a plainer
+    /// type first, as the update service asks every agent's for <see cref="AgentState"/>, it's read again as the agent's own
+    /// with what was changed meanwhile.
+    /// </summary>
     public T Get<T>(string kind) where T : AgentState, new()
     {
         lock (_lock)
@@ -31,9 +36,7 @@ public sealed class AgentsState : IJsonOnSerializing
             T read;
             try
             {
-                read = Saved?.TryGetValue(kind, out var saved) == true
-                    ? saved.Deserialize<T>(JsonFileStore<AppState>.Options) ?? new T()
-                    : new T();
+                read = Source(kind, known) is { } source ? source.Deserialize<T>(JsonFileStore<AppState>.Options) ?? new T() : new T();
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
@@ -42,6 +45,25 @@ public sealed class AgentsState : IJsonOnSerializing
             _agents[kind] = read;
             return read;
         }
+    }
+
+    /// <summary>What's saved for <paramref name="kind"/>, with what <paramref name="known"/>, a plainer view of it, holds over it.</summary>
+    private JsonNode? Source(string kind, AgentState? known)
+    {
+        var saved = Saved?.TryGetValue(kind, out var element) == true ? JsonNode.Parse(element.GetRawText()) : null;
+        if (known is null)
+        {
+            return saved;
+        }
+        var merged = saved as JsonObject ?? new JsonObject();
+        if (JsonSerializer.SerializeToNode(known, known.GetType(), JsonFileStore<AppState>.Options) is JsonObject changed)
+        {
+            foreach (var (name, value) in changed)
+            {
+                merged[name] = value?.DeepClone();
+            }
+        }
+        return merged;
     }
 
     void IJsonOnSerializing.OnSerializing()
@@ -66,4 +88,16 @@ public class AgentState
 {
     /// <summary>The models it last offered on this machine (<see cref="IAgentModelCatalog"/>).</summary>
     public List<ModelInfo> KnownModels { get; set; } = [];
+
+    /// <summary>
+    /// <b>Update on next launch</b>: run its update at the next start, before any of its tabs starts, because the update
+    /// can't replace the program while a tab runs it (DESIGN.md §12).
+    /// </summary>
+    public bool UpdateOnNextLaunch { get; set; }
+
+    /// <summary>The version whose update badge the user dismissed: hidden until a newer one (DESIGN.md §12).</summary>
+    public string? DismissedUpdate { get; set; }
+
+    /// <summary>The version the last "update ready" notification was for: once per version (DESIGN.md §10).</summary>
+    public string? NotifiedUpdate { get; set; }
 }

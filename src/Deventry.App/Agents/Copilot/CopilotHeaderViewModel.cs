@@ -73,7 +73,7 @@ public sealed class CopilotHeaderViewModel : AgentHeaderViewModel
     public override IReadOnlyList<AgentHeaderAction> Actions =>
     [
         .. UsageWindowAction is { } usage ? [usage] : Array.Empty<AgentHeaderAction>(),
-        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Copilot}#account")] : Array.Empty<AgentHeaderAction>(),
+        .. Window.Shell is { } shell ? [new AgentHeaderAction("Settings", shell.OpenSettingCommand, $"{SettingsCategory.Copilot}#accounts")] : Array.Empty<AgentHeaderAction>(),
     ];
 
     private CommunityToolkit.Mvvm.Input.IAsyncRelayCommand OpenUsageCommand =>

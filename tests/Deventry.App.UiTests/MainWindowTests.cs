@@ -341,7 +341,7 @@ public class MainWindowTests
         await UiText.SettleUntilAsync(window, () => codex.Status == TabStatus.Idle && codex.IsSettled && main.HeaderAgents!.IsStack, "the Codex tab and the stack");
         await PickSettingsAsync(window.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Classes.Contains("agentline") && b.DataContext is AgentHeaderViewModel { Name: "Codex" }));
-        Assert.Equal(new SettingsOpening(SettingsCategory.Codex, "account"), opened);
+        Assert.Equal(new SettingsOpening(SettingsCategory.Codex, "accounts"), opened);
     }
 
     [AvaloniaFact]

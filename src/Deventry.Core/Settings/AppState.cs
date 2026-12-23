@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Deventry.Core.Accounts;
 using Deventry.Core.Agents;
 using Deventry.Core.Development;
@@ -11,9 +12,23 @@ namespace Deventry.Core.Settings;
 /// Per-machine state: saved tabs, recent and favorite folders (DESIGN.md §4, §9). Stored as <c>state.json</c> next to
 /// the other local data. Unlike settings, none of it syncs between machines.
 /// </summary>
-public sealed class AppState
+public sealed class AppState : IJsonOnDeserialized
 {
     public const int CurrentVersion = 1;
+
+    /// <summary>What an older <c>state.json</c> kept for Claude Code alone, moved to its own (<c>agents.claude-code</c>), once, as it's read.</summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (!UpdateClaudeOnNextLaunch && DismissedClaudeUpdate is null && NotifiedClaudeUpdate is null)
+        {
+            return;
+        }
+        var claudeCode = Agents.Get<AgentState>(AgentKinds.ClaudeCode);
+        claudeCode.UpdateOnNextLaunch |= UpdateClaudeOnNextLaunch;
+        claudeCode.DismissedUpdate ??= DismissedClaudeUpdate;
+        claudeCode.NotifiedUpdate ??= NotifiedClaudeUpdate;
+        (UpdateClaudeOnNextLaunch, DismissedClaudeUpdate, NotifiedClaudeUpdate) = (false, null, null);
+    }
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -235,9 +250,10 @@ public sealed class AppState
     public SettingsSyncState? SettingsSync { get; set; }
 
     /// <summary>
-    /// <b>Update on next launch</b>: run the Claude Code update at the next start, before any tab starts its process,
-    /// because WinGet can't replace a running <c>claude</c> (DESIGN.md §12).
+    /// Claude Code's <b>Update on next launch</b>, as an older <c>state.json</c> had it: moved to Claude Code's own
+    /// (<see cref="AgentState.UpdateOnNextLaunch"/>) as the state is read, and never written again.
     /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UpdateClaudeOnNextLaunch { get; set; }
 
     /// <summary>
@@ -256,10 +272,12 @@ public sealed class AppState
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
 
-    /// <summary>The Claude Code version whose update badge the user dismissed: hidden until a newer one (DESIGN.md §12).</summary>
+    /// <summary>Claude Code's dismissed update, as an older <c>state.json</c> had it: moved to <see cref="AgentState.DismissedUpdate"/> as it's read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DismissedClaudeUpdate { get; set; }
 
-    /// <summary>The Claude Code version the last "update ready" notification was for: once per version (DESIGN.md §10).</summary>
+    /// <summary>Claude Code's notified update, as an older <c>state.json</c> had it: moved to <see cref="AgentState.NotifiedUpdate"/> as it's read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? NotifiedClaudeUpdate { get; set; }
 
     /// <summary>The Deventry release the user chose to skip: not offered again until a newer one (DESIGN.md §2).</summary>

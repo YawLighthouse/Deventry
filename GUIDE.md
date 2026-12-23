@@ -182,7 +182,7 @@ One page, out of the sidebar and linked from both footers and the privacy chapte
 
 | Page | Covers | From |
 |---|---|---|
-| Adding Codex | Settings → Agents → **Codex**: **Found**, **Install Codex** and **Look again**, **Path to codex**; its panel on the start screen; **Sign in** and **Sign out** with Codex's own `codex login`; Codex's sandbox on Windows; in a Perforce workspace, **Let Codex check files out of Perforce?** with **Trust Deventry's hook** and **Not now**; the page's settings. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
+| Adding Codex | Settings → Agents → **Codex**: the Codex found, **Install Codex** and **Check now**, **Path to codex**; its panel on the start screen; **Sign in**, and **Sign out…**, which asks first, with Codex's own `codex login`; Codex's sandbox on Windows; in a Perforce workspace, **Let Codex check files out of Perforce?** with **Trust Deventry's hook** and **Not now**; the page's settings. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
 | Codex tabs | **New Codex tab here** and **New Claude Code tab here**, a folder remembering its agent, the agent icons on the rows; Codex's modes and its permission cards; what works as in a Claude Code tab (Plan mode, subagents, threads, going back, History and syncing, the project's notes); a restored tab starting as it's shown; what only Claude Code has. | [Codex, a second agent](DESIGN.md#codex-a-second-agent) |
 | Codex accounts | Settings → Agents → Codex → **Accounts**: Default, **Add an account** with an **OpenAI API key** or **Another ChatGPT sign-in**, **Remove…**; each account's Codex folder, which runs your own configuration and keeps its sign-in in your credential store; a folder's and a tab's **Account ▸**, in a section per agent; moving a tab; History and an account's sessions. | [Agents side by side](DESIGN.md#agents-side-by-side) |
 | Codex's usage | The header and the Usage window following the selected tab's agent, Codex's readings kept and shared, its turns at OpenAI's prices, Codex's alerts and **Codex:**, a Codex tab waiting for its reset, **Continue in Codex** and **Continue in Claude Code**. | [Codex, a second agent](DESIGN.md#codex-a-second-agent), [Each agent's usage](DESIGN.md#each-agents-usage) |
@@ -193,7 +193,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 
 | Page | Covers | From |
 |---|---|---|
-| GitHub Copilot | Installing it, and its panel on the start screen; Settings → Agents → **GitHub Copilot**: **Found** and **Look again**, **Path to copilot**, **Sign in** and **Sign out** with Copilot's own `copilot login`, **GitHub host**, the page's settings, **Sessions** (they don't sync); **New GitHub Copilot tab here**, the header's account; Copilot's modes; the notes as custom instructions; a tab picking up where it left off; what a Copilot tab doesn't do. | [GitHub Copilot CLI, a third agent](DESIGN.md#github-copilot-cli-a-third-agent) |
+| GitHub Copilot | Installing it, and its panel on the start screen; Settings → Agents → **GitHub Copilot**: the Copilot found and **Check now**, **Path to copilot**, **Sign in**, and **Sign out…**, which asks first, with Copilot's own `copilot login`, **GitHub host**, the page's settings, its updates and extra arguments, **Sessions** (they don't sync); **New GitHub Copilot tab here**, the header's account; Copilot's modes; the notes as custom instructions; a tab picking up where it left off; what a Copilot tab doesn't do. | [GitHub Copilot CLI, a third agent](DESIGN.md#github-copilot-cli-a-third-agent) |
 
 ### Reviewing changes (`changes/`)
 
@@ -304,14 +304,14 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 | Accessibility | Screen readers and what they hear, **Zoom**, **Motion**, and what the editor can't do yet. | [Accessibility](DESIGN.md#accessibility) |
 | Keyboard | **Send with**, changing a shortcut, one key for both OSes, the shortcuts it refuses. Reference lists them all. | [Keyboard shortcuts](DESIGN.md#keyboard-shortcuts) |
 | Git | The first page under **Source control**: what it gathers (the branch on tab rows, worktree cleanup, the Files tab's two choices, each explained on its feature's page), and **Path to git**: what Deventry runs git for, the git and version found, and that Claude's own git commands don't use it. | [Pages](DESIGN.md#pages) |
-| Advanced | **Extra arguments for every claude process** (on Claude Code's page), **Log protocol traffic**, both agents', **Open log folder**, **Open data folder**, **Diagnostics**. | [§14](DESIGN.md#14-settings), [Staying tolerant at runtime](DESIGN.md#staying-tolerant-at-runtime) |
+| Advanced | **Extra arguments when a tab starts claude**, **codex** and **copilot** (on each agent's page), quoted text kept together, only the tab's program getting them, **Log protocol traffic**, both agents', **Open log folder**, **Open data folder**, **Diagnostics**. | [§14](DESIGN.md#14-settings), [Staying tolerant at runtime](DESIGN.md#staying-tolerant-at-runtime) |
 | About Deventry | A window of its own; opening it (**About Deventry** in the header's menu, in Settings' **Help** and the macOS app menu, the palette); the version, **On the web** (**Website**, **Source code**, **Changelog**, **Privacy policy**) and Deventry's **MIT License**; **Contributors** (**GitHub**, **Pull requests**); **Trademarks**, each name with its owner's notice, and Godot's logo used under its trademark policy; **Open-source licenses** (**Website**, **License**, **Notices**). | [About](DESIGN.md#about) |
 
 ### Updates (`updates/`)
 
 | Page | Covers | From |
 |---|---|---|
-| Claude Code's updates | The badge, what **Update now** does for each way of installing it, **Update on next launch**, **Dismiss**, tabs keeping their version until they restart, updates turned off. | [§12](DESIGN.md#12-claude-code-updates) |
+| Your agents' updates | Claude Code's, Codex's and GitHub Copilot's: a badge for each, **Check now**, **Update now** only once a newer version is out and what it does for each way of installing each agent, **Update on next launch**, **Dismiss**, **What's new**, tabs keeping their version until they restart, when Deventry checks, updates turned off. | [§12](DESIGN.md#12-claude-code-updates) |
 | Deventry's updates | **Check for Deventry updates automatically** and **Include pre-releases**, the badge, **Restart to update**, **Update when idle**, **Skip this version**, copies that can't update themselves, upgrading from 0.1.0; what's new in each version is in the changelog. | [Updating Deventry](DESIGN.md#updating-deventry) |
 | When an update fails | What comes back, installing by hand, moving Deventry to Applications. | [Updating Deventry](DESIGN.md#updating-deventry) |
 

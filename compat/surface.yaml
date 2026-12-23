@@ -2537,14 +2537,14 @@ items:
     usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdaterTests
-    fallback: The docs show the DISABLE_AUTOUPDATER form of this line; DISABLE_UPDATES uses the same format in 2.1.284. If it changes, Update now is still offered and `claude update` refuses with its own message.
+    fallback: The docs show the DISABLE_AUTOUPDATER form of this line; DISABLE_UPDATES uses the same format in 2.1.284. If it changes, Update now is offered once the release feed names a newer version, and `claude update` refuses with its own message.
   - id: "Auto-update channel:"
     kind: field
     status: undocumented
-    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeDoctor.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
-    fallback: Only shown in Settings; nothing depends on it.
+    fallback: Shown in Settings, and names the release feed's channel a native or npm install is checked against (stable, or latest for anything else). Without it, the check reads latest, which may name a version a stable install doesn't get yet; Update now then finds it up to date and goes until the next check.
   - id: "Last update attempt:"
     kind: field
     status: documented
@@ -2594,6 +2594,12 @@ items:
     usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdatePlan.cs
     docs: https://code.claude.com/docs/en/setup
     test: ClaudeUpdateTests
+  - id: "winget list --id Anthropic.ClaudeCode --exact --upgrade-available, brew outdated --cask --greedy --json=v2"
+    kind: command
+    status: undocumented
+    usedIn: src/Deventry.Core/Agents/PackageManagers.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
+    test: PackageManagersTests, ClaudeUpdateTests
+    fallback: "Use the available version in WinGet's package row or current_version in Homebrew's JSON. WinGet's 'No installed package found matching input criteria.' or Homebrew's empty casks and formulae lists mean no upgrade. An unrecognized answer leaves the newest version unknown and offers no Update now."
   - id: "apt upgrade claude-code"
     kind: command
     status: documented
@@ -2603,9 +2609,16 @@ items:
   - id: "CHANGELOG.md"
     kind: file
     status: undocumented
-    usedIn: src/Deventry.App/Agents/ClaudeCode/ClaudeUpdateService.cs
+    usedIn: src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     test: ClaudeUpdateTests
     fallback: The update dialog's "What's new" link. If the file moves in the anthropics/claude-code repository, point the link at the repository's releases page.
+  - id: "npm dist-tags of @anthropic-ai/claude-code (stable, latest)"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Agents/AgentReleaseFeed.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
+    docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
+    test: AgentReleaseFeedTests, ClaudeUpdateTests
+    fallback: "The newest version for a native or npm install, which can't say itself: one GET of https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags per check, never in a demo. Seen 2026-12: {stable: 2.1.352, latest: 2.1.356, next: 2.1.356}. Taken to be the versions the native installer gets; if the feed runs ahead of it, Update now finds it up to date and goes until the next check. If the registry can't be reached or the tag is gone, Settings says it couldn't find out whether a newer version is out and offers no Update now; `claude update` in a terminal still works."
 
   # --- Installing Claude Code, and the Claude desktop app (DESIGN.md §12, "Installing Claude Code") -------
   - id: "irm https://claude.ai/install.ps1 | iex"

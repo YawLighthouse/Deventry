@@ -233,10 +233,10 @@ public sealed class SettingsAndStateTests : IDisposable
         {
             Tabs = [new TabState { Folder = "/work/api", SessionStartedAt = started }],
             Window = new WindowPlacement(40, 60, 1200.5, 800, true),
-            DismissedClaudeUpdate = "2.1.290",
-            NotifiedClaudeUpdate = "2.1.290",
         };
         saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", "Most capable", true, ["low", "high"])];
+        saved.Agents.Get<AgentState>("codex").DismissedUpdate = "0.180.0";
+        saved.Agents.Get<AgentState>("copilot").UpdateOnNextLaunch = true;
         await store.SaveAsync(saved, TestContext.Current.CancellationToken);
 
         var loaded = store.Load();
@@ -245,8 +245,30 @@ public sealed class SettingsAndStateTests : IDisposable
         var model = Assert.Single(loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels);
         Assert.Equal(("opus", "Opus", true), (model.Value, model.DisplayName, model.SupportsEffort));
         Assert.Equal(["low", "high"], model.SupportedEffortLevels);
-        Assert.Equal("2.1.290", loaded.DismissedClaudeUpdate);
+        Assert.Equal("0.180.0", loaded.Agents.Get<AgentState>("codex").DismissedUpdate);
+        Assert.True(loaded.Agents.Get<AgentState>("copilot").UpdateOnNextLaunch);
+        Assert.False(loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).UpdateOnNextLaunch);
         Assert.Equal(started, loaded.Tabs.Single().SessionStartedAt);
+    }
+
+    [Fact]
+    public async Task Claude_Codes_update_choices_from_an_older_state_move_to_its_own()
+    {
+        var store = new JsonFileStore<AppState>(Path.Combine(_root, "state.json"));
+        await store.SaveAsync(new AppState { UpdateClaudeOnNextLaunch = true, DismissedClaudeUpdate = "2.1.290", NotifiedClaudeUpdate = "2.1.291" },
+            TestContext.Current.CancellationToken);
+
+        var loaded = store.Load();
+
+        var claudeCode = loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode);
+        Assert.True(claudeCode.UpdateOnNextLaunch);
+        Assert.Equal(("2.1.290", "2.1.291"), (claudeCode.DismissedUpdate, claudeCode.NotifiedUpdate));
+        Assert.Equal((false, null, null), (loaded.UpdateClaudeOnNextLaunch, loaded.DismissedClaudeUpdate, loaded.NotifiedClaudeUpdate));
+        // Written again, the older fields are gone.
+        await store.SaveAsync(loaded, TestContext.Current.CancellationToken);
+        var text = await File.ReadAllTextAsync(Path.Combine(_root, "state.json"), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("ClaudeUpdate", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("updateClaudeOnNextLaunch", text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

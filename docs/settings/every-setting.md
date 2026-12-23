@@ -96,7 +96,7 @@ The page starts with a preview that shows your choices as you make them.
 | **A tab's agent stops with an error** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Usage crosses a warning level, is on pace to run out, or resets** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **An agent needs me to sign in** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
-| **A Claude Code update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
+| **An agent update is ready** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A project action finishes** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **A timed message is sent or skipped** | Notify me when | On | Yes | [Notifications](../away/notifications.md) |
 | **Show how many tabs need you** | The Dock or taskbar icon | On | Yes | [The Dock and taskbar icon](../away/the-dock-and-taskbar-icon.md) |
@@ -202,7 +202,7 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 
 | Setting | Section | Default | Syncs | Per tab | Explained in |
 |---|---|---|---|---|---|
-| **Check for Claude Code updates automatically** | Claude Code | On | No | No | [Claude Code's updates](../updates/claude-codes-updates.md) |
+| **Check for Claude Code updates automatically** | Claude Code | On | No | No | [Your agents' updates](../updates/agents-updates.md#when-deventry-checks) |
 | **Path to claude** | Claude Code | Found automatically | No | No | [The first launch](../getting-started/the-first-launch.md) |
 | Default, Claude Code's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Your Claude sign-in](../accounts/your-claude-sign-in.md) |
 | An account's name and tag color | Accounts | Chosen when you add it | No | No | [API-key accounts](../accounts/api-key-accounts.md) |
@@ -216,31 +216,50 @@ Only what a new Claude Code tab starts with syncs. The rest of the page stays on
 | **Model** | New Claude Code tabs | Claude Code's default | Yes | Yes (**Model**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
 | **Effort** | New Claude Code tabs | The model's default | Yes | Yes (**Effort**) | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
 | **Permission mode** | New Claude Code tabs | Claude Code's default, named with the mode it gives | Yes | Yes (**Permission mode**) | [Permission modes](../permissions/permission-modes.md) |
-| **Name each tab's session in Claude Code after the tab** | Starting a session | On | No | No | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
-| **Use my login shell's environment** (macOS and Linux only) | Starting a session | On | No | No | [Claude can't find a program](../troubleshooting/claude-cant-find-a-program.md) |
-| **Keep copies of files Claude changes, so prompts can be rewound** | Starting a session | On | No | No | [Rewind and branch](../conversation/rewind-and-branch.md) |
-| **Give Claude a task list** | Starting a session | On | No | No | [The Tasks page](../plans/the-tasks-page.md) |
-| **Summarize subagents' progress** | Starting a session | Off | No | No | [The agent map](../plans/the-agent-map.md) |
-| **Fallback model** | Starting a session | None | No | No | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
-| **Extra arguments for every claude process** | Starting a session | Empty | No | No | [Advanced](advanced.md#extra-arguments-for-claude) |
+| **Name each tab's session in Claude Code after the tab** | Sessions | On | No | No | [Names, marks and pins](../tabs/names-marks-and-pins.md) |
+| **Use my login shell's environment** (macOS and Linux only) | Sessions | On | No | No | [Claude can't find a program](../troubleshooting/claude-cant-find-a-program.md) |
+| **Keep copies of files Claude changes, so prompts can be rewound** | Sessions | On | No | No | [Rewind and branch](../conversation/rewind-and-branch.md) |
+| **Give Claude a task list** | Sessions | On | No | No | [The Tasks page](../plans/the-tasks-page.md) |
+| **Summarize subagents' progress** | Sessions | Off | No | No | [The agent map](../plans/the-agent-map.md) |
+| **Fallback model** | Sessions | None | No | No | [Model, effort and output style](../composer/model-effort-and-output-style.md) |
+| **Extra arguments when a tab starts claude** | Sessions | Empty | No | No | [Advanced](advanced.md#extra-arguments) |
 | **Connect new tabs to the Claude app** | Claude app | Off | No | Own switch (**Connect to the Claude app**) | [The Claude app](../away/the-claude-app.md) |
 
-The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now**, **Update on next launch** and **What's new** ([Claude Code's updates](../updates/claude-codes-updates.md)), and what an organization has turned off for an account, each with **Remove** ([The Claude app](../away/the-claude-app.md)).
+The page also shows the installed Claude Code and how it was installed, with **Check now**, **Update now** and **Update on next launch** when a newer version is out, and **What's new in Claude Code** ([Your agents' updates](../updates/agents-updates.md)), and what an organization has turned off for an account, each with **Remove** ([The Claude app](../away/the-claude-app.md)).
 
 ## Codex
 
-None of this page syncs.
+Laid out as every agent's page is ([The Settings window](the-settings-window.md)). Only what a new Codex tab starts with syncs.
 
-| Setting | Section | Default | Per tab | Explained in |
-|---|---|---|---|---|
-| **Path to codex** | Codex | Found automatically | No | [Adding Codex](../codex/adding-codex.md) |
-| **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Accounts | No accounts besides Default | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
-| **Model**, a dropdown of the models Codex offered | New Codex tabs | Codex's own default | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
-| **Effort** | New Codex tabs | The model's own | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
-| **Mode** | New Codex tabs | Auto | No | [Codex tabs](../codex/codex-tabs.md#modes) |
+| Setting | Section | Default | Syncs | Per tab | Explained in |
+|---|---|---|---|---|---|
+| **Check for Codex updates automatically** | Codex | On | No | No | [Your agents' updates](../updates/agents-updates.md#codex) |
+| **Path to codex** | Codex | Found automatically | No | No | [Adding Codex](../codex/adding-codex.md) |
+| Default, Codex's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [Adding Codex](../codex/adding-codex.md#signing-in) |
+| **Add an account**: its kind (**OpenAI API key** or **Another ChatGPT sign-in**), a name and the key | Add an account | No accounts besides Default | No | Yes (**Account ▸**) | [Codex accounts](../codex/codex-accounts.md) |
+| **Model**, a dropdown of the models Codex offered | New Codex tabs | Codex's own default | Yes | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Effort** | New Codex tabs | The model's own | Yes | Yes (Tab settings) | [Adding Codex](../codex/adding-codex.md#settings) |
+| **Mode** | New Codex tabs | Auto | Yes | No | [Codex tabs](../codex/codex-tabs.md#modes) |
+| **Extra arguments when a tab starts codex** | Sessions | Empty | No | No | [Advanced](advanced.md#extra-arguments) |
 
-The page also shows the Codex Deventry found, with **Look again** and **Install Codex**, its own sign-in as **Default**, with **Sign in** and **Sign out** ([Adding Codex](../codex/adding-codex.md)), and each account besides it, with **Remove…** ([Codex accounts](../codex/codex-accounts.md)).
+The page also shows the Codex Deventry found and how it was installed, with **Check now**, **Update now** when a newer version is out, and **What's new in Codex** ([Your agents' updates](../updates/agents-updates.md#codex)), or **Install Codex** while it isn't found ([Adding Codex](../codex/adding-codex.md)), and each account besides Default, with **Remove…** ([Codex accounts](../codex/codex-accounts.md)).
 
+## GitHub Copilot
+
+Laid out as every agent's page is. Only what a new GitHub Copilot tab starts with syncs.
+
+| Setting | Section | Default | Syncs | Per tab | Explained in |
+|---|---|---|---|---|---|
+| **Check for GitHub Copilot updates automatically** | GitHub Copilot | On | No | No | [Your agents' updates](../updates/agents-updates.md#github-copilot) |
+| **Path to copilot** | GitHub Copilot | Found automatically | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
+| Default, Copilot's own sign-in, with **Sign in** and **Sign out…** | Accounts | | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
+| **GitHub host** | Accounts | github.com | No | No | [GitHub Copilot](../copilot/index.md#adding-copilot) |
+| **Model** | New GitHub Copilot tabs | Copilot's default | Yes | Yes (Tab settings) | [GitHub Copilot](../copilot/index.md#adding-copilot) |
+| **Effort**, or the tier for **Auto (Fusion)** | New GitHub Copilot tabs | The model's default | Yes | Yes (Tab settings) | [GitHub Copilot](../copilot/index.md#auto-fusion-tiers) |
+| **Mode** | New GitHub Copilot tabs | Agent | Yes | No | [GitHub Copilot](../copilot/index.md#copilot-tabs) |
+| **Extra arguments when a tab starts copilot** | Sessions | Empty | No | No | [Advanced](advanced.md#extra-arguments) |
+
+The page also shows the GitHub Copilot CLI Deventry found and how it was installed, with **Check now**, **Update now** when a newer version is out, and **What's new in GitHub Copilot** ([Your agents' updates](../updates/agents-updates.md#github-copilot)), or the command that installs it while it isn't found, and under **Sessions** that its sessions stay on this computer.
 ## Sessions
 
 None of this page syncs.

@@ -262,3 +262,67 @@ items:
     docs: "@github/copilot-sdk 1.0.34 (dist/generated/rpc.d.ts, AccountGetQuotaRequest and AccountQuotaSnapshot; marked experimental), which targets Copilot CLI 1.0.112"
     test: CopilotAuthTests, CopilotQuotaTests
     fallback: "Read from the SDK's types, not yet from a signed-in Copilot. Asked with no params, for the current account, while Copilot is signed in and every five minutes. The percent is usedRequests over entitlementRequests, else 100 less remainingPercentage; an unlimited entitlement is no reading. A Copilot without the request answers with an error, and the header keeps its line of who it's signed in as."
+
+  # --- Launch, as the user adds to it ---------------------------------------------------------------------
+  - id: "copilot --acp --stdio --no-auto-update <the user's extra arguments>, such as --add-dir <folder>"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Agents.Copilot/CopilotSessionFactory.cs, src/Deventry.Agents.Copilot/CopilotSessionStarter.cs
+    docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+    test: AgentSettingsPagesTests
+    fallback: "Settings → Agents → GitHub Copilot CLI → Extra arguments when a tab starts copilot, split on spaces outside double quotes and added after Deventry's own; only the copilot a tab starts gets them, not the headless ones for sign-in and models. One copilot refuses fails the tab's start with its own error; clearing the setting starts it again."
+
+  # --- Updates (DESIGN.md §12) ---------------------------------------------------------------------------
+  - id: "npm dist-tags of @github/copilot (latest)"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Agents/AgentReleaseFeed.cs, src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
+    test: AgentReleaseFeedTests, CopilotUpdaterTests
+    fallback: "The newest version where WinGet or Homebrew doesn't say: one GET of https://registry.npmjs.org/-/package/@github/copilot/dist-tags per check, never in a demo. Seen 2026-12: {latest: 1.0.129, prerelease: 1.0.130-5}; a prerelease installed, such as 1.0.130-4, reads as 1.0.130 and is up to date. If the registry can't be reached or latest is gone, Settings says it couldn't find out whether a newer version is out and offers no Update now."
+  - id: "copilot --version"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Core/Agents/AgentUpdater.cs
+    docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+    test: CopilotUpdaterTests
+    fallback: "Read as the first X.Y.Z in its output, with COPILOT_AUTO_UPDATE=false so checking never updates it. Without a version, Settings says it couldn't read one and offers no Update now."
+  - id: "WinGet's folders for Copilot CLI: %LOCALAPPDATA%\\GitHubCopilotCLI, or Microsoft\\WinGet in its path"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    test: CopilotUpdaterTests
+    fallback: "Taken as a WinGet install, not yet checked against a real one. A copilot elsewhere, and not in Homebrew, node_modules or ~/.local/bin, gets no update action: Settings says to update it the way it was installed."
+  - id: "winget upgrade --id GitHub.Copilot --exact, winget list --id GitHub.Copilot --exact --upgrade-available"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Core/Agents/PackageManagers.cs, src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    docs: https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli
+    test: CopilotUpdaterTests, PackageManagersTests
+    fallback: "WinGet can't replace a running copilot.exe, so while a Copilot tab runs Settings offers Update on next launch, which updates before any Copilot tab starts. Read the installed and available versions from the package's row, not the exit code. 'No installed package found matching input criteria.' means no upgrade; an unrecognized or missing answer means unknown. If winget isn't found, Settings shows the command to run when a newer version is known."
+  - id: "brew upgrade copilot-cli, brew outdated --json=v2 copilot-cli"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Core/Agents/PackageManagers.cs, src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    docs: https://docs.brew.sh/Manpage
+    test: PackageManagersTests
+    fallback: "Cask or formula is read from copilot's path (Caskroom or Cellar), so either works. If brew isn't found, Settings shows the command to run."
+  - id: "npm install -g @github/copilot, curl -fsSL https://gh.io/copilot-install | bash"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    docs: https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli
+    test: CopilotUpdaterTests
+    fallback: "Shown with Copy for a copilot under node_modules or in ~/.local/bin, never run: they can need the user's own permissions."
+  - id: "copilot update (never run)"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    test: CopilotUpdaterTests
+    fallback: "It downloads the new version beside the program, which a copilot started with auto-updates off, as Deventry starts it, doesn't run. Deventry updates through the package manager that installed it instead; if that changes, Update now could run copilot update and look again."
+  - id: "https://github.com/github/copilot-cli/releases"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Agents.Copilot/CopilotUpdater.cs
+    test: CopilotUpdaterTests
+    fallback: "What's new, from the update badge and Settings. If the repository moves, point it at the new releases page."

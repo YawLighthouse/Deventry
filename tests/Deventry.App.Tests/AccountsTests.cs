@@ -426,7 +426,7 @@ public class AccountsTests
     {
         await using var h = new TabTestHarness();
         var keys = UseKeys(h);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         Assert.False(page.HasAccounts);
 
         page.NewName = "Work";

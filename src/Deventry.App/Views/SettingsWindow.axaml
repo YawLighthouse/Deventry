@@ -7,6 +7,7 @@
         xmlns:pages="using:Deventry.App.Views.Settings"
         xmlns:conversation="using:Deventry.App.Conversation"
         xmlns:services="using:Deventry.App.Services"
+        xmlns:agents="using:Deventry.App.Agents"
         x:Class="Deventry.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="Settings"
@@ -240,15 +241,8 @@
                 <DataTemplate DataType="settings:KeyboardPage">
                   <pages:KeyboardPageView />
                 </DataTemplate>
-                <DataTemplate DataType="settings:ClaudeCodePage">
-                  <pages:ClaudeCodePageView />
-                </DataTemplate>
-                <DataTemplate DataType="settings:CodexPage">
-                  <pages:CodexPageView />
-                </DataTemplate>
-                <DataTemplate DataType="settings:CopilotPage">
-                  <pages:CopilotPageView />
-                </DataTemplate>
+                <!-- Each agent's page, drawn by the view its App half makes -->
+                <agents:AgentSettingsPageTemplate />
                 <DataTemplate DataType="settings:AllAgentsPage">
                   <pages:AllAgentsPageView />
                 </DataTemplate>

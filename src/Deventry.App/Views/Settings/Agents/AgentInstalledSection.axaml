@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:agents="using:Deventry.Core.Agents"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.AgentInstalledSection" ClipToBounds="False"
+             x:DataType="settings:AgentSettingsPage">
+  <!-- An agent's first section, alike on every agent's page (DESIGN.md §14, "Each agent's page"): its version, how it was
+       installed and its updates (DESIGN.md §12), checking for them, and its path. Update now shows only when a newer
+       version is known to be out. -->
+  <c:SettingsSection Key="installed">
+    <c:SettingRow Key="{Binding VersionKey}" Title="{Binding InstalledText}" IsVisible="{Binding !HasUpdates}">
+      <c:SettingRow.Details>
+        <ContentControl Content="{Binding NotFound}" IsVisible="{Binding !IsFound}" HorizontalAlignment="Stretch" />
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding VersionKey}" Title="{Binding Updates.VersionText, FallbackValue=''}" IsVisible="{Binding HasUpdates}">
+      <c:SettingRow.Details>
+        <StackPanel Spacing="8">
+          <!-- While it isn't found: the agent's own install panel, from its page's view -->
+          <ContentControl Content="{Binding NotFound}" IsVisible="{Binding !IsFound}" HorizontalAlignment="Stretch" />
+          <StackPanel Spacing="8" DataContext="{Binding Updates}" x:DataType="vm:AgentUpdateViewModel">
+            <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding HasDetails}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="muted small" Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="settingsnote" IsVisible="{Binding HasWarnings}">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="small" Text="{Binding WarningsTitle}" />
+                <ItemsControl ItemsSource="{Binding Warnings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="agents:AgentUpdateWarning">
+                      <StackPanel Margin="0,2">
+                        <TextBlock Classes="small warning" Text="{Binding Issue}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Classes="muted small" Text="{Binding Fix, StringFormat='Fix: {0}'}" TextWrapping="Wrap"
+                                             IsVisible="{Binding Fix, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="muted small" Text="{Binding CheckStatusText}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" IsVisible="{Binding ReadyVersion, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Content="Check now" Command="{Binding CheckNowCommand}" ToolTip.Tip="Looks for it again, then asks whether a newer version is out" />
+              <Button Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" IsVisible="{Binding CanUpdateNow}" />
+              <Button Classes="accent" Content="Update on next launch" Command="{Binding UpdateOnNextLaunchCommand}"
+                      IsVisible="{Binding CanUpdateOnNextLaunch}" IsEnabled="{Binding !IsUpdateScheduled}" />
+              <Button Content="Don't update on next launch" Command="{Binding CancelUpdateOnNextLaunchCommand}" IsVisible="{Binding IsUpdateScheduled}" />
+              <Button Classes="flat" Content="{Binding ChangelogText}" Command="{Binding OpenChangelogCommand}" IsVisible="{Binding HasChangelog}" />
+            </WrapPanel>
+            <TextBlock Classes="muted small" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+            <StackPanel Spacing="4" IsVisible="{Binding HasManualCommand}">
+              <TextBlock Classes="small" Text="Run this in a terminal to update:" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Border Classes="settingsnote" Padding="8,6">
+                  <SelectableTextBlock Classes="output" Text="{Binding ManualCommand}" />
+                </Border>
+                <Button Grid.Column="1" Content="Copy" Command="{Binding CopyManualCommandCommand}" VerticalAlignment="Center"
+                        AutomationProperties.Name="Copy the update command" />
+              </Grid>
+            </StackPanel>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+            <Border Classes="settingsnote" Padding="8,6" MaxHeight="180" IsVisible="{Binding HasOutput}">
+              <ScrollViewer>
+                <SelectableTextBlock Classes="output" Text="{Binding Output}" />
+              </ScrollViewer>
+            </Border>
+            <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </StackPanel>
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding CheckForUpdatesKey}" IsVisible="{Binding ShowsCheckForUpdates}">
+      <ToggleSwitch IsChecked="{Binding CheckForUpdates}" />
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding PathKey}" IsStacked="True">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox Classes="mono" Text="{Binding ProgramPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found automatically"
+                 AutomationProperties.Name="{Binding ProgramPathLabel}" />
+        <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseProgramPathCommand}" />
+      </Grid>
+    </c:SettingRow>
+  </c:SettingsSection>
+</UserControl>

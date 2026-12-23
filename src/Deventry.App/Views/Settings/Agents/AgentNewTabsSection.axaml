@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.AgentNewTabsSection" ClipToBounds="False"
+             x:DataType="settings:AgentSettingsPage">
+  <!-- What a new tab of the agent starts with, alike on every agent's page (DESIGN.md §14, "New tabs") -->
+  <c:SettingsSection Key="newTabs">
+    <c:SettingRow Key="{Binding ModelKey}">
+      <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding DefaultModel}" TextSearch.TextBinding="{Binding Label, x:DataType=vm:Choice}"
+                MinWidth="200" AutomationProperties.Name="Model" />
+      <c:SettingRow.Details>
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding ModelNote}"
+                   IsVisible="{Binding ModelNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding EffortKey}">
+      <ComboBox ItemsSource="{Binding EffortChoices}" SelectedItem="{Binding DefaultEffort}" MinWidth="200" AutomationProperties.Name="Effort" />
+      <c:SettingRow.Details>
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding EffortNote}"
+                   IsVisible="{Binding EffortNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding ModeKey}">
+      <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" MinWidth="200" AutomationProperties.Name="{Binding ModeTitle}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:Choice">
+            <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Description}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </c:SettingRow>
+  </c:SettingsSection>
+</UserControl>

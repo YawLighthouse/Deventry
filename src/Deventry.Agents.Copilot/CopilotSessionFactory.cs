@@ -21,6 +21,9 @@ public sealed record CopilotLaunchOptions
     public bool NoSubagents { get; init; }
 
     public string? ProtocolLogPath { get; init; }
+
+    /// <summary>What the user added in Settings (DESIGN.md §14): after Deventry's own arguments.</summary>
+    public IReadOnlyList<string> ExtraArguments { get; init; } = [];
 }
 
 /// <summary>The arguments <c>copilot</c> runs with. Tracked in compat/copilot-surface.yaml.</summary>
@@ -85,6 +88,8 @@ public sealed class CopilotSessionFactory(
         {
             args.AddRange(["--excluded-tools", .. CopilotArguments.SubagentTools]);
         }
+        // The user's own, from Settings, after Deventry's (DESIGN.md §14).
+        args.AddRange(options.ExtraArguments);
         var spec = new ProcessStartSpec(copilotPath, args)
         {
             WorkingDirectory = options.Start.WorkingDirectory,

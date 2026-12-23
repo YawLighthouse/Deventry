@@ -27,10 +27,15 @@ public sealed class DividedPanel : StackPanel
         {
             var divided = child.IsVisible && !first;
             SetHasDividerAbove(child, divided);
-            // A row made from an item (a project type's, say) is in a presenter: the row draws the line.
+            // A row made from an item (a project type's, say) is in a presenter, and a row shared between pages (an agent's)
+            // is in a control of its own: the row draws the line.
             if (child is ContentPresenter { Child: { } row })
             {
                 SetHasDividerAbove(row, divided);
+            }
+            else if (child is UserControl { Content: SettingRow shared })
+            {
+                SetHasDividerAbove(shared, divided);
             }
             if (child.IsVisible)
             {

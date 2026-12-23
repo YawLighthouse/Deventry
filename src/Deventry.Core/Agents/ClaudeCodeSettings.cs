@@ -6,9 +6,6 @@ namespace Deventry.Core.Agents;
 /// </summary>
 public sealed class ClaudeCodeSettings : AgentSettings
 {
-    /// <summary>Check for Claude Code updates at launch and every few hours (DESIGN.md §12).</summary>
-    public bool CheckForUpdates { get; set; } = true;
-
     /// <summary>
     /// New tabs start with <see cref="Settings.TabState.RemoteControl"/> on, connected to the Claude app (DESIGN.md §18,
     /// "Remote Control"). Off by default; it never changes open tabs.

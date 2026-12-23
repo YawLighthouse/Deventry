@@ -79,6 +79,12 @@ public interface IAgentType
     /// <summary>Its own settings among the agents' (<c>agents.&lt;kind&gt;</c>), as its own type.</summary>
     AgentSettings SettingsIn(AgentsSettings settings);
 
+    /// <summary>
+    /// The newest version of its CLI Deventry has been tested with (DESIGN.md §16, "Tested versions"), which its version in
+    /// Settings is compared with: a quiet note either way. Null for one with none recorded yet.
+    /// </summary>
+    Version? LastTestedVersion => null;
+
     /// <summary>The agent on this machine: one for each running Deventry, made as it starts.</summary>
     IAgentRuntime CreateRuntime(AgentContext context);
 

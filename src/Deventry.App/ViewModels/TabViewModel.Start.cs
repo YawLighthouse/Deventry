@@ -4,6 +4,7 @@ using Deventry.App.Services;
 using Deventry.App.ViewModels.Settings;
 using Deventry.Core.Agents;
 using Deventry.Core.Library;
+using Deventry.Core.Processes;
 using Deventry.Core.Sessions;
 using Microsoft.Extensions.Logging;
 
@@ -99,6 +100,8 @@ public partial class TabViewModel
                 Mode = keepMode ?? Agent.Modes.NormalizeMode(State.Overrides.PermissionMode ?? settings.NewTabs.Mode),
                 ClientVersion = _services.AppVersion.ToString(),
                 ProtocolLogPath = _services.ProtocolLogPath(FolderName),
+                // The user's own, from the agent's Settings page, for this tab's program alone (DESIGN.md §14).
+                ExtraArguments = CommandLineArguments.Split(settings.ExtraArguments),
             }, start);
             // The notes every agent's session gets (the project's, the Perforce workspace's and the subagents'), and the
             // gates and client tools every tab's launch has.
@@ -133,6 +136,8 @@ public partial class TabViewModel
             PermissionMode = session.PermissionMode;
             _modelId = session.Model;
             ModelName = ModelDisplayName(_modelId) ?? CurrentModelInfo?.DisplayName;
+            // The installed version is what just started (DESIGN.md §12); Claude Code's system/init confirms it with the first turn.
+            SetRunningVersion(_services.InstalledVersion(Agent));
             await ui.StartedAsync(this, session, launch, start);
             OnPropertyChanged(nameof(Models));
             OnPropertyChanged(nameof(EffortLevels));

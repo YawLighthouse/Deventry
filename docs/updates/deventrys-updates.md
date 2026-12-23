@@ -73,5 +73,5 @@ The version is also at the foot of the Settings sidebar.
 
 ## See also
 
-- [Claude Code's updates](claude-codes-updates.md), for the program Deventry runs.
+- [Your agents' updates](agents-updates.md), for Claude Code, Codex and GitHub Copilot.
 - [What leaves this computer](../privacy/what-leaves-this-computer.md), for what an update check sends.

@@ -101,7 +101,6 @@ public partial class TabViewModel
             // Claude Code stops before carrying on another account's session, which the tab has asked about already.
             AllowAccountSwitch = start.Resume is not null && _services.InstalledClaudeVersion >= ClaudeLaunchOptions.AllowAccountSwitchSince
                 && ContinuesUnderOtherAccount(State.SessionId),
-            AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
         };
         return launch with
         {
@@ -137,8 +136,6 @@ public partial class TabViewModel
         {
             _services.UseClaudeAccount(signedIn);
         }
-        // The installed version is what just started; system/init confirms it with the first turn.
-        SetRunningVersion(_services.InstalledClaudeVersion);
         var settings = _services.Settings.Agents.ClaudeCode();
         Effort = IsOnLocalModel ? null : State.Overrides.Effort ?? settings.NewTabs.Effort;
         _modelId = session.Model ?? State.Overrides.Model;

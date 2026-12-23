@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Codex and GitHub Copilot updates.** Deventry now checks for newer versions of Codex and GitHub Copilot CLI as it does for Claude Code, at launch and every 4 hours. When one is out, a badge for that agent shows at the foot of the sidebar, and the **An agent update is ready** notification names it. Their pages in Settings → Agents have **Check now**, **Update now** where Deventry can update the agent the way it was installed (Homebrew, WinGet or Codex's own installer), the command to run yourself where it can't, **What's new**, and **Check for Codex updates automatically** or **Check for GitHub Copilot updates automatically**. Open tabs keep their version until they restart. See [Your agents' updates](https://deventry.app/updates/agents-updates/).
+- **Extra arguments for Codex and GitHub Copilot.** Settings → Agents → **Codex** and **GitHub Copilot** end with **Sessions**, where **Extra arguments when a tab starts codex** and **Extra arguments when a tab starts copilot** add arguments to the program each of their tabs starts, as Claude Code's page does for `claude`. See [Extra arguments](https://deventry.app/settings/advanced/#extra-arguments).
+
+### Changed
+
+- **Every agent's Settings page is laid out the same.** Claude Code's, Codex's and GitHub Copilot's pages start with the agent Deventry found, its version, how it was installed and its updates, with its path under it, then its accounts, what its new tabs start with, and its sessions. After changing a path with **Browse…**, choose **Check now** to find the program and check it for updates. This replaces **Look again** and lets you switch copies of Claude Code without restarting Deventry. Claude Code's **Starting a session** is now **Sessions**.
+- **Update now shows only when there's an update.** Each agent's page offers **Update now**, **Update on next launch** and the command to update it yourself only once Deventry knows a newer version is out, and otherwise says it's up to date, or that it couldn't find out whether a newer version is out.
+- **Signing out of Codex or GitHub Copilot asks first**, as Claude Code's **Sign out…** does.
+- **A new Claude Code tab's effort lists the chosen model's levels**, as Codex's and GitHub Copilot's do.
+- **Extra arguments keep quoted text together**, so `--add-dir "C:\My Projects\shared"` passes one folder. Claude Code's are now **Extra arguments when a tab starts claude**, which is where they always went: Deventry's background `claude` and signing in never got them.
+- **The update notification is now An agent update is ready**, for every agent, and names it: *Codex 0.180.0 is ready*. Its switch in Settings → Notifications keeps your choice.
+
+### Fixed
+
+- **Claude Code's page said Up to date, and offered Update now, without knowing.** For Claude Code installed with its native installer or npm, the page said it was up to date and offered **Update now** whether or not a newer version was out. It now asks which version is newest first.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

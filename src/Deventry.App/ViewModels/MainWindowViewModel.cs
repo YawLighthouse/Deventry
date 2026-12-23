@@ -84,11 +84,8 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
     {
         try
         {
-            await runtime.Installation.LocateAsync();
             // The runtime takes what it found in a step posted to the UI thread: the sign-in is asked of that, after it.
-            var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            services.Dispatcher.Post(() => taken.TrySetResult());
-            await taken.Task;
+            await AgentsService.LocateAsync(services, runtime);
             await AgentsService.Ui(runtime.Type).CheckSignInAsync(services);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -241,9 +238,11 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         }
     }
 
-    /// <summary>The sidebar's "Claude Code … is ready" badge and Settings' update section (DESIGN.md §12).</summary>
-    [ObservableProperty]
-    public partial ClaudeUpdateViewModel? Updates { get; set; }
+    /// <summary>Each agent's sidebar badge and the version and update rows on its Settings page (DESIGN.md §12).</summary>
+    public IReadOnlyList<AgentUpdateViewModel> AgentUpdates { get; private set; } = [];
+
+    /// <summary><paramref name="agent"/>'s updates as shown, once update checks start.</summary>
+    public AgentUpdateViewModel? UpdatesFor(IAgentType agent) => AgentUpdates.FirstOrDefault(u => u.Agent.Kind == agent.Kind);
 
     /// <summary>The main UI, once an agent is ready.</summary>
     public ShellViewModel? Shell => _shell;
@@ -313,6 +312,7 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         CurrentPage = new BusyViewModel("Looking for your agents…");
         var agents = AgentsService.AllUis.Select(ui => ui.CreateSetup(this)).ToList();
         await agents[0].CheckAsync();
+        await RunLaunchUpdatesAsync();
         var ready = agents[0].IsReady ? agents[0] : null;
         if (ready is null)
         {
@@ -341,6 +341,34 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         if (CurrentPage is BusyViewModel)
         {
             CurrentPage = new BusyViewModel(text);
+        }
+    }
+
+    /// <summary>
+    /// <b>Update on next launch</b> for the agents after the first, whose own panel runs it (DESIGN.md §12): each one waiting
+    /// is found, updated and found again before any tab opens, so none of its tabs is running it.
+    /// </summary>
+    private async Task RunLaunchUpdatesAsync()
+    {
+        foreach (var runtime in services.Agents.All.Skip(1))
+        {
+            var updates = services.UpdatesFor(runtime.Type);
+            if (!updates.IsUpdateScheduled)
+            {
+                continue;
+            }
+            try
+            {
+                await AgentsService.LocateAsync(services, runtime);
+                if (await updates.RunLaunchUpdateAsync(() => ShowStarting($"Updating {runtime.Type.Name}…")))
+                {
+                    await AgentsService.LocateAsync(services, runtime);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Not found, or it couldn't say: its panel and the header say so as they look for it.
+            }
         }
     }
 
@@ -485,18 +513,23 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         }
     }
 
-    /// <summary>Checks for Claude Code updates at launch and every few hours, and shows the sidebar's badge (DESIGN.md §12).</summary>
+    /// <summary>
+    /// Checks for each agent's updates at launch and every few hours, and shows its badge in the sidebar (DESIGN.md §12).
+    /// An agent found later starts checking then: its service follows its runtime.
+    /// </summary>
     private void StartUpdateChecks(ShellViewModel shell)
     {
-        if (services.ClaudeUpdates is not { } updates)
+        var viewModels = new List<AgentUpdateViewModel>();
+        foreach (var updates in services.AgentUpdates)
         {
-            return;
+            var agent = updates.Agent;
+            var viewModel = new AgentUpdateViewModel(services, updates, () => shell.RunningVersions(agent));
+            shell.RunningVersionsChanged += viewModel.Refresh;
+            viewModels.Add(viewModel);
+            updates.Start();
         }
-        var viewModel = new ClaudeUpdateViewModel(services, updates, () => shell.RunningVersions);
-        shell.RunningVersionsChanged += viewModel.Refresh;
-        Updates = viewModel;
-        shell.Updates = viewModel;
-        updates.Start();
+        AgentUpdates = viewModels;
+        shell.AgentUpdates = viewModels;
     }
 
     /// <summary>
@@ -546,7 +579,8 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
                 Usage?.OpenPanelCommand.Execute(null);
                 break;
             case NotificationKind.UpdateReady:
-                Updates?.RequestOpen();
+                // The agent's badge, by its kind (one notification for each agent).
+                (AgentUpdates.FirstOrDefault(u => u.Agent.Kind == target.Key) ?? AgentUpdates.FirstOrDefault(u => u.HasBadge))?.RequestOpen();
                 break;
             case NotificationKind.SignIn:
                 // At launch the sign-in screen is already showing; later, the banner's dialog, ready to start.
@@ -743,7 +777,10 @@ public sealed partial class MainWindowViewModel(AppServices services, string? in
         RemoteClients.Dispose();
         Usage?.Dispose();
         Spend?.Dispose();
-        Updates?.Dispose();
+        foreach (var updates in AgentUpdates)
+        {
+            updates.Dispose();
+        }
         _shell?.NewBuild?.Dispose();
         SourceUpdate?.Dispose();
         SourceUpdates?.Dispose();

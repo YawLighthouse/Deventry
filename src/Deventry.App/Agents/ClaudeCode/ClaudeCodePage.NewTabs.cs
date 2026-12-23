@@ -1,82 +1,42 @@
-using Deventry.Agents.ClaudeCode;
-using Deventry.Core;
-using Deventry.Core.Agents;
+using Deventry.Core.Sessions;
 
 namespace Deventry.App.ViewModels.Settings;
 
 /// <summary>
 /// Settings → Agents → Claude Code → New Claude Code tabs (DESIGN.md §14): the model, effort and permission mode a new
-/// Claude Code tab starts with, which its Tab settings… can change. The lists are what Claude Code offered in its last
-/// <c>initialize</c> reply on this machine, with a built-in list only until a session has started.
+/// Claude Code tab starts with, which its Tab settings… can change. The model and effort are every agent's
+/// (<see cref="AgentSettingsPage"/>), from what Claude Code offered in its last <c>initialize</c> reply on this machine,
+/// with a built-in list only until a session has started; the mode says what Claude Code's own default is.
 /// </summary>
 public sealed partial class ClaudeCodePage
 {
-    /// <summary>Used until a session has told Deventry which models the installed Claude Code offers.</summary>
-    private static readonly IReadOnlyList<Choice> BuiltInModels =
-        [new("opus", "Opus"), new("sonnet", "Sonnet"), new("haiku", "Haiku"), new("fable", "Fable")];
-
     private static readonly IReadOnlyList<string> BuiltInEffortLevels = ["low", "medium", "high", "xhigh", "max"];
 
-    public IReadOnlyList<Choice> ModelChoices => field ??= BuildModelChoices();
+    /// <summary>Used until a session has told Deventry which models the installed Claude Code offers.</summary>
+    protected override IReadOnlyList<ModelInfo> BuiltInModels { get; } =
+    [
+        new("opus", null, "Opus", null, true, BuiltInEffortLevels),
+        new("sonnet", null, "Sonnet", null, true, BuiltInEffortLevels),
+        new("haiku", null, "Haiku", null, true, BuiltInEffortLevels),
+        new("fable", null, "Fable", null, true, BuiltInEffortLevels),
+    ];
 
-    public IReadOnlyList<Choice> EffortChoices => field ??= BuildEffortChoices();
+    /// <summary>"Claude Code's default", as the Settings page always said it.</summary>
+    protected override string ModelsName => Agent.Name;
 
     /// <summary>
     /// "Claude Code's default" names the mode it comes to from the user's and managed settings, usually Auto (DESIGN.md
     /// §7, "Starting mode"). A project's settings can still change it for its tabs.
     /// </summary>
-    public IReadOnlyList<Choice> ModeChoices => field ??=
+    public override IReadOnlyList<Choice> ModeChoices => field ??=
     [
         new(null, $"Claude Code's default ({PermissionModeInfo.Label(Services.ReadStartingPermissionMode(null).Expected)})"),
-        .. PermissionModeInfo.Choices.Select(m => new Choice(m.Value, m.Label)),
+        .. PermissionModeInfo.Choices.Select(m => new Choice(m.Value, m.Label) { Description = m.Description }),
     ];
 
-    public Choice DefaultModel
+    public override Choice DefaultMode
     {
-        get => ModelChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Model) ?? ModelChoices[0];
-        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Model = v);
-    }
-
-    public Choice DefaultEffort
-    {
-        get => EffortChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Effort) ?? EffortChoices[0];
-        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Effort = v);
-    }
-
-    public Choice DefaultMode
-    {
-        get => ModeChoices.FirstOrDefault(c => c.Value == Settings.Agents.ClaudeCode().NewTabs.Mode) ?? ModeChoices[0];
-        set => Set(value?.Value, v => Settings.Agents.ClaudeCode().NewTabs.Mode = v);
-    }
-
-    /// <summary>What Claude Code offered in its last <c>initialize</c> reply, plus the current default if it's not among them.</summary>
-    private IReadOnlyList<Choice> BuildModelChoices()
-    {
-        var known = Services.Agents.ClaudeCode().Models.Known;
-        IReadOnlyList<Choice> models = known.Count > 0 ? [.. known.Select(m => new Choice(m.Value, m.DisplayName))] : BuiltInModels;
-        var choices = new List<Choice> { new(null, "Claude Code's default") };
-        choices.AddRange(models);
-        if (Settings.Agents.ClaudeCode().NewTabs.Model is { } current && choices.All(c => c.Value != current))
-        {
-            choices.Add(new Choice(current, current));
-        }
-        return choices;
-    }
-
-    /// <summary>Every effort level a model offers, in Claude Code's order.</summary>
-    private IReadOnlyList<Choice> BuildEffortChoices()
-    {
-        var levels = Services.Agents.ClaudeCode().Models.Known.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList();
-        if (levels.Count == 0)
-        {
-            levels = [.. BuiltInEffortLevels];
-        }
-        var choices = new List<Choice> { new(null, "The model's default") };
-        choices.AddRange(levels.Select(l => new Choice(l, Formats.Capitalize(l))));
-        if (Settings.Agents.ClaudeCode().NewTabs.Effort is { } current && choices.All(c => c.Value != current))
-        {
-            choices.Add(new Choice(current, Formats.Capitalize(current)));
-        }
-        return choices;
+        get => ModeChoices.FirstOrDefault(c => c.Value == AgentSettings.NewTabs.Mode) ?? ModeChoices[0];
+        set => Set(value?.Value, v => AgentSettings.NewTabs.Mode = v);
     }
 }

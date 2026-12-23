@@ -16,7 +16,7 @@ public class LocalAccountsTests
     public async Task Settings_offers_Ollama_and_llama_cpp_and_says_what_an_account_of_each_is()
     {
         await using var h = new TabTestHarness();
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
 
         Assert.Equal(["Ollama", "llama.cpp"], page.KindChoices.TakeLast(2).Select(c => c.Label));
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
@@ -39,7 +39,7 @@ public class LocalAccountsTests
     {
         using var ollama = FakeLocalServers.Ollama();
         await using var h = new TabTestHarness(http: ollama);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
         var form = page.NewLocal!;
 
@@ -67,7 +67,7 @@ public class LocalAccountsTests
     public async Task A_server_that_isnt_answering_says_so()
     {
         await using var h = new TabTestHarness();
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
 
         await page.NewLocal!.CheckCommand.ExecuteAsync(null);
@@ -82,7 +82,7 @@ public class LocalAccountsTests
         var created = new List<JsonNode>();
         using var ollama = FakeLocalServers.Ollama(created);
         await using var h = new TabTestHarness(http: ollama);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
         var form = page.NewLocal!;
         await form.CheckCommand.ExecuteAsync(null);
@@ -118,7 +118,7 @@ public class LocalAccountsTests
         using var ollama = FakeLocalServers.Ollama();
         await using var h = new TabTestHarness(http: ollama);
         var keys = UseKeys(h);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewName = "Home";
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
         var form = page.NewLocal!;
@@ -146,7 +146,7 @@ public class LocalAccountsTests
         using var llama = FakeLocalServers.Llama("llama-key");
         await using var h = new TabTestHarness(http: llama);
         var keys = UseKeys(h);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewName = "GPU box";
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.LlamaCpp);
         var form = page.NewLocal!;
@@ -182,7 +182,7 @@ public class LocalAccountsTests
         var keys = UseKeys(h);
         var account = await h.Services.Accounts.AddLocalAccountAsync("GPU box", LocalServers.LlamaCpp,
             new LocalServerSettings { Address = Llama, Model = "qwen3-8b", HasKey = true, StartServer = false }, "llama-key");
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         var editor = Assert.Single(page.Editors);
 
         editor.EditDetailsCommand.Execute(null);
@@ -212,7 +212,7 @@ public class LocalAccountsTests
     {
         await using var h = new TabTestHarness();
         UseKeys(h);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewName = "Laptop";
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.LlamaCpp);
         var form = page.NewLocal!;
@@ -234,7 +234,7 @@ public class LocalAccountsTests
     public async Task A_server_elsewhere_cant_be_started_by_Deventry()
     {
         await using var h = new TabTestHarness();
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         page.NewKind = page.KindChoices.Single(c => c.Server == LocalServers.Ollama);
         var form = page.NewLocal!;
 

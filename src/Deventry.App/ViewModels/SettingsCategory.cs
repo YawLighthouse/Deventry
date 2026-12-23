@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Deventry.App.Services;
 using Deventry.Core.ProjectTools;
 using Deventry.Core.Remote;
 using Deventry.Core.Tickets;
@@ -31,6 +32,7 @@ public static class SettingsCategory
 
     public const string AllAgents = "All agents";
 
+    /// <summary>Claude Code's page. Each agent's page is named by the agent (<see cref="Core.Agents.IAgentType.Name"/>), as these are.</summary>
     public const string ClaudeCode = "Claude Code";
 
     public const string Codex = "Codex";
@@ -84,7 +86,7 @@ public static class SettingsSidebar
     [
         ("Deventry", [SettingsCategory.General, SettingsCategory.Appearance, SettingsCategory.Conversation, SettingsCategory.Notifications, SettingsCategory.Keyboard,
             SettingsCategory.Tabs, SettingsCategory.Usage, SettingsCategory.Advanced]),
-        (Agents, [SettingsCategory.AllAgents, SettingsCategory.ClaudeCode, SettingsCategory.Codex, SettingsCategory.Copilot]),
+        (Agents, [SettingsCategory.AllAgents, .. AgentsService.AllTypes.Select(a => a.Name)]),
         ("Your work", [SettingsCategory.Sessions, SettingsCategory.Files, SettingsCategory.Attachments, SettingsCategory.TimedMessages]),
         (ProjectTools, [SettingsCategory.AllTools, .. types.Select(t => t.Name)]),
         (SourceControl, [SettingsCategory.Git, SettingsCategory.Perforce]),

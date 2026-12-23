@@ -7,7 +7,7 @@ namespace Deventry.Core.Settings;
 /// Deventry's settings (DESIGN.md §14). Stored as <c>settings.json</c>; separate from Claude Code's own settings.
 /// Categories that belong to later milestones are added with those milestones.
 /// </summary>
-public sealed class AppSettings
+public sealed class AppSettings : IJsonOnDeserialized
 {
     public const int CurrentVersion = 1;
 
@@ -71,6 +71,20 @@ public sealed class AppSettings
 
     /// <summary>Settings → Attachments (DESIGN.md §18, "Videos as frames"): making videos into frames. Per machine.</summary>
     public AttachmentSettings Attachments { get; set; } = new();
+
+    /// <summary>Settings an older <c>settings.json</c> kept elsewhere, moved to where they are now, once, as it's read.</summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Advanced.ExtraArguments is { } extra)
+        {
+            var claudeCode = Agents.ClaudeCode();
+            if (claudeCode.ExtraArguments.Length == 0)
+            {
+                claudeCode.ExtraArguments = extra;
+            }
+            Advanced.ExtraArguments = null;
+        }
+    }
 }
 
 /// <summary>
@@ -867,8 +881,13 @@ public sealed class QuickSuffix
 
 public sealed class AdvancedSettings
 {
-    /// <summary>Extra command-line arguments for every <c>claude</c> process, split on spaces.</summary>
-    public string ExtraArguments { get; set; } = "";
+    /// <summary>
+    /// Claude Code's extra arguments, as an older <c>settings.json</c> had them: moved to every agent's own
+    /// (<see cref="AgentSettings.ExtraArguments"/>, <c>agents.claude-code.extraArguments</c>) as the settings are read, and
+    /// never written again.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExtraArguments { get; set; }
 
     /// <summary>
     /// Writes each session's raw protocol traffic to the log folder, and shows messages Deventry skipped in the

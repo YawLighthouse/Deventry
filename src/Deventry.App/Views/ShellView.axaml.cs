@@ -17,7 +17,7 @@ public partial class ShellView : UserControl
 {
     private TopLevel? _topLevel;
     private ShellViewModel? _shell;
-    private ClaudeUpdateViewModel? _updates;
+    private IReadOnlyList<AgentUpdateViewModel> _updates = [];
 
     private const double DragThreshold = 6;
 
@@ -520,7 +520,7 @@ public partial class ShellView : UserControl
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ShellViewModel.Updates))
+        if (e.PropertyName == nameof(ShellViewModel.AgentUpdates))
         {
             WatchUpdates();
         }
@@ -530,25 +530,26 @@ public partial class ShellView : UserControl
         }
     }
 
-    /// <summary>A clicked "update ready" notification opens the badge's dialog (DESIGN.md §12).</summary>
+    /// <summary>A clicked "update ready" notification opens its agent's badge's dialog (DESIGN.md §12).</summary>
     private void WatchUpdates()
     {
-        if (_updates is not null)
+        foreach (var updates in _updates)
         {
-            _updates.OpenRequested -= OpenUpdateDialog;
+            updates.OpenRequested -= OpenUpdateDialog;
         }
-        _updates = _shell?.Updates;
-        if (_updates is not null)
+        _updates = _shell?.AgentUpdates ?? [];
+        foreach (var updates in _updates)
         {
-            _updates.OpenRequested += OpenUpdateDialog;
+            updates.OpenRequested += OpenUpdateDialog;
         }
     }
 
-    private void OpenUpdateDialog()
+    private void OpenUpdateDialog(AgentUpdateViewModel updates)
     {
-        if (UpdateBadge.IsVisible)
+        if (AgentUpdateBadges.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("agentupdate") && ReferenceEquals(b.DataContext, updates) && b.IsEffectivelyVisible) is { } badge)
         {
-            UpdateBadge.Flyout?.ShowAt(UpdateBadge);
+            badge.Flyout?.ShowAt(badge);
         }
     }
 
@@ -991,7 +992,7 @@ public partial class ShellView : UserControl
         {
             return Task.CompletedTask;
         }
-        var settings = new SettingsViewModel(main.Services, main.AccountText, main.Updates, opening, _shell)
+        var settings = new SettingsViewModel(main.Services, main.AccountText, main.AgentUpdates, opening, _shell)
         {
             Account = main.Account,
             AppUpdates = main.AppUpdate,

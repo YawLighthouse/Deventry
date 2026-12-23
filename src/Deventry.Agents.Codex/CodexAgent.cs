@@ -80,5 +80,7 @@ public sealed class CodexAgent : IAgentType
 
     public AgentSettings SettingsIn(AgentsSettings settings) => settings.Codex();
 
+    public Version? LastTestedVersion => CodexLocator.LastTestedVersion;
+
     public IAgentRuntime CreateRuntime(AgentContext context) => new CodexRuntime(context);
 }

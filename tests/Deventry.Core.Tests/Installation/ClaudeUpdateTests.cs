@@ -226,8 +226,8 @@ public class ClaudeUpdateTests
 
         Assert.Null(check.Error);
         Assert.Equal(new Version(2, 1, 290), check.InstalledVersion);
-        Assert.Equal(ClaudeInstallType.Native, check.Doctor!.InstallType);
-        Assert.Equal(ClaudeUpdateKind.SelfUpdate, check.Plan.Kind);
+        Assert.Equal(ClaudeInstallType.Native, updater.LastDoctor!.InstallType);
+        Assert.Equal(ClaudeUpdateKind.SelfUpdate, updater.LastPlan!.Kind);
         Assert.Null(check.AvailableVersion);
         Assert.All(launcher.Started, s => Assert.Equal(temp.Path, s.WorkingDirectory));
         Assert.All(launcher.Started, s => Assert.NotNull(s.Environment));
@@ -283,7 +283,7 @@ public class ClaudeUpdateTests
             },
         };
         var updater = new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe());
-        var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse("Running: native (2.1.284)"), "/bin/claude", null, new Probe());
+        var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse("Running: native (2.1.284)"), "/bin/claude", null, new Probe()).ToAgentPlan();
         var lines = new List<string>();
 
         var result = await updater.UpdateAsync(plan, line => { lock (lines) { lines.Add(line); } }, TestContext.Current.CancellationToken);
@@ -310,7 +310,7 @@ public class ClaudeUpdateTests
                 : new ProcessResult(0, "2.1.284 (Claude Code)", ""),
         };
         var updater = new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe());
-        var plan = ClaudeUpdatePlan.For(null, "/bin/claude", null, new Probe());
+        var plan = ClaudeUpdatePlan.For(null, "/bin/claude", null, new Probe()).ToAgentPlan();
 
         var result = await updater.UpdateAsync(plan, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -324,7 +324,7 @@ public class ClaudeUpdateTests
         using var temp = new TempFolder();
         var launcher = new FakeProcessLauncher();
         var updater = new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe());
-        var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: deb"), "/usr/bin/claude", null, new Probe());
+        var plan = ClaudeUpdatePlan.For(ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: deb"), "/usr/bin/claude", null, new Probe()).ToAgentPlan();
 
         var result = await updater.UpdateAsync(plan, cancellationToken: TestContext.Current.CancellationToken);
 

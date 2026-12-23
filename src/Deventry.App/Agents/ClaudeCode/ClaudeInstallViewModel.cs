@@ -28,7 +28,7 @@ public sealed partial class ClaudeInstallViewModel(
     ClaudeLocateResult result,
     IPlatformServices platform,
     Func<string?, Task> checkAgain,
-    Func<Action<string>, Task<ClaudeUpdateResult>>? update = null,
+    Func<Action<string>, Task<Core.Agents.AgentUpdateResult>>? update = null,
     Func<Task>? recheck = null,
     SetupInstall? install = null) : ViewModelBase
 {

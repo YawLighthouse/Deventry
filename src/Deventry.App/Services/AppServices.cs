@@ -179,7 +179,7 @@ public sealed class AppServices : IAsyncDisposable
         var otherPrograms = projectToolPaths ?? ProjectToolPaths.ForCurrentUser();
         Locator = new ClaudeLocator(launcher, timeProvider, UserEnvironment, ClaudeVariables, new ClaudeDesktop(otherPrograms, ToolOSExtensions.Current));
         // Every agent on this machine, made alike from Deventry's own services (DESIGN.md §13, "Agents as plugins").
-        Agents = new AgentRuntimes(AgentsService.AllTypes, new AgentContext
+        var agentContext = new AgentContext
         {
             Launcher = launcher,
             Time = timeProvider,
@@ -192,8 +192,12 @@ public sealed class AppServices : IAsyncDisposable
             SaveState = SaveState,
             Post = dispatcher.Post,
             IsDemo = Demo is not null,
-        });
+            Http = Http,
+            UserAgent = UserAgent,
+        };
+        Agents = new AgentRuntimes(AgentsService.AllTypes, agentContext);
         Agents.ClaudeCode().Locate = path => Locator.LocateAsync(path);
+        Agents.ClaudeCode().Variables = ClaudeVariables;
         // Settings → Git → Path to git, read as each run starts (DESIGN.md §14).
         Git = new GitWorkingTree(launcher, timeProvider, environment: UserEnvironment, logger: Loggers.CreateLogger("Git")) { ConfiguredPath = () => Settings.Git.Path };
         MentionFolders = new MentionFolderReader(Git, timeProvider);
@@ -224,9 +228,13 @@ public sealed class AppServices : IAsyncDisposable
         LiveSessions = new LiveSessionsService(this, systemProcesses);
         EditorLogs = new EditorLogService(this);
         UpdaterFactory = path => new ClaudeUpdater(path, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
-            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment);
+            environmentOverrides: ClaudeVariables, userEnvironment: UserEnvironment,
+            latestOnChannel: (channel, cancellationToken) => AgentReleaseFeed.NpmVersionAsync(agentContext, ClaudeUpdater.NpmPackage, channel, cancellationToken));
+        Agents.ClaudeCode().UpdaterFactory = CreateUpdater;
         InstallerFactory = () => new ClaudeInstaller(ToolOSExtensions.Current, Paths.UtilityDirectory, _launcher, Time, UserEnvironment.Probe,
             ClaudeVariables, UserEnvironment);
+        // Each agent's updates, which follow its runtime as it's found (DESIGN.md §12).
+        AgentUpdates = [.. Agents.All.Select(runtime => new AgentUpdateService(this, runtime))];
         SettingsChanged += (_, _) =>
         {
             // Turning Use my login shell's environment on reads it now, if this run hasn't yet.
@@ -236,7 +244,10 @@ public sealed class AppServices : IAsyncDisposable
             ScratchPads.OnSettingsChanged();
             Mascot.OnSettingsChanged();
             Games.OnSettingsChanged();
-            ClaudeUpdates?.OnSettingsChanged();
+            foreach (var updates in AgentUpdates)
+            {
+                updates.OnSettingsChanged();
+            }
             Notifications.OnSettingsChanged();
             KeepAwake.OnSettingsChanged();
             RemoteClients.OnSettingsChanged();
@@ -460,21 +471,31 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>The logs the tabs' projects' editors write, read as they're written (DESIGN.md §18, "Editor logs").</summary>
     public EditorLogService EditorLogs { get; }
 
-    /// <summary>Makes the updater for a <c>claude</c> path (DESIGN.md §12). Tests replace it.</summary>
-    internal Func<string, IClaudeUpdater> UpdaterFactory { get; set; }
+    /// <summary>Makes Claude Code's updater for a <c>claude</c> path (DESIGN.md §12). Tests replace it.</summary>
+    internal Func<string, IAgentUpdates> UpdaterFactory { get; set; }
 
-    public IClaudeUpdater CreateUpdater(string claudePath) => UpdaterFactory(claudePath);
+    public IAgentUpdates CreateUpdater(string claudePath) => UpdaterFactory(claudePath);
 
     /// <summary>Makes Claude Code's installer for the setup screen (DESIGN.md §12, "Installing Claude Code"). Tests replace it.</summary>
     internal Func<IClaudeInstaller> InstallerFactory { get; set; }
 
     public IClaudeInstaller CreateInstaller() => InstallerFactory();
 
-    /// <summary>Claude Code update checks and <b>Update now</b>, once Claude Code has been found.</summary>
-    public ClaudeUpdateService? ClaudeUpdates { get; private set; }
+    /// <summary>Each agent's update checks and <b>Update now</b>, in the App's order of the agents (DESIGN.md §12).</summary>
+    public IReadOnlyList<AgentUpdateService> AgentUpdates { get; }
+
+    /// <summary><paramref name="agent"/>'s updates.</summary>
+    public AgentUpdateService UpdatesFor(IAgentType agent) => AgentUpdates.First(u => u.Agent.Kind == agent.Kind);
+
+    /// <summary>Claude Code's updates, once it's found; null until then.</summary>
+    public AgentUpdateService? ClaudeUpdates => UpdatesFor(AgentsService.Default) is { IsAvailable: true } updates ? updates : null;
+
+    /// <summary>The version of <paramref name="agent"/> its new tabs start with; null until it's found.</summary>
+    public Version? InstalledVersion(IAgentType agent) =>
+        UpdatesFor(agent).InstalledVersion ?? Agents.For(agent).Installation.Current?.Version;
 
     /// <summary>The Claude Code version new tabs start with.</summary>
-    public Version? InstalledClaudeVersion => ClaudeUpdates?.InstalledVersion ?? Install?.Version;
+    public Version? InstalledClaudeVersion => InstalledVersion(AgentsService.Default);
 
     /// <summary>Runs git for "working tree vs HEAD" and the library's uncommitted-changes check (DESIGN.md §8, §9).</summary>
     public GitWorkingTree Git { get; }
@@ -772,11 +793,7 @@ public sealed class AppServices : IAsyncDisposable
         return Usage;
     }
 
-    public void UseInstall(ClaudeInstall install)
-    {
-        Agents.ClaudeCode().UseInstall(install, ClaudeVariables);
-        ClaudeUpdates = new ClaudeUpdateService(this, CreateUpdater(install.Path), install.Version);
-    }
+    public void UseInstall(ClaudeInstall install) => Agents.ClaudeCode().UseResult(new ClaudeLocateResult(install, null, null));
 
     /// <summary>What Claude Code has sent that Deventry doesn't know yet, for Settings → Advanced → Diagnostics (DESIGN.md §16).</summary>
     public ProtocolDiagnostics Diagnostics { get; } = new();
@@ -939,10 +956,9 @@ public sealed class AppServices : IAsyncDisposable
         EditorLogs.Dispose();
         // The servers Deventry started for Ollama and llama.cpp accounts: nothing else was using them.
         await LocalServers.DisposeAsync();
-        if (ClaudeUpdates is not null)
+        foreach (var updates in AgentUpdates)
         {
-            await ClaudeUpdates.DisposeAsync();
-            ClaudeUpdates = null;
+            await updates.DisposeAsync();
         }
         if (Usage is not null)
         {

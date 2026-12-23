@@ -100,6 +100,19 @@ public abstract class AgentSettings
     /// <summary>Its program; null finds it automatically.</summary>
     public string? Path { get; set; }
 
+    /// <summary>
+    /// Check for its updates at launch and every few hours (DESIGN.md §12), for an agent whose runtime has
+    /// <see cref="IAgentRuntime.Updates"/>. On by default.
+    /// </summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>
+    /// Command-line arguments the user adds to the program each tab of it starts, after Deventry's own (DESIGN.md §14):
+    /// split on spaces, keeping text in double quotes together (<see cref="Processes.CommandLineArguments.Split"/>). Never
+    /// to its background processes or its sign-in. Applies to tabs started after a change; stays on this machine.
+    /// </summary>
+    public string ExtraArguments { get; set; } = "";
+
     /// <summary>How its new tabs start. Synced through the session library with the new tabs' other settings.</summary>
     public AgentNewTabSettings NewTabs { get; set; } = new();
 }

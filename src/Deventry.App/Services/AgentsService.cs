@@ -45,6 +45,15 @@ public static class AgentsService
     /// <summary>A tab of <paramref name="agent"/> can start: Deventry has found it.</summary>
     public static bool CanStart(AppServices services, IAgentType agent) => services.Agents.For(agent).IsReady;
 
+    /// <summary>Looks for <paramref name="runtime"/>'s program, once the runtime has taken what it found on the UI thread.</summary>
+    public static async Task LocateAsync(AppServices services, IAgentRuntime runtime)
+    {
+        await runtime.Installation.LocateAsync();
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        services.Dispatcher.Post(() => taken.TrySetResult());
+        await taken.Task;
+    }
+
     /// <summary>The kind a tab's state keeps: null for Claude Code, so a state saved before agents reads the same.</summary>
     public static string? StateKind(IAgentType agent) => agent.Kind == AgentKinds.ClaudeCode ? null : agent.Kind;
 

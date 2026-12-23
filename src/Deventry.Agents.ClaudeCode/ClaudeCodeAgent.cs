@@ -82,6 +82,8 @@ public sealed class ClaudeCodeAgent : IAgentType
 
     public AgentSettings SettingsIn(AgentsSettings settings) => settings.ClaudeCode();
 
+    public Version? LastTestedVersion => ClaudeLocator.LastTestedVersion;
+
     public IAgentRuntime CreateRuntime(AgentContext context) => new ClaudeCodeRuntime(context);
 
     /// <summary>Edits files without asking.</summary>

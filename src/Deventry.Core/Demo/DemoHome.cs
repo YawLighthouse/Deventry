@@ -105,10 +105,12 @@ public static class DemoHome
         foreach (var (demo, path) in options.Agents)
         {
             demo.Type.SettingsIn(settings.Agents).Path = path ?? NotInTheDemo(demo.Type);
+            demo.Type.SettingsIn(settings.Agents).CheckForUpdates = false;
         }
         foreach (var agent in options.WithoutStandIn)
         {
             agent.SettingsIn(settings.Agents).Path = NotInTheDemo(agent);
+            agent.SettingsIn(settings.Agents).CheckForUpdates = false;
         }
         settings.Appearance.Theme = options.Theme;
         settings.Appearance.Style = options.Style;

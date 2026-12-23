@@ -108,6 +108,25 @@ public interface IAgentUi
     /// <summary>A start that failed in a way only the agent can say why: true once the tab says so.</summary>
     bool ExplainStartFailure(TabViewModel tab, Exception exception) => false;
 
+    /// <summary>
+    /// Stops what Deventry runs of the agent in the background, outside its tabs, for an update that can't replace a running
+    /// program (<see cref="AgentUpdatePlan.NeedsAgentStopped"/>): Claude Code's utility session. It starts again when next
+    /// needed.
+    /// </summary>
+    Task StopBackgroundAsync(Services.AppServices services) => Task.CompletedTask;
+
+    // ---- Its page in Settings → Agents (DESIGN.md §14, "Each agent's page") -----------------------------------------------
+
+    /// <summary>
+    /// Its page, which declares the sections every agent's page shares (<see cref="ViewModels.Settings.AgentSettingsPage"/>),
+    /// with its own between and after them. Made with the Settings window, and disposed with it.
+    /// </summary>
+    /// <param name="updates">Its version and updates, as the sidebar's badge shows them; null in some tests.</param>
+    ViewModels.Settings.AgentSettingsPage CreateSettingsPage(ViewModels.Settings.SettingsContext context, AgentUpdateViewModel? updates);
+
+    /// <summary>The view that draws <see cref="CreateSettingsPage"/>'s page (<see cref="AgentSettingsPageTemplate"/>).</summary>
+    Avalonia.Controls.Control CreateSettingsPageView();
+
     /// <summary>The limits the agent reported itself (<see cref="Core.Sessions.AgentLimitsReported"/>), as the header shows them; null when it can't read them.</summary>
     Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now);
 

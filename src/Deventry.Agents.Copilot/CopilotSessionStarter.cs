@@ -56,6 +56,7 @@ public sealed class CopilotSessionStarter(
             // No hook can refuse its subagents' tools: they're taken away instead (DESIGN.md §18, "Subagents").
             NoSubagents = launch.Subagents == SubagentUse.DontAllow,
             ProtocolLogPath = launch.ProtocolLogPath,
+            ExtraArguments = launch.ExtraArguments,
         };
         try
         {

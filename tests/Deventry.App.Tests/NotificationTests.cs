@@ -3,6 +3,7 @@ using Deventry.App.Conversation;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
+using Deventry.Core.Agents;
 using Deventry.Core.Sessions;
 using Deventry.Core.Settings;
 
@@ -226,19 +227,20 @@ public class NotificationTests
     {
         var updater = new FakeClaudeUpdater(new Version(2, 1, 284)) { Kind = ClaudeUpdateKind.Homebrew, Available = new Version(2, 1, 290) };
         await using var h = new TabTestHarness(updater: updater);
-        using var updates = new ClaudeUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions);
+        using var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions(AgentsService.Default));
 
         await h.Services.ClaudeUpdates!.CheckNowAsync();
         await h.Services.ClaudeUpdates.CheckNowAsync();
 
         var update = Assert.Single(h.Notifier.Shown);
-        Assert.Equal("UpdateReady", update.Id);
+        // One for each agent: another agent's update doesn't replace it (DESIGN.md §10).
+        Assert.Equal("UpdateReady:claude-code", update.Id);
         Assert.Equal("Claude Code 2.1.290 is ready", update.Title);
 
         // Remembered on this machine: a restart doesn't announce the same version again.
-        using var afterRestart = new ClaudeUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions);
+        using var afterRestart = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions(AgentsService.Default));
         await h.Services.ClaudeUpdates.CheckNowAsync();
         Assert.Single(h.Notifier.Shown);
-        Assert.Equal("2.1.290", h.Services.State.NotifiedClaudeUpdate);
+        Assert.Equal("2.1.290", h.Services.State.Agents.Get<AgentState>(AgentKinds.ClaudeCode).NotifiedUpdate);
     }
 }

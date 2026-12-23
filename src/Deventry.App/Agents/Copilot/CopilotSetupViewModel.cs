@@ -8,10 +8,11 @@ namespace Deventry.App.ViewModels;
 
 /// <summary>
 /// GitHub Copilot CLI found and signed in, as its panel on the start screen shows it (DESIGN.md §11, "The start screen";
-/// §18, "GitHub Copilot CLI, a third agent"). Deventry doesn't install it: the panel gives the command for this system,
-/// and looks again. Dispose it with what shows it.
+/// §18, "GitHub Copilot CLI, a third agent"), and its page in Settings: its install panel while it isn't found, and its
+/// <b>Default</b> row. Deventry doesn't install it: the panel gives the command for this system, and looks again. Dispose
+/// it with what shows it.
 /// </summary>
-public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
+public sealed partial class CopilotSetupViewModel : AgentSetupViewModel, IAgentSignIn
 {
     /// <summary>GitHub's page on installing Copilot CLI.</summary>
     public const string InstallDocsUrl = "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli";
@@ -44,10 +45,7 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
 
     private void OnCopilotChanged()
     {
-        if (Runtime.SignedIn is { } signedIn)
-        {
-            _signedIn = signedIn;
-        }
+        _signedIn = Runtime.SignedIn;
         UpdateState();
     }
 
@@ -97,10 +95,18 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Detail));
         OnPropertyChanged(nameof(IsInstalled));
-        OnPropertyChanged(nameof(CanSignIn));
+        OnSignInChanged();
     }
 
-    private void UpdateActivity() => Activity = _signingIn ? "Signing in…" : _looking ? "Looking…" : null;
+    private void UpdateActivity() => Activity = _signingIn ? "Signing in…" : _signingOut ? "Signing out…" : _looking ? "Looking…" : null;
+
+    private void OnSignInChanged()
+    {
+        OnPropertyChanged(nameof(CanSignIn));
+        OnPropertyChanged(nameof(CanSignOut));
+        OnPropertyChanged(nameof(IsSigningIn));
+        OnPropertyChanged(nameof(SignInText));
+    }
 
     /// <summary>Where Copilot stands, for its panel.</summary>
     public string Summary => State switch
@@ -113,7 +119,8 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
     };
 
     /// <summary>Why it can't be used, as looking for it said; null when there's nothing to add.</summary>
-    public string? Detail => Runtime.Install is null && Runtime.Found is { Problem: CopilotInstallProblem.VersionUnreadable, Detail: { } detail } ? detail : null;
+    public string? Detail => Runtime.Install is null && Runtime.Found is { Problem: CopilotInstallProblem.VersionUnreadable } or { FoundPath: not null }
+        ? Runtime.Found.Detail : null;
 
     // ---- Found ---------------------------------------------------------------------------------------------------------
 
@@ -127,6 +134,10 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
         ToolOS.MacOS => "brew install --cask copilot-cli",
         _ => "curl -fsSL https://gh.io/copilot-install | bash",
     };
+
+    /// <summary><b>Copy</b>, beside the install command on its Settings page.</summary>
+    [RelayCommand]
+    private Task CopyInstallCommandAsync() => _services.Platform.SetClipboardTextAsync(InstallCommandText);
 
     private bool _looking;
 
@@ -165,15 +176,33 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
     // ---- Signed in -----------------------------------------------------------------------------------------------------
 
     private bool _signingIn;
+    private bool _signingOut;
 
-    public bool CanSignIn => IsInstalled && !_signingIn;
+    public bool CanSignIn => IsInstalled && _signedIn != true && !_signingIn && !_signingOut;
+
+    public bool CanSignOut => IsInstalled && _signedIn == true && !_signingIn && !_signingOut;
 
     /// <summary>Copilot's sign-in is open in the browser.</summary>
     public bool IsSigningIn => _signingIn;
 
+    /// <summary>Who Copilot says it's signed in as, or that it isn't.</summary>
+    public string SignInText => !IsInstalled ? "Copilot signs in once Deventry has found it."
+        : _signedIn switch
+        {
+            null => "Copilot hasn't said whether it's signed in yet.",
+            false => "Copilot isn't signed in.",
+            true => Runtime.Account?.Email is { } login ? $"Signed in as {login}." : "Signed in.",
+        };
+
     /// <summary>What the last sign-in, or asking about it, said when it didn't work.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignInProblem))]
     public partial string? Problem { get; private set; }
+
+    public string? SignInProblem => Problem;
+
+    /// <summary><b>Sign out…</b>, which asks first: it signs Copilot out on this computer, in a terminal too.</summary>
+    public InlineConfirmation SignOut => field ??= new InlineConfirmation(SignOutAsync);
 
     /// <summary>The GitHub host it signs in to: empty for github.com, or a GitHub Enterprise Cloud host such as example.ghe.com.</summary>
     public string? Host
@@ -199,11 +228,12 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
     private void ShowHost() => ShowsHost = true;
 
     /// <summary>Asks Copilot whether it's signed in, and as whom.</summary>
-    private async Task CheckSignInAsync()
+    internal async Task CheckSignInAsync()
     {
         var check = ++_signInChecks;
         if (Runtime.Install is null)
         {
+            Problem = null;
             _signedIn = null;
             UpdateState();
             return;
@@ -232,8 +262,7 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
         }
         _signingIn = true;
         UpdateActivity();
-        OnPropertyChanged(nameof(CanSignIn));
-        OnPropertyChanged(nameof(IsSigningIn));
+        OnSignInChanged();
         Problem = null;
         try
         {
@@ -249,8 +278,37 @@ public sealed partial class CopilotSetupViewModel : AgentSetupViewModel
         {
             _signingIn = false;
             UpdateActivity();
-            OnPropertyChanged(nameof(CanSignIn));
-            OnPropertyChanged(nameof(IsSigningIn));
+            OnSignInChanged();
+        }
+    }
+
+    /// <summary>Copilot's own sign-out; the header and the start screen learn it's signed out.</summary>
+    private async Task SignOutAsync()
+    {
+        if (Runtime.Auth is not { } auth)
+        {
+            return;
+        }
+        _signingOut = true;
+        UpdateActivity();
+        OnSignInChanged();
+        Problem = null;
+        try
+        {
+            var result = await auth.SignOutAsync(_services.Paths.DataDirectory);
+            if (!result.Succeeded)
+            {
+                Problem = result.Text;
+                return;
+            }
+            _signedIn = false;
+            Runtime.ReportSignedOut();
+        }
+        finally
+        {
+            _signingOut = false;
+            UpdateActivity();
+            UpdateState();
         }
     }
 }

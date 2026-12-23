@@ -162,7 +162,7 @@ public class CloudAccountsTests
     {
         await using var h = new TabTestHarness();
         var keys = UseKeys(h);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         Assert.Equal(["Anthropic API key", "Amazon Bedrock", "Claude Platform on AWS", "Google Cloud's Agent Platform", "Claude Models on Google Cloud", "Microsoft Foundry", "Ollama", "llama.cpp"],
             page.KindChoices.Select(c => c.Label));
 
@@ -205,7 +205,7 @@ public class CloudAccountsTests
         await using var h = new TabTestHarness();
         UseKeys(h);
         var studio = await h.Services.Accounts.AddCloudAccountAsync("Studio", CloudProviders.Bedrock, BedrockProfile, null);
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         var editor = Assert.Single(page.Editors);
         Assert.False(editor.HasKey);
         Assert.True(editor.IsCloud);
@@ -235,7 +235,7 @@ public class CloudAccountsTests
         await using var h = new TabTestHarness();
         UseKeys(h);
         h.Services.Accounts.Credentials = new Core.Credentials.UnavailableCredentialStore();
-        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null, null);
+        using var page = new ClaudeCodePage(new SettingsContext(h.Services), null);
         Assert.False(page.CanAdd);
 
         page.NewName = "Studio";

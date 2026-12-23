@@ -60,6 +60,12 @@ public sealed record AgentLaunch
     /// <summary>Writes the session's raw protocol traffic here (DESIGN.md §13, "Logging"); null: none.</summary>
     public string? ProtocolLogPath { get; init; }
 
+    /// <summary>
+    /// What the user added to the agent's command line in Settings (<see cref="AgentSettings.ExtraArguments"/>), already
+    /// split: the agent adds them after its own arguments, to this tab's program alone.
+    /// </summary>
+    public IReadOnlyList<string> ExtraArguments { get; init; } = [];
+
     /// <summary>Deventry's version, for an agent that's told its client's.</summary>
     public string ClientVersion { get; init; } = "0.0.0";
 

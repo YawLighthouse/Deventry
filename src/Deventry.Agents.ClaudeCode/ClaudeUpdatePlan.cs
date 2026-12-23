@@ -1,8 +1,6 @@
-using System.Text.Json.Nodes;
-using System.Text.Json;
 using System.Text.RegularExpressions;
+using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
-using Deventry.Core.Json;
 using Deventry.Core.Processes;
 
 namespace Deventry.Agents.ClaudeCode;
@@ -56,6 +54,15 @@ public sealed partial record ClaudeUpdatePlan(
     /// <summary>The command as the user would type it.</summary>
     public string? CommandText => ManualCommand ?? (Command is { } command ? string.Join(' ', [Path.GetFileNameWithoutExtension(command.FileName), .. command.Arguments]) : null);
 
+    /// <summary>The plan as every agent's update has one (DESIGN.md §12).</summary>
+    public AgentUpdatePlan ToAgentPlan() => new(Method, Command, ManualCommand, Note) { NeedsAgentStopped = NeedsClaudeStopped };
+
+    /// <summary>
+    /// The newest version can come from npm's release feed: an install that updates itself (native, npm), or one whose
+    /// command is shown (apt, dnf, apk), which ask no package manager Deventry can run.
+    /// </summary>
+    public bool ReadsLatestFromFeed => Kind is ClaudeUpdateKind.SelfUpdate || (Kind is ClaudeUpdateKind.Manual && Check is null);
+
     /// <summary>
     /// Picks the plan from <c>claude doctor</c>'s report. <paramref name="resolvedClaudePath"/> is the real file behind
     /// the <c>claude</c> launcher, which shows the Homebrew cask (<c>…/Caskroom/claude-code@latest/…</c>).
@@ -76,7 +83,7 @@ public sealed partial record ClaudeUpdatePlan(
                 // Native and npm installs, and anything doctor couldn't tell: claude update works out its own install.
                 return new ClaudeUpdatePlan(
                     ClaudeUpdateKind.SelfUpdate,
-                    report is null ? "Unknown" : MethodName(report),
+                    report is null ? AgentUpdatePlan.UnknownMethod : MethodName(report),
                     new ProcessStartSpec(claudePath, ["update"]));
         }
     }
@@ -87,9 +94,9 @@ public sealed partial record ClaudeUpdatePlan(
         {
             case "homebrew":
                 {
-                    var caskPath = new[] { report.InstallPath, resolvedClaudePath, claudePath }.FirstOrDefault(p => p is not null && CaskPattern().IsMatch(p));
-                    var cask = caskPath is null ? DefaultCask : CaskPattern().Match(caskPath).Groups[2].Value;
-                    var brew = FindBrew(caskPath is null ? null : CaskPattern().Match(caskPath).Groups[1].Value, probe);
+                    var package = PackageManagers.FindHomebrewPackage(report.InstallPath, resolvedClaudePath, claudePath);
+                    var cask = package?.Name ?? DefaultCask;
+                    var brew = PackageManagers.FindBrew(package?.Prefix, probe);
                     var method = $"Homebrew ({cask})";
                     return brew is null
                         ? new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, method, ManualCommand: $"brew upgrade {cask}")
@@ -101,15 +108,14 @@ public sealed partial record ClaudeUpdatePlan(
                 }
             case "winget":
                 {
-                    var winget = probe.FindOnPath("winget.exe") ?? KnownPath(probe, @"%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe");
-                    const string agree = "--accept-source-agreements";
+                    var winget = PackageManagers.FindWinGet(probe);
                     return winget is null
                         ? new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "WinGet", ManualCommand: $"winget upgrade {WinGetPackage}")
                         : new ClaudeUpdatePlan(
                             ClaudeUpdateKind.WinGet,
                             "WinGet",
-                            new ProcessStartSpec(winget, ["upgrade", "--id", WinGetPackage, "--exact", agree, "--accept-package-agreements"]),
-                            Check: new ProcessStartSpec(winget, ["list", "--id", WinGetPackage, "--exact", "--upgrade-available", agree]));
+                            PackageManagers.WinGetUpgrade(winget, WinGetPackage),
+                            Check: PackageManagers.WinGetList(winget, WinGetPackage));
                 }
             case "deb":
                 return new ClaudeUpdatePlan(ClaudeUpdateKind.Manual, "apt", ManualCommand: "sudo apt update && sudo apt upgrade claude-code");
@@ -139,78 +145,24 @@ public sealed partial record ClaudeUpdatePlan(
             _ => "A package manager",
         },
         ClaudeInstallType.Development => "A development build",
-        _ => report.InstallTypeText ?? "Unknown",
+        _ => report.InstallTypeText ?? AgentUpdatePlan.UnknownMethod,
     };
-
-    private static string? FindBrew(string? homebrewPrefix, IFileProbe probe)
-    {
-        // Homebrew only runs on macOS and Linux, so its paths always use '/'.
-        if (homebrewPrefix is not null && $"{homebrewPrefix}/bin/brew" is var fromCask && probe.FileExists(fromCask))
-        {
-            return fromCask;
-        }
-        return probe.FindOnPath("brew")
-            ?? new[] { "/opt/homebrew/bin/brew", "/usr/local/bin/brew", "/home/linuxbrew/.linuxbrew/bin/brew" }.FirstOrDefault(probe.FileExists);
-    }
-
-    private static string? KnownPath(IFileProbe probe, string path) =>
-        probe.ExpandEnvironmentVariables(path) is var expanded && !expanded.Contains('%', StringComparison.Ordinal) && probe.FileExists(expanded) ? expanded : null;
-
-    /// <summary><c>&lt;prefix&gt;/Caskroom/&lt;cask&gt;/&lt;version&gt;/…</c>: group 1 is the Homebrew prefix, group 2 the cask.</summary>
-    [GeneratedRegex(@"^(.*)[/\\]Caskroom[/\\]([^/\\]+)[/\\]")]
-    private static partial Regex CaskPattern();
 }
 
 /// <summary>Reads what package managers and <c>claude update</c> print.</summary>
 public static partial class ClaudeUpdateOutput
 {
     /// <summary>
-    /// The newer version in <c>brew outdated --cask --json=v2 &lt;cask&gt;</c>, or null when the cask is up to date.
+    /// The newer version in <c>brew outdated --cask --json=v2 &lt;cask&gt;</c>, or <paramref name="current"/> when the cask is up to date.
     /// For example <c>{"formulae":[],"casks":[{"name":"claude-code","current_version":"2.1.290",…}]}</c>.
     /// </summary>
-    public static Version? ParseBrewOutdated(string json, string cask)
-    {
-        try
-        {
-            if (JsonTree.Parse(json)?["casks"] is JsonArray casks)
-            {
-                foreach (var entry in casks.OfType<JsonObject>())
-                {
-                    if (entry["name"]?.GetValueKind() == JsonValueKind.String && entry["name"]!.GetValue<string>() == cask
-                        && entry["current_version"]?.GetValueKind() == JsonValueKind.String
-                        && ClaudeLocator.TryParseVersion(entry["current_version"]!.GetValue<string>(), out var version))
-                    {
-                        return version;
-                    }
-                }
-            }
-        }
-        catch (JsonException)
-        {
-        }
-        return null;
-    }
+    public static Version? ParseBrewOutdated(string json, string cask, Version? current = null) => PackageManagers.ParseBrewOutdated(json, cask, current);
 
     /// <summary>
     /// The available version in <c>winget list --id Anthropic.ClaudeCode --upgrade-available</c>: the table row for the
-    /// package has its installed version, then the available one. Null when there's no row (no upgrade).
+    /// package has its installed version, then the available one. Returns <paramref name="current"/> when there's no upgrade.
     /// </summary>
-    public static Version? ParseWinGetList(string output)
-    {
-        foreach (var line in output.Split('\r', '\n'))
-        {
-            var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var id = Array.FindIndex(tokens, t => string.Equals(t, ClaudeUpdatePlan.WinGetPackage, StringComparison.OrdinalIgnoreCase));
-            if (id >= 0 && id + 2 < tokens.Length
-                && ClaudeLocator.TryParseVersion(tokens[id + 1], out var installed)
-                && ClaudeLocator.TryParseVersion(tokens[id + 2], out var available)
-                && available > installed)
-            {
-                return available;
-            }
-        }
-        return null;
-    }
+    public static Version? ParseWinGetList(string output, Version? current = null) => PackageManagers.ParseWinGetList(output, ClaudeUpdatePlan.WinGetPackage, current);
 
     /// <summary>
     /// The version <c>claude update</c> left installed: "Successfully updated from 2.1.284 to version 2.1.290", or
