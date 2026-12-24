@@ -1,3 +1,4 @@
+using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
 using Deventry.Agents.Copilot;
 using Deventry.App.Services;
@@ -39,6 +40,36 @@ public sealed class AgentSettingsPagesTests
             Assert.Equal(!page.Agent.SupportsSessionSync, Keys(page, "sessions").Contains($"agents.{kind}.sessions"));
         }
         Assert.Equal(["claude", "codex", "copilot"], settings.AgentPages.Select(p => p.ProgramName));
+    }
+
+    [Fact]
+    public async Task Each_page_says_where_it_found_the_program_unless_its_path_box_does()
+    {
+        await using var h = new TabTestHarness();
+        var program = Path.Combine(h.Root, "bin", "agent");
+        h.Services.UseInstall(new ClaudeInstall(program, new Version(2, 1, 290)));
+        h.Services.Agents.Codex().Find = _ => Task.FromResult(new CodexLocateResult(new CodexInstall(program, new Version(0, 179, 0)), null, null, program));
+        h.Services.Agents.Copilot().Find = _ => Task.FromResult(new CopilotLocateResult(new CopilotInstall(program, new Version(1, 0, 129)), null, null, program));
+        using var settings = new SettingsViewModel(h.Services, null);
+        Assert.Null(settings.Codex.FoundAtText);
+
+        await InlineDispatcher.RunAsync(() => h.Services.Agents.Codex().LocateCodexAsync());
+        await InlineDispatcher.RunAsync(() => h.Services.Agents.Copilot().LocateCopilotAsync());
+
+        foreach (var page in settings.AgentPages)
+        {
+            Assert.Equal($"Found at {program}", page.FoundAtText);
+            var changed = new List<string?>();
+            page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+            page.ProgramPath = program;
+            Assert.Null(page.FoundAtText);
+            Assert.Contains(nameof(page.FoundAtText), changed);
+
+            // Another path isn't used until Check now has looked there.
+            page.ProgramPath = Path.Combine(h.Root, "other");
+            Assert.Equal($"Found at {program}", page.FoundAtText);
+        }
     }
 
     [Fact]

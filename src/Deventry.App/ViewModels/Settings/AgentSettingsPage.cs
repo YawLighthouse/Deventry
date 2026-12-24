@@ -59,6 +59,7 @@ public abstract partial class AgentSettingsPage : SettingsPage, IDisposable
     {
         OnPropertyChanged(nameof(InstalledText));
         OnPropertyChanged(nameof(IsFound));
+        OnPropertyChanged(nameof(FoundAtText));
         ReadModelsAgain();
     }
 
@@ -134,8 +135,18 @@ public abstract partial class AgentSettingsPage : SettingsPage, IDisposable
     public string ProgramPath
     {
         get => AgentSettings.Path ?? "";
-        set => Set(value, v => AgentSettings.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
+        set
+        {
+            Set(value, v => AgentSettings.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
+            OnPropertyChanged(nameof(FoundAtText));
+        }
     }
+
+    /// <summary>
+    /// Where the program new tabs start is, when the path's box doesn't say: found by itself, or before another path was
+    /// typed, which <b>Check now</b> looks at. Null when the box says it, or none was found.
+    /// </summary>
+    public string? FoundAtText => Runtime.Installation.Current is { } install && install.Path != ProgramPath ? $"Found at {install.Path}" : null;
 
     public string ProgramPathLabel => $"Path to {ProgramName}";
 

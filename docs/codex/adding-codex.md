@@ -43,7 +43,7 @@ In a Perforce workspace, files are read-only until they're checked out. With Set
 Settings → Agents → **Codex**:
 
 - **Updates**: **Tell me when there's one** (the default), **Install them automatically** or **Don't check**. **Check now** looks for Codex again and checks for a newer version even with automatic checks off. See [Your agents' updates](../updates/agents-updates.md#codex).
-- **Path to codex**: empty finds Codex by itself.
+- **Path to codex**: empty finds Codex by itself, and the line under it says where.
 - **Model**: the model new Codex tabs start with; **Codex's default** leaves the choice to Codex. It's a dropdown of the models Codex last offered on this machine (they're known once a Codex tab has started): pick one.
 - **Effort**: how hard the chosen model thinks in a new Codex tab, one of the levels it offers; empty uses the model's own. It applies to new sessions only, not to one picked up where it was left, and each tab can change it ([Tab settings](../tabs/tab-settings.md)).
 - **Mode**: what Codex may do without asking in a new tab: **Read only**, **Auto** (the default) or **Full access**, or **Plan**. Each tab can change it; see [Codex tabs](codex-tabs.md#modes).

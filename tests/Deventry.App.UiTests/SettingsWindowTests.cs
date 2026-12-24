@@ -71,6 +71,25 @@ public class SettingsWindowTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task An_agents_page_shows_where_its_program_was_found()
+    {
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 350)), dispatcher: new AvaloniaUiDispatcher());
+        using var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => []);
+        using var settings = new SettingsViewModel(h.Services, null, [updates]) { SelectedCategory = SettingsCategory.ClaudeCode };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        bool Shows() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Found at claude" && t.IsEffectivelyVisible);
+        Assert.True(Shows());
+
+        settings.ClaudeCode.ProgramPath = "claude";
+        UiText.Settle(window);
+
+        Assert.False(Shows());
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData("General")]
     [InlineData("Tabs")]

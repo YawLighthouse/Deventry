@@ -75,7 +75,7 @@ Choose **Codex** in the list for **Install Codex**, then **Sign in to Codex**: s
 
 - Your `PATH`. On macOS and Linux that is the `PATH` your login shell builds, unless you started Deventry from a terminal.
 - The folders Claude Code installs to, such as `~/.local/bin` for its own installer. Deventry looks there after your `PATH`, so it finds a Claude Code installed while it's open.
-- The path in Settings → Agents → Claude Code → **Path to claude**, when you've set one. Leave it empty to find Claude Code automatically. After changing it, choose **Check now** to use that copy for new tabs without restarting Deventry. If the path stops working and Deventry then finds Claude Code by looking, from **Check again** or **Install Claude Code**, it clears the path.
+- The path in Settings → Agents → Claude Code → **Path to claude**, when you've set one. Leave it empty to find Claude Code automatically, and the line under it says where it was found. After changing it, choose **Check now** to use that copy for new tabs without restarting Deventry. If the path stops working and Deventry then finds Claude Code by looking, from **Check again** or **Install Claude Code**, it clears the path.
 
 Deventry never runs the Claude desktop app's files, even when **Path to claude** points at one.
 
