@@ -5,8 +5,8 @@ using Deventry.Core.Processes;
 namespace Deventry.Agents.Copilot;
 
 /// <summary>
-/// How GitHub Copilot CLI updates (DESIGN.md §12, "Each agent's updates"): WinGet, Homebrew, or <c>copilot update</c>.
-/// It puts the new version in Copilot's package cache (<c>%LOCALAPPDATA%\copilot\pkg</c> on Windows), which the program
+/// How GitHub Copilot CLI updates (DESIGN.md §12, "Each agent's updates"): WinGet, Homebrew, or <c>copilot update</c>,
+/// wherever else its program is. It puts the new version in Copilot's package cache (<c>%LOCALAPPDATA%\copilot\pkg</c> on Windows), which the program
 /// then runs, <c>COPILOT_AUTO_UPDATE=false</c> or not (seen with 1.0.128 from npm, 2026-12-21). What's out is npm's
 /// <c>latest</c>.
 /// </summary>
@@ -30,12 +30,10 @@ public static class CopilotUpdates
         {
             return PackageManagers.WinGetPlan("GitHub.Copilot", probe);
         }
-        var npm = PackageManagers.IsIn(program, resolved, "/node_modules/");
         // Its install script puts it in /usr/local/bin when run as root.
-        if (npm || PackageManagers.IsIn(program, resolved, "/.local/bin/") || PackageManagers.IsIn(program, resolved, "/usr/local/bin/"))
-        {
-            return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, npm ? "npm (global)" : "Its installer", new ProcessStartSpec(program, ["update"]));
-        }
-        return new AgentUpdatePlan(AgentUpdateKind.None, "Unknown", Note: "Update GitHub Copilot CLI the way you installed it.");
+        var method = PackageManagers.IsIn(program, resolved, "/node_modules/") ? "npm (global)"
+            : PackageManagers.IsIn(program, resolved, "/.local/bin/") || PackageManagers.IsIn(program, resolved, "/usr/local/bin/") ? "Its installer"
+            : "Unknown";
+        return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, method, new ProcessStartSpec(program, ["update"]));
     }
 }

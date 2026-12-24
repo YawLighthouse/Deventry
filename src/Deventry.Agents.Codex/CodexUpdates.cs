@@ -7,7 +7,9 @@ namespace Deventry.Agents.Codex;
 /// <summary>
 /// How Codex updates (DESIGN.md §12, "Each agent's updates"), by how it was installed: its own installer's copy with
 /// <c>codex update</c>, Homebrew's with <c>brew upgrade</c>, and npm's with a command to run, since Deventry starts the
-/// program inside npm's package, which <c>codex update</c> may not know as npm's. What's out is npm's <c>latest</c>.
+/// program inside npm's package, which <c>codex update</c> may not know as npm's. A program anywhere else runs
+/// <c>codex update</c> too, which works out its own install and changes nothing when it can't. What's out is npm's
+/// <c>latest</c>.
 /// </summary>
 public static class CodexUpdates
 {
@@ -31,12 +33,9 @@ public static class CodexUpdates
         {
             return new AgentUpdatePlan(AgentUpdateKind.Manual, "npm (global)", ManualCommand: NpmCommand);
         }
-        if (PackageManagers.IsIn(program, resolved, "/Programs/OpenAI/Codex/")
+        var isInstallers = PackageManagers.IsIn(program, resolved, "/Programs/OpenAI/Codex/")
             || PackageManagers.IsIn(program, resolved, "/.codex/packages/standalone/")
-            || PackageManagers.IsIn(program, resolved, "/.local/bin/"))
-        {
-            return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, "Codex's installer", new ProcessStartSpec(program, ["update"]));
-        }
-        return new AgentUpdatePlan(AgentUpdateKind.None, "Unknown", Note: "Update Codex the way you installed it.");
+            || PackageManagers.IsIn(program, resolved, "/.local/bin/");
+        return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, isInstallers ? "Codex's installer" : "Unknown", new ProcessStartSpec(program, ["update"]));
     }
 }

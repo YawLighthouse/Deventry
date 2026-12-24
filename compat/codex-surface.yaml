@@ -125,7 +125,7 @@ items:
     usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
     docs: https://developers.openai.com/codex/cli/reference
     test: AgentProgramUpdaterTests, CodexUpdaterTests
-    fallback: "Run for Codex's own installer with CODEX_NON_INTERACTIVE=1. If this release doesn't support self-update the card shows its error. If the command succeeds but the version hasn't changed, don't offer that release again. Homebrew and npm have their own commands."
+    fallback: "Run for Codex's own installer, and for a copy anywhere else but Homebrew's and npm's, with CODEX_NON_INTERACTIVE=1. It works out its own install and, when it can't, fails with 'Could not detect the Codex installation method. Please update manually' and changes nothing (codex-rs/cli/src/main.rs, read 2026-12-24). If this release doesn't support self-update the card shows its error. If the command succeeds but the version hasn't changed, don't offer that release again. Homebrew and npm have their own commands."
   - id: "@openai/codex dist-tags"
     kind: behavior
     status: undocumented

@@ -284,7 +284,7 @@ items:
     usedIn: src/Deventry.Agents.Copilot/CopilotUpdates.cs
     docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
     test: AgentProgramUpdaterTests
-    fallback: "Run for npm (node_modules) or the install script (~/.local/bin, or /usr/local/bin as root). If it fails, the card shows the last lines it printed. Homebrew and WinGet upgrade their own copies; an unrecognized path gets no update action, only the newer version."
+    fallback: "Run for npm (node_modules), the install script (~/.local/bin, or /usr/local/bin as root) and a copy anywhere else. If it fails, the card shows the last lines it printed. Homebrew and WinGet upgrade their own copies."
   - id: "copilot update with COPILOT_AUTO_UPDATE=false"
     kind: behavior
     status: undocumented

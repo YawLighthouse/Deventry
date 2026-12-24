@@ -1,3 +1,4 @@
+using System.Globalization;
 using Deventry.Agents.Codex;
 using Deventry.Agents.Copilot;
 using Deventry.Core.Agents;
@@ -39,13 +40,29 @@ public class AgentProgramUpdaterTests
     [Theory]
     [InlineData("/usr/local/bin/codex", "/usr/local/lib/node_modules/@openai/codex/bin/codex.js", AgentUpdateKind.Manual)]
     [InlineData("/usr/bin/codex", "/home/me/.codex/packages/standalone/0.170.0/codex", AgentUpdateKind.SelfUpdate)]
-    [InlineData("/usr/bin/codex", null, AgentUpdateKind.None)]
-    public void A_link_can_identify_the_installer_but_an_unknown_copy_never_updates_itself(string path, string? resolved, AgentUpdateKind kind)
+    public void A_link_can_identify_the_installer(string path, string? resolved, AgentUpdateKind kind)
     {
         var plan = CodexUpdates.PlanFor(path, resolved, new Probe());
 
         Assert.Equal(kind, plan.Kind);
         Assert.Equal(kind == AgentUpdateKind.SelfUpdate, plan.CanRun);
+    }
+
+    /// <summary>A folder of the user's own, a <c>CODEX_HOME</c> somewhere else, or a Linux package's: the program works out its own install.</summary>
+    [Theory]
+    [InlineData("/usr/bin/{0}")]
+    [InlineData("/opt/tools/{0}")]
+    [InlineData("/srv/agents/packages/standalone/releases/1.0.0/{0}")]
+    [InlineData(@"D:\Tools\{0}.exe")]
+    public void A_program_from_anywhere_else_is_asked_to_update_itself(string path)
+    {
+        foreach (var plan in new[] { CodexUpdates.PlanFor(string.Format(CultureInfo.InvariantCulture, path, "codex"), null, new Probe("brew", "winget.exe")),
+            CopilotUpdates.PlanFor(string.Format(CultureInfo.InvariantCulture, path, "copilot"), null, new Probe("brew", "winget.exe")) })
+        {
+            Assert.Equal((AgentUpdateKind.SelfUpdate, "Unknown"), (plan.Kind, plan.Method));
+            Assert.Equal(["update"], plan.Command!.Arguments);
+            Assert.False(plan.NeedsAgentStopped);
+        }
     }
 
     [Theory]
@@ -131,12 +148,18 @@ public class AgentProgramUpdaterTests
     }
 
     [Fact]
-    public async Task A_copy_from_somewhere_else_still_says_a_newer_version_is_out()
+    public async Task A_copy_from_somewhere_else_says_a_newer_version_is_out_and_why_it_couldnt_install_it()
     {
         using var temp = new TempFolder();
         var launcher = new FakeProcessLauncher
         {
-            Respond = spec => spec.Arguments is ["--version"] ? new ProcessResult(0, "codex-cli 0.170.0", "") : new ProcessResult(1, "", "unexpected"),
+            Respond = spec => spec.Arguments switch
+            {
+                ["--version"] => new ProcessResult(0, "codex-cli 0.170.0", ""),
+                // What codex update says of an install it doesn't know, which it leaves alone.
+                ["update"] => new ProcessResult(1, "", "Error: Could not detect the Codex installation method. Please update manually: https://developers.openai.com/codex/cli/"),
+                _ => new ProcessResult(1, "", "unexpected"),
+            },
         };
         using var http = new HttpClient(new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}"""));
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/tools/codex", temp.Path, launcher, new FakeTimeProvider(),
@@ -144,9 +167,11 @@ public class AgentProgramUpdaterTests
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
+        var result = await updater.UpdateAsync(check.Plan, cancellationToken: TestContext.Current.CancellationToken);
+
         Assert.Equal(new Version(0, 179, 0), check.AvailableVersion);
-        Assert.False(check.Plan.CanRun);
-        Assert.Equal("Update Codex the way you installed it.", check.Plan.Note);
+        Assert.False(result.Succeeded);
+        Assert.Contains("Please update manually", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]

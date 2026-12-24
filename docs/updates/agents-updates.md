@@ -71,7 +71,7 @@ Claude Code's own docs describe [its installation and updates](https://code.clau
 | Homebrew | **Update now** runs `brew upgrade --cask copilot-cli`, or uses `--formula` for a formula. |
 | npm or Copilot's install script | **Update now** runs `copilot update`. New tabs use the version Copilot puts in its cache. |
 
-If Deventry can't tell how you installed Codex or GitHub Copilot, it still says when a newer version is out. Update it the way you installed it, then choose **Check now**.
+If Deventry can't tell how you installed Codex or GitHub Copilot, as when it's in a folder of your own, **Update now** runs `codex update` or `copilot update` all the same. If the agent can't tell either, the card shows what it said: update it the way you installed it, then choose **Check now**.
 
 ## Tabs keep their version
 
