@@ -26,7 +26,7 @@ public sealed class ClaudeUpdater(
     IFileProbe? probe = null,
     IReadOnlyDictionary<string, string?>? environmentOverrides = null,
     UserEnvironment? userEnvironment = null,
-    NpmReleases? releases = null)
+    AgentReleaseFeed? releases = null)
     : IAgentUpdater
 {
     private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(20);
@@ -52,35 +52,26 @@ public sealed class ClaudeUpdater(
         }
 
         var plan = ClaudeUpdatePlan.For(doctor, claudePath, ResolveLink(claudePath), _probe);
-        Version? available = null;
+        Version? latest = null;
         if (plan.Check is { } check)
         {
             try
             {
                 var result = await RunAsync(check, CheckTimeout, cancellationToken).ConfigureAwait(false);
-                available = plan.Kind switch
-                {
-                    AgentUpdateKind.Homebrew => ClaudeUpdateOutput.ParseBrewOutdated(result.StandardOutput, check.Arguments[^1]),
-                    AgentUpdateKind.WinGet => ClaudeUpdateOutput.ParseWinGetList(result.StandardOutput),
-                    _ => null,
-                };
+                latest = PackageManagers.ReadCheck(plan, result, installed);
             }
             catch (Exception ex) when (IsRunFailure(ex))
             {
                 // Package manager checks are a bonus; the installed version is still worth reporting.
             }
         }
-        else if (plan.Kind == AgentUpdateKind.SelfUpdate && releases is not null)
+        else if (plan.Kind != AgentUpdateKind.None && releases is not null)
         {
             // There's no command that only checks: claude update installs what it finds. Its auto-updater may be off,
             // so without this a newer version would go unnoticed until it was installed (DESIGN.md §12).
-            available = await releases.GetAsync(ClaudeUpdatePlan.NpmPackage, ClaudeUpdatePlan.ReleaseTag(doctor), cancellationToken).ConfigureAwait(false);
+            latest = await releases.NpmVersionAsync(ClaudeUpdatePlan.NpmPackage, ClaudeUpdatePlan.ReleaseTag(doctor), cancellationToken).ConfigureAwait(false);
         }
-        if (available is not null && installed is not null && available <= installed)
-        {
-            available = null;
-        }
-        return new AgentUpdateCheck(installed, plan, available, timeProvider.GetUtcNow(), error)
+        return new AgentUpdateCheck(installed, plan, latest, timeProvider.GetUtcNow(), error)
         {
             AutoUpdates = doctor?.AutoUpdates,
             AutoUpdatesOff = doctor is { AutoUpdates: not null, AutoUpdatesEnabled: false },
@@ -121,7 +112,7 @@ public sealed class ClaudeUpdater(
         try
         {
             var result = await RunAsync(new ProcessStartSpec(claudePath, ["--version"]), VersionTimeout, cancellationToken).ConfigureAwait(false);
-            return ClaudeLocator.TryParseVersion(result.StandardOutput, out var version) ? version : null;
+            return result.ExitCode == 0 && ClaudeLocator.TryParseVersion(result.StandardOutput, out var version) ? version : null;
         }
         catch (Exception ex) when (IsRunFailure(ex))
         {

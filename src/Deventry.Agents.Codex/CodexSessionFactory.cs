@@ -14,6 +14,9 @@ public sealed record CodexLaunchOptions
     /// <summary>Configuration for this process alone, each <c>key=value</c> as <c>-c</c> takes it (TOML values).</summary>
     public IReadOnlyList<string> ConfigOverrides { get; init; } = [];
 
+    /// <summary>What the user added in Settings (DESIGN.md §14): after Deventry's own arguments.</summary>
+    public IReadOnlyList<string> ExtraArguments { get; init; } = [];
+
     /// <summary>Variables set (or, with null, removed) on top of the user environment.</summary>
     public IReadOnlyDictionary<string, string?> EnvironmentOverrides { get; init; } = new Dictionary<string, string?>();
 
@@ -37,7 +40,14 @@ public static class CodexArguments
     public const string NoSubagents = "agents.enabled=false";
 
     public static IReadOnlyList<string> ForAppServer(CodexLaunchOptions options) =>
-        ["app-server", .. options.ConfigOverrides.SelectMany(c => new[] { "-c", c })];
+        ["app-server", .. options.ConfigOverrides.SelectMany(c => new[] { "-c", c }), .. options.ExtraArguments];
+
+    /// <summary>The launch chooses Windows' sandbox itself: Deventry's own configuration, or the user's extra arguments.</summary>
+    public static bool ChoosesWindowsSandbox(CodexLaunchOptions options) =>
+        options.ConfigOverrides.Any(o => o.StartsWith(WindowsSandbox, StringComparison.Ordinal))
+        || options.ExtraArguments.Any(a => a.Contains(WindowsSandbox, StringComparison.Ordinal));
+
+    private const string WindowsSandbox = "windows.sandbox";
 }
 
 /// <param name="environment">The user environment each <c>codex</c> starts from (DESIGN.md §13). Null: Deventry's own.</param>
@@ -62,7 +72,7 @@ public sealed class CodexSessionFactory(
 
     public async Task<CodexSession> StartAsync(CodexLaunchOptions options, CancellationToken cancellationToken = default)
     {
-        if (!OperatingSystem.IsWindows() || options.ConfigOverrides.Any(o => o.StartsWith("windows.sandbox", StringComparison.Ordinal)))
+        if (!OperatingSystem.IsWindows() || CodexArguments.ChoosesWindowsSandbox(options))
         {
             return await StartOnceAsync(options, cancellationToken).ConfigureAwait(false);
         }

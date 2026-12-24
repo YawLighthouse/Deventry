@@ -53,6 +53,8 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: CodexInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
     /// <summary>Finds <c>codex</c>.</summary>
     public CodexLocator Locator { get; }
 
@@ -107,7 +109,8 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     /// <summary>
     /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can
-    /// start. Called at launch, and again from Settings and the setup screen.
+    /// start. One that worked and only didn't answer this time (<see cref="DidNotAnswer"/>) still is. Called at launch, and
+    /// again from Settings and the setup screen.
     /// </summary>
     public async Task<CodexLocateResult> LocateCodexAsync()
     {
@@ -118,6 +121,12 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
             if (result is { IsUsable: true, Install: { } install })
             {
                 UseInstall(install);
+            }
+            else if (Install is not null && !DidNotAnswer)
+            {
+                Install = null;
+                Sessions = null;
+                Auth = null;
             }
             Changed?.Invoke();
         });

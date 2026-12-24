@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Deventry.App.Views.Settings"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.AgentInstalledSection" ClipToBounds="False"
+             x:DataType="settings:AgentSettingsPage">
+  <!-- An agent's first section, alike on every agent's page (DESIGN.md §14, "Each agent's page"): its version, how it was
+       installed and its updates (DESIGN.md §12), checking for them, and its path. Update now shows only when a newer
+       version is known to be out. -->
+  <c:SettingsSection Key="installed">
+    <c:SettingRow Key="{Binding VersionKey}" Title="{Binding InstalledText}" IsVisible="{Binding !HasUpdates}">
+      <c:SettingRow.Details>
+        <ContentControl Content="{Binding NotFound}" IsVisible="{Binding !IsFound}" HorizontalAlignment="Stretch" />
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding VersionKey}" Title="{Binding Updates.VersionText, FallbackValue=''}" IsVisible="{Binding HasUpdates}">
+      <c:SettingRow.Details>
+        <StackPanel Spacing="8">
+          <!-- While it isn't found: the agent's own install panel, from its page's view -->
+          <ContentControl Content="{Binding NotFound}" IsVisible="{Binding !IsFound}" HorizontalAlignment="Stretch" />
+          <views:AgentUpdatesView DataContext="{Binding Updates}" />
+        </StackPanel>
+      </c:SettingRow.Details>
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding UpdatesKey}" IsVisible="{Binding ShowsCheckForUpdates}">
+      <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedItem="{Binding UpdatesChoice}" />
+    </c:SettingRow>
+    <c:SettingRow Key="{Binding PathKey}" IsStacked="True">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox Classes="mono" Text="{Binding ProgramPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found automatically"
+                 AutomationProperties.Name="{Binding ProgramPathLabel}" />
+        <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseProgramPathCommand}" />
+      </Grid>
+      <c:SettingRow.Details>
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding FoundAtText}"
+                   IsVisible="{Binding FoundAtText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </c:SettingRow.Details>
+    </c:SettingRow>
+  </c:SettingsSection>
+</UserControl>

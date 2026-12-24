@@ -60,7 +60,7 @@ On Windows, Claude Code installed with npm can leave only a `claude.cmd` launche
 Deventry records the newest Claude Code version it was checked against, currently {{ site.claude_code.tested }}. Only the minimum, {{ site.claude_code.minimum }}, is required, so neither of these stops anything. They're notes:
 
 - **Newer.** Settings → Claude Code says *Newer than the last tested version ({{ site.claude_code.tested }})*. Claude Code ships often, and Deventry is built to skip what it doesn't know. If something looks wrong after an update, see [Diagnostics and logs](diagnostics-and-logs.md).
-- **Older than the last tested, but at the minimum or above.** Settings → Claude Code says *Older than the last tested version ({{ site.claude_code.tested }}); updating is recommended*. When the update badge offers a newer version, its card adds *Deventry was last tested with {{ site.claude_code.tested }}.*
+- **Older than the last tested, but at the minimum or above.** Settings → Agents → Claude Code says *Older than the last tested version ({{ site.claude_code.tested }})*. It recommends updating only when a newer version is available.
 
 ## A tab that starts and then says Claude Code is too old
 

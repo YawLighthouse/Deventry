@@ -27,12 +27,12 @@
     <TextBlock Classes="muted small" Text="{Binding CheckStatusText}" TextWrapping="Wrap" />
     <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" IsVisible="{Binding ReadyVersion, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <WrapPanel ItemSpacing="8" LineSpacing="8">
-      <Button Content="Check now" Command="{Binding CheckNowCommand}" />
+      <Button Content="Check now" Command="{Binding CheckNowCommand}" ToolTip.Tip="Looks for it again, then asks whether a newer version is out" />
       <Button Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" IsVisible="{Binding CanUpdateNow}" />
       <Button Classes="accent" Content="Update on next launch" Command="{Binding UpdateOnNextLaunchCommand}"
               IsVisible="{Binding CanUpdateOnNextLaunch}" IsEnabled="{Binding !IsUpdateScheduled}" />
       <Button Content="Don't update on next launch" Command="{Binding CancelUpdateOnNextLaunchCommand}" IsVisible="{Binding IsUpdateScheduled}" />
-      <Button Classes="flat" Content="What's new" Command="{Binding OpenChangelogCommand}" IsVisible="{Binding HasChangelog}" />
+      <Button Classes="flat" Content="{Binding ChangelogText}" Command="{Binding OpenChangelogCommand}" IsVisible="{Binding HasChangelog}" />
     </WrapPanel>
     <TextBlock Classes="muted small" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
     <StackPanel Spacing="4" IsVisible="{Binding HasManualCommand}">
@@ -41,7 +41,8 @@
         <Border Classes="settingsnote" Padding="8,6">
           <SelectableTextBlock Classes="output" Text="{Binding ManualCommand}" />
         </Border>
-        <Button Grid.Column="1" Content="Copy" Command="{Binding CopyManualCommandCommand}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Copy" Command="{Binding CopyManualCommandCommand}" VerticalAlignment="Center"
+                AutomationProperties.Name="Copy the update command" />
       </Grid>
     </StackPanel>
     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />

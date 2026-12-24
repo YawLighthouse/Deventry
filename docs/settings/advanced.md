@@ -7,13 +7,19 @@ summary: "Settings → Advanced is for the things you reach for when something i
 
 # Advanced
 
-Settings → Advanced is for the things you reach for when something isn't working. It holds protocol logging, two shortcuts to Deventry's folders, and Diagnostics. For when you want `claude` to start with an option Deventry doesn't have a setting for, Claude Code's page has extra arguments.
+Settings → Advanced is for the things you reach for when something isn't working. It holds protocol logging, two shortcuts to Deventry's folders, and Diagnostics. For when you want an agent to start with an option Deventry doesn't have a setting for, each agent's page has extra arguments.
 
-## Extra arguments for claude
+## Extra arguments
 
-**Extra arguments for every claude process**, in Settings → Claude Code → Starting a session, takes command-line arguments, such as `--add-dir ../shared`. Deventry splits them on spaces and adds them after its own arguments every time it starts `claude`. They apply to tabs started after you change them, so open a new tab, or close one and open it again, to pick them up.
+Each agent's page in Settings → Agents ends its **Sessions** section with extra arguments for the program its tabs start: **Extra arguments when a tab starts claude** for Claude Code, **Extra arguments when a tab starts codex** for Codex, and **Extra arguments when a tab starts copilot** for GitHub Copilot. Each takes command-line arguments, such as `--add-dir ../shared`, which Deventry adds after its own every time a tab of that agent starts. They apply to tabs started after you change them, so open a new tab, or close one and open it again, to pick them up.
 
-Deventry already passes the arguments it needs to talk to Claude Code. An extra argument that changes how `claude` talks, such as its input or output format, can stop a tab from working. If a tab stops starting after you add one, empty the box. [Claude Code's CLI reference](https://code.claude.com/docs/en/cli-reference) lists what `claude` takes.
+{% include unreleased.html %}
+
+- **Spaces separate them, except inside double quotes**, so a path with spaces stays one argument: `--add-dir "C:\My Projects\shared"`. The quotes themselves aren't passed on, except in a value in braces or brackets, whose quotes are its own: `--settings {"model":"opus"}`.
+- **Only the tab's program gets them.** Deventry's own background `claude`, and signing in, start without them, so a wrong one can't stop you signing in. Claude Code's was called **Extra arguments for every claude process** until now, though Deventry's background `claude` never got them.
+- **Codex and GitHub Copilot have them too.** Codex's go after `app-server` and Deventry's own settings for it; one that sets Codex's Windows sandbox (`-c windows.sandbox=…`) keeps Deventry from trying the other sandboxes. GitHub Copilot's go after the flags Deventry starts it with.
+
+Deventry already passes the arguments it needs to talk to each agent. An extra argument that changes how the program talks, such as its input or output format, can stop a tab from working. If a tab stops starting after you add one, empty the box. What each program takes is in its own docs: [Claude Code's CLI reference](https://code.claude.com/docs/en/cli-reference), `codex app-server --help` and `copilot --help`.
 
 ## Log protocol traffic
 
@@ -45,14 +51,16 @@ The page's **Diagnostics** section shows how Deventry is getting on with the Cla
 
 ## Settings
 
-Both stay on this machine, and can't be overridden per tab. **Reset to defaults** by each one's heading puts it back.
+They stay on this machine, and can't be overridden per tab. **Reset to defaults** by each one's heading puts it back.
 
 | Setting | Where | Default |
 |---|---|---|
-| **Extra arguments for every claude process** | Settings → Claude Code → Starting a session | Empty |
+| **Extra arguments when a tab starts claude** | Settings → Agents → Claude Code → Sessions | Empty |
+| **Extra arguments when a tab starts codex** | Settings → Agents → Codex → Sessions | Empty |
+| **Extra arguments when a tab starts copilot** | Settings → Agents → GitHub Copilot → Sessions | Empty |
 | **Log protocol traffic** | Settings → Advanced → Logs and files | Off |
 
 ## See also
 
 - [Every setting](every-setting.md) for the other pages.
-- [Your agents' updates](../updates/agents-updates.md) for the version Deventry found.
+- [Your agents' updates](../updates/agents-updates.md) for the version of each agent Deventry found.

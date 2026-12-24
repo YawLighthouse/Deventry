@@ -2,50 +2,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:Deventry.App.ViewModels.Settings"
              xmlns:vm="using:Deventry.App.ViewModels"
+             xmlns:pages="using:Deventry.App.Views.Settings"
              xmlns:c="using:Deventry.App.Controls"
-             xmlns:views="using:Deventry.App.Views.Settings"
              x:Class="Deventry.App.Views.Settings.CodexPageView" ClipToBounds="False"
              x:DataType="settings:CodexPage">
-  <!-- Codex, in Agents (DESIGN.md §18, "Codex, a second agent") -->
+  <!-- Codex, in Agents (DESIGN.md §18, "Codex, a second agent"), in the sections every agent's page shares (DESIGN.md §14) -->
+  <UserControl.DataTemplates>
+    <!-- While Codex isn't found: why, and Install Codex, which runs its own installer -->
+    <DataTemplate DataType="vm:CodexSetupViewModel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding FoundText}" IsVisible="{Binding HasLooked}" />
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding InstallCommandText, StringFormat='Install Codex runs {0}, which installs it in your home folder with no admin rights.'}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Install Codex" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstall}" />
+          <Button Classes="settingslink" Content="Install instructions" Command="{Binding OpenInstallDocsCommand}" ToolTip.Tip="{x:Static vm:CodexSetupViewModel.InstallDocsUrl}" />
+        </StackPanel>
+        <TextBlock Classes="small mono" TextWrapping="Wrap" Text="{Binding InstallOutput}"
+                   IsVisible="{Binding InstallOutput, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <StackPanel Spacing="32">
-    <c:SettingsSection Key="installed">
-      <c:SettingRow Key="agents.codex.found" Description="{Binding Setup.FoundText}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Look again" Command="{Binding Setup.LookAgainCommand}" IsEnabled="{Binding !Setup.IsBusy}" />
-          <Button Content="Install Codex" Command="{Binding Setup.InstallCommand}" IsVisible="{Binding Setup.CanInstall}"
-                  ToolTip.Tip="{Binding Setup.InstallCommandText}" />
-        </StackPanel>
-        <c:SettingRow.Details>
-          <StackPanel Spacing="4" IsVisible="{Binding !Setup.IsFound}">
-            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Setup.InstallCommandText, StringFormat='Install Codex runs {0}, which installs it in your home folder with no admin rights.'}" />
-            <TextBlock Classes="small mono" TextWrapping="Wrap" Text="{Binding Setup.InstallOutput}"
-                       IsVisible="{Binding Setup.InstallOutput, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
-        </c:SettingRow.Details>
-      </c:SettingRow>
-      <c:SettingRow Key="agents.codex.version" Title="{Binding Updates.VersionText, FallbackValue=''}" IsVisible="{Binding HasUpdates}">
-        <c:SettingRow.Details>
-          <views:AgentUpdatesView DataContext="{Binding Updates}" />
-        </c:SettingRow.Details>
-      </c:SettingRow>
-      <c:SettingRow Key="agents.codex.updates">
-        <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedItem="{Binding UpdatesChoice}" />
-      </c:SettingRow>
-      <c:SettingRow Key="agents.codex.path" IsStacked="True">
-        <TextBox Classes="mono" Text="{Binding CodexPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="Found by itself" AutomationProperties.Name="Path to codex" />
-      </c:SettingRow>
-    </c:SettingsSection>
+    <pages:AgentInstalledSection />
 
-    <c:SettingsSection Key="account">
-      <c:SettingRow Key="agents.codex.account">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Sign in" Command="{Binding Setup.SignInCommand}" IsVisible="{Binding Setup.CanSignIn}" />
-          <Button Content="Sign out" Command="{Binding Setup.SignOutCommand}" IsVisible="{Binding Setup.CanSignOut}" />
-        </StackPanel>
-        <c:SettingRow.Details>
-          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding Setup.SignInText}" />
-        </c:SettingRow.Details>
-      </c:SettingRow>
+    <c:SettingsSection Key="accounts">
+      <pages:AgentSignInRow />
       <!-- DESIGN.md §18, "Agents side by side", step 8: each account besides Default, with Remove, which asks first -->
       <ItemsControl ItemsSource="{Binding Accounts}">
         <ItemsControl.ItemTemplate>
@@ -62,41 +43,33 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <c:SettingRow Key="agents.codex.accounts" IsStacked="True">
+    </c:SettingsSection>
+
+    <!-- Adding one: a key goes to codex login on standard input, which keeps it in the credential store -->
+    <c:SettingsSection Key="addAccount">
+      <c:SettingRow Key="agents.codex.accounts" Title="" IsStacked="True">
         <StackPanel Spacing="8">
-          <ComboBox ItemsSource="{Binding AccountKinds}" SelectedItem="{Binding NewAccountKind}" MinWidth="220" AutomationProperties.Name="Kind" />
-          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding NewAccountKind.Description, FallbackValue=''}" />
-          <TextBox Text="{Binding NewAccountName}" PlaceholderText="Name, such as Work" AutomationProperties.Name="Name" />
-          <TextBox Text="{Binding NewAccountKey}" PasswordChar="•" PlaceholderText="sk-…" IsVisible="{Binding IsAddingApiKey}" AutomationProperties.Name="API key" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="accent" Content="Add" Command="{Binding AddAccountCommand}" />
-            <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AddAccountText}"
-                       IsVisible="{Binding AddAccountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
+          <c:SettingRow Title="Name" Padding="8,4">
+            <TextBox Text="{Binding NewAccountName}" PlaceholderText="for example: Work" AutomationProperties.Name="New account's name" />
+          </c:SettingRow>
+          <c:SettingRow Title="Kind" Padding="8,4">
+            <ComboBox ItemsSource="{Binding AccountKinds}" SelectedItem="{Binding NewAccountKind}" MinWidth="220" AutomationProperties.Name="New account's kind" />
+          </c:SettingRow>
+          <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding NewAccountKind.Description, FallbackValue=''}" Margin="8,0" />
+          <c:SettingRow Title="API key" Padding="8,4" IsVisible="{Binding IsAddingApiKey}">
+            <TextBox Text="{Binding NewAccountKey}" PasswordChar="•" PlaceholderText="sk-…" AutomationProperties.Name="New account's API key" />
+          </c:SettingRow>
+          <Button Classes="accent" Content="Add account" Command="{Binding AddAccountCommand}" HorizontalAlignment="Left" />
+          <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding AddAccountText}"
+                     IsVisible="{Binding AddAccountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </c:SettingRow>
     </c:SettingsSection>
 
-    <c:SettingsSection Key="newTabs">
-      <c:SettingRow Key="agents.codex.newTabs.model">
-        <ComboBox ItemsSource="{Binding ModelChoices}" SelectedItem="{Binding DefaultModel}" TextSearch.TextBinding="{Binding Label, x:DataType=vm:Choice}" MinWidth="200" AutomationProperties.Name="Model" />
-        <c:SettingRow.Details>
-          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding ModelNote}"
-                     IsVisible="{Binding ModelNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </c:SettingRow.Details>
-      </c:SettingRow>
-      <c:SettingRow Key="agents.codex.newTabs.effort">
-        <ComboBox ItemsSource="{Binding EffortChoices}" SelectedItem="{Binding DefaultEffort}" MinWidth="200" AutomationProperties.Name="Effort" />
-      </c:SettingRow>
-      <c:SettingRow Key="agents.codex.newTabs.mode">
-        <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding DefaultMode}" AutomationProperties.Name="Mode">
-          <ComboBox.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Description}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-      </c:SettingRow>
+    <pages:AgentNewTabsSection />
+
+    <c:SettingsSection Key="sessions">
+      <pages:AgentExtraArgumentsRow />
     </c:SettingsSection>
   </StackPanel>
 </UserControl>

@@ -49,6 +49,8 @@ public sealed class ClaudeCodeSessionStarter(IClaudeSessionFactory factory) : IA
             EnvironmentOverrides = environment,
             ProtocolLogPath = launch.ProtocolLogPath ?? own.ProtocolLogPath,
             Hooks = [.. own.Hooks, .. launch.Gates.Select(Hook)],
+            // The user's own, from Settings, after everything Deventry adds (DESIGN.md §14).
+            AdditionalArguments = [.. own.AdditionalArguments, .. launch.ExtraArguments],
         };
     }
 

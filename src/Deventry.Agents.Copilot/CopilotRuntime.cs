@@ -48,6 +48,8 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: CopilotInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
     /// <summary>Finds <c>copilot</c>.</summary>
     public CopilotLocator Locator { get; }
 
@@ -94,12 +96,20 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
             {
                 UseInstall(install);
             }
+            else if (Install is not null && !DidNotAnswer)
+            {
+                Install = null;
+                Sessions = null;
+                Auth = null;
+                SignedIn = null;
+                Account = null;
+            }
             Changed?.Invoke();
         });
         return result;
     }
 
-    /// <summary><c>copilot --version</c>, npm's newest, and <c>copilot update</c> (DESIGN.md §12).</summary>
+    /// <summary><c>copilot --version</c>, the package manager's or npm's newest, and the update (DESIGN.md §12).</summary>
     public IAgentUpdater UpdaterFor(string program) =>
         new AgentProgramUpdater(CopilotUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
             _context.Environment, CopilotUpdates.Variables, _context.Releases);
@@ -107,6 +117,11 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
     /// <summary>Uses the Copilot at <paramref name="install"/>: its tabs can start, and it can sign in.</summary>
     public void UseInstall(CopilotInstall install)
     {
+        if (install.Path != Install?.Path)
+        {
+            SignedIn = null;
+            Account = null;
+        }
         Install = install;
         Sessions = new CopilotSessionFactory(install.Path, _context.Launcher, _context.Time, _context.Loggers, _context.Environment);
         Auth = new CopilotAuth(install.Path, _context.Launcher, _context.Time, () => _context.Settings().Copilot().Host, _context.Environment);
@@ -141,6 +156,10 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
         }
         _context.Post(() =>
         {
+            if (!ReferenceEquals(auth, Auth))
+            {
+                return;
+            }
             if (status.Models.Count > 0)
             {
                 Models.Remember(status.Models);

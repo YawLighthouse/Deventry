@@ -12,9 +12,23 @@ namespace Deventry.Core.Settings;
 /// Per-machine state: saved tabs, recent and favorite folders (DESIGN.md §4, §9). Stored as <c>state.json</c> next to
 /// the other local data. Unlike settings, none of it syncs between machines.
 /// </summary>
-public sealed class AppState
+public sealed class AppState : IJsonOnDeserialized
 {
     public const int CurrentVersion = 1;
+
+    /// <summary>What an older <c>state.json</c> kept for Claude Code alone, moved to its own (<c>agents.claude-code</c>), once, as it's read.</summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (!UpdateClaudeOnNextLaunch && DismissedClaudeUpdate is null && NotifiedClaudeUpdate is null)
+        {
+            return;
+        }
+        var claudeCode = Agents.Get<AgentState>(AgentKinds.ClaudeCode);
+        claudeCode.UpdateOnNextLaunch |= UpdateClaudeOnNextLaunch;
+        claudeCode.DismissedUpdate ??= DismissedClaudeUpdate;
+        claudeCode.NotifiedUpdate ??= NotifiedClaudeUpdate;
+        (UpdateClaudeOnNextLaunch, DismissedClaudeUpdate, NotifiedClaudeUpdate) = (false, null, null);
+    }
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -235,13 +249,12 @@ public sealed class AppState
     /// <summary>What settings sync last saw or published, per setting path (DESIGN.md §14).</summary>
     public SettingsSyncState? SettingsSync { get; set; }
 
-    /// <summary>Claude Code's <b>Update on next launch</b>, as an older state.json had it: its agent state's now.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? UpdateClaudeOnNextLaunch
-    {
-        get => null;
-        set => MoveClaudeUpdate(s => s.UpdateOnNextLaunch = value == true);
-    }
+    /// <summary>
+    /// Claude Code's <b>Update on next launch</b>, as an older <c>state.json</c> had it: moved to Claude Code's own
+    /// (<see cref="AgentState.UpdateOnNextLaunch"/>) as the state is read, and never written again.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UpdateClaudeOnNextLaunch { get; set; }
 
     /// <summary>
     /// For a source build of Deventry: restart into a new build by itself once no tab is working, instead of asking
@@ -254,46 +267,18 @@ public sealed class AppState
     /// last offered, with their effort levels, so Settings lists what it has rather than a fixed list (DESIGN.md §14), and
     /// a tab that hasn't started names its model. Kept per machine, since the agents' versions differ between them.
     /// </summary>
-    public AgentsState Agents
-    {
-        get;
-        set
-        {
-            field = value;
-            // What an older state.json kept for Claude Code's updates goes into its agent state, whichever came first.
-            foreach (var move in _claudeUpdateMoves)
-            {
-                move(field.Get<AgentState>(AgentKinds.ClaudeCode));
-            }
-        }
-    } = new();
-
-    private readonly List<Action<AgentState>> _claudeUpdateMoves = [];
-
-    private void MoveClaudeUpdate(Action<AgentState> move)
-    {
-        _claudeUpdateMoves.Add(move);
-        move(Agents.Get<AgentState>(AgentKinds.ClaudeCode));
-    }
+    public AgentsState Agents { get; set; } = new();
 
     /// <summary>The main window's position and size when Deventry last closed on this machine (DESIGN.md §14).</summary>
     public WindowPlacement? Window { get; set; }
 
-    /// <summary>The Claude Code version whose update badge was dismissed, as an older state.json had it: its agent state's now.</summary>
+    /// <summary>Claude Code's dismissed update, as an older <c>state.json</c> had it: moved to <see cref="AgentState.DismissedUpdate"/> as it's read.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? DismissedClaudeUpdate
-    {
-        get => null;
-        set => MoveClaudeUpdate(s => s.DismissedUpdate = value);
-    }
+    public string? DismissedClaudeUpdate { get; set; }
 
-    /// <summary>The Claude Code version last notified, as an older state.json had it: its agent state's now.</summary>
+    /// <summary>Claude Code's notified update, as an older <c>state.json</c> had it: moved to <see cref="AgentState.NotifiedUpdate"/> as it's read.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? NotifiedClaudeUpdate
-    {
-        get => null;
-        set => MoveClaudeUpdate(s => s.NotifiedUpdate = value);
-    }
+    public string? NotifiedClaudeUpdate { get; set; }
 
     /// <summary>The Deventry release the user chose to skip: not offered again until a newer one (DESIGN.md §2).</summary>
     public string? SkippedAppUpdate { get; set; }

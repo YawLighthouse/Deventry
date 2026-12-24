@@ -1,4 +1,5 @@
 using Deventry.Core.Agents;
+using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 
 namespace Deventry.Agents.Codex;
@@ -6,7 +7,9 @@ namespace Deventry.Agents.Codex;
 /// <summary>
 /// How Codex updates (DESIGN.md §12, "Each agent's updates"), by how it was installed: its own installer's copy with
 /// <c>codex update</c>, Homebrew's with <c>brew upgrade</c>, and npm's with a command to run, since Deventry starts the
-/// program inside npm's package, which <c>codex update</c> may not know as npm's. What's out is npm's <c>latest</c>.
+/// program inside npm's package, which <c>codex update</c> may not know as npm's. A program anywhere else runs
+/// <c>codex update</c> too, which works out its own install and changes nothing when it can't. What's out is npm's
+/// <c>latest</c>.
 /// </summary>
 public static class CodexUpdates
 {
@@ -20,21 +23,19 @@ public static class CodexUpdates
     /// <summary>What <c>codex update</c> runs with: its installer's prompts take their defaults, as Install Codex's do.</summary>
     public static IReadOnlyDictionary<string, string?> Variables { get; } = new Dictionary<string, string?> { ["CODEX_NON_INTERACTIVE"] = "1" };
 
-    public static AgentUpdatePlan PlanFor(string program, string? resolved, string? brew)
+    public static AgentUpdatePlan PlanFor(string program, string? resolved, IFileProbe probe)
     {
-        var path = (resolved ?? program).Replace('\\', '/');
-        if (path.Contains("/node_modules/", StringComparison.OrdinalIgnoreCase))
+        if (PackageManagers.FindHomebrewPackage(resolved, program) is { } package)
+        {
+            return PackageManagers.HomebrewPlan(package, probe);
+        }
+        if (PackageManagers.IsIn(program, resolved, "/node_modules/"))
         {
             return new AgentUpdatePlan(AgentUpdateKind.Manual, "npm (global)", ManualCommand: NpmCommand);
         }
-        if (HomebrewPaths.PackageOf(resolved ?? program) is { } package)
-        {
-            return brew is null
-                ? new AgentUpdatePlan(AgentUpdateKind.Manual, $"Homebrew ({package})", ManualCommand: $"brew upgrade {package}")
-                : new AgentUpdatePlan(AgentUpdateKind.Homebrew, $"Homebrew ({package})",
-                    new ProcessStartSpec(brew, ["upgrade", package]),
-                    Check: new ProcessStartSpec(brew, ["outdated", "--greedy", "--json=v2", package]));
-        }
-        return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, "Codex's installer", new ProcessStartSpec(program, ["update"]));
+        var isInstallers = PackageManagers.IsIn(program, resolved, "/Programs/OpenAI/Codex/")
+            || PackageManagers.IsIn(program, resolved, "/.codex/packages/standalone/")
+            || PackageManagers.IsIn(program, resolved, "/.local/bin/");
+        return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, isInstallers ? "Codex's installer" : "Unknown", new ProcessStartSpec(program, ["update"]));
     }
 }

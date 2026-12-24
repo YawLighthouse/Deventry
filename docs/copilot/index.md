@@ -11,15 +11,17 @@ Deventry can run GitHub Copilot CLI beside Claude Code and Codex, a tab at a tim
 
 ## Adding Copilot
 
-Install GitHub Copilot CLI as [GitHub's docs](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) say. When no agent is ready yet, the start screen gives the command for your system: choose **GitHub Copilot** in its **Agent** list, run the command in a terminal, then click **Look again**, and **Sign in** once it's found ([The first launch](../getting-started/the-first-launch.md#the-start-screen)). Once Copilot is signed in, Deventry opens on it, with or without Claude Code. Deventry looks for it as it starts: on your `PATH`, and where Copilot's installers put it. Settings → Agents → **GitHub Copilot** says what it found under **Found**; if Copilot is somewhere Deventry doesn't look, type its path in **Path to copilot**, then click **Look again**.
+Install GitHub Copilot CLI as [GitHub's docs](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) say. When no agent is ready yet, the start screen gives the command for your system: choose **GitHub Copilot** in its **Agent** list, run the command in a terminal, then click **Look again**, and **Sign in** once it's found ([The first launch](../getting-started/the-first-launch.md#the-start-screen)). Once Copilot is signed in, Deventry opens on it, with or without Claude Code. Deventry looks for it as it starts: on your `PATH`, and where Copilot's installers put it. Settings → Agents → **GitHub Copilot** says what it found in its first section, with the version, how it was installed and where it is; if Copilot is somewhere Deventry doesn't look, type its path in **Path to copilot**, or **Browse…** to it, then click **Check now**.
 
-Under **Account**, **Sign in** runs Copilot's own `copilot login`, which opens your browser to sign in with your GitHub account, as it would in a terminal, and **Sign out** signs Copilot out. Deventry never reads or keeps Copilot's credentials: Copilot keeps them. A sign-in that comes from GitHub CLI or a `GH_TOKEN` variable is signed out there instead. For a GitHub Enterprise Cloud account with data residency, type its host, such as `example.ghe.com`, in **GitHub host**, and every Copilot Deventry starts signs in there.
+Under **Accounts**, **Default** is your own sign-in: **Sign in** runs Copilot's own `copilot login`, which opens your browser to sign in with your GitHub account, as it would in a terminal, and **Sign out…** asks first, then signs Copilot out. Deventry never reads or keeps Copilot's credentials: Copilot keeps them. A sign-in that comes from GitHub CLI or a `GH_TOKEN` variable is signed out there instead. For a GitHub Enterprise Cloud account with data residency, type its host, such as `example.ghe.com`, in **GitHub host**, and every Copilot Deventry starts signs in there.
 
 **New GitHub Copilot tabs** sets the model, effort and mode a new Copilot tab starts with. **Model** lists the models your account has, with **Copilot's default** first. **Effort** is one of the chosen model's levels, **The model's default** unless you choose one. It applies to new sessions only, not to a conversation you pick up again.
 
-## Keeping Copilot up to date
+{% include unreleased.html %}
 
-Once Copilot is found, Deventry checks for a new version at launch and every 4 hours, since Copilot's own updates are off in Deventry's tabs, so a tab doesn't change under you. A badge at the sidebar's foot says when one is out, with **Update now**, which runs `copilot update`. Settings → Agents → **GitHub Copilot** shows the installed version and how it was installed, with **Check now**, and **Updates** chooses whether Deventry tells you, installs new versions by itself, or doesn't check: see [Your agents' updates](../updates/agents-updates.md).
+Set **Updates** to **Tell me when there's one** (the default), **Install them automatically** or **Don't check**. **Check now** looks for Copilot again and checks for a newer version even with automatic checks off. See [Your agents' updates](../updates/agents-updates.md#github-copilot).
+
+Under **Sessions**, **Extra arguments when a tab starts copilot** adds arguments after Deventry's own to the `copilot` each Copilot tab starts ([Advanced](../settings/advanced.md#extra-arguments)).
 
 ## Auto (Fusion) tiers
 

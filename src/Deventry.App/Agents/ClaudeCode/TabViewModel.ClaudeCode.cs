@@ -101,7 +101,6 @@ public partial class TabViewModel
             // Claude Code stops before carrying on another account's session, which the tab has asked about already.
             AllowAccountSwitch = start.Resume is not null && _services.InstalledClaudeVersion >= ClaudeLaunchOptions.AllowAccountSwitchSince
                 && ContinuesUnderOtherAccount(State.SessionId),
-            AdditionalArguments = settings.Advanced.ExtraArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
         };
         return launch with
         {

@@ -67,23 +67,10 @@ items:
   - id: "codex --version"
     kind: command
     status: documented
-    usedIn: src/Deventry.Agents.Codex/CodexLocator.cs
+    usedIn: src/Deventry.Agents.Codex/CodexLocator.cs, src/Deventry.Core/Agents/AgentProgramUpdater.cs
     docs: https://learn.chatgpt.com/docs/developer-commands
     test: FakeCodexTests
     fallback: Read as the first X.Y.Z in the text, so formatting changes are tolerated.
-  - id: "codex update"
-    kind: command
-    status: documented
-    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
-    docs: https://developers.openai.com/codex/cli/reference
-    test: AgentProgramUpdaterTests
-    fallback: "Run for the copy Codex's own installer put in place (DESIGN.md §12, \"Each agent's updates\"), with CODEX_NON_INTERACTIVE. One it can't update says so, and the update card shows it. npm's copy gets the npm command to run instead, since Deventry starts the program inside npm's package, and Homebrew's brew upgrade."
-  - id: "@openai/codex dist-tags"
-    kind: behavior
-    status: undocumented
-    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs, src/Deventry.Core/Agents/NpmReleases.cs
-    test: AgentProgramUpdaterTests
-    fallback: "npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install. If Update now then finds nothing newer, that version isn't offered again, a newer one is; if the registry can't be read, no update shows until one is installed."
   - id: "codex login, codex login status, codex logout"
     kind: command
     status: documented
@@ -121,8 +108,57 @@ items:
     kind: env
     status: undocumented
     usedIn: src/Deventry.Agents.Codex/CodexInstaller.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
-    test: CodexInstallerTests
-    fallback: "Set for the installer, and for codex update, which has no terminal to ask in either. Without it the installer may wait for an answer: the install times out and says so, and the docs' command still works in a terminal."
+    test: CodexInstallerTests, AgentProgramUpdaterTests
+    fallback: "Set for the installer and codex update, which have no terminal to ask in. If either waits for an answer it times out and says so, and the command still works in a terminal."
+  - id: "codex app-server <the user's extra arguments>, such as -c key=value"
+    kind: flag
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexSessionFactory.cs, src/Deventry.Agents.Codex/CodexSessionStarter.cs
+    docs: https://learn.chatgpt.com/docs/config-file/config-reference
+    test: AgentSettingsPagesTests
+    fallback: "Settings → Agents → Codex → Extra arguments when a tab starts codex, split on spaces outside double quotes and added after Deventry's own; only the codex a tab starts gets them. One app-server refuses fails the tab's start with codex's own error; clearing the setting starts it again."
+
+  # --- Updates (DESIGN.md §12) ---------------------------------------------------------------------------
+  - id: "codex update"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
+    docs: https://developers.openai.com/codex/cli/reference
+    test: AgentProgramUpdaterTests, CodexUpdaterTests
+    fallback: "Run for Codex's own installer, and for a copy anywhere else but Homebrew's and npm's, with CODEX_NON_INTERACTIVE=1. It works out its own install and, when it can't, fails with 'Could not detect the Codex installation method. Please update manually' and changes nothing (codex-rs/cli/src/main.rs, read 2026-12-24). If this release doesn't support self-update the card shows its error. If the command succeeds but the version hasn't changed, don't offer that release again. Homebrew and npm have their own commands."
+  - id: "@openai/codex dist-tags"
+    kind: behavior
+    status: undocumented
+    usedIn: src/Deventry.Core/Agents/AgentReleaseFeed.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
+    docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
+    test: AgentProgramUpdaterTests, AgentReleaseFeedTests, CodexUpdaterTests
+    fallback: "Without a Homebrew check, npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install, never in a demo. npm followed GitHub's releases, which Codex's installer reads, within 5 to 15 minutes (2026-12). If the installer finds nothing newer, that version isn't offered again. A missing tag, a prerelease or a failed request leaves the version unknown: no badge, and Update now can still be tried."
+  - id: "Codex's installer's folders: %LOCALAPPDATA%\\Programs\\OpenAI\\Codex, ~/.local/bin, ~/.codex/packages/standalone"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
+    test: AgentProgramUpdaterTests, CodexUpdaterTests
+    fallback: "Check the launcher and its link target. A codex elsewhere, and not in Homebrew or node_modules, gets no update action: Settings says to update it the way it was installed."
+  - id: "brew upgrade --cask codex, brew outdated --cask --greedy --json=v2 codex"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Core/Agents/PackageManagers.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
+    docs: https://docs.brew.sh/Manpage
+    test: CodexUpdaterTests, PackageManagersTests
+    fallback: "Cask or formula is read from codex's path (Caskroom or Cellar), so either works. Read current_version from brew outdated's JSON, not its exit code. Empty casks and formulae lists mean up to date, unreadable output means unknown. If brew isn't found, Settings shows the command to run when a newer version is known."
+  - id: "npm install -g @openai/codex@latest"
+    kind: command
+    status: documented
+    usedIn: src/Deventry.Agents.Codex/CodexUpdates.cs
+    docs: https://learn.chatgpt.com/docs/codex/cli
+    test: CodexUpdaterTests
+    fallback: "Shown with Copy for a codex under node_modules, never run: a global npm install can need the user's own permissions."
+  - id: "https://github.com/openai/codex/releases"
+    kind: file
+    status: undocumented
+    usedIn: src/Deventry.Agents.Codex/CodexAgent.cs
+    test: AgentUpdatesTests
+    fallback: "What's new, from the update badge and Settings. If the repository moves, point it at the new releases page."
 
   # --- Requests Deventry sends ---------------------------------------------------------------------------
   - id: initialize

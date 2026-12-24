@@ -26,8 +26,10 @@ public sealed class ClaudeCodeUi : IAgentUi
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.ClaudeCodeSetupView();
 
-    /// <summary>Deventry's hidden utility session is a running <c>claude</c> too, which WinGet couldn't replace.</summary>
-    public Task BeforeUpdateAsync(Services.AppServices services) => services.StopUtilitySessionAsync();
+    public ViewModels.Settings.AgentSettingsPage CreateSettingsPage(ViewModels.Settings.SettingsContext context, AgentUpdateViewModel? updates) =>
+        new ViewModels.Settings.ClaudeCodePage(context, updates);
+
+    public Avalonia.Controls.Control CreateSettingsPageView() => new Views.Settings.ClaudeCodePageView();
 
     /// <summary>Whether to carry the session on under another account, and to trust the folder's own configuration (DESIGN.md §7).</summary>
     public Task<bool> PrepareStartAsync(TabViewModel tab, AgentStart start) => tab.PrepareClaudeCodeStartAsync(start);
@@ -48,6 +50,9 @@ public sealed class ClaudeCodeUi : IAgentUi
 
     /// <summary>A sign-in it needs: the tab waits for it, and starts once signed in (DESIGN.md §11).</summary>
     public bool ExplainStartFailure(TabViewModel tab, Exception exception) => tab.ExplainClaudeCodeStartFailure(exception);
+
+    /// <summary>The hidden utility session, which plan usage and sign-in run in: WinGet can't replace a running <c>claude</c>.</summary>
+    public Task StopBackgroundAsync(Services.AppServices services) => services.StopUtilitySessionAsync();
 
     /// <summary>Claude Code's plan is asked for, not reported (<see cref="AgentFeatures.PolledUsage"/>).</summary>
     public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;

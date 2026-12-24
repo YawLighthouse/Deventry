@@ -41,7 +41,7 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IsReadyInstalled { get; private set; }
 
-    public bool HasBadge => ReadyVersion is { } ready && !(Dismissed >= ready);
+    public bool HasBadge => _updates.Mode != AgentUpdateMode.Off && ReadyVersion is { } ready && !(Dismissed >= ready);
 
     private AgentState State => _services.State.Agents.Get<AgentState>(Agent.Kind);
 
@@ -142,7 +142,7 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
         var running = _updates.RunningVersions();
         var oldest = running.Count > 0 ? running.Min() : null;
         var lastTested = Agent.LastTestedVersion;
-        // A version npm named that the installer turned out not to have yet isn't offered again.
+        // A release the installer turned out not to have yet isn't offered again.
         var offered = _updates.OfferedVersion;
 
         if (offered is { } available)
@@ -166,30 +166,34 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
         {
             ReadyVersion = null;
             IsReadyInstalled = false;
-            DetailText = $"{Agent.Name} {installed} is installed.";
+            DetailText = installed is null ? $"{Agent.Name} isn't found yet." : $"{Agent.Name} {installed} is installed.";
         }
 
         var tabRunning = running.Count > 0;
-        var upToDate = _updates.UpToDateVersion == installed && offered is null;
+        var upToDate = installed is not null && _updates.UpToDateVersion == installed && offered is null;
         Plan = plan;
-        IsBusy = _updates.IsChecking || _updates.IsUpdating;
-        CanUpdateNow = plan is { CanRun: true } && !(plan.NeedsAgentStopped && tabRunning) && !upToDate;
-        CanUpdateOnNextLaunch = plan is { CanRun: true, NeedsAgentStopped: true } && tabRunning && !upToDate;
+        IsBusy = _updates.IsLookingAgain || _updates.IsChecking || _updates.IsUpdating;
+        // Also when the check couldn't tell, as offline: only a version known to be up to date has nothing to try.
+        var canOffer = !IsBusy && _updates.OffersUpdate;
+        CanUpdateNow = canOffer && plan is { CanRun: true } && !(plan.NeedsAgentStopped && tabRunning);
+        CanUpdateOnNextLaunch = canOffer && plan is { CanRun: true, NeedsAgentStopped: true } && tabRunning;
         IsUpdateScheduled = _updates.IsUpdateScheduled;
-        ManualCommand = plan is { Kind: AgentUpdateKind.Manual } ? plan.CommandText : null;
+        ManualCommand = canOffer && plan is { Kind: AgentUpdateKind.Manual } ? plan.CommandText : null;
         Note = CanUpdateOnNextLaunch
             ? $"WinGet can't replace {Agent.Name} while a tab is running it. Update on next launch updates it the next time Deventry starts, before any tab starts."
             : plan?.Note;
 
-        VersionText = plan is null ? $"{Agent.Name} {installed}" : $"{Agent.Name} {installed}, installed with: {plan.Method}";
+        VersionText = installed is null ? $"{Agent.Name} isn't found yet."
+            : plan is null ? $"{Agent.Name} {installed}" : $"{Agent.Name} {installed}, installed with: {plan.Method}";
         // DESIGN.md §16, "Tested versions": a quiet note either way, nothing more. Only the minimum version is required.
+        // No version is less than any other, so one that isn't found has to be left out.
         if (lastTested is not null && installed > lastTested)
         {
             VersionText += $". Newer than the last tested version ({lastTested})";
         }
-        else if (lastTested is not null && installed < lastTested)
+        else if (lastTested is not null && installed is not null && installed < lastTested)
         {
-            VersionText += $". Older than the last tested version ({lastTested}); updating is recommended";
+            VersionText += $". Older than the last tested version ({lastTested})" + (offered is not null ? "; updating is recommended" : "");
         }
         AutoUpdateText = check?.AutoUpdates is not { } autoUpdates ? null
             : check.Channel is { } channel ? $"Auto-updates: {autoUpdates} · channel: {channel}"
@@ -197,35 +201,40 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
         LastAttemptText = check?.LastAttempt is { } attempt ? $"Last update attempt: {attempt}" : null;
         Warnings = check?.Warnings ?? [];
         WarningsTitle = $"{check?.WarningsFrom ?? Agent.Name} found:";
-        CheckStatusText = _updates.IsChecking ? "Checking…"
+        CheckStatusText = _updates.IsLookingAgain || _updates.IsChecking ? "Checking…"
             : _updates.IsUpdating ? (_updates.IsInstallingAutomatically ? "Installing the update by itself…" : "Updating…")
+            : _updates.LookupError is { } problem ? problem
+            : !_updates.IsAvailable ? (installed is null ? $"{Agent.Name} isn't found yet." : $"Deventry can't check for updates to this {Agent.Name}.")
             : check is null ? (_updates.Mode == AgentUpdateMode.Off ? "Automatic checks are off." : "Not checked yet.")
             : check.Error is { } error ? $"The last check had a problem: {error}"
             : ReadyVersion is { } ready ? $"{ready} is ready. Checked {Ago(check.CheckedAt)}."
-            : $"Up to date. Checked {Ago(check.CheckedAt)}.";
-        if (_updates.LastResult is { } result && ResultText is null)
+            : _updates.NotInstallableVersion is { } unavailable && check.AvailableVersion == unavailable
+                ? $"{Agent.Name}'s installer doesn't have {unavailable} yet. Checked {Ago(check.CheckedAt)}."
+            : check.KnowsLatest || upToDate ? $"Up to date. Checked {Ago(check.CheckedAt)}."
+            : $"Couldn't find out whether a newer version is out. Checked {Ago(check.CheckedAt)}.";
+        if (_updates.LastResult is { } result && (ResultText is null || _updates.IsInstallingAutomatically))
         {
             ResultText = result.Message;
         }
         OnPropertyChanged(nameof(HasBadge));
         // Once per version (DESIGN.md §10). One that installs by itself says so when it's installed instead.
-        if (ReadyVersion is { } readyVersion && !(Notified >= readyVersion) && !(Dismissed >= readyVersion)
-            && !(!IsReadyInstalled && (_updates.WillInstall || _updates.IsInstallingAutomatically)))
+        if (HasBadge && ReadyVersion is { } readyVersion && !(Notified >= readyVersion)
+            && !_updates.IsInstallingAutomatically && !_updates.WillInstall)
         {
             State.NotifiedUpdate = readyVersion.ToString();
             _services.SaveState();
             _services.Notifications.Notify(NotificationKind.UpdateReady, BadgeText, IsReadyInstalled
                 ? "New tabs use it. Open tabs keep their version until you close them."
                 : Plan is { Kind: AgentUpdateKind.Homebrew or AgentUpdateKind.WinGet } ? $"Update it from Deventry: {Plan.Method} has it."
-                : Plan is { Kind: AgentUpdateKind.Manual } ? "See how to update it in Deventry."
-                : "Update it from Deventry.");
+                : Plan is { CanRun: false } ? "See how to update it in Deventry."
+                : "Update it from Deventry.", key: Agent.Kind);
         }
     }
 
     /// <summary>Asks the sidebar to open the update card, for a clicked notification.</summary>
-    public event Action? OpenRequested;
+    public event Action<AgentUpdateViewModel>? OpenRequested;
 
-    public void RequestOpen() => OpenRequested?.Invoke();
+    public void RequestOpen() => OpenRequested?.Invoke(this);
 
     [RelayCommand(CanExecute = nameof(CanRunUpdate))]
     private async Task UpdateNowAsync()
@@ -243,7 +252,7 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
                 ? $"{Agent.Name}'s installer doesn't have {_updates.NotInstallableVersion} yet. {upToDate} is the newest it has."
             : _updates.UpToDateVersion is { } current ? $"{Agent.Name} {current} is up to date."
             : $"{result.Message} New tabs use it.";
-        if (!result.Succeeded && Plan is { NeedsAgentStopped: true })
+        if (!result.Succeeded && CanUpdateNow && Plan is { NeedsAgentStopped: true })
         {
             // A WinGet upgrade fails while the agent is running; offer the next launch instead.
             CanUpdateOnNextLaunch = true;
@@ -262,7 +271,8 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
     private Task CheckNowAsync()
     {
         ResultText = null;
-        return _updates.CheckNowAsync();
+        Output = "";
+        return _updates.LocateAndCheckAsync();
     }
 
     private bool CanCheck() => !IsBusy;

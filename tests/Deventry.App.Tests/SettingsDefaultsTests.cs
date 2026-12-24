@@ -32,7 +32,7 @@ public class SettingsDefaultsTests
         s.Appearance.FullWidthConversation = true;
         s.DiffTool.Kind = "custom";
         s.DiffTool.CustomCommand = "meld {left} {right}";
-        s.Advanced.ExtraArguments = "--verbose";
+        s.Agents.ClaudeCode().ExtraArguments = "--verbose";
         s.Advanced.LogProtocol = true;
         var settings = new SettingsViewModel(h.Services, null);
 
@@ -68,7 +68,7 @@ public class SettingsDefaultsTests
         Assert.Equal(Density.Comfortable, settings.Appearance.Density);
         Assert.False(s.Appearance.FullWidthConversation);
         Assert.Equal("builtIn", s.DiffTool.Kind);
-        Assert.Equal("", s.Advanced.ExtraArguments);
+        Assert.Equal("", s.Agents.ClaudeCode().ExtraArguments);
         Assert.False(s.Advanced.LogProtocol);
         Assert.Equal("", settings.Appearance.CodeFont);
     }

@@ -30,7 +30,8 @@ public enum NotificationKind
 }
 
 /// <summary>Where clicking a notification goes: a tab, or an app-wide screen.</summary>
-public sealed record NotificationTarget(NotificationKind Kind, string? TabId);
+/// <param name="Key">For an app-wide one, what tells it apart from others of its kind, such as the agent an update is for.</param>
+public sealed record NotificationTarget(NotificationKind Kind, string? TabId, string? Key = null);
 
 /// <summary>
 /// Decides which OS notifications to send and routes clicks back (DESIGN.md §10), and keeps the Dock icon, taskbar
@@ -97,7 +98,7 @@ public sealed class NotificationService : IDisposable
             return false;
         }
         var id = Id(kind, tabId ?? key);
-        _shown[id] = new NotificationTarget(kind, tabId);
+        _shown[id] = new NotificationTarget(kind, tabId, tabId is null ? key : null);
         _notifier.Show(new OsNotification(id, title, body));
         return true;
     }

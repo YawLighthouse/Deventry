@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Copilot;
 using Deventry.App.Controls;
 using Deventry.App.Services;
@@ -24,6 +25,71 @@ namespace Deventry.App.UiTests;
 /// <summary>The Settings window rendered headlessly, a page at a time (DESIGN.md §14).</summary>
 public class SettingsWindowTests
 {
+    [AvaloniaFact]
+    public async Task Check_now_only_shows_Update_now_for_a_confirmed_newer_version()
+    {
+        var updater = new FakeClaudeUpdater(new Version(2, 1, 350));
+        await using var h = new TabTestHarness(updater: updater, dispatcher: new AvaloniaUiDispatcher());
+        using var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => []);
+        using var settings = new SettingsViewModel(h.Services, null, [updates]) { SelectedCategory = SettingsCategory.ClaudeCode };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        var page = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "PageScroller");
+        Button ButtonNamed(string name) => page.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, name));
+        var check = ButtonNamed("Check now");
+        var update = ButtonNamed("Update now");
+        Assert.True(check.IsEffectivelyVisible);
+        Assert.False(update.IsEffectivelyVisible);
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.False(update.IsEffectivelyVisible);
+        updater.Available = new Version(2, 1, 351);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.True(update.IsEffectivelyVisible);
+        updater.Available = null;
+        updater.KnowsLatest = false;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.True(update.IsEffectivelyVisible);
+        Assert.True(check.IsEffectivelyVisible);
+
+        var runtime = h.Services.Agents.ClaudeCode();
+        var locate = runtime.Locate;
+        runtime.Locate = _ => Task.FromResult(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "That file doesn't exist."));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.False(update.IsEffectivelyVisible);
+        Assert.Single(page.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Install Claude Code") && b.IsEffectivelyVisible);
+        runtime.Locate = locate;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        UiText.Settle(window);
+        Assert.DoesNotContain(page.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Install Claude Code") && b.IsEffectivelyVisible);
+        Assert.True(check.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task An_agents_page_shows_where_its_program_was_found()
+    {
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 350)), dispatcher: new AvaloniaUiDispatcher());
+        using var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => []);
+        using var settings = new SettingsViewModel(h.Services, null, [updates]) { SelectedCategory = SettingsCategory.ClaudeCode };
+        var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };
+        window.Show();
+        UiText.Settle(window);
+        bool Shows() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Found at claude" && t.IsEffectivelyVisible);
+        Assert.True(Shows());
+
+        settings.ClaudeCode.ProgramPath = "claude";
+        UiText.Settle(window);
+
+        Assert.False(Shows());
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData("General")]
     [InlineData("Tabs")]
@@ -186,7 +252,7 @@ public class SettingsWindowTests
         UnrealFixture.Write(h.Root, h.WorkFolder);
         var tab = await h.OpenTabAsync();
         await Waiting.UntilAsync(() => tab.ProjectTools.Project is not null, "the project", poll: () => Dispatcher.UIThread.RunJobs());
-        var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersionsOf(h.Services.ClaudeUpdates!.Agent));
+        using var updates = new AgentUpdateViewModel(h.Services, h.Services.ClaudeUpdates!, () => h.Shell.RunningVersions(AgentsService.Default));
         await h.Services.ClaudeUpdates!.CheckNowAsync();
         using var settings = new SettingsViewModel(h.Services, "me@example.com", [updates], host: h.Shell);
         var window = new SettingsWindow { DataContext = settings, Width = 900, Height = 700 };

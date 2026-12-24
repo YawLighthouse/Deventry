@@ -31,6 +31,11 @@ public sealed class CodexUi : IAgentUi
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.CodexSetupView();
 
+    public ViewModels.Settings.AgentSettingsPage CreateSettingsPage(ViewModels.Settings.SettingsContext context, AgentUpdateViewModel? updates) =>
+        new ViewModels.Settings.CodexPage(context, updates);
+
+    public Avalonia.Controls.Control CreateSettingsPageView() => new Views.Settings.CodexPageView();
+
     /// <summary>Deventry's hook for Perforce, and the point a rewind or branch goes back to (DESIGN.md §18).</summary>
     public Task<AgentLaunch> ExtendLaunchAsync(TabViewModel tab, AgentLaunch launch, AgentStart start) => tab.CodexLaunchAsync(launch, start);
 

@@ -859,6 +859,8 @@ internal sealed class TabTestHarness : IAsyncDisposable
         Services.Notifications.UseBadge(Notifier);
         // The machine running the tests doesn't decide whether the Claude app is available (its ANTHROPIC_BASE_URL, say).
         Services.RemoteControl.EnvironmentVariable = _ => null;
+        // Settings and post-update checks never look for a real installation on the test machine.
+        Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "Claude Code wasn't found."));
         // Nor whether it has Codex (DESIGN.md §18, "Codex, a second agent"): not found, unless a test says it is.
         Services.Agents.Codex().Find = _ => Task.FromResult(new CodexLocateResult(null, CodexInstallProblem.NotFound, "Codex wasn't found."));
         // Nor GitHub Copilot CLI (DESIGN.md §18, "GitHub Copilot CLI, a third agent").
@@ -883,10 +885,10 @@ internal sealed class TabTestHarness : IAsyncDisposable
         // Never the real installer: it would install Claude Code on the machine running the tests.
         Services.InstallerFactory = () => Installer;
         Services.Agents.Codex().InstallerFactory = () => CodexInstaller;
-        // Never a real updater either: only a test's own plays an agent's installation (DESIGN.md §12).
-        Services.UpdaterFactory = (agent, _) => agent.Kind == Services.Agents.ClaudeCode().Type.Kind ? updater : null;
+        Services.UpdaterFactory = (agent, _) => agent == ClaudeCodeAgent.Instance ? updater : null;
         if (updater is not null)
         {
+            Services.Agents.ClaudeCode().Locate = path => Task.FromResult(new ClaudeLocateResult(new ClaudeInstall(path ?? "claude", updater.Installed), null, null));
             Services.UseInstall(new ClaudeInstall("claude", updater.Installed));
         }
         Services.ProjectsDirectory = ProjectsDirectory;

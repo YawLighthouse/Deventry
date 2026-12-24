@@ -36,6 +36,11 @@ public sealed class CopilotUi : IAgentUi
 
     public Avalonia.Controls.Control CreateSetupView() => new Views.CopilotSetupView();
 
+    public ViewModels.Settings.AgentSettingsPage CreateSettingsPage(ViewModels.Settings.SettingsContext context, AgentUpdateViewModel? updates) =>
+        new ViewModels.Settings.CopilotPage(context, updates);
+
+    public Avalonia.Controls.Control CreateSettingsPageView() => new Views.Settings.CopilotPageView();
+
     /// <summary>None: Copilot doesn't say its plan's limits over ACP.</summary>
     public Usage.UsageSnapshot? ReadLimits(System.Text.Json.Nodes.JsonObject raw, DateTimeOffset now) => null;
 

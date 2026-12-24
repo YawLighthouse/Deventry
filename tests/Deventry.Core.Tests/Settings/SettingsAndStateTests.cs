@@ -238,6 +238,7 @@ public sealed class SettingsAndStateTests : IDisposable
         saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).KnownModels = [new ModelInfo("opus", "claude-opus-5-5", "Opus", "Most capable", true, ["low", "high"])];
         saved.Agents.Get<AgentState>(AgentKinds.ClaudeCode).DismissedUpdate = "2.1.290";
         saved.Agents.Get<AgentState>("codex").NotifiedUpdate = "0.179.0";
+        saved.Agents.Get<AgentState>("copilot").UpdateOnNextLaunch = true;
         await store.SaveAsync(saved, TestContext.Current.CancellationToken);
 
         var loaded = store.Load();
@@ -248,6 +249,8 @@ public sealed class SettingsAndStateTests : IDisposable
         Assert.Equal(["low", "high"], model.SupportedEffortLevels);
         Assert.Equal("2.1.290", loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).DismissedUpdate);
         Assert.Equal("0.179.0", loaded.Agents.Get<AgentState>("codex").NotifiedUpdate);
+        Assert.True(loaded.Agents.Get<AgentState>("copilot").UpdateOnNextLaunch);
+        Assert.False(loaded.Agents.Get<AgentState>(AgentKinds.ClaudeCode).UpdateOnNextLaunch);
         Assert.Equal(started, loaded.Tabs.Single().SessionStartedAt);
     }
 

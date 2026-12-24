@@ -6,24 +6,17 @@ using Deventry.Core.Agents;
 namespace Deventry.App.ViewModels.Settings;
 
 /// <summary>
-/// Settings → Agents → Claude Code (DESIGN.md §14): the installed version and its updates, the path to it, the accounts
-/// its tabs run under (<c>ClaudeCodePage.Accounts.cs</c>), what a new Claude Code tab starts with
-/// (<c>ClaudeCodePage.NewTabs.cs</c>), how a session starts (its name, folder trust, the login shell's environment,
-/// checkpoints, the task list, the fallback model, extra arguments), and the Claude app. Dispose it with the window.
+/// Settings → Agents → Claude Code (DESIGN.md §14), in the sections every agent's page shares (<see cref="AgentSettingsPage"/>):
+/// the installed version and its updates, the path to it, the accounts its tabs run under (<c>ClaudeCodePage.Accounts.cs</c>),
+/// what a new Claude Code tab starts with (<c>ClaudeCodePage.NewTabs.cs</c>), how its sessions start (their names, the login
+/// shell's environment, checkpoints, the task list, the fallback model, extra arguments), then its own: the Claude app, and
+/// what an organization has turned off. Dispose it with the window.
 /// </summary>
-public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
+public sealed partial class ClaudeCodePage : AgentSettingsPage
 {
-    public ClaudeCodePage(SettingsContext context, string? accountText) : base(context, SettingsCategory.ClaudeCode)
+    public ClaudeCodePage(SettingsContext context, AgentUpdateViewModel? updates) : base(context, ClaudeCodeAgent.Instance, updates)
     {
-        AccountText = accountText ?? "Not signed in";
-        Section("installed", "Claude Code",
-        [
-            Info("agents.claude-code.version", "Installed version", keywords: ["installed with", "update now", "claude doctor", "what's new"]),
-            Setting("agents.claude-code.updates", "Updates", s => s.Agents.ClaudeCode().Updates, (s, v) => s.Agents.ClaudeCode().Updates = v,
-                AgentUpdateChoice.Description, keywords: [.. AgentUpdateChoice.Keywords, "update claude code"]),
-            Setting("agents.claude-code.path", "Path to claude", s => s.Agents.ClaudeCode().Path, (s, v) => s.Agents.ClaudeCode().Path = v,
-                "Empty finds Claude Code by itself. A change takes effect the next time Deventry starts.", keywords: ["executable", "binary", "location"]),
-        ]);
+        InstalledSection("Anthropic's coding agent. Deventry runs it through its stream-json mode, a tab at a time.", ["claude doctor"]);
         Editors = [.. Accounts.All.Select(NewEditor)];
         KindChoices = [new AccountKindChoice("Anthropic API key", null), .. CloudProviders.All.Select(p => new AccountKindChoice(p.Name, p)),
             .. LocalServers.All.Select(k => new AccountKindChoice(k.Name, null, k))];
@@ -49,18 +42,11 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
                 keywords: ["new account", "api key account", "console", "cloud provider", "amazon bedrock", "aws", "claude platform on aws", "google cloud", "vertex ai",
                     "agent platform", "microsoft foundry", "azure", "third-party"]),
         ]);
-        Section("newTabs", "New Claude Code tabs",
-        [
-            Setting("agents.claude-code.newTabs.model", "Model", s => s.Agents.ClaudeCode().NewTabs.Model, (s, v) => s.Agents.ClaudeCode().NewTabs.Model = v,
-                keywords: ["default model", "opus", "sonnet", "haiku"], overrideKey: TabOverrideKeys.Model),
-            Setting("agents.claude-code.newTabs.effort", "Effort", s => s.Agents.ClaudeCode().NewTabs.Effort, (s, v) => s.Agents.ClaudeCode().NewTabs.Effort = v,
-                "How hard the model thinks before it answers.", keywords: ["default effort", "thinking"], overrideKey: TabOverrideKeys.Effort),
-            Setting("agents.claude-code.newTabs.mode", "Permission mode", s => s.Agents.ClaudeCode().NewTabs.Mode, (s, v) => s.Agents.ClaudeCode().NewTabs.Mode = v,
-                "What Claude may do without asking first.",
-                "Claude Code's default is what your settings and your organization's make it, usually Auto. A project's own settings can still change it for its tabs.",
-                ["default permission mode", "auto", "plan", "accept edits", "bypass"], TabOverrideKeys.PermissionMode),
-        ], description: "Each tab can change these for itself, from Tab settings… in its menu.");
-        Section("sessions", "Starting a session",
+        NewTabsSection("Permission mode", "What Claude may do without asking first.",
+            ["default permission mode", "auto", "plan", "accept edits", "bypass"],
+            "Claude Code's default is what your settings and your organization's make it, usually Auto. A project's own settings can still change it for its tabs.",
+            ["opus", "sonnet", "haiku"], "Each tab can change these for itself, from Tab settings… in its menu.", tabsOverride: true);
+        SessionsSection(
         [
             Setting("general.renameInClaudeCode", "Name each tab's session in Claude Code after the tab", s => s.General.RenameInClaudeCode, (s, v) => s.General.RenameInClaudeCode = v,
                 "So other sessions, and claude --resume <name> in a terminal, find it by name.",
@@ -84,9 +70,7 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
                 "Each summary is a small extra model call, which counts toward your usage.", ["agents", "agent map"]),
             Setting("agents.claude-code.fallbackModel", "Fallback model", s => s.Agents.ClaudeCode().FallbackModel, (s, v) => s.Agents.ClaudeCode().FallbackModel = v,
                 "When a tab's model is overloaded, Claude Code switches to this one rather than wait.", keywords: ["overloaded", "529"]),
-            Setting("advanced.extraArguments", "Extra arguments for every claude process", s => s.Advanced.ExtraArguments, (s, v) => s.Advanced.ExtraArguments = v,
-                "Split on spaces and added after Deventry's own.", keywords: ["command line", "flags", "cli"]),
-        ], description: "These apply to tabs started after a change.");
+        ]);
         Section("claudeApp", "Claude app",
         [
             Setting("agents.claude-code.connectNewTabsToClaudeApp", "Connect new tabs to the Claude app", s => s.Agents.ClaudeCode().ConnectNewTabsToClaudeApp,
@@ -110,12 +94,17 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
         RemoteControl.AvailabilityChanged += OnRemoteControlAvailabilityChanged;
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
+        base.Dispose();
         Accounts.Changed -= OnAccountsChanged;
         RemoteControl.RulesChanged -= OnRulesChanged;
         RemoteControl.AvailabilityChanged -= OnRemoteControlAvailabilityChanged;
     }
+
+    public override string ProgramName => "claude";
+
+    public override string ExtraArgumentsExample => "for example --add-dir ../shared";
 
     public override string IconKey => "IconCardClaude";
 
@@ -123,55 +112,41 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
 
     // ---- The installed version and the account ----------------------------------------------------------------------
 
-    public string AccountText { get; }
+    private ClaudeInstallViewModel? _notFound;
+
+    public override ClaudeInstallViewModel? NotFound => Services.Agents.ClaudeCode().Found is { IsUsable: false } result
+        ? _notFound ??= new ClaudeInstallViewModel(result, Services.Platform, CheckAfterInstallAsync, install: ClaudeCodeSetupViewModel.InstallFor(Services, result))
+        : null;
+
+    protected override void OnRuntimeChanged()
+    {
+        base.OnRuntimeChanged();
+        _notFound = null;
+        OnPropertyChanged(nameof(NotFound));
+    }
+
+    private Task CheckAfterInstallAsync(string? path)
+    {
+        ProgramPath = path ?? "";
+        return Services.UpdatesFor(Agent).LocateAndCheckAsync();
+    }
+
+    /// <summary>Who Default is signed in as, for a window without <see cref="Account"/>.</summary>
+    public string AccountText { get; set; } = "Not signed in";
 
     /// <summary>Default's sign-in, with <b>Sign in</b> and <b>Sign out</b> wired to the header's (DESIGN.md §11). Null in some tests.</summary>
     public AccountViewModel? Account { get; internal set; }
 
     public bool HasAccount => Account is not null;
 
-    /// <summary>
-    /// Version, install method, update checks and <b>Update now</b> (DESIGN.md §12): the sidebar's badge's. Null before
-    /// Claude Code is found.
-    /// </summary>
-    public AgentUpdateViewModel? Updates => Context.UpdatesOf(ClaudeCodeAgent.Instance);
-
-    public bool HasUpdates => Updates is not null;
-
-    public IReadOnlyList<AgentUpdateChoice> UpdateChoices => AgentUpdateChoice.All;
-
-    /// <summary><b>Updates</b>: tell, install by themselves, or don't check (DESIGN.md §12, "Each agent's updates").</summary>
-    public AgentUpdateChoice UpdatesChoice
-    {
-        get => AgentUpdateChoice.Of(Settings.Agents.ClaudeCode().Updates);
-        set => Set(value?.Mode ?? AgentUpdateMode.Tell, v => Settings.Agents.ClaudeCode().Updates = v);
-    }
-
-    public string InstalledText => Services.Install is { } install
+    public override string InstalledText => Services.Install is { } install
         ? $"Claude Code {install.Version} at {install.Path}. Last tested with {ClaudeLocator.LastTestedVersion}"
             + (install.Version > ClaudeLocator.LastTestedVersion ? " (this version is newer)."
-                : install.Version < ClaudeLocator.LastTestedVersion ? " (this version is older; updating is recommended)."
+                : install.Version < ClaudeLocator.LastTestedVersion ? " (this version is older)."
                 : ".")
         : "Claude Code wasn't found.";
 
-    /// <summary>Null (empty) finds Claude Code automatically. Takes effect the next time Deventry starts.</summary>
-    public string ClaudePath
-    {
-        get => Settings.Agents.ClaudeCode().Path ?? "";
-        set => Set(value, v => Settings.Agents.ClaudeCode().Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
-    }
-
-    [RelayCommand]
-    private async Task BrowseClaudePathAsync()
-    {
-        if (await Services.Platform.PickFileAsync("Choose the claude executable") is { } path)
-        {
-            ClaudePath = path;
-            OnPropertyChanged(nameof(ClaudePath));
-        }
-    }
-
-    // ---- Starting a session (DESIGN.md §5, "Rewind and branch"; §7, "Folder trust"; §13) ---------------------------
+    // ---- Sessions (DESIGN.md §5, "Rewind and branch"; §7, "Folder trust"; §13) -----------------------------------------
 
     public bool RenameInClaudeCode
     {
@@ -209,12 +184,6 @@ public sealed partial class ClaudeCodePage : SettingsPage, IDisposable
     {
         get => Settings.Agents.ClaudeCode().SubagentProgressSummaries;
         set => Set(value, v => Settings.Agents.ClaudeCode().SubagentProgressSummaries = v);
-    }
-
-    public string ExtraArguments
-    {
-        get => Settings.Advanced.ExtraArguments;
-        set => Set(value, v => Settings.Advanced.ExtraArguments = v ?? "");
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
+using System.Globalization;
 using Deventry.Agents.Codex;
 using Deventry.Agents.Copilot;
 using Deventry.Core.Agents;
+using Deventry.Core.Diffs;
 using Deventry.Core.Processes;
 using Deventry.Core.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -18,7 +20,7 @@ public class AgentProgramUpdaterTests
     [Fact]
     public void Codex_from_its_installer_updates_itself()
     {
-        var plan = CodexUpdates.PlanFor("/home/me/.local/bin/codex", null, "/opt/homebrew/bin/brew");
+        var plan = CodexUpdates.PlanFor("/home/me/.local/bin/codex", null, new Probe());
 
         Assert.Equal((AgentUpdateKind.SelfUpdate, "Codex's installer"), (plan.Kind, plan.Method));
         Assert.Equal(["update"], plan.Command!.Arguments);
@@ -29,38 +31,67 @@ public class AgentProgramUpdaterTests
     public void Codex_from_npm_shows_the_command_to_run()
     {
         // Deventry starts the program inside npm's package, which codex update may not know as npm's.
-        var plan = CodexUpdates.PlanFor(@"C:\Users\me\AppData\Roaming\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe", null, null);
+        var plan = CodexUpdates.PlanFor(@"C:\Users\me\AppData\Roaming\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe", null, new Probe());
 
         Assert.Equal((AgentUpdateKind.Manual, "npm (global)", "npm install -g @openai/codex@latest"), (plan.Kind, plan.Method, plan.CommandText));
         Assert.False(plan.CanRun);
     }
 
     [Theory]
-    [InlineData("/opt/homebrew/Caskroom/codex/0.170.0/codex-aarch64-apple-darwin", "codex")]
-    [InlineData("/home/linuxbrew/.linuxbrew/Cellar/codex/0.170.0/bin/codex", "codex")]
-    public void Codex_from_Homebrew_upgrades_with_brew(string resolved, string package)
+    [InlineData("/usr/local/bin/codex", "/usr/local/lib/node_modules/@openai/codex/bin/codex.js", AgentUpdateKind.Manual)]
+    [InlineData("/usr/bin/codex", "/home/me/.codex/packages/standalone/0.170.0/codex", AgentUpdateKind.SelfUpdate)]
+    public void A_link_can_identify_the_installer(string path, string? resolved, AgentUpdateKind kind)
     {
-        var plan = CodexUpdates.PlanFor("/opt/homebrew/bin/codex", resolved, "/opt/homebrew/bin/brew");
-        var withoutBrew = CodexUpdates.PlanFor("/opt/homebrew/bin/codex", resolved, null);
+        var plan = CodexUpdates.PlanFor(path, resolved, new Probe());
 
-        Assert.Equal(AgentUpdateKind.Homebrew, plan.Kind);
-        Assert.Equal(["upgrade", package], plan.Command!.Arguments);
-        Assert.Equal(["outdated", "--greedy", "--json=v2", package], plan.Check!.Arguments);
-        Assert.Equal((AgentUpdateKind.Manual, $"brew upgrade {package}"), (withoutBrew.Kind, withoutBrew.CommandText));
+        Assert.Equal(kind, plan.Kind);
+        Assert.Equal(kind == AgentUpdateKind.SelfUpdate, plan.CanRun);
+    }
+
+    /// <summary>A folder of the user's own, a <c>CODEX_HOME</c> somewhere else, or a Linux package's: the program works out its own install.</summary>
+    [Theory]
+    [InlineData("/usr/bin/{0}")]
+    [InlineData("/opt/tools/{0}")]
+    [InlineData("/srv/agents/packages/standalone/releases/1.0.0/{0}")]
+    [InlineData(@"D:\Tools\{0}.exe")]
+    public void A_program_from_anywhere_else_is_asked_to_update_itself(string path)
+    {
+        foreach (var plan in new[] { CodexUpdates.PlanFor(string.Format(CultureInfo.InvariantCulture, path, "codex"), null, new Probe("brew", "winget.exe")),
+            CopilotUpdates.PlanFor(string.Format(CultureInfo.InvariantCulture, path, "copilot"), null, new Probe("brew", "winget.exe")) })
+        {
+            Assert.Equal((AgentUpdateKind.SelfUpdate, "Unknown"), (plan.Kind, plan.Method));
+            Assert.Equal(["update"], plan.Command!.Arguments);
+            Assert.False(plan.NeedsAgentStopped);
+        }
     }
 
     [Theory]
-    [InlineData(@"C:\Users\me\AppData\Roaming\npm\node_modules\@github\copilot\copilot.exe", "npm (global)")]
-    [InlineData("/opt/homebrew/Caskroom/copilot-cli/1.0.128/copilot", "Homebrew (copilot-cli)")]
-    [InlineData(@"C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\GitHub.Copilot_x\copilot.exe", "WinGet")]
-    [InlineData("/home/me/.local/bin/copilot", "Its installer")]
-    public void Copilot_updates_itself_however_it_was_installed(string path, string method)
+    [InlineData("/opt/homebrew/Caskroom/codex/0.170.0/codex-aarch64-apple-darwin", "--cask")]
+    [InlineData("/home/linuxbrew/.linuxbrew/Cellar/codex/0.170.0/bin/codex", "--formula")]
+    public void Codex_from_Homebrew_upgrades_with_brew(string resolved, string type)
     {
-        var plan = CopilotUpdates.PlanFor(path, null, "/opt/homebrew/bin/brew");
+        var plan = CodexUpdates.PlanFor("/opt/homebrew/bin/codex", resolved, new Probe("brew"));
+        var withoutBrew = CodexUpdates.PlanFor("/opt/homebrew/bin/codex", resolved, new Probe());
 
-        Assert.Equal((AgentUpdateKind.SelfUpdate, method), (plan.Kind, plan.Method));
-        Assert.Equal(["update"], plan.Command!.Arguments);
-        Assert.False(plan.NeedsAgentStopped);
+        Assert.Equal(AgentUpdateKind.Homebrew, plan.Kind);
+        Assert.Equal(["upgrade", type, "codex"], plan.Command!.Arguments);
+        Assert.Equal(type, plan.Check!.Arguments[1]);
+        Assert.Equal((AgentUpdateKind.Manual, "brew upgrade codex"), (withoutBrew.Kind, withoutBrew.CommandText));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\me\AppData\Roaming\npm\node_modules\@github\copilot\copilot.exe", AgentUpdateKind.SelfUpdate, "npm (global)")]
+    [InlineData("/opt/homebrew/Caskroom/copilot-cli/1.0.128/copilot", AgentUpdateKind.Homebrew, "Homebrew (copilot-cli)")]
+    [InlineData(@"C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\GitHub.Copilot_x\copilot.exe", AgentUpdateKind.WinGet, "WinGet")]
+    [InlineData(@"C:\Program Files\WinGet\Links\copilot.exe", AgentUpdateKind.WinGet, "WinGet")]
+    [InlineData("/home/me/.local/bin/copilot", AgentUpdateKind.SelfUpdate, "Its installer")]
+    public void Copilot_updates_through_its_package_manager_or_itself(string path, AgentUpdateKind kind, string method)
+    {
+        var plan = CopilotUpdates.PlanFor(path, null, new Probe("brew", "winget.exe"));
+
+        Assert.Equal((kind, method), (plan.Kind, plan.Method));
+        Assert.Equal(kind == AgentUpdateKind.SelfUpdate ? "update" : "upgrade", plan.Command!.Arguments[0]);
+        Assert.Equal(kind == AgentUpdateKind.WinGet, plan.NeedsAgentStopped);
     }
 
     [Theory]
@@ -71,7 +102,7 @@ public class AgentProgramUpdaterTests
     [InlineData("not json", null)]
     public void Reads_what_Homebrew_has(string json, string? expected)
     {
-        Assert.Equal(expected is null ? null : Version.Parse(expected), BrewOutdated.Parse(json, "codex"));
+        Assert.Equal(expected is null ? null : Version.Parse(expected), PackageManagers.ParseBrewOutdated(json, "codex"));
     }
 
     // ---- Checking and updating -----------------------------------------------------------------------------------------
@@ -90,10 +121,10 @@ public class AgentProgramUpdaterTests
                 _ => new ProcessResult(1, "", "unexpected"),
             },
         };
-        var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0","alpha":"0.180.0-alpha.20"}""");
+        var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
         using var http = new HttpClient(npm);
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/.local/bin/codex", temp.Path, launcher, new FakeTimeProvider(),
-            environmentOverrides: CodexUpdates.Variables, releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            environmentOverrides: CodexUpdates.Variables, releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
         var lines = new List<string>();
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
@@ -117,6 +148,33 @@ public class AgentProgramUpdaterTests
     }
 
     [Fact]
+    public async Task A_copy_from_somewhere_else_says_a_newer_version_is_out_and_why_it_couldnt_install_it()
+    {
+        using var temp = new TempFolder();
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = spec => spec.Arguments switch
+            {
+                ["--version"] => new ProcessResult(0, "codex-cli 0.170.0", ""),
+                // What codex update says of an install it doesn't know, which it leaves alone.
+                ["update"] => new ProcessResult(1, "", "Error: Could not detect the Codex installation method. Please update manually: https://developers.openai.com/codex/cli/"),
+                _ => new ProcessResult(1, "", "unexpected"),
+            },
+        };
+        using var http = new HttpClient(new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}"""));
+        var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/tools/codex", temp.Path, launcher, new FakeTimeProvider(),
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
+
+        var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+
+        var result = await updater.UpdateAsync(check.Plan, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Version(0, 179, 0), check.AvailableVersion);
+        Assert.False(result.Succeeded);
+        Assert.Contains("Please update manually", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Copilot_reads_its_version_and_says_why_an_update_failed()
     {
         using var temp = new TempFolder();
@@ -133,7 +191,7 @@ public class AgentProgramUpdaterTests
         var npm = new FakeHttpHandler().OnJson(CopilotTags, """{"latest":"1.0.129","prerelease":"1.0.130-2"}""");
         using var http = new HttpClient(npm);
         var updater = new AgentProgramUpdater(CopilotUpdates.Program, "/home/me/.local/bin/copilot", temp.Path, launcher, new FakeTimeProvider(),
-            environmentOverrides: CopilotUpdates.Variables, releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            environmentOverrides: CopilotUpdates.Variables, releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
         var result = await updater.UpdateAsync(check.Plan, cancellationToken: TestContext.Current.CancellationToken);
@@ -160,10 +218,12 @@ public class AgentProgramUpdaterTests
         };
         var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
         using var http = new HttpClient(npm);
-        var program = new AgentProgram("Codex", CodexUpdates.NpmPackage, CodexUpdates.Program.ParseVersion,
-            (path, _, _) => CodexUpdates.PlanFor(path, "/opt/homebrew/Caskroom/codex/0.170.0/codex", "/opt/homebrew/bin/brew"));
+        var program = CodexUpdates.Program with
+        {
+            PlanFor = (path, _, _) => CodexUpdates.PlanFor(path, "/opt/homebrew/Caskroom/codex/0.170.0/codex", new Probe("brew")),
+        };
         var updater = new AgentProgramUpdater(program, "/opt/homebrew/bin/codex", temp.Path, launcher, new FakeTimeProvider(),
-            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -175,16 +235,26 @@ public class AgentProgramUpdaterTests
     public async Task A_version_it_cant_read_is_reported_beside_whats_out()
     {
         using var temp = new TempFolder();
-        var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(1, "", "boom") };
+        var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(1, "", "Failed to load 0.170.0") };
         var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
         using var http = new HttpClient(npm);
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/.local/bin/codex", temp.Path, launcher, new FakeTimeProvider(),
-            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(check.InstalledVersion);
         Assert.NotNull(check.Error);
-        Assert.Equal(new Version(0, 179, 0), check.AvailableVersion);
+        Assert.Equal(new Version(0, 179, 0), check.LatestVersion);
+        Assert.Null(check.AvailableVersion);
+    }
+
+    private sealed class Probe(params string[] programs) : IFileProbe
+    {
+        public bool FileExists(string path) => false;
+
+        public string? FindOnPath(string fileName) => programs.Contains(fileName) ? fileName : null;
+
+        public string ExpandEnvironmentVariables(string path) => path;
     }
 }

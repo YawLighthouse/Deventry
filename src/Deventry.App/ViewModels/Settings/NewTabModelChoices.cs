@@ -5,17 +5,21 @@ using Deventry.Core.Sessions;
 namespace Deventry.App.ViewModels.Settings;
 
 /// <summary>
-/// The Model and Effort of Settings → Agents → Codex and → GitHub Copilot (DESIGN.md §14, "New tabs"): agents that list their
-/// models. The model is a dropdown of the names Copilot or Codex gave, each a choice whose label is the model's
-/// <see cref="ModelInfo.DisplayName"/> and whose setting is its <see cref="ModelInfo.Value"/>; the effort is one the chosen
-/// model offers, which is its tier for a model whose <see cref="ModelInfo.EffortLabel"/> says so.
+/// The Model and Effort of each agent's page in Settings → Agents (DESIGN.md §14, "New tabs"). The model is a dropdown of
+/// the names the agent gave, each a choice whose label is the model's <see cref="ModelInfo.DisplayName"/> and whose setting
+/// is its <see cref="ModelInfo.Value"/>; the effort is one the chosen model offers, which is its tier for a model whose
+/// <see cref="ModelInfo.EffortLabel"/> says so.
 /// </summary>
 /// <param name="catalog">The models the agent last offered on this machine.</param>
-/// <param name="agentName">As the box says it: Copilot, Codex.</param>
-public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentName)
+/// <param name="agentName">As the box says it: Claude Code, Copilot, Codex.</param>
+/// <param name="builtIn">The models offered until the agent has listed its own, for one that names them before it has started; null for none.</param>
+public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentName, IReadOnlyList<ModelInfo>? builtIn = null)
 {
     /// <summary>What the agent offered, without Claude Code's own <c>default</c> entry.</summary>
-    public IReadOnlyList<ModelInfo> Models => [.. catalog.Known.Where(m => m.Value != "default")];
+    private IReadOnlyList<ModelInfo> Listed => [.. catalog.Known.Where(m => m.Value != "default")];
+
+    /// <summary>What the agent offered, or the built-in list until it has.</summary>
+    public IReadOnlyList<ModelInfo> Models => Listed is { Count: > 0 } listed ? listed : builtIn ?? [];
 
     /// <summary>
     /// The agent's own default, then the models it offered; the saved <paramref name="saved"/> model too when the agent isn't
@@ -40,12 +44,17 @@ public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentN
     internal static string DefaultEffortLabel(ModelInfo? model, string fallback = "The model's default") =>
         model?.EffortLabel is { } label ? $"The default {label.ToLowerInvariant()}" : fallback;
 
-    /// <summary>The model's default, then the levels it offers; the saved effort too when it's no longer one of them.</summary>
+    /// <summary>
+    /// The model's default, then the levels it offers; the saved effort too when it's no longer one of them. With no model
+    /// chosen and none the agent's own default (Claude Code names none), every level any model offers, in the agent's order.
+    /// </summary>
     public IReadOnlyList<Choice> EffortChoices(string? modelId, string? saved)
     {
         var model = EffortModel(modelId);
+        var levels = model?.SupportedEffortLevels
+            ?? (modelId is null ? Models.SelectMany(m => m.SupportedEffortLevels).Distinct(StringComparer.Ordinal).ToList() : []);
         var choices = new List<Choice> { new(null, DefaultEffortLabel(model)) };
-        choices.AddRange((model?.SupportedEffortLevels ?? []).Select(level => new Choice(level, Formats.Capitalize(level))));
+        choices.AddRange(levels.Select(level => new Choice(level, Formats.Capitalize(level))));
         if (saved is not null && choices.All(c => c.Value != saved))
         {
             choices.Add(new Choice(saved, Formats.Capitalize(saved)));
@@ -68,7 +77,7 @@ public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentN
     /// </summary>
     public string? ModelNote(string? modelId)
     {
-        var models = Models;
+        var models = Listed;
         return models.Count == 0 ? $"{agentName} lists its models once it has started a tab or signed in."
             : modelId is not null && models.All(m => m.Value != modelId) ? $"{agentName} isn't offering this model to your account right now."
             : null;
@@ -76,7 +85,7 @@ public sealed class NewTabModelChoices(IAgentModelCatalog catalog, string agentN
 
     /// <summary>The effort a model keeps when it's chosen: the saved one if the model offers it, else none, which is its default.</summary>
     public string? EffortKept(string? modelId, string? saved) =>
-        saved is null || EffortModel(modelId)?.SupportedEffortLevels.Contains(saved, StringComparer.Ordinal) == true ? saved : null;
+        saved is null || EffortChoices(modelId, null).Any(c => c.Value == saved) ? saved : null;
 
     /// <summary>
     /// The effort a new tab of an agent that lists its models starts at: Settings' own, when the model it starts on offers it

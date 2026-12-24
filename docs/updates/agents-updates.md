@@ -21,11 +21,15 @@ A small badge appears at the foot of the sidebar for each agent with something t
 
 Choose it to open a card with the current and the new version, **What's new** (a link to the agent's changelog or releases), and the actions that apply:
 
-- **Update now** runs the update and shows its output in the card. When it works, the card reports the new version. When nothing newer was out, it says so, and **Update now** isn't offered again until the next check, or until **Check now** in Settings runs one.
-- **Update on next launch**, for installs that can't be replaced while a tab runs them (see the tables). It runs the update the next time Deventry starts, before any tab starts. **Don't update on next launch** takes it back.
+- **Update now** appears when Deventry can install the new version for you. It shows the command's output in the card and reports the new version. When you need to run a command yourself, the card shows it with **Copy** instead.
+- **Update on next launch** takes its place when a running tab prevents the update. Before starting the agent's tabs next time, Deventry checks again and runs the update unless the agent turns out to be up to date. **Don't update on next launch** cancels it.
 - **Dismiss** hides the badge until a newer version comes along. It stays hidden across restarts, and goes away by itself once no open tab runs an older version.
 
 Each agent's page in Settings → Agents shows the same details and actions, under its installed version and how it was installed. Claude Code's also shows whether it updates itself, its channel, the last update attempt, and any warnings `claude doctor` found, with the fix it suggests.
+
+After installing an agent or changing its path, choose **Check now**. Deventry looks for the program again, using the path you gave it or searching automatically if you left it empty. If the program can't be used, the page says why instead of offering updates for the old one.
+
+*Up to date* means Deventry found no newer version, so there's no **Update now**. *Couldn't find out whether a newer version is out* means it couldn't get an answer, as when you're offline. You can still choose **Update now**: the agent's own updater, or your package manager, looks for a newer version and installs it if there is one. Or choose **Check now** to ask again.
 
 ## Tell me, or install them automatically
 
@@ -33,7 +37,7 @@ Each agent's page in Settings → Agents has **Updates**:
 
 - **Tell me when there's one**, the default: the badge and a notification, once for each version, and you choose when.
 - **Install them automatically**: Deventry installs a new version as soon as a check finds it, and a notification says when it's installed. Open tabs keep the version they started with, and new tabs use the new one. Where Windows can't replace a program a tab is running (WinGet), it waits for the next launch. An update that needs administrator rights, or that you run yourself (npm's Codex), still only tells you. One that fails isn't tried again by itself: the badge offers it, with what went wrong.
-- **Don't check**: no checks, and no badge. **Check now** still runs one.
+- **Don't check**: no automatic checks and no badge. **Check now** still runs one. If you turned off automatic checks for Claude Code before, this is already selected.
 
 **Install them automatically** is Deventry's choice, and it goes ahead even when the agent's own updates are turned off. Only Claude Code's `DISABLE_UPDATES`, often set by an administrator, stops it: then Deventry shows the version and doesn't offer to update.
 
@@ -45,8 +49,8 @@ Each agent's page in Settings → Agents has **Updates**:
 |---|---|---|
 | The native installer | Updates itself in the background when you start it in a terminal, unless that's turned off; not, it seems, in Deventry's tabs. The new version is used the next time a `claude` starts. | Tells you an update is out, or installed. **Update now** runs `claude update`. |
 | npm | Updates itself, if the npm global folder is writable. | The same. If it can't update, the card shows the fix `claude doctor` suggests. |
-| Homebrew | Doesn't update itself. | **Update now** runs `brew upgrade claude-code`, or `claude-code@latest` for that cask. |
-| WinGet | Doesn't update itself. | **Update now** runs `winget upgrade Anthropic.ClaudeCode`. Windows locks a running program, so this fails while a tab runs it, and **Update on next launch** takes its place. |
+| Homebrew | Doesn't update itself. | **Update now** runs `brew upgrade --cask claude-code`, or uses `claude-code@latest` for that cask. |
+| WinGet | Doesn't update itself. | **Update now** runs `winget upgrade --id Anthropic.ClaudeCode`. Windows locks a running program, so while a tab runs it, **Update on next launch** takes its place. |
 | apt, dnf or apk | Needs administrator rights. | Shows the command, with **Copy**. Run it in a terminal; Deventry doesn't. |
 
 Claude Code's own docs describe [its installation and updates](https://code.claude.com/docs/en/setup).
@@ -56,12 +60,18 @@ Claude Code's own docs describe [its installation and updates](https://code.clau
 | How Codex was installed | What Deventry does |
 |---|---|
 | Its own installer (**Install Codex**, or the command from its docs) | **Update now** runs `codex update`. |
-| Homebrew | **Update now** runs `brew upgrade codex`. |
+| Homebrew | **Update now** runs `brew upgrade --cask codex`, or uses `--formula` for a formula. |
 | npm | Shows `npm install -g @openai/codex@latest`, with **Copy**. Run it in a terminal with Codex's tabs closed: Deventry runs the program inside npm's package, which `codex update` may not know as npm's. |
 
 ### GitHub Copilot
 
-However GitHub Copilot CLI was installed, **Update now** runs `copilot update`, which puts the new version where Copilot keeps its versions, and Deventry's tabs use it from their next start.
+| How GitHub Copilot CLI was installed | What Deventry does |
+|---|---|
+| WinGet | **Update now** runs `winget upgrade --id GitHub.Copilot`. While a tab runs Copilot, **Update on next launch** takes its place. |
+| Homebrew | **Update now** runs `brew upgrade --cask copilot-cli`, or uses `--formula` for a formula. |
+| npm or Copilot's install script | **Update now** runs `copilot update`. New tabs use the version Copilot puts in its cache. |
+
+If Deventry can't tell how you installed Codex or GitHub Copilot, as when it's in a folder of your own, **Update now** runs `codex update` or `copilot update` all the same. If the agent can't tell either, the card shows what it said: update it the way you installed it, then choose **Check now**.
 
 ## Tabs keep their version
 
@@ -75,11 +85,12 @@ A tab running an older version says so in its tooltip: *Running 2.1.284; 2.1.290
 
 ## When Deventry checks
 
-At launch and every 4 hours, Deventry asks each agent it found for its version. For Claude Code it also reads what `claude doctor` reports. Homebrew and WinGet installs are asked of the package manager. For the rest, Deventry asks npm, where every agent publishes its releases, which version is out: for Claude Code, the version its release channel is on. That's because `claude update`, `codex update` and `copilot update` install what they find, so none of them can say what's out without installing it. It's a plain request to registry.npmjs.org for the agent's release tags, without signing in: see [What leaves this computer](../privacy/what-leaves-this-computer.md).
+At launch and every 4 hours, Deventry asks each agent it found for its version. It asks Homebrew or WinGet what's newer when it can. Otherwise, it reads the agent's release tags on npm, however you installed the agent. It follows the channel `claude doctor` reports for Claude Code. The request doesn't sign in: see [What leaves this computer](../privacy/what-leaves-this-computer.md).
 
-- If **Update now** then finds nothing newer, the agent's installer doesn't have that version yet. The card says so, and the badge waits for the next version.
-- Without a connection to npm, Deventry notices a new version once something else has installed it.
+- If the agent's own installer doesn't have the advertised version yet, the card says so and waits for a newer release. If Homebrew or WinGet finds nothing newer, Deventry waits until the next check to offer the update again.
+- If a check can't reach npm, Deventry can still notice a new version another program has installed.
 - An agent found later, from the start screen or its page in Settings, starts its checks then.
+- If an agent's program doesn't answer, as a program just updated sometimes doesn't, Deventry goes on using it. If the program is gone, its new tabs can't start until Deventry finds it. Either way, Deventry looks again after 5 minutes, even with **Don't check**. **Check now** looks at once.
 
 ## A version that's too old
 
@@ -88,6 +99,7 @@ Deventry needs Claude Code {{ site.claude_code.minimum }} or later. With an olde
 ## Settings
 
 - Settings → Agents → Claude Code, Codex or GitHub Copilot → **Updates**: **Tell me when there's one** by default. Each computer has its own.
+- Settings → [Notifications](../away/notifications.md) → **An agent's update is ready**: a notification for each agent and version when Deventry isn't in front.
 
 ## See also
 

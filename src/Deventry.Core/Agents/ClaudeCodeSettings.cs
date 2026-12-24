@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Deventry.Core.Agents;
 
 /// <summary>
@@ -8,23 +6,6 @@ namespace Deventry.Core.Agents;
 /// </summary>
 public sealed class ClaudeCodeSettings : AgentSettings
 {
-    /// <summary>
-    /// <b>Check for Claude Code updates automatically</b>, as an older settings.json had it: turned off, it's
-    /// <see cref="AgentSettings.Updates"/>' <see cref="AgentUpdateMode.Off"/>. Read once, never written.
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? CheckForUpdates
-    {
-        get => null;
-        set
-        {
-            if (value == false)
-            {
-                Updates = AgentUpdateMode.Off;
-            }
-        }
-    }
-
     /// <summary>
     /// New tabs start with <see cref="Settings.TabState.RemoteControl"/> on, connected to the Claude app (DESIGN.md §18,
     /// "Remote Control"). Off by default; it never changes open tabs.

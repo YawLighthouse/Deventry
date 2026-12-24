@@ -42,7 +42,7 @@ public enum AgentUpdateKind
 /// <param name="ManualCommand">A command to show instead, for installs that need admin rights.</param>
 /// <param name="Check">
 /// Asks the package manager whether a newer version is available (Homebrew and WinGet). An install the agent updates
-/// itself is checked against its release tags on npm instead (<see cref="NpmReleases"/>).
+/// itself is checked against its release feed instead (<see cref="AgentReleaseFeed"/>).
 /// </param>
 /// <param name="Note">Why there's no update action, when there isn't one.</param>
 public sealed record AgentUpdatePlan(
@@ -70,18 +70,29 @@ public sealed record AgentUpdateWarning(string Issue, string? Fix);
 
 /// <summary>What a check found (DESIGN.md §12, "Detecting an update").</summary>
 /// <param name="InstalledVersion">From the agent's <c>--version</c>: what its new tabs will run.</param>
-/// <param name="AvailableVersion">
-/// A newer version than the one installed: what Homebrew or WinGet has, or, for an install the agent updates itself, what
-/// npm's release tags name, which its own updater may not have installed (it doesn't run in Deventry's tabs).
+/// <param name="LatestVersion">
+/// The version the package manager or release feed reports, even when current. Null if it couldn't say.
 /// </param>
 /// <param name="Error">Why the check failed, when it did.</param>
 public sealed record AgentUpdateCheck(
     Version? InstalledVersion,
     AgentUpdatePlan Plan,
-    Version? AvailableVersion,
+    Version? LatestVersion,
     DateTimeOffset CheckedAt,
     string? Error = null)
 {
+    public bool KnowsLatest => LatestVersion is not null;
+
+    public Version? AvailableVersion =>
+        Error is null && LatestVersion is { } latest && InstalledVersion is { } installed && latest > installed ? latest : null;
+
+    /// <summary>
+    /// The check couldn't tell whether a newer version is out, as with no network: a version it couldn't read, or a problem
+    /// on the way. The update can still be tried, which finds out for itself.
+    /// </summary>
+    public bool CouldNotTell =>
+        AvailableVersion is null && !(LatestVersion is { } latest && InstalledVersion is { } installed && latest <= installed);
+
     /// <summary>Whether it updates itself, in its own words, when it says: "enabled", "disabled (config)".</summary>
     public string? AutoUpdates { get; init; }
 

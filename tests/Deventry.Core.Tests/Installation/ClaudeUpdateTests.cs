@@ -117,9 +117,9 @@ public class ClaudeUpdateTests
         Assert.Equal(AgentUpdateKind.Homebrew, plan.Kind);
         Assert.Equal("Homebrew (claude-code@latest)", plan.Method);
         Assert.Equal("/opt/homebrew/bin/brew", plan.Command!.FileName);
-        Assert.Equal(["upgrade", "claude-code@latest"], plan.Command.Arguments);
+        Assert.Equal(["upgrade", "--cask", "claude-code@latest"], plan.Command.Arguments);
         Assert.Equal(["outdated", "--cask", "--greedy", "--json=v2", "claude-code@latest"], plan.Check!.Arguments);
-        Assert.Equal("brew upgrade claude-code@latest", plan.CommandText);
+        Assert.Equal("brew upgrade --cask claude-code@latest", plan.CommandText);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class ClaudeUpdateTests
         var report = ClaudeDoctor.Parse("Running: package-manager (2.1.284)\nPackage manager: homebrew\nPath: /usr/local/bin/claude");
         var plan = ClaudeUpdatePlan.For(report, "/usr/local/bin/claude", "/usr/local/Caskroom/claude-code/2.1.284/claude", new Probe("/usr/local/bin/brew"));
 
-        Assert.Equal(["upgrade", "claude-code"], plan.Command!.Arguments);
+        Assert.Equal(["upgrade", "--cask", "claude-code"], plan.Command!.Arguments);
         Assert.Equal("/usr/local/bin/brew", plan.Command.FileName);
     }
 
@@ -185,9 +185,9 @@ public class ClaudeUpdateTests
     {
         const string json = """{"formulae":[],"casks":[{"name":"claude-code","installed_versions":["2.1.284"],"current_version":"2.1.290"}]}""";
 
-        Assert.Equal(new Version(2, 1, 290), ClaudeUpdateOutput.ParseBrewOutdated(json, "claude-code"));
-        Assert.Null(ClaudeUpdateOutput.ParseBrewOutdated("""{"formulae":[],"casks":[]}""", "claude-code"));
-        Assert.Null(ClaudeUpdateOutput.ParseBrewOutdated("Error: not json", "claude-code"));
+        Assert.Equal(new Version(2, 1, 290), PackageManagers.ParseBrewOutdated(json, "claude-code"));
+        Assert.Null(PackageManagers.ParseBrewOutdated("""{"formulae":[],"casks":[]}""", "claude-code"));
+        Assert.Null(PackageManagers.ParseBrewOutdated("Error: not json", "claude-code"));
     }
 
     [Fact]
@@ -195,8 +195,8 @@ public class ClaudeUpdateTests
     {
         const string output = "   - \r   \\ \r\nName        Id                   Version Available Source\r\n-------------------------------------------------------\r\nClaude Code Anthropic.ClaudeCode 2.1.284 2.1.290   winget\r\n1 upgrades available.\r\n";
 
-        Assert.Equal(new Version(2, 1, 290), ClaudeUpdateOutput.ParseWinGetList(output));
-        Assert.Null(ClaudeUpdateOutput.ParseWinGetList("No installed package found matching input criteria."));
+        Assert.Equal(new Version(2, 1, 290), PackageManagers.ParseWinGetList(output, ClaudeUpdatePlan.WinGetPackage));
+        Assert.Null(PackageManagers.ParseWinGetList("No installed package found matching input criteria.", ClaudeUpdatePlan.WinGetPackage));
     }
 
     [Theory]
@@ -276,7 +276,7 @@ public class ClaudeUpdateTests
         var npm = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"stable":"2.1.352","latest":"2.1.354"}""");
         using var http = new HttpClient(npm);
         var updater = new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
-            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
@@ -303,9 +303,9 @@ public class ClaudeUpdateTests
         using var unreachable = new HttpClient(new FakeHttpHandler());
 
         var same = await new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
-            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
         var failed = await new ClaudeUpdater("/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe(),
-            releases: new NpmReleases(unreachable, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
+            releases: new AgentReleaseFeed(unreachable, "Deventry", new FakeTimeProvider())).CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(same.AvailableVersion);
         // A registry that can't say is no problem worth reporting: the check goes on as before.
@@ -330,7 +330,7 @@ public class ClaudeUpdateTests
         var npm = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"latest":"2.1.354"}""");
         using var http = new HttpClient(npm);
         var updater = new ClaudeUpdater("/opt/homebrew/bin/claude", temp.Path, launcher, new FakeTimeProvider(), new Probe("/opt/homebrew/bin/brew"),
-            releases: new NpmReleases(http, "Deventry", new FakeTimeProvider()));
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 

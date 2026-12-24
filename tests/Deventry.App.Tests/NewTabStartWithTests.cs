@@ -186,7 +186,7 @@ public class NewTabStartWithTests
         await using var h = new TabTestHarness();
 
         Assert.Equal([true, true, false], AgentsService.AllTypes.Select(agent => agent.SupportsSessionSync));
-        using var page = new Deventry.App.ViewModels.Settings.CopilotPage(new Deventry.App.ViewModels.Settings.SettingsContext(h.Services));
+        using var page = new Deventry.App.ViewModels.Settings.CopilotPage(new Deventry.App.ViewModels.Settings.SettingsContext(h.Services), null);
         Assert.Contains(page.Groups.SelectMany(g => g.Items), i => i.Key == "agents.copilot.sessions" && i.Description!.Contains("don't sync", StringComparison.Ordinal));
     }
 }

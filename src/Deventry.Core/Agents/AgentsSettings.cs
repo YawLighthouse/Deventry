@@ -101,10 +101,30 @@ public abstract class AgentSettings
     public string? Path { get; set; }
 
     /// <summary>
-    /// Whether Deventry checks for its updates at launch and every few hours, says so, or installs them too (DESIGN.md §12,
-    /// "Each agent's updates"). This computer's, since each has its own installation.
+    /// Whether Deventry checks for its updates, tells the user, or installs them too (DESIGN.md §12). This computer's.
     /// </summary>
     public AgentUpdateMode Updates { get; set; } = AgentUpdateMode.Tell;
+
+    /// <summary>The older update switch, read once and never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CheckForUpdates
+    {
+        get => null;
+        set
+        {
+            if (value == false)
+            {
+                Updates = AgentUpdateMode.Off;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Command-line arguments the user adds to the program each tab of it starts, after Deventry's own (DESIGN.md §14):
+    /// split on spaces, keeping text in double quotes together (<see cref="Processes.CommandLineArguments.Split"/>). Never
+    /// to its background processes or its sign-in. Applies to tabs started after a change; stays on this machine.
+    /// </summary>
+    public string ExtraArguments { get; set; } = "";
 
     /// <summary>How its new tabs start. Synced through the session library with the new tabs' other settings.</summary>
     public AgentNewTabSettings NewTabs { get; set; } = new();

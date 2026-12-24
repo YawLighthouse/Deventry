@@ -21,7 +21,12 @@ $ErrorActionPreference = 'Stop'
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 if (-not ('WindowShot' -as [type])) {
-    Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+    # PowerShell 7.7 leaves collections and threading out of Add-Type's defaults once any assembly is named, and its
+    # System.Drawing forwards to private assemblies, so each is named where this PowerShell has it.
+    $references = 'System.Drawing', 'System.Drawing.Common', 'System.Drawing.Primitives', 'System.Private.Windows.Core',
+        'System.Private.Windows.GdiPlus', 'System.Collections', 'System.Threading', 'System.Threading.Thread' |
+        Where-Object { $_ -eq 'System.Drawing' -or (Test-Path (Join-Path $PSHOME "$_.dll")) }
+    Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Drawing;

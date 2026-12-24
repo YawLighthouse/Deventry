@@ -1,5 +1,4 @@
 using Deventry.App.Services;
-using Deventry.Core.Agents;
 using Deventry.Core.Settings;
 
 namespace Deventry.App.ViewModels.Settings;
@@ -30,12 +29,6 @@ public sealed class SettingsContext : IDisposable
 
     /// <summary>The open tabs that override a setting (DESIGN.md §14, "Per-tab overrides"), for "2 tabs have their own".</summary>
     public Func<string, IReadOnlyList<string>>? TabsWithOwn { get; }
-
-    /// <summary>Each found agent's updates, for its page (DESIGN.md §12): the badges' own, so both say the same.</summary>
-    public IReadOnlyList<AgentUpdateViewModel> Updates { get; init; } = [];
-
-    /// <summary><paramref name="agent"/>'s updates; null before it's found, or for one Deventry doesn't update.</summary>
-    public AgentUpdateViewModel? UpdatesOf(IAgentType agent) => Updates.FirstOrDefault(u => u.Agent.Kind == agent.Kind);
 
     /// <summary>Saves the settings, which applies them: changes apply immediately, with no Save button.</summary>
     public void Save()

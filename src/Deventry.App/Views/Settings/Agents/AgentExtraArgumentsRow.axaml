@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Deventry.App.ViewModels.Settings"
+             xmlns:c="using:Deventry.App.Controls"
+             x:Class="Deventry.App.Views.Settings.AgentExtraArgumentsRow" ClipToBounds="False"
+             x:DataType="settings:AgentSettingsPage">
+  <!-- The last row of an agent's sessions section (DESIGN.md §13, "Launch"): only the program a tab starts gets them -->
+  <c:SettingRow Key="{Binding ExtraArgumentsKey}" IsStacked="True">
+    <TextBox Classes="mono" Text="{Binding ExtraArguments, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding ExtraArgumentsExample}"
+             AutomationProperties.Name="{Binding ExtraArgumentsTitle}" />
+  </c:SettingRow>
+</UserControl>

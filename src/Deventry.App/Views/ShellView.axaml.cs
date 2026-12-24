@@ -17,8 +17,7 @@ public partial class ShellView : UserControl
 {
     private TopLevel? _topLevel;
     private ShellViewModel? _shell;
-    private readonly Dictionary<AgentUpdateViewModel, Action> _watchedUpdates = [];
-    private ShellViewModel? _updatesShell;
+    private IReadOnlyList<AgentUpdateViewModel> _updates = [];
 
     private const double DragThreshold = 6;
 
@@ -521,49 +520,34 @@ public partial class ShellView : UserControl
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ShellViewModel.FindInFiles))
+        if (e.PropertyName == nameof(ShellViewModel.AgentUpdates))
+        {
+            WatchUpdates();
+        }
+        else if (e.PropertyName == nameof(ShellViewModel.FindInFiles))
         {
             BringForwardForFindInFiles();
         }
     }
 
-    /// <summary>A clicked "update ready" notification opens its agent's badge's card (DESIGN.md §12).</summary>
+    /// <summary>A clicked "update ready" notification opens its agent's badge's dialog (DESIGN.md §12).</summary>
     private void WatchUpdates()
     {
-        if (!ReferenceEquals(_updatesShell, _shell))
+        foreach (var updates in _updates)
         {
-            if (_updatesShell is not null)
-            {
-                _updatesShell.AgentUpdates.CollectionChanged -= OnAgentUpdatesChanged;
-            }
-            _updatesShell = _shell;
-            if (_updatesShell is not null)
-            {
-                _updatesShell.AgentUpdates.CollectionChanged += OnAgentUpdatesChanged;
-            }
+            updates.OpenRequested -= OpenUpdateDialog;
         }
-        OnAgentUpdatesChanged(null, null);
-    }
-
-    private void OnAgentUpdatesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs? e)
-    {
-        var current = _updatesShell?.AgentUpdates.ToList() ?? [];
-        foreach (var (updates, open) in _watchedUpdates.Where(w => !current.Contains(w.Key)).ToList())
+        _updates = _shell?.AgentUpdates ?? [];
+        foreach (var updates in _updates)
         {
-            updates.OpenRequested -= open;
-            _watchedUpdates.Remove(updates);
-        }
-        foreach (var updates in current.Where(u => !_watchedUpdates.ContainsKey(u)))
-        {
-            void Open() => OpenUpdateDialog(updates);
-            updates.OpenRequested += Open;
-            _watchedUpdates[updates] = Open;
+            updates.OpenRequested += OpenUpdateDialog;
         }
     }
 
     private void OpenUpdateDialog(AgentUpdateViewModel updates)
     {
-        if (UpdateBadges.ContainerFromItem(updates)?.GetVisualDescendants().OfType<Button>().FirstOrDefault() is { IsVisible: true } badge)
+        if (AgentUpdateBadges.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("agentupdate") && ReferenceEquals(b.DataContext, updates) && b.IsEffectivelyVisible) is { } badge)
         {
             badge.Flyout?.ShowAt(badge);
         }

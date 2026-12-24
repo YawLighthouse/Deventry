@@ -484,7 +484,7 @@ public sealed partial class TabViewModel : ViewModelBase, IShellTab, IAsyncDispo
         }
     }
 
-    /// <summary>An agent's installed version changed: the info card may need its "is installed" note.</summary>
+    /// <summary>The installed version of an agent changed: the info card may need its "is installed" note.</summary>
     public void OnAgentVersionsChanged() => OnPropertyChanged(nameof(InfoRows));
 
     /// <summary>

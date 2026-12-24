@@ -12,6 +12,9 @@ namespace Deventry.App.ViewModels;
 /// <summary>A choice in a dropdown. A null value means "use the default".</summary>
 public sealed record Choice(string? Value, string Label)
 {
+    /// <summary>What the choice does, as its tooltip; null for none.</summary>
+    public string? Description { get; init; }
+
     public override string ToString() => Label;
 }
 

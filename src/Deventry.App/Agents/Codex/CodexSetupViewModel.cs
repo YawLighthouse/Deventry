@@ -7,9 +7,10 @@ namespace Deventry.App.ViewModels;
 
 /// <summary>
 /// Codex found or installed, and signed in (DESIGN.md §18, "Codex, a second agent", "Installing and signing in"): Settings
-/// → Agents → Codex, and its panel on the start screen (DESIGN.md §11, "The start screen"). Dispose it with what shows it.
+/// → Agents → Codex (its install panel while it isn't found, and its <b>Default</b> row), and its panel on the start screen
+/// (DESIGN.md §11, "The start screen"). Dispose it with what shows it.
 /// </summary>
-public sealed partial class CodexSetupViewModel : AgentSetupViewModel
+public sealed partial class CodexSetupViewModel : AgentSetupViewModel, IAgentSignIn
 {
     private readonly AppServices _services;
 
@@ -39,6 +40,7 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
     {
         OnPropertyChanged(nameof(FoundText));
         OnPropertyChanged(nameof(IsFound));
+        OnPropertyChanged(nameof(HasLooked));
         OnPropertyChanged(nameof(CanInstall));
         UpdateState();
         _ = RefreshSignInAsync();
@@ -103,6 +105,9 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
     // ---- Found ---------------------------------------------------------------------------------------------------------
 
     public bool IsFound => Runtime.Install is not null;
+
+    /// <summary>Deventry has looked for Codex at least once, so not finding it means it isn't there.</summary>
+    public bool HasLooked => Runtime.Found is not null;
 
     /// <summary>"Codex 0.169.0, at C:\…\codex.exe", or why it can't be used.</summary>
     public string FoundText => Runtime.Install is { } install
@@ -185,6 +190,12 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
     public bool CanSignIn => IsFound && !IsSignedIn && !IsSigningIn;
 
     public bool CanSignOut => IsFound && IsSignedIn && !IsSigningIn;
+
+    /// <summary>Codex says what went wrong in <see cref="SignInText"/>.</summary>
+    public string? SignInProblem => null;
+
+    /// <summary><b>Sign out…</b>, which asks first: it signs Codex out on this computer, in a terminal too.</summary>
+    public InlineConfirmation SignOut => field ??= new InlineConfirmation(SignOutAsync);
 
     /// <summary>Where Codex stands, for its panel: what's left to do before Codex tabs can start.</summary>
     public string Summary => State switch
@@ -278,7 +289,6 @@ public sealed partial class CodexSetupViewModel : AgentSetupViewModel
         }
     }
 
-    [RelayCommand]
     private async Task SignOutAsync()
     {
         if (Runtime.Auth is not { } auth)

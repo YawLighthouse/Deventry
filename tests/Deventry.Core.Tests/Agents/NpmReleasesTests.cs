@@ -18,7 +18,7 @@ public class NpmReleasesTests
     {
         const string json = """{"stable":"2.1.352","latest":"2.1.354","next":"2.1.354"}""";
 
-        Assert.Equal(expected is null ? null : Version.Parse(expected), NpmReleases.Parse(json, tag));
+        Assert.Equal(expected is null ? null : Version.Parse(expected), AgentReleaseFeed.ParseDistTag(json, tag));
     }
 
     [Theory]
@@ -28,7 +28,7 @@ public class NpmReleasesTests
     [InlineData("not json")]
     public void A_pre_release_or_an_answer_it_cant_read_names_nothing(string json)
     {
-        Assert.Null(NpmReleases.Parse(json, "latest"));
+        Assert.Null(AgentReleaseFeed.ParseDistTag(json, "latest"));
     }
 
     [Fact]
@@ -36,9 +36,9 @@ public class NpmReleasesTests
     {
         var handler = new FakeHttpHandler().OnJson(ClaudeCodeTags, """{"stable":"2.1.352","latest":"2.1.354"}""");
         using var http = new HttpClient(handler);
-        var releases = new NpmReleases(http, "Deventry/1.3.0", new FakeTimeProvider());
+        var releases = new AgentReleaseFeed(http, "Deventry/1.3.0", new FakeTimeProvider());
 
-        var version = await releases.GetAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken);
+        var version = await releases.NpmVersionAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken);
 
         Assert.Equal(new Version(2, 1, 354), version);
         var request = Assert.Single(handler.Requests);
@@ -53,8 +53,8 @@ public class NpmReleasesTests
         using var failing = new HttpClient(missing);
         using var offline = new HttpClient(new OfflineHandler());
 
-        Assert.Null(await new NpmReleases(failing, "Deventry", new FakeTimeProvider()).GetAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken));
-        Assert.Null(await new NpmReleases(offline, "Deventry", new FakeTimeProvider()).GetAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken));
+        Assert.Null(await new AgentReleaseFeed(failing, "Deventry", new FakeTimeProvider()).NpmVersionAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken));
+        Assert.Null(await new AgentReleaseFeed(offline, "Deventry", new FakeTimeProvider()).NpmVersionAsync("@anthropic-ai/claude-code", "latest", TestContext.Current.CancellationToken));
     }
 
     private sealed class OfflineHandler : HttpMessageHandler

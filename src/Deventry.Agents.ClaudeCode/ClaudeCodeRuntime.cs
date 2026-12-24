@@ -6,8 +6,7 @@ namespace Deventry.Agents.ClaudeCode;
 
 /// <summary>
 /// Claude Code on this machine (DESIGN.md §11, §13): the <c>claude</c> Deventry found, its sessions and its sign-in once
-/// found, and the account its sessions said. Its setup screen finds and installs it (<see cref="Locate"/>), and its
-/// updates are the App's (DESIGN.md §12).
+/// found, and the account its sessions said. The start screen and Settings use the same installation and updater.
 /// </summary>
 public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAgentInstallation, IAgentSignIn
 {
@@ -41,6 +40,17 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     /// <summary>The Claude Code Deventry uses, once found.</summary>
     public ClaudeInstall? Install { get; private set; }
 
+    /// <summary>The last lookup, including why a program couldn't be used.</summary>
+    public ClaudeLocateResult? Found { get; private set; }
+
+    /// <summary>The App's environment overrides, including the stand-in in a demo.</summary>
+    public Func<IReadOnlyDictionary<string, string?>>? Variables { get; set; }
+
+    /// <summary><c>claude --version</c>, <c>claude doctor</c> and the install method's update (DESIGN.md §12).</summary>
+    public IAgentUpdater UpdaterFor(string program) =>
+        new ClaudeUpdater(program, context.Paths.UtilityDirectory, context.Launcher, context.Time, context.Environment?.Probe,
+            Variables?.Invoke(), context.Environment, context.Releases);
+
     /// <summary>Starts Claude Code tabs' sessions, once found; null until then.</summary>
     public IClaudeSessionFactory? Sessions { get; private set; }
 
@@ -54,38 +64,39 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
     /// How <see cref="LocateAsync"/> looks for <c>claude</c>, given the path Settings names: the App's locator, which knows
     /// the Claude desktop app and the variables <c>claude</c> starts with.
     /// </summary>
-    public Func<string?, Task<ClaudeLocateResult>>? Locate { get; set; }
-
-    /// <summary>What every <c>claude</c> Deventry runs has in its environment, its update commands' too: the App's.</summary>
-    public Func<IReadOnlyDictionary<string, string?>>? Variables { get; set; }
-
-    /// <summary><c>claude --version</c>, <c>claude doctor</c> and the install method's update (DESIGN.md §12).</summary>
-    public IAgentUpdater UpdaterFor(string program) =>
-        new ClaudeUpdater(program, context.Paths.UtilityDirectory, context.Launcher, context.Time, context.Environment?.Probe,
-            Variables?.Invoke(), context.Environment, context.Releases);
+    public Func<string?, Task<ClaudeLocateResult>> Locate { get; set; } =
+        _ => Task.FromResult(new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "Claude Code wasn't found."));
 
     public async Task LocateAsync(CancellationToken cancellationToken = default)
     {
-        if (Locate is not { } locate)
-        {
-            return;
-        }
-        var result = await locate(context.Settings().ClaudeCode().Path).ConfigureAwait(false);
-        if (result.Install is { } install && result.Problem is null)
-        {
-            context.Post(() => UseInstall(install, null));
-        }
+        var result = await Locate(context.Settings().ClaudeCode().Path).ConfigureAwait(false);
+        context.Post(() => UseResult(result));
     }
 
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: ClaudeInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
     /// <summary>
-    /// Uses the <c>claude</c> at <paramref name="install"/>: its tabs can start and it can sign in.
-    /// <paramref name="variables"/> are what every <c>claude</c> Deventry runs has in its environment.
+    /// Use only the program found this time, for new sessions, sign-in and updates: one that worked and only didn't answer
+    /// this time (<see cref="DidNotAnswer"/>) still is. Running tabs keep their processes.
     /// </summary>
-    public void UseInstall(ClaudeInstall install, IReadOnlyDictionary<string, string?>? variables)
+    public void UseResult(ClaudeLocateResult result)
     {
-        Install = install;
-        Sessions = new ClaudeSessionFactory(install.Path, context.Launcher, context.Time, context.Loggers, context.Diagnostics, context.Environment);
-        Auth = new ClaudeAuth(install.Path, context.Launcher, context.Time, environment: variables, userEnvironment: context.Environment);
+        Found = result;
+        if (result is { IsUsable: true, Install: { } install })
+        {
+            if (Install?.Path != install.Path)
+            {
+                Sessions = new ClaudeSessionFactory(install.Path, context.Launcher, context.Time, context.Loggers, context.Diagnostics, context.Environment);
+                Auth = new ClaudeAuth(install.Path, context.Launcher, context.Time, environment: Variables?.Invoke(), userEnvironment: context.Environment);
+            }
+            Install = install;
+        }
+        else if (!DidNotAnswer)
+        {
+            Install = null;
+            Sessions = null;
+            Auth = null;
+        }
         Changed?.Invoke();
     }
 
