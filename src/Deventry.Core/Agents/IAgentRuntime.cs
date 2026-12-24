@@ -121,6 +121,12 @@ public interface IAgentInstallation
     /// <summary>The program found, once it has looked and found one it can use; null until then.</summary>
     AgentInstall? Current { get; }
 
+    /// <summary>
+    /// The last look found <see cref="Current"/>'s program where it was, but it didn't say its version, as when it's
+    /// scanned for viruses just after an update: it's used all the same, with the version it had.
+    /// </summary>
+    bool DidNotAnswer => false;
+
     /// <summary>Looks for it again, and uses what it finds. The runtime's <see cref="IAgentRuntime.Changed"/> says when it's done.</summary>
     Task LocateAsync(CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,6 @@
 using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
+using Deventry.Agents.Copilot;
 using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
@@ -186,23 +187,23 @@ public class AgentUpdatesTests
     }
 
     [Fact]
-    public async Task An_agent_that_didnt_answer_after_its_update_is_found_again_by_the_next_check()
+    public async Task An_agent_that_was_gone_after_its_update_is_found_again_by_the_next_check()
     {
         var updater = new FakeClaudeUpdater(Old) { Available = New };
         await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
         using var updates = Updates(h);
         var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
-        var answers = false;
-        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(answers
+        var isThere = false;
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(isThere
             ? new ClaudeLocateResult(new ClaudeInstall("claude", New), null, null)
-            : new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "claude --version didn't answer."));
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "'claude' doesn't exist.", "claude"));
 
-        // It installs by itself; the new program is slow to answer the first time, as while it's scanned for viruses.
+        // It installs by itself, and the new program isn't in its place yet the first time.
         service.Start();
         await TabTestHarness.Eventually(() => service.LastAutomaticInstall is { IsCompleted: true }, "the update to install itself");
         Assert.False(h.Services.Agents.ClaudeCode().IsReady);
 
-        answers = true;
+        isThere = true;
         h.Time.Advance(AgentUpdateService.LookAgainAfter);
 
         await TabTestHarness.Eventually(() => h.Services.Agents.ClaudeCode().IsReady, "Claude Code to be found again");
@@ -212,25 +213,110 @@ public class AgentUpdatesTests
     [Fact]
     public async Task An_update_that_failed_by_itself_isnt_tried_again_once_a_lost_agent_is_found()
     {
-        // The update says it worked and installs nothing, and the program doesn't answer just after it.
+        // The update says it worked and installs nothing, and the program isn't there just after it.
         var updater = new FakeClaudeUpdater(Old) { Available = New, InstallerHas = Old };
         await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
         using var updates = Updates(h);
         var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
-        var answers = false;
-        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(answers
+        var isThere = false;
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(isThere
             ? new ClaudeLocateResult(new ClaudeInstall("claude", Old), null, null)
-            : new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "claude --version didn't answer."));
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "'claude' doesn't exist.", "claude"));
         service.Start();
         await TabTestHarness.Eventually(() => service.LastAutomaticInstall is { IsCompleted: true }, "the update to run by itself");
         var checks = updater.Checks;
 
-        answers = true;
+        isThere = true;
         h.Time.Advance(AgentUpdateService.LookAgainAfter);
         await TabTestHarness.Eventually(() => updater.Checks > checks && !updates.IsBusy, "the check once it's found again");
 
         Assert.Single(updater.Updates);
         Assert.True(updates.CanUpdateNow);
+    }
+
+    /// <summary>
+    /// A program just updated can be slow to say its version, as while it's scanned for viruses. Its tabs, its sign-in and
+    /// Claude Code's utility session go on with it meanwhile.
+    /// </summary>
+    [Theory]
+    [InlineData(AgentKinds.ClaudeCode)]
+    [InlineData("codex")]
+    [InlineData("copilot")]
+    public async Task An_agent_whose_program_doesnt_answer_once_can_still_start_tabs(string kind)
+    {
+        await using var h = new TabTestHarness();
+        var found = await LocatedAsync(h, kind, "/bin/agent", Old);
+        Assert.True(found.IsReady);
+
+        await LocatedAsync(h, kind, "/bin/agent", null);
+
+        Assert.True(found.IsReady);
+        Assert.Equal(new AgentInstall("/bin/agent", Old), found.Installation.Current);
+        Assert.True(found.Installation.DidNotAnswer);
+
+        await LocatedAsync(h, kind, "/bin/agent", New);
+        Assert.Equal(new AgentInstall("/bin/agent", New), found.Installation.Current);
+        Assert.False(found.Installation.DidNotAnswer);
+
+        // Another program that doesn't answer never worked: Settings names it now, so the old one isn't used in its place.
+        await LocatedAsync(h, kind, "/other/agent", null);
+        Assert.False(found.IsReady);
+        Assert.Null(found.Installation.Current);
+        Assert.False(found.Installation.DidNotAnswer);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_update_whose_program_is_slow_to_answer_is_installed_all_the_same(bool saysItsVersion)
+    {
+        var updater = new FakeClaudeUpdater(Old) { Available = New, SaysVersionAfterUpdate = saysItsVersion };
+        await using var h = new TabTestHarness(updater: updater);
+        using var updates = Updates(h);
+        var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
+        var runtime = h.Services.Agents.ClaudeCode();
+        var answers = false;
+        runtime.Locate = _ => Task.FromResult(answers
+            ? new ClaudeLocateResult(new ClaudeInstall("claude", New), null, null, "claude")
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "Running 'claude --version' failed.", "claude"));
+        service.Start();
+        await TabTestHarness.Eventually(() => updates.CanUpdateNow, "the update to be offered");
+
+        await InlineDispatcher.RunAsync(() => updates.UpdateNowCommand.ExecuteAsync(null));
+
+        Assert.True(runtime.IsReady);
+        Assert.Null(service.UpToDateVersion);
+        Assert.Null(service.NotInstallableVersion);
+        Assert.DoesNotContain("up to date", updates.ResultText, StringComparison.Ordinal);
+        Assert.Equal(New, h.Services.InstalledClaudeVersion);
+
+        // It's looked for again soon rather than hours later, for the version the program found has.
+        answers = true;
+        h.Time.Advance(AgentUpdateService.LookAgainAfter);
+        await TabTestHarness.Eventually(() => runtime.Install?.Version == New, "Claude Code to say its version");
+    }
+
+    [Fact]
+    public async Task A_lost_agent_is_looked_for_again_with_Dont_check_and_not_checked()
+    {
+        var updater = new FakeClaudeUpdater(Old);
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Off, updater);
+        using var updates = Updates(h);
+        var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
+        var isThere = false;
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(isThere
+            ? new ClaudeLocateResult(new ClaudeInstall("claude", Old), null, null, "claude")
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.NotFound, "'claude' doesn't exist.", "claude"));
+        service.Start();
+        await InlineDispatcher.RunAsync(() => updates.CheckNowCommand.ExecuteAsync(null));
+        Assert.False(h.Services.Agents.ClaudeCode().IsReady);
+
+        isThere = true;
+        h.Time.Advance(AgentUpdateService.LookAgainAfter);
+
+        await TabTestHarness.Eventually(() => h.Services.Agents.ClaudeCode().IsReady && !updates.IsBusy, "Claude Code to be found again");
+        Assert.Equal(0, updater.Checks);
+        Assert.Equal("Automatic checks are off.", updates.CheckStatusText);
     }
 
     [Fact]
@@ -244,6 +330,24 @@ public class AgentUpdatesTests
 
         Assert.Same(first, h.Services.ClaudeUpdates);
         Assert.Equal(New, h.Services.InstalledClaudeVersion);
+    }
+
+    /// <summary>The agent's runtime once it has looked and found its program at <paramref name="path"/>, whose version is null when it doesn't say.</summary>
+    private static async Task<IAgentRuntime> LocatedAsync(TabTestHarness h, string kind, string path, Version? version)
+    {
+        const string Silent = "It didn't say its version.";
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(version is null
+            ? new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, Silent, path)
+            : new ClaudeLocateResult(new ClaudeInstall(path, version), null, null, path));
+        h.Services.Agents.Codex().Find = _ => Task.FromResult(version is null
+            ? new CodexLocateResult(null, CodexInstallProblem.VersionUnreadable, Silent, path)
+            : new CodexLocateResult(new CodexInstall(path, version), null, null, path));
+        h.Services.Agents.Copilot().Find = _ => Task.FromResult(version is null
+            ? new CopilotLocateResult(null, CopilotInstallProblem.VersionUnreadable, Silent, path)
+            : new CopilotLocateResult(new CopilotInstall(path, version), null, null, path));
+        var runtime = h.Services.Agents.All.Single(r => r.Type.Kind == kind);
+        await InlineDispatcher.RunAsync(() => AgentsService.LocateAsync(h.Services, runtime));
+        return runtime;
     }
 
     private static AgentUpdateViewModel Updates(TabTestHarness h)

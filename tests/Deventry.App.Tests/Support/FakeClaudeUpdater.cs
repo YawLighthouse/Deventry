@@ -34,6 +34,9 @@ internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdater
 
     public bool UpdateFails { get; set; }
 
+    /// <summary>False when the program just updated doesn't say its version yet.</summary>
+    public bool SaysVersionAfterUpdate { get; set; } = true;
+
     public AgentUpdatePlan Plan => Kind switch
     {
         AgentUpdateKind.Homebrew => new AgentUpdatePlan(Kind, "Homebrew (claude-code)", new ProcessStartSpec("brew", ["upgrade", "claude-code"])),
@@ -73,6 +76,8 @@ internal sealed class FakeClaudeUpdater(Version installed) : IAgentUpdater
         {
             Available = null;
         }
-        return Task.FromResult(new AgentUpdateResult(true, Installed, $"Claude Code {Installed} is installed."));
+        return Task.FromResult(SaysVersionAfterUpdate
+            ? new AgentUpdateResult(true, Installed, $"Claude Code {Installed} is installed.")
+            : new AgentUpdateResult(true, null, "The update finished."));
     }
 }

@@ -53,6 +53,8 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: CodexInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
     /// <summary>Finds <c>codex</c>.</summary>
     public CodexLocator Locator { get; }
 
@@ -107,7 +109,8 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
 
     /// <summary>
     /// Looks for Codex, as Settings → Agents → Codex names it or where it's installed. Found and usable, Codex tabs can
-    /// start. Called at launch, and again from Settings and the setup screen.
+    /// start. One that worked and only didn't answer this time (<see cref="DidNotAnswer"/>) still is. Called at launch, and
+    /// again from Settings and the setup screen.
     /// </summary>
     public async Task<CodexLocateResult> LocateCodexAsync()
     {
@@ -119,7 +122,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
             {
                 UseInstall(install);
             }
-            else if (Install is not null)
+            else if (Install is not null && !DidNotAnswer)
             {
                 Install = null;
                 Sessions = null;
@@ -130,7 +133,7 @@ public sealed class CodexRuntime : IAgentRuntime, IAgentInstallation, IAgentSign
         return result;
     }
 
-    /// <summary><c>codex --version</c>, GitHub's or Homebrew's newest, and the install method's update (DESIGN.md §12).</summary>
+    /// <summary><c>codex --version</c>, npm's or Homebrew's newest, and the install method's update (DESIGN.md §12).</summary>
     public IAgentUpdater UpdaterFor(string program) =>
         new AgentProgramUpdater(CodexUpdates.Program, program, _context.Paths.UtilityDirectory, _context.Launcher, _context.Time,
             _context.Environment, new Dictionary<string, string?>(Variables.Concat(CodexUpdates.Variables)), _context.Releases);

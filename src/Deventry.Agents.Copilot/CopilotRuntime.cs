@@ -48,6 +48,8 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
 
     public AgentInstall? Current => Install is { } install ? new AgentInstall(install.Path, install.Version) : null;
 
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: CopilotInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
     /// <summary>Finds <c>copilot</c>.</summary>
     public CopilotLocator Locator { get; }
 
@@ -94,7 +96,7 @@ public sealed class CopilotRuntime : IAgentRuntime, IAgentInstallation, IAgentSi
             {
                 UseInstall(install);
             }
-            else if (Install is not null)
+            else if (Install is not null && !DidNotAnswer)
             {
                 Install = null;
                 Sessions = null;

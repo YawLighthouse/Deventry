@@ -73,7 +73,12 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
         context.Post(() => UseResult(result));
     }
 
-    /// <summary>Use only the program found this time, for new sessions, sign-in and updates. Running tabs keep their processes.</summary>
+    public bool DidNotAnswer => Install is { } install && Found is { Problem: ClaudeInstallProblem.VersionUnreadable } found && found.FoundPath == install.Path;
+
+    /// <summary>
+    /// Use only the program found this time, for new sessions, sign-in and updates: one that worked and only didn't answer
+    /// this time (<see cref="DidNotAnswer"/>) still is. Running tabs keep their processes.
+    /// </summary>
     public void UseResult(ClaudeLocateResult result)
     {
         Found = result;
@@ -86,7 +91,7 @@ public sealed class ClaudeCodeRuntime(AgentContext context) : IAgentRuntime, IAg
             }
             Install = install;
         }
-        else
+        else if (!DidNotAnswer)
         {
             Install = null;
             Sessions = null;

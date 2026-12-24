@@ -158,7 +158,8 @@ public sealed class AgentUpdateService : IAsyncDisposable
         {
             return;
         }
-        if (Mode != AgentUpdateMode.Off && (IsAvailable || MustLookAgain))
+        // One that's lost is looked for with Don't check too, as its new tabs can't start: looking asks nothing of the network.
+        if (MustLookAgain || (Mode != AgentUpdateMode.Off && IsAvailable))
         {
             // Check now and Update now already check the program they find. Don't queue a second check at once.
             _timer ??= _services.Time.CreateTimer(_ => _services.Dispatcher.Post(CheckAutomatically), null,
@@ -173,13 +174,21 @@ public sealed class AgentUpdateService : IAsyncDisposable
 
     private void CheckAutomatically()
     {
-        if (_started && Mode != AgentUpdateMode.Off)
+        if (!_started)
+        {
+            return;
+        }
+        if (Mode == AgentUpdateMode.Off)
+        {
+            _ = MustLookAgain ? LocateAsync() : Task.CompletedTask;
+        }
+        else
         {
             _ = MustLookAgain ? LocateAndCheckAsync() : CheckNowAsync();
         }
     }
 
-    private bool MustLookAgain => _isLost || LookupError is not null;
+    private bool MustLookAgain => _isLost || LookupError is not null || _runtime.Installation.DidNotAnswer;
 
     private void StopTimer()
     {
@@ -209,6 +218,7 @@ public sealed class AgentUpdateService : IAsyncDisposable
 
     private async Task LocateAsync()
     {
+        var wasLooking = MustLookAgain;
         IsLookingAgain = true;
         LookupError = null;
         LatestCheck = null;
@@ -225,6 +235,11 @@ public sealed class AgentUpdateService : IAsyncDisposable
         }
         finally
         {
+            if (MustLookAgain && !wasLooking)
+            {
+                // Sooner than the next check.
+                StopTimer();
+            }
             OnSettingsChanged();
             IsLookingAgain = false;
             Changed?.Invoke();
@@ -371,11 +386,13 @@ public sealed class AgentUpdateService : IAsyncDisposable
         }
         IsUpdating = false;
         LastResult = result;
-        if (!result.Succeeded && result.Version is { } version)
+        // Found again, it said its version. One that didn't answer may have when the update asked.
+        var unread = _runtime.Installation.DidNotAnswer;
+        if ((!result.Succeeded || unread) && result.Version is { } version)
         {
             InstalledVersion = version;
         }
-        UpToDateVersion = result.Succeeded && _runtime.Installation.Current?.Version == before ? before : null;
+        UpToDateVersion = result.Succeeded && !(unread && result.Version is null) && InstalledVersion == before ? before : null;
         if (UpToDateVersion is not null && offered is not null && plan.Kind == AgentUpdateKind.SelfUpdate)
         {
             NotInstallableVersion = offered;

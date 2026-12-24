@@ -90,7 +90,7 @@ At launch and every 4 hours, Deventry asks each agent it found for its version. 
 - If the agent's own installer doesn't have the advertised version yet, the card says so and waits for a newer release. If Homebrew or WinGet finds nothing newer, Deventry waits until the next check to offer the update again.
 - If a check can't reach npm, Deventry can still notice a new version another program has installed.
 - An agent found later, from the start screen or its page in Settings, starts its checks then.
-- If Deventry loses an agent it had found, as when an updated program is slow to answer, it looks again after 5 minutes. **Check now** looks at once.
+- If an agent's program doesn't answer, as a program just updated sometimes doesn't, Deventry goes on using it. If the program is gone, its new tabs can't start until Deventry finds it. Either way, Deventry looks again after 5 minutes, even with **Don't check**. **Check now** looks at once.
 
 ## A version that's too old
 
