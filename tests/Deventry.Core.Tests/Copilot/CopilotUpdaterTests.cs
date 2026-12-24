@@ -54,6 +54,7 @@ public sealed class CopilotUpdaterTests : IDisposable
     [Theory]
     [InlineData("/usr/local/lib/node_modules/@github/copilot/index.js", "npm (global)")]
     [InlineData("/home/me/.local/bin/copilot", "Its installer")]
+    [InlineData("/usr/local/bin/copilot", "Its installer")]
     public async Task Npm_and_the_install_script_offer_copilot_update(string path, string method)
     {
         _feed.OnJson(DistTags, """{"latest":"1.0.130"}""");

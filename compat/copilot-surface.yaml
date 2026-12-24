@@ -284,7 +284,7 @@ items:
     usedIn: src/Deventry.Agents.Copilot/CopilotUpdates.cs
     docs: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
     test: AgentProgramUpdaterTests
-    fallback: "Run for npm (node_modules) or the install script (~/.local/bin). If it fails, the card shows the last lines it printed. Homebrew and WinGet upgrade their own copies; an unrecognized path gets no update action."
+    fallback: "Run for npm (node_modules) or the install script (~/.local/bin, or /usr/local/bin as root). If it fails, the card shows the last lines it printed. Homebrew and WinGet upgrade their own copies; an unrecognized path gets no update action, only the newer version."
   - id: "copilot update with COPILOT_AUTO_UPDATE=false"
     kind: behavior
     status: undocumented
@@ -299,7 +299,7 @@ items:
     docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
     test: AgentProgramUpdaterTests, CopilotUpdaterTests, AgentReleaseFeedTests
     fallback: "Where there's no package manager check, npm's latest tag (registry.npmjs.org/-/package/@github/copilot/dist-tags) is taken as what copilot update would install. If the installer finds nothing newer, that version isn't offered again. A missing tag or a failed request leaves the version unknown and offers no Update now."
-  - id: "WinGet's folders for Copilot CLI: %LOCALAPPDATA%\\GitHubCopilotCLI, or Microsoft\\WinGet in its path"
+  - id: "WinGet's folders for Copilot CLI: %LOCALAPPDATA%\\GitHubCopilotCLI, or a WinGet folder in its path"
     kind: file
     status: undocumented
     usedIn: src/Deventry.Agents.Copilot/CopilotUpdates.cs

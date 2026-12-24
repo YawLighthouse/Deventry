@@ -1,5 +1,6 @@
 using Deventry.Agents.ClaudeCode;
 using Deventry.Agents.Codex;
+using Deventry.App.Services;
 using Deventry.App.Tests.Support;
 using Deventry.App.ViewModels;
 using Deventry.Core.Agents;
@@ -112,6 +113,22 @@ public class AgentUpdatesTests
         Assert.Equal(["https://github.com/openai/codex/releases"], h.Platform.OpenedUrls);
         // Codex's own, apart from Claude Code's.
         Assert.Equal("0.179.0", h.Services.State.Agents.Get<AgentState>(CodexAgent.KindName).NotifiedUpdate);
+    }
+
+    [Fact]
+    public async Task A_copy_Deventry_cant_update_is_announced_with_how_to_update_it()
+    {
+        var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.None, Available = New };
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
+        using var updates = Updates(h);
+
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+
+        Assert.True(updates.HasBadge);
+        Assert.False(updates.CanUpdateNow);
+        Assert.True(updates.HasNote);
+        Assert.Equal("See how to update it in Deventry.", Assert.Single(h.Notifier.Shown).Body);
+        Assert.Null(h.Services.ClaudeUpdates.LastAutomaticInstall);
     }
 
     [Fact]

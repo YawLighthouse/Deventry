@@ -223,7 +223,7 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
             _services.Notifications.Notify(NotificationKind.UpdateReady, BadgeText, IsReadyInstalled
                 ? "New tabs use it. Open tabs keep their version until you close them."
                 : Plan is { Kind: AgentUpdateKind.Homebrew or AgentUpdateKind.WinGet } ? $"Update it from Deventry: {Plan.Method} has it."
-                : Plan is { Kind: AgentUpdateKind.Manual } ? "See how to update it in Deventry."
+                : Plan is { CanRun: false } ? "See how to update it in Deventry."
                 : "Update it from Deventry.", key: Agent.Kind);
         }
     }

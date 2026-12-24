@@ -66,6 +66,7 @@ public class AgentProgramUpdaterTests
     [InlineData(@"C:\Users\me\AppData\Roaming\npm\node_modules\@github\copilot\copilot.exe", AgentUpdateKind.SelfUpdate, "npm (global)")]
     [InlineData("/opt/homebrew/Caskroom/copilot-cli/1.0.128/copilot", AgentUpdateKind.Homebrew, "Homebrew (copilot-cli)")]
     [InlineData(@"C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\GitHub.Copilot_x\copilot.exe", AgentUpdateKind.WinGet, "WinGet")]
+    [InlineData(@"C:\Program Files\WinGet\Links\copilot.exe", AgentUpdateKind.WinGet, "WinGet")]
     [InlineData("/home/me/.local/bin/copilot", AgentUpdateKind.SelfUpdate, "Its installer")]
     public void Copilot_updates_through_its_package_manager_or_itself(string path, AgentUpdateKind kind, string method)
     {
@@ -127,6 +128,25 @@ public class AgentProgramUpdaterTests
             updated = true;
             return new ProcessResult(0, "Updated Codex to 0.179.0", "");
         }
+    }
+
+    [Fact]
+    public async Task A_copy_from_somewhere_else_still_says_a_newer_version_is_out()
+    {
+        using var temp = new TempFolder();
+        var launcher = new FakeProcessLauncher
+        {
+            Respond = spec => spec.Arguments is ["--version"] ? new ProcessResult(0, "codex-cli 0.170.0", "") : new ProcessResult(1, "", "unexpected"),
+        };
+        using var http = new HttpClient(new FakeHttpHandler().OnJson(CodexRelease, """{"tag_name":"rust-v0.179.0"}"""));
+        var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/tools/codex", temp.Path, launcher, new FakeTimeProvider(),
+            releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
+
+        var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Version(0, 179, 0), check.AvailableVersion);
+        Assert.False(check.Plan.CanRun);
+        Assert.Equal("Update Codex the way you installed it.", check.Plan.Note);
     }
 
     [Fact]

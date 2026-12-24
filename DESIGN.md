@@ -2285,17 +2285,17 @@ What Deventry reads from it (the command is documented; the line format isn't, s
 
 ### Codex and GitHub Copilot
 
-Each updates by how it was installed, which Deventry reads from where its program is (and, for a link, the file it points at). For recognized installations without a Homebrew check, Codex uses the latest stable release from `https://api.github.com/repos/openai/codex/releases/latest`, including for npm installations. The version comes from `tag_name` (`rust-v0.179.0` means `0.179.0`), never from a draft or prerelease. For recognized installations without a package manager check, GitHub Copilot uses npm's `latest` tag for `@github/copilot`. Both are undocumented as a way to check, and recorded in `compat/codex-surface.yaml` and `compat/copilot-surface.yaml`.
+Each updates by how it was installed, which Deventry reads from where its program is (and, for a link, the file it points at). Without a Homebrew check, Codex uses the latest stable release from `https://api.github.com/repos/openai/codex/releases/latest`, including for npm installations. The version comes from `tag_name` (`rust-v0.179.0` means `0.179.0`), never from a draft or prerelease. Without a package manager check, GitHub Copilot uses npm's `latest` tag for `@github/copilot`. Both are undocumented as a way to check, and recorded in `compat/codex-surface.yaml` and `compat/copilot-surface.yaml`.
 
 | Agent | Install method | What Deventry offers |
 |---|---|---|
 | Codex | Its own installer (`%LOCALAPPDATA%\Programs\OpenAI\Codex`, `~/.local/bin`, `~/.codex/packages/standalone`) | **Update now** runs `codex update` when the installed release supports it, with `CODEX_NON_INTERACTIVE=1` as for **Install Codex**. The installer keeps versions in separate folders, so open tabs can keep running. |
 | Codex | Homebrew | **Update now** runs `brew upgrade --cask codex` (or the formula's), and `brew outdated` says what's newest, as for Claude Code. |
 | Codex | npm | Shows `npm install -g @openai/codex@latest` to run. Deventry runs the program inside npm's package, which `codex update` may not recognize as npm's. Windows can't replace it while a tab runs it, and the global folder may need admin rights. |
-| GitHub Copilot | WinGet (`%LOCALAPPDATA%\GitHubCopilotCLI`, WinGet's links) | **Update now** runs `winget upgrade --id GitHub.Copilot`, and `winget list … --upgrade-available` says what's newest. Windows locks a running `copilot.exe`, so while a tab runs it, **Update on next launch** takes the place of **Update now**. |
+| GitHub Copilot | WinGet (`%LOCALAPPDATA%\GitHubCopilotCLI`, or WinGet's links, the user's or every user's) | **Update now** runs `winget upgrade --id GitHub.Copilot`, and `winget list … --upgrade-available` says what's newest. Windows locks a running `copilot.exe`, so while a tab runs it, **Update on next launch** takes the place of **Update now**. |
 | GitHub Copilot | Homebrew | **Update now** runs `brew upgrade --cask copilot-cli`, and `brew outdated` says what's newest. |
-| GitHub Copilot | npm or its install script (`~/.local/bin`) | **Update now** runs `copilot update`, which puts the new version in Copilot's package cache. |
-| Either | Anywhere else | Says to update it the way it was installed. |
+| GitHub Copilot | npm or its install script (`~/.local/bin`, or `/usr/local/bin` when it's run as root) | **Update now** runs `copilot update`, which puts the new version in Copilot's package cache. |
+| Either | Anywhere else | Says when a newer version is out, and to update it the way it was installed. |
 
 - **Copilot's cache.** Deventry starts Copilot tabs with `--no-auto-update` and checks and updates with `COPILOT_AUTO_UPDATE=false`. Seen on 2026-12-21 with 1.0.128 from npm on Windows: it put 1.0.129 in Copilot's package cache, `%LOCALAPPDATA%\copilot\pkg\win32-x64\1.0.129`, outside `COPILOT_HOME`, and `copilot --version` with `COPILOT_AUTO_UPDATE=false` then said 1.0.129, though the docs say that variable keeps a newer cached version from running.
 - **What's new** opens each one's releases on GitHub: `github.com/openai/codex/releases` and `github.com/github/copilot-cli/releases`.

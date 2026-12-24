@@ -60,8 +60,9 @@ public sealed class AgentProgramUpdater(
                 // The package manager's check is a bonus; the installed version is still worth reporting.
             }
         }
-        else if (plan.Kind is not AgentUpdateKind.None && releases is not null)
+        else if (releases is not null)
         {
+            // Also for a copy Deventry can't update: a newer version is worth saying, with how to get it.
             latest = await agent.Latest(releases, cancellationToken).ConfigureAwait(false);
         }
         return new AgentUpdateCheck(installed, plan, latest, timeProvider.GetUtcNow(), error);

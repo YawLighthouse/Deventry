@@ -26,12 +26,13 @@ public static class CopilotUpdates
         {
             return PackageManagers.HomebrewPlan(package, probe);
         }
-        if (PackageManagers.IsIn(program, resolved, "/Microsoft/WinGet/") || PackageManagers.IsIn(program, resolved, "/GitHubCopilotCLI/"))
+        if (PackageManagers.IsIn(program, resolved, "/WinGet/") || PackageManagers.IsIn(program, resolved, "/GitHubCopilotCLI/"))
         {
             return PackageManagers.WinGetPlan("GitHub.Copilot", probe);
         }
         var npm = PackageManagers.IsIn(program, resolved, "/node_modules/");
-        if (npm || PackageManagers.IsIn(program, resolved, "/.local/bin/"))
+        // Its install script puts it in /usr/local/bin when run as root.
+        if (npm || PackageManagers.IsIn(program, resolved, "/.local/bin/") || PackageManagers.IsIn(program, resolved, "/usr/local/bin/"))
         {
             return new AgentUpdatePlan(AgentUpdateKind.SelfUpdate, npm ? "npm (global)" : "Its installer", new ProcessStartSpec(program, ["update"]));
         }
