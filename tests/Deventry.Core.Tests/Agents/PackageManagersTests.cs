@@ -14,6 +14,21 @@ public sealed class PackageManagersTests
         Assert.Equal(new HomebrewPackage(prefix, name, isCask), PackageManagers.FindHomebrewPackage(null, path));
     }
 
+    [Theory]
+    [InlineData("/opt/homebrew/Cellar/node/25.2.1/lib/node_modules/@openai/codex/bin/codex.js")]
+    [InlineData("/usr/local/Cellar/node@22/22.21.1/lib/node_modules/@github/copilot/index.js")]
+    public void What_npm_installed_in_Homebrews_Node_isnt_the_Node_package(string path)
+    {
+        Assert.Null(PackageManagers.FindHomebrewPackage(path));
+    }
+
+    [Fact]
+    public void A_formula_made_from_an_npm_package_is_Homebrews()
+    {
+        Assert.Equal(new HomebrewPackage("/opt/homebrew", "codex", IsCask: false),
+            PackageManagers.FindHomebrewPackage("/opt/homebrew/Cellar/codex/0.179.0/libexec/lib/node_modules/@openai/codex/bin/codex.js"));
+    }
+
     [Fact]
     public void A_program_outside_homebrew_is_in_no_package()
     {

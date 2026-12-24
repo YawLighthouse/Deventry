@@ -60,7 +60,8 @@ public static partial class PackageManagers
 
     /// <summary>
     /// The Homebrew package a program is in, from its path or the file its link points at: <c>&lt;prefix&gt;/Caskroom/&lt;cask&gt;/…</c>
-    /// or <c>&lt;prefix&gt;/Cellar/&lt;formula&gt;/…</c>. Null when neither is.
+    /// or <c>&lt;prefix&gt;/Cellar/&lt;formula&gt;/…</c>. Null when neither is, and for what npm installed in Homebrew's Node
+    /// (<c>Cellar/node/&lt;version&gt;/lib/node_modules</c>), which upgrading Node wouldn't update.
     /// </summary>
     public static HomebrewPackage? FindHomebrewPackage(params string?[] paths)
     {
@@ -150,7 +151,7 @@ public static partial class PackageManagers
         probe.ExpandEnvironmentVariables(path) is var expanded && !expanded.Contains('%', StringComparison.Ordinal) && probe.FileExists(expanded) ? expanded : null;
 
     /// <summary>Group 1 is the Homebrew prefix, group 2 <c>Caskroom</c> or <c>Cellar</c>, group 3 the package.</summary>
-    [GeneratedRegex(@"^(.*)[/\\](Caskroom|Cellar)[/\\]([^/\\]+)[/\\]")]
+    [GeneratedRegex(@"^(.*)[/\\](Caskroom|Cellar)[/\\]([^/\\]+)[/\\](?![^/\\]+[/\\]lib[/\\]node_modules[/\\])")]
     private static partial Regex HomebrewPattern();
 }
 
