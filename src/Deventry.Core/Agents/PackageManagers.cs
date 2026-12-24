@@ -31,11 +31,15 @@ public static partial class PackageManagers
             ? new AgentUpdatePlan(AgentUpdateKind.WinGet, "WinGet", WinGetUpgrade(winget, packageId), Check: WinGetList(winget, packageId))
             : new AgentUpdatePlan(AgentUpdateKind.Manual, "WinGet", ManualCommand: $"winget upgrade --id {packageId}");
 
-    /// <summary>Read the reply, not the exit code: brew can fail for an upgrade, WinGet for no upgrade.</summary>
-    public static Version? ReadCheck(AgentUpdatePlan plan, string output, Version? installed) => plan switch
+    /// <summary>WinGet's exit code when no installed package matches, here one with an upgrade: its words follow Windows' language.</summary>
+    private const int WinGetNoMatch = unchecked((int)0x8A150014);
+
+    /// <summary>Read the reply, not whether it failed: brew can fail for an upgrade, and WinGet does for no upgrade.</summary>
+    public static Version? ReadCheck(AgentUpdatePlan plan, ProcessResult result, Version? installed) => plan switch
     {
-        { Kind: AgentUpdateKind.Homebrew, Check.Arguments: [.., var package] } => ParseBrewOutdated(output, package, installed),
-        { Kind: AgentUpdateKind.WinGet, Check.Arguments: ["list", "--id", var id, ..] } => ParseWinGetList(output, id, installed),
+        { Kind: AgentUpdateKind.Homebrew, Check.Arguments: [.., var package] } => ParseBrewOutdated(result.StandardOutput, package, installed),
+        { Kind: AgentUpdateKind.WinGet, Check.Arguments: ["list", "--id", var id, ..] } =>
+            ParseWinGetList(result.StandardOutput, id, installed) ?? (result.ExitCode == WinGetNoMatch ? installed : null),
         _ => null,
     };
 

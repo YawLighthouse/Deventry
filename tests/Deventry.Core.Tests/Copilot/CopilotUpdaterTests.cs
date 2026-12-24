@@ -38,6 +38,22 @@ public sealed class CopilotUpdaterTests : IDisposable
         Assert.Empty(_feed.Requests);
     }
 
+    [Theory]
+    [InlineData(unchecked((int)0x8A150014), true)]
+    [InlineData(1, false)]
+    public async Task WinGet_says_nothing_is_newer_in_any_language(int exitCode, bool current)
+    {
+        var launcher = Answering("1.0.129", spec => spec.Arguments is ["list", ..]
+            ? new ProcessResult(exitCode, "Es wurde kein installiertes Paket gefunden, das den Eingabekriterien entspricht.", "")
+            : null);
+        var updater = Updater(@"C:\Users\me\AppData\Local\GitHubCopilotCLI\copilot.exe", launcher, new Probe(WinGetPath));
+
+        var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(current, check.KnowsLatest);
+        Assert.Null(check.AvailableVersion);
+    }
+
     [Fact]
     public async Task WinGet_out_of_reach_shows_the_command_and_asks_the_feed()
     {

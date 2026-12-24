@@ -2606,7 +2606,7 @@ items:
     status: undocumented
     usedIn: src/Deventry.Core/Agents/PackageManagers.cs, src/Deventry.Agents.ClaudeCode/ClaudeUpdater.cs
     test: PackageManagersTests, ClaudeUpdateTests
-    fallback: "Use the available version in WinGet's package row or current_version in Homebrew's JSON. WinGet's 'No installed package found matching input criteria.' or Homebrew's empty casks and formulae lists mean no upgrade. An unrecognized answer leaves the newest version unknown and offers no Update now."
+    fallback: "Use the available version in WinGet's package row or current_version in Homebrew's JSON. WinGet's 'No installed package found matching input criteria.' (or its exit code 0x8A150014 in another language) or Homebrew's empty casks and formulae lists mean no upgrade. An unrecognized answer leaves the newest version unknown and offers no Update now."
   - id: "apt upgrade claude-code"
     kind: command
     status: documented

@@ -58,7 +58,7 @@ public sealed class ClaudeUpdater(
             try
             {
                 var result = await RunAsync(check, CheckTimeout, cancellationToken).ConfigureAwait(false);
-                latest = PackageManagers.ReadCheck(plan, result.StandardOutput, installed);
+                latest = PackageManagers.ReadCheck(plan, result, installed);
             }
             catch (Exception ex) when (IsRunFailure(ex))
             {
