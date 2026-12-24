@@ -320,6 +320,19 @@ public class AgentUpdatesTests
     }
 
     [Fact]
+    public async Task An_agent_that_isnt_found_has_no_version_to_compare_with_the_last_tested()
+    {
+        await using var h = new TabTestHarness();
+
+        foreach (var agent in AgentsService.AllTypes)
+        {
+            using var updates = new AgentUpdateViewModel(h.Services, h.Services.UpdatesFor(agent), () => []);
+
+            Assert.Equal($"{agent.Name} isn't found yet.", updates.VersionText);
+        }
+    }
+
+    [Fact]
     public async Task Found_again_at_the_same_program_keeps_its_checks()
     {
         var updater = new FakeClaudeUpdater(Old);

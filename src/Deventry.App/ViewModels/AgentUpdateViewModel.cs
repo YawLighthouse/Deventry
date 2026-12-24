@@ -186,11 +186,12 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
         VersionText = installed is null ? $"{Agent.Name} isn't found yet."
             : plan is null ? $"{Agent.Name} {installed}" : $"{Agent.Name} {installed}, installed with: {plan.Method}";
         // DESIGN.md §16, "Tested versions": a quiet note either way, nothing more. Only the minimum version is required.
+        // No version is less than any other, so one that isn't found has to be left out.
         if (lastTested is not null && installed > lastTested)
         {
             VersionText += $". Newer than the last tested version ({lastTested})";
         }
-        else if (lastTested is not null && installed < lastTested)
+        else if (lastTested is not null && installed is not null && installed < lastTested)
         {
             VersionText += $". Older than the last tested version ({lastTested})" + (offered is not null ? "; updating is recommended" : "");
         }
