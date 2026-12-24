@@ -186,6 +186,54 @@ public class AgentUpdatesTests
     }
 
     [Fact]
+    public async Task An_agent_that_didnt_answer_after_its_update_is_found_again_by_the_next_check()
+    {
+        var updater = new FakeClaudeUpdater(Old) { Available = New };
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
+        using var updates = Updates(h);
+        var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
+        var answers = false;
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(answers
+            ? new ClaudeLocateResult(new ClaudeInstall("claude", New), null, null)
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "claude --version didn't answer."));
+
+        // It installs by itself; the new program is slow to answer the first time, as while it's scanned for viruses.
+        service.Start();
+        await TabTestHarness.Eventually(() => service.LastAutomaticInstall is { IsCompleted: true }, "the update to install itself");
+        Assert.False(h.Services.Agents.ClaudeCode().IsReady);
+
+        answers = true;
+        h.Time.Advance(AgentUpdateService.LookAgainAfter);
+
+        await TabTestHarness.Eventually(() => h.Services.Agents.ClaudeCode().IsReady, "Claude Code to be found again");
+        Assert.Equal(New, h.Services.InstalledClaudeVersion);
+    }
+
+    [Fact]
+    public async Task An_update_that_failed_by_itself_isnt_tried_again_once_a_lost_agent_is_found()
+    {
+        // The update says it worked and installs nothing, and the program doesn't answer just after it.
+        var updater = new FakeClaudeUpdater(Old) { Available = New, InstallerHas = Old };
+        await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
+        using var updates = Updates(h);
+        var service = h.Services.UpdatesFor(ClaudeCodeAgent.Instance);
+        var answers = false;
+        h.Services.Agents.ClaudeCode().Locate = _ => Task.FromResult(answers
+            ? new ClaudeLocateResult(new ClaudeInstall("claude", Old), null, null)
+            : new ClaudeLocateResult(null, ClaudeInstallProblem.VersionUnreadable, "claude --version didn't answer."));
+        service.Start();
+        await TabTestHarness.Eventually(() => service.LastAutomaticInstall is { IsCompleted: true }, "the update to run by itself");
+        var checks = updater.Checks;
+
+        answers = true;
+        h.Time.Advance(AgentUpdateService.LookAgainAfter);
+        await TabTestHarness.Eventually(() => updater.Checks > checks && !updates.IsBusy, "the check once it's found again");
+
+        Assert.Single(updater.Updates);
+        Assert.True(updates.CanUpdateNow);
+    }
+
+    [Fact]
     public async Task Found_again_at_the_same_program_keeps_its_checks()
     {
         var updater = new FakeClaudeUpdater(Old);

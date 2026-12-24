@@ -14,6 +14,9 @@ public sealed class AgentUpdateService : IAsyncDisposable
 {
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(4);
 
+    /// <summary>How soon an agent that was found before, and wasn't the last time, is looked for again.</summary>
+    public static readonly TimeSpan LookAgainAfter = TimeSpan.FromMinutes(5);
+
     private readonly AppServices _services;
     private readonly IAgentRuntime _runtime;
     private readonly ILogger _logger;
@@ -22,7 +25,14 @@ public sealed class AgentUpdateService : IAsyncDisposable
     private Task? _checking;
     private IAgentUpdater? _checkingWith;
     private AgentInstall? _installation;
+    private string? _program;
     private bool _started;
+
+    /// <summary>
+    /// It was found earlier in this run, and not the last time: its new tabs can't start until it's found again. A program
+    /// just updated can be slow to answer once, while it's scanned for viruses.
+    /// </summary>
+    private bool _isLost;
 
     public AgentUpdateService(AppServices services, IAgentRuntime runtime)
     {
@@ -104,12 +114,15 @@ public sealed class AgentUpdateService : IAsyncDisposable
         {
             return;
         }
-        if (found?.Path != _installation?.Path)
+        if (found is not null && found.Path != _program)
         {
+            // Another copy. The same one found again after it was lost keeps what its updates said.
+            _program = found.Path;
             AutomaticFailedVersion = null;
             NotInstallableVersion = null;
             LastResult = null;
         }
+        _isLost = found is null;
         _installation = found;
         Updater = found is null ? null : _services.CreateUpdater(Agent, found.Path);
         IsChecking = false;
@@ -138,11 +151,11 @@ public sealed class AgentUpdateService : IAsyncDisposable
         {
             return;
         }
-        if (Mode != AgentUpdateMode.Off && IsAvailable && LookupError is null)
+        if (Mode != AgentUpdateMode.Off && (IsAvailable || MustLookAgain))
         {
             // Check now and Update now already check the program they find. Don't queue a second check at once.
             _timer ??= _services.Time.CreateTimer(_ => _services.Dispatcher.Post(CheckAutomatically), null,
-                IsLookingAgain ? CheckInterval : TimeSpan.Zero, CheckInterval);
+                MustLookAgain ? LookAgainAfter : IsLookingAgain ? CheckInterval : TimeSpan.Zero, CheckInterval);
         }
         else
         {
@@ -155,9 +168,11 @@ public sealed class AgentUpdateService : IAsyncDisposable
     {
         if (_started && Mode != AgentUpdateMode.Off)
         {
-            _ = CheckNowAsync();
+            _ = MustLookAgain ? LocateAndCheckAsync() : CheckNowAsync();
         }
     }
+
+    private bool MustLookAgain => _isLost || LookupError is not null;
 
     private void StopTimer()
     {
@@ -199,6 +214,7 @@ public sealed class AgentUpdateService : IAsyncDisposable
         {
             _logger.LogWarning(ex, "Couldn't look for {Agent}.", Agent.Name);
             LookupError = $"Couldn't look for {Agent.Name}: {ex.Message}";
+            StopTimer();
         }
         finally
         {
