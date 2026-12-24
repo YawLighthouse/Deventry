@@ -11,7 +11,7 @@ namespace Deventry.Core.Tests.Agents;
 /// <summary>Codex's and GitHub Copilot CLI's updates (DESIGN.md §12, "Each agent's updates"): their plans, checking, updating.</summary>
 public class AgentProgramUpdaterTests
 {
-    private const string CodexRelease = "https://api.github.com/repos/openai/codex/releases/latest";
+    private const string CodexTags = "https://registry.npmjs.org/-/package/@openai/codex/dist-tags";
     private const string CopilotTags = "https://registry.npmjs.org/-/package/@github/copilot/dist-tags";
 
     // ---- How each was installed ----------------------------------------------------------------------------------------
@@ -91,7 +91,7 @@ public class AgentProgramUpdaterTests
     // ---- Checking and updating -----------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Codex_hears_of_GitHubs_newest_and_updates_itself()
+    public async Task Codex_hears_of_npms_newest_and_updates_itself()
     {
         using var temp = new TempFolder();
         var updated = false;
@@ -104,8 +104,8 @@ public class AgentProgramUpdaterTests
                 _ => new ProcessResult(1, "", "unexpected"),
             },
         };
-        var github = new FakeHttpHandler().OnJson(CodexRelease, """{"tag_name":"rust-v0.179.0"}""");
-        using var http = new HttpClient(github);
+        var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
+        using var http = new HttpClient(npm);
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/.local/bin/codex", temp.Path, launcher, new FakeTimeProvider(),
             environmentOverrides: CodexUpdates.Variables, releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
         var lines = new List<string>();
@@ -138,7 +138,7 @@ public class AgentProgramUpdaterTests
         {
             Respond = spec => spec.Arguments is ["--version"] ? new ProcessResult(0, "codex-cli 0.170.0", "") : new ProcessResult(1, "", "unexpected"),
         };
-        using var http = new HttpClient(new FakeHttpHandler().OnJson(CodexRelease, """{"tag_name":"rust-v0.179.0"}"""));
+        using var http = new HttpClient(new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}"""));
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/tools/codex", temp.Path, launcher, new FakeTimeProvider(),
             releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 
@@ -179,7 +179,7 @@ public class AgentProgramUpdaterTests
     }
 
     [Fact]
-    public async Task Homebrews_newest_is_asked_of_Homebrew_not_GitHub()
+    public async Task Homebrews_newest_is_asked_of_Homebrew_not_npm()
     {
         using var temp = new TempFolder();
         var launcher = new FakeProcessLauncher
@@ -191,8 +191,8 @@ public class AgentProgramUpdaterTests
                 _ => new ProcessResult(1, "", "unexpected"),
             },
         };
-        var github = new FakeHttpHandler().OnJson(CodexRelease, """{"tag_name":"rust-v0.179.0"}""");
-        using var http = new HttpClient(github);
+        var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
+        using var http = new HttpClient(npm);
         var program = CodexUpdates.Program with
         {
             PlanFor = (path, _, _) => CodexUpdates.PlanFor(path, "/opt/homebrew/Caskroom/codex/0.170.0/codex", new Probe("brew")),
@@ -203,7 +203,7 @@ public class AgentProgramUpdaterTests
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(new Version(0, 175, 0), check.AvailableVersion);
-        Assert.Empty(github.Requests);
+        Assert.Empty(npm.Requests);
     }
 
     [Fact]
@@ -211,8 +211,8 @@ public class AgentProgramUpdaterTests
     {
         using var temp = new TempFolder();
         var launcher = new FakeProcessLauncher { Respond = _ => new ProcessResult(1, "", "Failed to load 0.170.0") };
-        var github = new FakeHttpHandler().OnJson(CodexRelease, """{"tag_name":"rust-v0.179.0"}""");
-        using var http = new HttpClient(github);
+        var npm = new FakeHttpHandler().OnJson(CodexTags, """{"latest":"0.179.0"}""");
+        using var http = new HttpClient(npm);
         var updater = new AgentProgramUpdater(CodexUpdates.Program, "/home/me/.local/bin/codex", temp.Path, launcher, new FakeTimeProvider(),
             releases: new AgentReleaseFeed(http, "Deventry", new FakeTimeProvider()));
 

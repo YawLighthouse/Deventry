@@ -14,7 +14,7 @@ public static class CopilotUpdates
 {
     public const string NpmPackage = "@github/copilot";
 
-    public static AgentProgram Program { get; } = new("GitHub Copilot CLI", (feed, token) => feed.NpmVersionAsync(NpmPackage, "latest", token),
+    public static AgentProgram Program { get; } = new("GitHub Copilot CLI", NpmPackage,
         CopilotLocator.ParseVersion, PlanFor);
 
     /// <summary>What every <c>copilot</c> Deventry starts has: no update of its own, which this one does instead.</summary>

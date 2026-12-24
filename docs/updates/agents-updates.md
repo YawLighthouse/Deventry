@@ -85,10 +85,10 @@ A tab running an older version says so in its tooltip: *Running 2.1.284; 2.1.290
 
 ## When Deventry checks
 
-At launch and every 4 hours, Deventry asks each agent it found for its version. It asks Homebrew or WinGet what's newer when it can. Otherwise, Deventry checks Codex's latest stable release on GitHub (even for Codex from npm), or npm's release tags for Claude Code and GitHub Copilot. It follows the channel `claude doctor` reports for Claude Code. Neither request signs in: see [What leaves this computer](../privacy/what-leaves-this-computer.md).
+At launch and every 4 hours, Deventry asks each agent it found for its version. It asks Homebrew or WinGet what's newer when it can. Otherwise, it reads the agent's release tags on npm, however you installed the agent. It follows the channel `claude doctor` reports for Claude Code. The request doesn't sign in: see [What leaves this computer](../privacy/what-leaves-this-computer.md).
 
 - If the agent's own installer doesn't have the advertised version yet, the card says so and waits for a newer release. If Homebrew or WinGet finds nothing newer, Deventry waits until the next check to offer the update again.
-- If a check can't reach GitHub or npm, Deventry can still notice a new version another program has installed.
+- If a check can't reach npm, Deventry can still notice a new version another program has installed.
 - An agent found later, from the start screen or its page in Settings, starts its checks then.
 - If Deventry loses an agent it had found, as when an updated program is slow to answer, it looks again after 5 minutes. **Check now** looks at once.
 

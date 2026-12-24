@@ -9,7 +9,7 @@ namespace Deventry.Core.Tests.Codex;
 /// <summary>Codex's updates, by how it was installed (DESIGN.md §12): what Update now runs, and where the newest version comes from.</summary>
 public sealed class CodexUpdaterTests : IDisposable
 {
-    private const string LatestRelease = "https://api.github.com/repos/openai/codex/releases/latest";
+    private const string ReleaseTags = "https://registry.npmjs.org/-/package/@openai/codex/dist-tags";
     private readonly FakeHttpHandler _feed = new();
     private readonly TempFolder _temp = new();
 
@@ -19,7 +19,7 @@ public sealed class CodexUpdaterTests : IDisposable
     public async Task Its_own_install_offers_codex_update_once_the_feed_has_a_newer_version()
     {
         var launcher = Answering(version: "codex-cli 0.179.0");
-        _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0","draft":false,"prerelease":false,"assets":[]}""");
+        _feed.OnJson(ReleaseTags, """{"latest":"0.180.0","alpha":"0.181.0-alpha.17","linux-x64":"0.180.0-linux-x64"}""");
         var updater = Updater(@"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", launcher, new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
@@ -31,17 +31,15 @@ public sealed class CodexUpdaterTests : IDisposable
         Assert.Equal(["update"], check.Plan.Command!.Arguments);
         Assert.False(check.Plan.NeedsAgentStopped);
         var request = Assert.Single(_feed.Requests);
-        Assert.Equal(LatestRelease, request.RequestUri!.AbsoluteUri);
+        Assert.Equal(ReleaseTags, request.RequestUri!.AbsoluteUri);
         Assert.Equal("Deventry/1.0.0", request.Headers.UserAgent.ToString());
-        Assert.Equal("application/vnd.github+json", Assert.Single(request.Headers.Accept).MediaType);
-        Assert.Equal("2022-11-28", Assert.Single(request.Headers.GetValues("X-GitHub-Api-Version")));
         Assert.All(launcher.Started, s => Assert.Equal("1", s.Environment!["CODEX_NON_INTERACTIVE"]));
     }
 
     [Fact]
     public async Task Up_to_date_offers_no_update()
     {
-        _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0"}""");
+        _feed.OnJson(ReleaseTags, """{"latest":"0.180.0"}""");
         var updater = Updater("/home/me/.local/bin/codex", Answering(version: "codex-cli 0.180.0"), new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);
@@ -51,22 +49,19 @@ public sealed class CodexUpdaterTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{"tag_name":"rust-v0.180.0","draft":true}""")]
-    [InlineData("""{"tag_name":"rust-v0.180.0","prerelease":true}""")]
-    [InlineData("""{"tag_name":"rust-v0.180.0-alpha.1"}""")]
-    [InlineData("""{"tag_name":"rust-v0.180"}""")]
-    [InlineData("""{"tag_name":"rust-v0.180.0.1"}""")]
-    [InlineData("""{"tag_name":"rust-v+0.180.0"}""")]
-    [InlineData("""{"tag_name":"other-v0.180.0"}""")]
-    [InlineData("""{"tag_name":180}""")]
-    [InlineData("""{"name":"0.180.0"}""")]
+    [InlineData("""{"latest":"0.180.0-alpha.1"}""")]
+    [InlineData("""{"latest":"0.180"}""")]
+    [InlineData("""{"latest":"0.180.0.1"}""")]
+    [InlineData("""{"latest":"+0.180.0"}""")]
+    [InlineData("""{"latest":180}""")]
+    [InlineData("""{"alpha":"0.181.0"}""")]
     [InlineData("not json")]
     [InlineData(null)]
-    public async Task Without_a_stable_GitHub_release_the_newest_version_is_unknown(string? json)
+    public async Task Without_a_latest_release_tag_the_newest_version_is_unknown(string? json)
     {
         if (json is not null)
         {
-            _feed.OnJson(LatestRelease, json);
+            _feed.OnJson(ReleaseTags, json);
         }
         var updater = Updater("/home/me/.local/bin/codex", Answering("codex-cli 0.179.0"));
 
@@ -74,7 +69,7 @@ public sealed class CodexUpdaterTests : IDisposable
 
         Assert.False(check.KnowsLatest);
         Assert.Null(check.AvailableVersion);
-        Assert.Equal(LatestRelease, Assert.Single(_feed.Requests).RequestUri!.AbsoluteUri);
+        Assert.Equal(ReleaseTags, Assert.Single(_feed.Requests).RequestUri!.AbsoluteUri);
     }
 
     [Fact]
@@ -112,9 +107,9 @@ public sealed class CodexUpdaterTests : IDisposable
     }
 
     [Fact]
-    public async Task An_npm_install_checks_GitHub_but_shows_the_npm_command_to_run()
+    public async Task An_npm_install_shows_the_npm_command_to_run()
     {
-        _feed.OnJson(LatestRelease, """{"tag_name":"rust-v0.180.0"}""");
+        _feed.OnJson(ReleaseTags, """{"latest":"0.180.0"}""");
         var updater = Updater("/usr/lib/node_modules/@openai/codex/bin/codex.js", Answering(version: "codex-cli 0.179.0"), new Probe());
 
         var check = await updater.CheckAsync(TestContext.Current.CancellationToken);

@@ -7,13 +7,15 @@ namespace Deventry.Agents.Codex;
 /// <summary>
 /// How Codex updates (DESIGN.md §12, "Each agent's updates"), by how it was installed: its own installer's copy with
 /// <c>codex update</c>, Homebrew's with <c>brew upgrade</c>, and npm's with a command to run, since Deventry starts the
-/// program inside npm's package, which <c>codex update</c> may not know as npm's. GitHub names the latest stable release.
+/// program inside npm's package, which <c>codex update</c> may not know as npm's. What's out is npm's <c>latest</c>.
 /// </summary>
 public static class CodexUpdates
 {
+    public const string NpmPackage = "@openai/codex";
+
     public const string NpmCommand = "npm install -g @openai/codex@latest";
 
-    public static AgentProgram Program { get; } = new("Codex", (feed, token) => feed.GitHubVersionAsync("openai/codex", "rust-v", token),
+    public static AgentProgram Program { get; } = new("Codex", NpmPackage,
         output => CodexLocator.TryParseVersion(output, out var version) ? version : null, PlanFor);
 
     /// <summary>What <c>codex update</c> runs with: its installer's prompts take their defaults, as Install Codex's do.</summary>

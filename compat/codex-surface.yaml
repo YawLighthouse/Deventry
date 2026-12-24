@@ -126,13 +126,13 @@ items:
     docs: https://developers.openai.com/codex/cli/reference
     test: AgentProgramUpdaterTests, CodexUpdaterTests
     fallback: "Run for Codex's own installer with CODEX_NON_INTERACTIVE=1. If this release doesn't support self-update the card shows its error. If the command succeeds but the version hasn't changed, don't offer that release again. Homebrew and npm have their own commands."
-  - id: "GET https://api.github.com/repos/openai/codex/releases/latest (tag_name: rust-vX.Y.Z, draft, prerelease)"
+  - id: "@openai/codex dist-tags"
     kind: behavior
     status: undocumented
     usedIn: src/Deventry.Core/Agents/AgentReleaseFeed.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
-    docs: https://docs.github.com/en/rest/releases/releases#get-the-latest-release
-    test: AgentReleaseFeedTests, CodexUpdaterTests
-    fallback: "Without a Homebrew check, ask GitHub for the latest stable release of openai/codex, including for npm installations. One unauthenticated GET per check, never in a demo. Read a tag such as rust-v0.179.0 as 0.179.0. A draft, prerelease, unrecognized tag, rate limit or failed request leaves the newest version unknown and Settings offers no Update now."
+    docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
+    test: AgentProgramUpdaterTests, AgentReleaseFeedTests, CodexUpdaterTests
+    fallback: "Without a Homebrew check, npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install, never in a demo. npm followed GitHub's releases, which Codex's installer reads, within 5 to 15 minutes (2026-12). If the installer finds nothing newer, that version isn't offered again. A missing tag, a prerelease or a failed request leaves the version unknown and offers no Update now."
   - id: "Codex's installer's folders: %LOCALAPPDATA%\\Programs\\OpenAI\\Codex, ~/.local/bin, ~/.codex/packages/standalone"
     kind: file
     status: undocumented

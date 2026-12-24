@@ -8,7 +8,7 @@ namespace Deventry.Core.Agents;
 
 /// <summary>
 /// The newest version of an agent's CLI where its program doesn't say itself (DESIGN.md §12, "Detecting an update"):
-/// a channel on npm or the latest published release on GitHub. One request per check, through Deventry's own client;
+/// a channel on npm, where each of them publishes every release. One request per check, through Deventry's own client;
 /// never in a demo, which is offline (DESIGN.md §11, "Demo mode").
 /// </summary>
 public sealed partial class AgentReleaseFeed(HttpClient http, string userAgent, TimeProvider time)
@@ -28,24 +28,6 @@ public sealed partial class AgentReleaseFeed(HttpClient http, string userAgent, 
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         var json = await ReadAsync(request, cancellationToken).ConfigureAwait(false);
         return json is null ? null : ParseDistTag(json, tag);
-    }
-
-    /// <summary>The latest stable release, with the agent's tag prefix removed. Don't mistake a prerelease for a stable version.</summary>
-    public async Task<Version?> GitHubVersionAsync(string repository, string tagPrefix, CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repository}/releases/latest");
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        var json = await ReadAsync(request, cancellationToken).ConfigureAwait(false);
-        if (json is null || ParseObject(json) is not { } release
-            || release["draft"]?.GetValueKind() is not (null or JsonValueKind.False)
-            || release["prerelease"]?.GetValueKind() is not (null or JsonValueKind.False)
-            || release["tag_name"] is not JsonValue value || !value.TryGetValue<string>(out var tag)
-            || !tag.StartsWith(tagPrefix, StringComparison.Ordinal))
-        {
-            return null;
-        }
-        return ParseReleaseVersion(tag.AsSpan(tagPrefix.Length));
     }
 
     private async Task<string?> ReadAsync(HttpRequestMessage request, CancellationToken cancellationToken)
