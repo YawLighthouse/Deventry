@@ -86,6 +86,13 @@ public sealed record AgentUpdateCheck(
     public Version? AvailableVersion =>
         Error is null && LatestVersion is { } latest && InstalledVersion is { } installed && latest > installed ? latest : null;
 
+    /// <summary>
+    /// The check couldn't tell whether a newer version is out, as with no network: a version it couldn't read, or a problem
+    /// on the way. The update can still be tried, which finds out for itself.
+    /// </summary>
+    public bool CouldNotTell =>
+        AvailableVersion is null && !(LatestVersion is { } latest && InstalledVersion is { } installed && latest <= installed);
+
     /// <summary>Whether it updates itself, in its own words, when it says: "enabled", "disabled (config)".</summary>
     public string? AutoUpdates { get; init; }
 

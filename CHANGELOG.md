@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Every agent's Settings page is laid out the same.** Claude Code's, Codex's and GitHub Copilot's pages start with the agent Deventry found, its version, how it was installed and its updates, with its path under it, then its accounts, what its new tabs start with, and its sessions. After changing a path with **Browse…**, choose **Check now** to find the program and check it for updates. This replaces **Look again** and lets you switch copies of Claude Code without restarting Deventry. Claude Code's **Starting a session** is now **Sessions**.
-- **Update now shows only when there's an update.** Each agent's page offers **Update now**, **Update on next launch** and the command to update it yourself only once Deventry knows a newer version is out, and otherwise says it's up to date, or that it couldn't find out whether a newer version is out.
+- **Update now goes away when an agent is up to date.** Each agent's page leaves out **Update now**, **Update on next launch** and the command to update it yourself once Deventry knows there's nothing newer. When it couldn't find out, as when you're offline, it says so and still lets you try the update.
 - **Signing out of Codex or GitHub Copilot asks first**, as Claude Code's **Sign out…** does.
 - **A new Claude Code tab's effort lists the chosen model's levels**, as Codex's and GitHub Copilot's do.
 - **Extra arguments keep quoted text together**, so `--add-dir "C:\My Projects\shared"` passes one folder. Claude Code's are now **Extra arguments when a tab starts claude**, which is where they always went: Deventry's background `claude` and signing in never got them.
@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Claude Code's page said Up to date, and offered Update now, without knowing.** For Claude Code installed with its native installer or npm, Deventry now asks npm which version Claude Code's release channel is on. You can see when a new version is out, even if Claude Code doesn't update itself. See [When Deventry checks](https://deventry.app/updates/agents-updates/#when-deventry-checks).
+- **Claude Code's page said Up to date without knowing.** For Claude Code installed with its native installer or npm, Deventry now asks npm which version Claude Code's release channel is on. You can see when a new version is out, even if Claude Code doesn't update itself. See [When Deventry checks](https://deventry.app/updates/agents-updates/#when-deventry-checks).
 
 ## [1.2.0] - 2026-12-20
 

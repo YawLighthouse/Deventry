@@ -173,10 +173,12 @@ public sealed partial class AgentUpdateViewModel : ViewModelBase, IDisposable
         var upToDate = installed is not null && _updates.UpToDateVersion == installed && offered is null;
         Plan = plan;
         IsBusy = _updates.IsLookingAgain || _updates.IsChecking || _updates.IsUpdating;
-        CanUpdateNow = !IsBusy && offered is not null && plan is { CanRun: true } && !(plan.NeedsAgentStopped && tabRunning);
-        CanUpdateOnNextLaunch = !IsBusy && offered is not null && plan is { CanRun: true, NeedsAgentStopped: true } && tabRunning;
+        // Also when the check couldn't tell, as offline: only a version known to be up to date has nothing to try.
+        var canOffer = !IsBusy && _updates.OffersUpdate;
+        CanUpdateNow = canOffer && plan is { CanRun: true } && !(plan.NeedsAgentStopped && tabRunning);
+        CanUpdateOnNextLaunch = canOffer && plan is { CanRun: true, NeedsAgentStopped: true } && tabRunning;
         IsUpdateScheduled = _updates.IsUpdateScheduled;
-        ManualCommand = !IsBusy && offered is not null && plan is { Kind: AgentUpdateKind.Manual } ? plan.CommandText : null;
+        ManualCommand = canOffer && plan is { Kind: AgentUpdateKind.Manual } ? plan.CommandText : null;
         Note = CanUpdateOnNextLaunch
             ? $"WinGet can't replace {Agent.Name} while a tab is running it. Update on next launch updates it the next time Deventry starts, before any tab starts."
             : plan?.Note;

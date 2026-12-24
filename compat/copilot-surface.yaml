@@ -298,7 +298,7 @@ items:
     usedIn: src/Deventry.Agents.Copilot/CopilotUpdates.cs, src/Deventry.Core/Agents/AgentReleaseFeed.cs
     docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
     test: AgentProgramUpdaterTests, CopilotUpdaterTests, AgentReleaseFeedTests
-    fallback: "Where there's no package manager check, npm's latest tag (registry.npmjs.org/-/package/@github/copilot/dist-tags) is taken as what copilot update would install. If the installer finds nothing newer, that version isn't offered again. A missing tag or a failed request leaves the version unknown and offers no Update now."
+    fallback: "Where there's no package manager check, npm's latest tag (registry.npmjs.org/-/package/@github/copilot/dist-tags) is taken as what copilot update would install. If the installer finds nothing newer, that version isn't offered again. A missing tag or a failed request leaves the version unknown: no badge, and Update now can still be tried."
   - id: "WinGet's folders for Copilot CLI: %LOCALAPPDATA%\\GitHubCopilotCLI, or a WinGet folder in its path"
     kind: file
     status: undocumented

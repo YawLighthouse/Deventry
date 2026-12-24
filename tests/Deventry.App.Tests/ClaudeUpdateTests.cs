@@ -68,17 +68,83 @@ public class ClaudeUpdateTests
     }
 
     [Fact]
-    public async Task A_check_that_cant_learn_the_newest_version_offers_no_update()
+    public async Task A_check_that_cant_learn_the_newest_version_still_lets_you_try_an_update()
     {
-        // The release feed couldn't be reached: Deventry doesn't know of an update, so it doesn't offer one.
-        var updater = new FakeClaudeUpdater(Old) { KnowsLatest = false };
+        // The release feed couldn't be reached: there may be an update, which claude update finds out.
+        var updater = new FakeClaudeUpdater(Old) { KnowsLatest = false, InstallerHas = Old };
         await using var h = new TabTestHarness(updater: updater);
         using var updates = Updates(h);
 
         await h.Services.ClaudeUpdates!.CheckNowAsync();
 
-        Assert.False(updates.CanUpdateNow);
+        Assert.True(updates.CanUpdateNow);
+        Assert.False(updates.HasBadge);
+        Assert.Empty(h.Notifier.Shown);
         Assert.Equal("Couldn't find out whether a newer version is out. Checked just now.", updates.CheckStatusText);
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        // It found nothing newer, so there's nothing left to try until the next check.
+        Assert.Single(updater.Updates);
+        Assert.Equal("Claude Code 2.1.284 is up to date.", updates.ResultText);
+        Assert.Equal("Up to date. Checked just now.", updates.CheckStatusText);
+        Assert.False(updates.CanUpdateNow);
+        Assert.Null(h.Services.ClaudeUpdates.NotInstallableVersion);
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(updates.CanUpdateNow);
+    }
+
+    [Fact]
+    public async Task An_update_tried_without_knowing_of_one_installs_what_the_installer_has()
+    {
+        var updater = new FakeClaudeUpdater(Old) { KnowsLatest = false, InstallerHas = New };
+        await using var h = new TabTestHarness(updater: updater);
+        using var updates = Updates(h);
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Equal("Claude Code 2.1.290 is installed. New tabs use it.", updates.ResultText);
+        Assert.Equal(New, h.Services.InstalledClaudeVersion);
+    }
+
+    [Fact]
+    public async Task An_update_tried_offline_says_what_went_wrong_and_can_be_tried_again()
+    {
+        var updater = new FakeClaudeUpdater(Old) { KnowsLatest = false, UpdateFails = true };
+        await using var h = new TabTestHarness(updater: updater);
+        using var updates = Updates(h);
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+
+        await updates.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Contains("Failed to install native update", updates.ResultText);
+        Assert.True(updates.CanUpdateNow);
+    }
+
+    [Fact]
+    public async Task Without_knowing_the_newest_version_the_way_to_update_is_the_installs_own()
+    {
+        var updater = new FakeClaudeUpdater(Old) { KnowsLatest = false, Kind = AgentUpdateKind.Manual };
+        await using var h = new TabTestHarness(updater: updater);
+        using var updates = Updates(h);
+
+        await h.Services.ClaudeUpdates!.CheckNowAsync();
+        Assert.False(updates.CanUpdateNow);
+        Assert.Equal("sudo apt update && sudo apt upgrade claude-code", updates.ManualCommand);
+
+        // WinGet can't replace a program a tab is running: it waits for the next launch here too.
+        updater.Kind = AgentUpdateKind.WinGet;
+        await h.OpenTabAsync();
+        await h.Services.ClaudeUpdates.CheckNowAsync();
+        Assert.False(updates.CanUpdateNow);
+        Assert.True(updates.CanUpdateOnNextLaunch);
+
+        // Updates turned off on this machine: nothing to try.
+        updater.Kind = AgentUpdateKind.None;
+        await h.Services.ClaudeUpdates.CheckNowAsync();
+        Assert.False(updates.CanUpdateNow || updates.CanUpdateOnNextLaunch || updates.HasManualCommand);
     }
 
     [Fact]

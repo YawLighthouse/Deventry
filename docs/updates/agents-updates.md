@@ -21,15 +21,15 @@ A small badge appears at the foot of the sidebar for each agent with something t
 
 Choose it to open a card with the current and the new version, **What's new** (a link to the agent's changelog or releases), and the actions that apply:
 
-- **Update now** appears only when Deventry has confirmed a newer version and can install it. It shows the command's output in the card and reports the new version. When you need to run a command yourself, the card shows it with **Copy** instead.
-- **Update on next launch** takes its place when a running tab prevents the update. Before starting the agent's tabs next time, Deventry checks again and runs the update only if it can still confirm a newer version. **Don't update on next launch** cancels it.
+- **Update now** appears when Deventry can install the new version for you. It shows the command's output in the card and reports the new version. When you need to run a command yourself, the card shows it with **Copy** instead.
+- **Update on next launch** takes its place when a running tab prevents the update. Before starting the agent's tabs next time, Deventry checks again and runs the update unless the agent turns out to be up to date. **Don't update on next launch** cancels it.
 - **Dismiss** hides the badge until a newer version comes along. It stays hidden across restarts, and goes away by itself once no open tab runs an older version.
 
 Each agent's page in Settings → Agents shows the same details and actions, under its installed version and how it was installed. Claude Code's also shows whether it updates itself, its channel, the last update attempt, and any warnings `claude doctor` found, with the fix it suggests.
 
 After installing an agent or changing its path, choose **Check now**. Deventry looks for the program again, using the path you gave it or searching automatically if you left it empty. If the program can't be used, the page says why instead of offering updates for the old one.
 
-*Up to date* means Deventry found no newer version. *Couldn't find out whether a newer version is out* means it couldn't read the answer. Neither offers **Update now**. Choose **Check now** to try again.
+*Up to date* means Deventry found no newer version, so there's no **Update now**. *Couldn't find out whether a newer version is out* means it couldn't get an answer, as when you're offline. You can still choose **Update now**: the agent's own updater, or your package manager, looks for a newer version and installs it if there is one. Or choose **Check now** to ask again.
 
 ## Tell me, or install them automatically
 

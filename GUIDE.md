@@ -311,7 +311,7 @@ A chapter of one page, with no pictures until the demo has a Copilot tab of its 
 
 | Page | Covers | From |
 |---|---|---|
-| Your agents' updates | Claude Code's, Codex's and GitHub Copilot's: **Tell me when there's one**, **Install them automatically** or **Don't check**. A badge for each, **Check now** to find the program again, **Update now** only once a newer version is out and what it does for each way of installing each agent, **Update on next launch**, **Dismiss**, **What's new**, tabs keeping their version until they restart, when Deventry checks. | [§12](DESIGN.md#12-claude-code-updates), [Each agent's updates](DESIGN.md#each-agents-updates) |
+| Your agents' updates | Claude Code's, Codex's and GitHub Copilot's: **Tell me when there's one**, **Install them automatically** or **Don't check**. A badge for each, **Check now** to find the program again, **Update now** unless the agent is up to date and what it does for each way of installing each agent, **Update on next launch**, **Dismiss**, **What's new**, tabs keeping their version until they restart, when Deventry checks. | [§12](DESIGN.md#12-claude-code-updates), [Each agent's updates](DESIGN.md#each-agents-updates) |
 | Deventry's updates | **Check for Deventry updates automatically** and **Include pre-releases**, the badge, **Restart to update**, **Update when idle**, **Skip this version**, copies that can't update themselves, upgrading from 0.1.0; what's new in each version is in the changelog. | [Updating Deventry](DESIGN.md#updating-deventry) |
 | When an update fails | What comes back, installing by hand, moving Deventry to Applications. | [Updating Deventry](DESIGN.md#updating-deventry) |
 

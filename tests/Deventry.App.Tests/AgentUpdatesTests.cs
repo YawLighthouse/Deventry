@@ -149,7 +149,7 @@ public class AgentUpdatesTests
     }
 
     [Fact]
-    public async Task A_failed_check_never_offers_or_automatically_installs_a_release()
+    public async Task A_failed_check_installs_nothing_by_itself_but_an_update_can_be_tried()
     {
         var updater = new FakeClaudeUpdater(Old) { Available = New, CheckError = "Couldn't check this install." };
         await using var h = new TabTestHarness(s => s.Agents.ClaudeCode().Updates = AgentUpdateMode.Install, updater);
@@ -158,7 +158,7 @@ public class AgentUpdatesTests
         await h.Services.ClaudeUpdates!.CheckNowAsync();
 
         Assert.Contains(updater.CheckError, updates.CheckStatusText);
-        Assert.False(updates.CanUpdateNow);
+        Assert.True(updates.CanUpdateNow);
         Assert.False(updates.HasBadge);
         Assert.Null(h.Services.ClaudeUpdates.LastAutomaticInstall);
         Assert.Empty(updater.Updates);
@@ -167,8 +167,8 @@ public class AgentUpdatesTests
     [Theory]
     [InlineData(true, true, true)]
     [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    public async Task An_update_scheduled_for_launch_requires_a_fresh_offer(bool known, bool newer, bool installs)
+    [InlineData(false, true, true)]
+    public async Task An_update_scheduled_for_launch_runs_unless_its_known_to_be_up_to_date(bool known, bool newer, bool installs)
     {
         var updater = new FakeClaudeUpdater(Old) { Kind = AgentUpdateKind.WinGet, Available = New };
         await using var h = new TabTestHarness(updater: updater);

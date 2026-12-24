@@ -53,7 +53,7 @@ public class SettingsWindowTests
         updater.KnowsLatest = false;
         await updates.CheckNowCommand.ExecuteAsync(null);
         UiText.Settle(window);
-        Assert.False(update.IsEffectivelyVisible);
+        Assert.True(update.IsEffectivelyVisible);
         Assert.True(check.IsEffectivelyVisible);
 
         var runtime = h.Services.Agents.ClaudeCode();

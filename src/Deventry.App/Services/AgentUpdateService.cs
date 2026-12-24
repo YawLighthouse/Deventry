@@ -86,6 +86,13 @@ public sealed class AgentUpdateService : IAsyncDisposable
         LatestCheck?.AvailableVersion is { } newer && newer > InstalledVersion && !(NotInstallableVersion >= newer)
             && UpToDateVersion != InstalledVersion ? newer : null;
 
+    /// <summary>
+    /// An update is there to install, or may be: the last check couldn't tell, and <b>Update now</b> hasn't found out since.
+    /// Only an <see cref="OfferedVersion"/> is announced, or installed automatically.
+    /// </summary>
+    public bool OffersUpdate => OfferedVersion is not null
+        || (LatestCheck is { CouldNotTell: true } && (UpToDateVersion is null || UpToDateVersion != InstalledVersion));
+
     public Func<IReadOnlyCollection<Version>> RunningVersions { get; set; } = () => [];
 
     public bool IsInstallingAutomatically { get; private set; }
@@ -331,7 +338,9 @@ public sealed class AgentUpdateService : IAsyncDisposable
         {
             await CheckNowAsync();
         }
-        if (!ReferenceEquals(updater, Updater) || IsChecking || IsUpdating || OfferedVersion is not { } offered
+        // Null when the check couldn't tell: the update's own command finds out.
+        var offered = OfferedVersion;
+        if (!ReferenceEquals(updater, Updater) || IsChecking || IsUpdating || !OffersUpdate
             || LatestCheck?.Plan is not { CanRun: true } plan || (plan.NeedsAgentStopped && RunningVersions().Count > 0))
         {
             return new AgentUpdateResult(false, null, LatestCheck?.Plan.Note ?? "Deventry can't update this installation.");
@@ -367,7 +376,7 @@ public sealed class AgentUpdateService : IAsyncDisposable
             InstalledVersion = version;
         }
         UpToDateVersion = result.Succeeded && _runtime.Installation.Current?.Version == before ? before : null;
-        if (UpToDateVersion is not null && plan.Kind == AgentUpdateKind.SelfUpdate)
+        if (UpToDateVersion is not null && offered is not null && plan.Kind == AgentUpdateKind.SelfUpdate)
         {
             NotInstallableVersion = offered;
         }
@@ -433,17 +442,15 @@ public sealed class AgentUpdateService : IAsyncDisposable
         try
         {
             var check = await Task.Run(() => updater.CheckAsync());
-            if (!belowMinimum && check.AvailableVersion is null)
+            if (!belowMinimum && check is { AvailableVersion: null, CouldNotTell: false, InstalledVersion: { } current })
             {
-                return check is { Error: null, InstalledVersion: { } current, KnowsLatest: true }
-                    ? new AgentUpdateResult(true, current, $"{agentName} {current} is up to date.")
-                    : new AgentUpdateResult(false, check.InstalledVersion, check.Error ?? check.Plan.Note ?? $"Couldn't confirm an update for {agentName}.");
+                return new AgentUpdateResult(true, current, $"{agentName} {current} is up to date.");
             }
             if (!check.Plan.CanRun)
             {
                 return new AgentUpdateResult(false, check.InstalledVersion, check.Plan.ManualCommand is { } manual
                     ? $"Run this to update {agentName}: {manual}"
-                    : check.Plan.Note ?? "Deventry can't update this installation.");
+                    : check.Plan.Note ?? check.Error ?? "Deventry can't update this installation.");
             }
             return await Task.Run(() => updater.UpdateAsync(check.Plan, onOutput));
         }

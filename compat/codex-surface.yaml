@@ -132,7 +132,7 @@ items:
     usedIn: src/Deventry.Core/Agents/AgentReleaseFeed.cs, src/Deventry.Agents.Codex/CodexUpdates.cs
     docs: https://docs.npmjs.com/cli/commands/npm-dist-tag
     test: AgentProgramUpdaterTests, AgentReleaseFeedTests, CodexUpdaterTests
-    fallback: "Without a Homebrew check, npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install, never in a demo. npm followed GitHub's releases, which Codex's installer reads, within 5 to 15 minutes (2026-12). If the installer finds nothing newer, that version isn't offered again. A missing tag, a prerelease or a failed request leaves the version unknown and offers no Update now."
+    fallback: "Without a Homebrew check, npm's latest tag (registry.npmjs.org/-/package/@openai/codex/dist-tags) is taken as what codex update would install, never in a demo. npm followed GitHub's releases, which Codex's installer reads, within 5 to 15 minutes (2026-12). If the installer finds nothing newer, that version isn't offered again. A missing tag, a prerelease or a failed request leaves the version unknown: no badge, and Update now can still be tried."
   - id: "Codex's installer's folders: %LOCALAPPDATA%\\Programs\\OpenAI\\Codex, ~/.local/bin, ~/.codex/packages/standalone"
     kind: file
     status: undocumented
