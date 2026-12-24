@@ -15,7 +15,7 @@ Each agent's page in Settings → Agents ends its **Sessions** section with extr
 
 {% include unreleased.html %}
 
-- **Spaces separate them, except inside double quotes**, so a path with spaces stays one argument: `--add-dir "C:\My Projects\shared"`. The quotes themselves aren't passed on.
+- **Spaces separate them, except inside double quotes**, so a path with spaces stays one argument: `--add-dir "C:\My Projects\shared"`. The quotes themselves aren't passed on, except in a value in braces or brackets, whose quotes are its own: `--settings {"model":"opus"}`.
 - **Only the tab's program gets them.** Deventry's own background `claude`, and signing in, start without them, so a wrong one can't stop you signing in. Claude Code's was called **Extra arguments for every claude process** until now, though Deventry's background `claude` never got them.
 - **Codex and GitHub Copilot have them too.** Codex's go after `app-server` and Deventry's own settings for it; one that sets Codex's Windows sandbox (`-c windows.sandbox=…`) keeps Deventry from trying the other sandboxes. GitHub Copilot's go after the flags Deventry starts it with.
 

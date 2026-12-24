@@ -32,6 +32,17 @@ public sealed class CommandLineArgumentsTests
         Assert.Equal(["--name=a b", "x"], CommandLineArguments.Split(@"--name=""a b"" x"));
     }
 
+    [Theory]
+    [InlineData("""--settings {"permissions":{"allow":["Read"]}} --verbose""", """{"permissions":{"allow":["Read"]}}""")]
+    [InlineData("""--settings {"model":"my model"} --verbose""", """{"model":"my model"}""")]
+    [InlineData("""-c writable_roots=["C:/My projects/shared"] --verbose""", """writable_roots=["C:/My projects/shared"]""")]
+    public void Json_and_a_config_list_keep_their_quotes(string line, string value)
+    {
+        var arguments = CommandLineArguments.Split(line);
+
+        Assert.Equal((3, value, "--verbose"), (arguments.Count, arguments[1], arguments[2]));
+    }
+
     [Fact]
     public void Empty_quotes_are_an_empty_argument()
     {
