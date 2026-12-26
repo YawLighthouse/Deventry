@@ -115,12 +115,16 @@ public sealed class CodexSkillsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_confirmed_skill_change_verifies_the_home_and_writes_by_path_without_opening_a_thread(bool matchingHome)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_confirmed_skill_change_verifies_the_home_and_writes_by_path_without_opening_a_thread(bool matchingHome, bool linked)
     {
-        var path = _files.Write(Path.Combine("user", ".agents", "skills", "review", "SKILL.md"), Header);
-        var change = _skills.ApplyAsync(_query, new(SkillOperation.DisableSkill, path), Token);
+        // Codex names a skill reached through a link by where the link leads.
+        var path = _files.Write(linked ? Path.Combine("dotfiles", "review", "SKILL.md") : Path.Combine("user", ".agents", "skills", "review", "SKILL.md"), Header);
+        var listed = _files.Combine("user", ".agents", "skills", "review", "SKILL.md");
+        using var link = linked ? FolderLinks.Create(Path.Combine(_files.CreateFolder(Path.Combine("user", ".agents", "skills")), "review"), _files.Combine("dotfiles", "review")) : null;
+        var change = _skills.ApplyAsync(_query, new(SkillOperation.DisableSkill, listed), Token);
         await Waiting.UntilAsync(() => _launcher.Processes.Count > 0 || change.IsCompleted);
         if (change.IsCompleted)
         {

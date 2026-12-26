@@ -5,7 +5,11 @@ public static class SkillFiles
 {
     private const int MaxEntries = 256;
 
-    public static SkillCatalog Read(string root, string source, bool project, CancellationToken cancellationToken)
+    /// <param name="followLinks">
+    /// For the user's own folders, whose links the agents follow too. A repository's could lead anywhere, a server on the
+    /// network included, so they're skipped, and the notice says so.
+    /// </param>
+    public static SkillCatalog Read(string root, string source, bool project, CancellationToken cancellationToken, bool followLinks = false)
     {
         var entries = new List<SkillEntry>();
         string? notice = null;
@@ -15,7 +19,7 @@ public static class SkillFiles
         }
         try
         {
-            if (!Unlinked(root))
+            if (!followLinks && !Unlinked(root))
             {
                 return new(entries, Notice: $"Skipped a linked or inaccessible skills folder: {root}.");
             }
@@ -30,7 +34,12 @@ public static class SkillFiles
                 var path = Path.Combine(directory.Item, "SKILL.md");
                 try
                 {
-                    if (IsLink(directory.Item) || !File.Exists(path) || IsLink(path))
+                    if (!followLinks && IsLink(directory.Item))
+                    {
+                        notice ??= $"Skipped linked skill folders in {root}.";
+                        continue;
+                    }
+                    if (!File.Exists(path) || !followLinks && IsLink(path))
                     {
                         continue;
                     }
@@ -49,7 +58,8 @@ public static class SkillFiles
         return new(entries, Notice: notice);
     }
 
-    private static bool IsLink(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    // By its target, not its attributes: Windows marks a cloud drive's folders (OneDrive's) as reparse points as well.
+    public static bool IsLink(string path) => new FileInfo(path).LinkTarget is not null;
 
     // Check ancestors too, before opening a manifest or enumerating a repository's skills through a link.
     public static bool Unlinked(string path)

@@ -141,7 +141,8 @@ public sealed partial class CodexSession
             throw new InvalidOperationException("Codex didn't confirm the default profile.");
         }
         var list = await ListSkillsAsync(folder, forceReload: false, cancellationToken).ConfigureAwait(false);
-        var matches = list.Skills.Where(s => ChangedFiles.PlatformPathComparer.Equals(s.Path, path)).ToArray();
+        // Codex spells a skill reached through a link its own way.
+        var matches = list.Skills.Where(s => s.Path is { } listed && RealPath.Same(listed, path)).ToArray();
         if (matches is not [{ Source: "User", Plugin: null, Enabled: not null }])
         {
             throw new InvalidOperationException("Codex couldn't confirm a single personal skill at this path.");
@@ -151,7 +152,7 @@ public sealed partial class CodexSession
             return;
         }
         var result = await SkillRequestAsync("skills/config/write",
-            new JsonObject { ["path"] = path, ["enabled"] = enabled }, cancellationToken).ConfigureAwait(false);
+            new JsonObject { ["path"] = matches[0].Path, ["enabled"] = enabled }, cancellationToken).ConfigureAwait(false);
         if (result.GetBool("effectiveEnabled") != enabled)
         {
             throw new InvalidOperationException("Codex didn't confirm the requested skill setting.");

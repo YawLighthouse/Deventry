@@ -52,6 +52,8 @@ internal sealed class CodexSkills(AgentContext context, Func<string?> home, stri
         var profile = WritableProfile(query);
         if (query.Folder is { } folder && Path.IsPathFullyQualified(folder))
         {
+            // How the user reached the project is their own choice: only links inside it are skipped.
+            folder = RealPath.Resolve(folder);
             var root = SkillCli.ProjectRoot(folder);
             for (var dir = new DirectoryInfo(folder); dir is not null; dir = dir.Parent)
             {
@@ -106,7 +108,7 @@ internal sealed class CodexSkills(AgentContext context, Func<string?> home, stri
         void ReadAgents(string parent, bool project)
         {
             var agents = Path.Combine(parent, ".agents");
-            if (Directory.Exists(agents) && new DirectoryInfo(agents).LinkTarget is null)
+            if (Directory.Exists(agents) && (!project || !SkillFiles.IsLink(agents)))
             {
                 Read(Path.Combine(agents, "skills"), project ? ".agents" : Personal, project);
             }
@@ -114,7 +116,7 @@ internal sealed class CodexSkills(AgentContext context, Func<string?> home, stri
 
         void Read(string path, string source, bool project = false, string? plugin = null)
         {
-            var catalog = SkillFiles.Read(path, source, project, cancellationToken);
+            var catalog = SkillFiles.Read(path, source, project, cancellationToken, followLinks: source == Personal);
             if (catalog.Notice is not null)
             {
                 notices.Add(catalog.Notice);

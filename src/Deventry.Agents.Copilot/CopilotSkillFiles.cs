@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Deventry.Core.Agents;
 using Deventry.Core.Diffs;
+using Deventry.Core.Files;
 using Deventry.Core.Json;
 using Deventry.Core.Protocol;
 
@@ -65,6 +66,8 @@ internal static class CopilotSkillFiles
         var entries = new List<SkillEntry>();
         var plugins = new List<PluginEntry>();
         var notices = new List<string>();
+        // How the user reached the project is their own choice: only links inside it are skipped.
+        project = project is null ? null : RealPath.Resolve(project);
         if (project is not null && PlainDirectory(project))
         {
             // The immediate folder has three roots. Only .github/skills is inherited from the repository's parents.
@@ -85,9 +88,9 @@ internal static class CopilotSkillFiles
                 }
             }
         }
-        if (fallbackHome is not null && PlainDirectory(fallbackHome))
+        if (fallbackHome is not null && Directory.Exists(fallbackHome))
         {
-            Add(Path.Combine(fallbackHome, "skills"), "Personal");
+            Add(Path.Combine(fallbackHome, "skills"), "Personal", followLinks: true);
         }
         foreach (var root in preferences.Folders.Distinct(Paths))
         {
@@ -112,10 +115,10 @@ internal static class CopilotSkillFiles
         }
         return new(entries, plugins, notices.Count == 0 ? null : string.Join(' ', notices));
 
-        void Add(string path, string source, bool project = false, string? plugin = null)
+        void Add(string path, string source, bool project = false, string? plugin = null, bool followLinks = false)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var read = SkillFiles.Read(path, source, project, cancellationToken);
+            var read = SkillFiles.Read(path, source, project, cancellationToken, followLinks);
             entries.AddRange(read.Skills.Select(skill => skill with { Plugin = plugin }));
             if (read.Notice is { } notice)
             {
@@ -145,7 +148,7 @@ internal static class CopilotSkillFiles
                 {
                     continue;
                 }
-                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint) || file.Length > 65536)
+                if (file.LinkTarget is not null || file.Length > 65536)
                 {
                     return null;
                 }
