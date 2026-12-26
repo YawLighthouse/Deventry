@@ -142,7 +142,7 @@ public sealed partial class SessionSkillsViewModel : ViewModelBase
         }
         using var read = new CancellationTokenSource();
         _read = read;
-        HasResult = false;
+        // The last report stays on screen until the next one is in.
         Error = null;
         Notice = "Reading this session's skills…";
         try
@@ -159,6 +159,7 @@ public sealed partial class SessionSkillsViewModel : ViewModelBase
         {
             if (_read == read)
             {
+                HasResult = false;
                 Notice = null;
                 Error = $"Skills unavailable: {ex.Message}";
             }
@@ -187,6 +188,9 @@ public sealed partial class SessionSkillsViewModel : ViewModelBase
         var preferences = Preferences;
         using var reload = new CancellationTokenSource();
         _reload = reload;
+        // The rescan reads the profile again too, so what changed in it before now isn't waiting for the next launch.
+        var profileChanged = _profileChanged;
+        _profileChanged = false;
         try
         {
             CancelRead();
@@ -202,6 +206,7 @@ public sealed partial class SessionSkillsViewModel : ViewModelBase
         {
             if (ReferenceEquals(_session, current))
             {
+                _profileChanged |= profileChanged;
                 Error = $"Couldn't reload skills: {ex.Message}";
             }
             return;

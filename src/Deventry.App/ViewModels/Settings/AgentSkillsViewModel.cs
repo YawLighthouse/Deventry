@@ -21,6 +21,8 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
     private TabViewModel? _tab;
     private CancellationTokenSource? _read;
     private SkillQuery? _catalogQuery;
+    // The one being read, until it's the catalog's.
+    private SkillQuery? _readQuery;
     private IReadOnlyList<PluginEntry> _plugins = [];
     private Func<SkillAction, SkillButton>? _button;
     private object? _check;
@@ -80,7 +82,8 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
     [ObservableProperty]
     public partial IReadOnlyList<InstalledPluginRow> Plugins { get; private set; } = [];
 
-    [RelayCommand]
+    // Opened again while a check it was hidden from still runs, which can take minutes: the button waits for neither.
+    [RelayCommand(AllowConcurrentExecutions = true)]
     public async Task OpenAsync()
     {
         if (IsOpen)
@@ -92,7 +95,7 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
         context.AllPagesChanged += SettingsChanged;
         if (context.Host is { } host)
         {
-            host.SkillFocusChanged += ContextChanged;
+            host.SkillFocusChanged += FocusChanged;
         }
         // Only opening the list may contact a marketplace. Ordinary reads reuse this opening's results.
         if (await ReadAsync() is { } query)
@@ -109,7 +112,7 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
         context.AllPagesChanged -= SettingsChanged;
         if (context.Host is { } host)
         {
-            host.SkillFocusChanged -= ContextChanged;
+            host.SkillFocusChanged -= FocusChanged;
         }
         Watch(null);
         CancelRead();
@@ -139,6 +142,16 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
     private void SettingsChanged()
     {
         if (_catalogQuery != Query)
+        {
+            ContextChanged();
+        }
+    }
+
+    /// <summary>Another tab of the same project and account has the same list, so there's nothing to read, and no question to drop.</summary>
+    private void FocusChanged()
+    {
+        Watch(context.Host?.SkillTab);
+        if (IsDemo || (_catalogQuery ?? _readQuery) is not { } query || query != Query)
         {
             ContextChanged();
         }
@@ -180,6 +193,7 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
     {
         var previous = _read;
         _read = null;
+        _readQuery = null;
         previous?.Cancel();
     }
 
@@ -205,6 +219,7 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
         }
         using var read = new CancellationTokenSource();
         _read = read;
+        _readQuery = query;
         Notice = "Reading skills and plugins…";
         try
         {
@@ -246,6 +261,7 @@ public sealed partial class AgentSkillsViewModel(SettingsContext context, IAgent
             if (_read == read)
             {
                 _read = null;
+                _readQuery = null;
             }
         }
     }

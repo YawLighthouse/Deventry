@@ -53,6 +53,11 @@ public class ToolWindowsUiTests
         filter.Text = "other";
         UiText.Settle(window);
         Assert.True(Text("No matching skills."));
+        // The next turn reports again: the filter being typed keeps the keyboard.
+        filter.Focus();
+        h.Transport.Emit("""{"type":"system","subtype":"init","session_id":"test","skills":["playtest","another"]}""");
+        await UiText.SettleUntilAsync(window, () => Text("another"), "the new report");
+        Assert.True(filter.IsFocused);
         window.Close();
     }
 

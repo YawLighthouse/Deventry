@@ -379,9 +379,102 @@ public sealed class AgentSkillsTests
         Assert.False(tab.Skills.HasPendingChanges);
         Assert.Single(h.Transport.SentRpcMethods, m => m == "skills/extraRoots/set");
         Assert.Contains(h.Transport.Sent, m => m["method"]?.ToString() == "skills/list" && m["params"]?["forceReload"]?.GetValue<bool>() == true);
+        // A skill or plugin changed in Codex's profile waits for a rescan too, which reads the profile again.
+        InlineDispatcher.Run(() => h.Services.OnSkillProfileChanged(h.Services.Agents.For(tab.Agent).Skills!));
+        Assert.True(tab.Skills.HasPendingChanges);
+        h.Transport.RpcAnswers["skills/extraRoots/set"] = _ => ScriptedTransport.RpcError("Not now");
+        await InlineDispatcher.RunAsync(() => tab.Skills.ReloadCommand.ExecuteAsync(null));
+        Assert.NotNull(tab.Skills.Error);
+        Assert.True(tab.Skills.HasPendingChanges);
+        h.Transport.RpcAnswers["skills/extraRoots/set"] = _ => [];
+        await InlineDispatcher.RunAsync(() => tab.Skills.ReloadCommand.ExecuteAsync(null));
+        Assert.False(tab.Skills.HasPendingChanges);
+        var sets = h.Transport.SentRpcMethods.Count(m => m == "skills/extraRoots/set");
         await OpenAsync(h, ClaudeCodeAgent.Instance, h.WorkFolder);
         await InlineDispatcher.RunAsync(() => tab.Skills.ReloadCommand.ExecuteAsync(null));
-        Assert.Single(h.Transport.SentRpcMethods, m => m == "skills/extraRoots/set");
+        Assert.Equal(sets, h.Transport.SentRpcMethods.Count(m => m == "skills/extraRoots/set"));
+    }
+
+    [Fact]
+    public async Task The_list_can_be_opened_again_while_an_update_check_it_was_hidden_from_still_runs()
+    {
+        await using var h = new TabTestHarness(updater: new FakeClaudeUpdater(new Version(2, 1, 350)));
+        using var context = new SettingsContext(h.Services);
+        var checking = new TaskCompletionSource<IReadOnlyDictionary<string, string?>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new Provider
+        {
+            ChecksUpdates = true,
+            Latest = checking.Task,
+            Plugins = [new("pack@tools", "Installed", Version: "1.0", Actions: [new(SkillOperation.UpdatePlugin, "pack@tools")])],
+        };
+        var vm = new AgentSkillsViewModel(context, h.Services.Agents.ClaudeCode(), provider);
+        var first = InlineDispatcher.RunAsync(() => vm.OpenCommand.ExecuteAsync(null));
+        await TabTestHarness.Eventually(() => vm.IsCheckingUpdates, "the check to start");
+        InlineDispatcher.Run(vm.Hide);
+        Assert.True(vm.OpenCommand.CanExecute(null));
+        var second = InlineDispatcher.RunAsync(() => vm.OpenCommand.ExecuteAsync(null));
+        await TabTestHarness.Eventually(() => vm.HasResult && vm.IsCheckingUpdates, "the list again");
+        checking.SetResult(new Dictionary<string, string?> { ["pack@tools"] = "1.1" });
+        await Task.WhenAll(first, second).WaitAsync(Waiting.Timeout, TestContext.Current.CancellationToken);
+        Assert.Equal("Update available: 1.1", Assert.Single(vm.Plugins).Update);
+        vm.Hide();
+    }
+
+    [Fact]
+    public async Task Another_tab_of_the_same_project_keeps_the_list_and_the_question_and_another_project_reads_its_own()
+    {
+        await using var h = new TabTestHarness();
+        var runtime = h.Services.Agents.Copilot();
+        await OpenAsync(h, CopilotAgent.Instance, h.WorkFolder);
+        var second = await OpenAsync(h, CopilotAgent.Instance, h.WorkFolder);
+        var elsewhere = await OpenAsync(h, CopilotAgent.Instance, Directory.CreateDirectory(Path.Combine(h.Root, "second")).FullName);
+        runtime.UseInstall(new CopilotInstall(Path.Combine(h.Root, "copilot"), new Version(1, 0, 129)));
+        runtime.UseSessionFactory(h.CopilotFactory);
+        using var context = new SettingsContext(h.Services) { Host = h.Shell };
+        var provider = new Provider();
+        var vm = new AgentSkillsViewModel(context, runtime, provider);
+        InlineDispatcher.Run(() => h.Shell.SelectTab(h.Shell.AllTabs.First().Id));
+        await InlineDispatcher.RunAsync(vm.OpenAsync);
+        vm.MarketplaceId = "review@tools";
+        vm.InstallCommand.Execute(null);
+        Assert.True(vm.Confirmation.IsOpen);
+
+        InlineDispatcher.Run(() => h.Shell.SelectTab(second.Id));
+        Assert.Equal(1, provider.Reads);
+        Assert.True(vm.Confirmation.IsOpen);
+        Assert.Same(second.Skills, vm.Session);
+
+        InlineDispatcher.Run(() => h.Shell.SelectTab(elsewhere.Id));
+        await TabTestHarness.Eventually(() => vm.HasResult && provider.Reads == 2, "the other project's list");
+        Assert.False(vm.Confirmation.IsOpen);
+        vm.Hide();
+    }
+
+    [Fact]
+    public void A_list_reported_again_keeps_the_rows_that_are_still_true_and_whats_unfolded()
+    {
+        var list = new SkillListViewModel();
+        SkillEntry lint = new("lint", "Check the code", "Personal", "lint.md", Enabled: true), build = new("build", "Build it", "Personal", "build.md");
+        list.Show(new([lint, build]));
+        var row = list.Rows.Single(r => r.Name == "lint");
+        row.ToggleCommand.Execute(null);
+        var changes = 0;
+        list.PropertyChanged += (_, _) => changes++;
+
+        list.Show(new([lint with { }, build with { }]));
+        Assert.Equal(0, changes);
+        Assert.Same(row, list.Rows.Single(r => r.Name == "lint"));
+
+        // What's said of it changed: a new row, still unfolded. The other's the same.
+        var other = list.Rows.Single(r => r.Name == "build");
+        list.Show(new([lint with { Description = "Check it all" }, build]));
+        row = list.Rows.Single(r => r.Name == "lint");
+        Assert.Equal(("Check it all", true), (row.Description, row.IsExpanded));
+        Assert.Same(other, list.Rows.Single(r => r.Name == "build"));
+
+        list.Show(new([]));
+        list.Show(new([lint]));
+        Assert.False(Assert.Single(list.Rows).IsExpanded);
     }
 
     private static async Task<TabViewModel> OpenAsync(TabTestHarness h, IAgentType agent, string folder)

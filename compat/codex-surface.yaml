@@ -167,7 +167,7 @@ items:
     usedIn: src/Deventry.Agents.Codex/CodexSession.Skills.cs
     docs: https://developers.openai.com/codex/app-server/
     test: CodexSessionTests, CodexSkillsTests
-    fallback: "Use the cwd from thread/start, thread/resume or thread/fork (then thread.cwd, then the launch folder). A missing or mismatched list isn't an empty one. Read name, description, interface.shortDescription or shortDescription, path, scope (user, repo, system, admin), enabled, pluginId and errors' path and message. Missing metadata remains unknown. Only explicit Reload bypasses the cache; this isn't proof of a change to an existing conversation's instructions."
+    fallback: "Use the cwd from thread/start, thread/resume or thread/fork (then thread.cwd, then the launch folder). A missing or mismatched list isn't an empty one. Read name, description, interface.shortDescription or shortDescription, path, scope (user, repo, system, admin), enabled, pluginId and errors' path and message. Missing metadata remains unknown. Only explicit Reload bypasses the cache; it reads skills and plugins changed by another codex too (checked with 0.180.0). This isn't proof of a change to an existing conversation's instructions."
   - id: "skills/extraRoots/set (extraRoots)"
     kind: control
     status: documented

@@ -9,7 +9,7 @@ namespace Deventry.App.ViewModels;
 
 public sealed record SkillButton(string Label, ICommand Command);
 
-public sealed partial class SkillRow(SkillEntry skill, string source, IReadOnlyList<SkillButton> actions) : ViewModelBase
+public sealed partial class SkillRow(SkillEntry skill, string source, IReadOnlyList<SkillButton> actions, bool isExpanded = false) : ViewModelBase
 {
     public string Name => skill.Name;
     public string Description => skill.Description;
@@ -25,7 +25,13 @@ public sealed partial class SkillRow(SkillEntry skill, string source, IReadOnlyL
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ToggleName))]
-    public partial bool IsExpanded { get; private set; }
+    public partial bool IsExpanded { get; private set; } = isExpanded;
+
+    /// <summary>The same skill as <paramref name="other"/>, whatever is said of it now.</summary>
+    public bool IsSame(SkillRow other) => Name == other.Name && Source == other.Source && Path == other.Path;
+
+    /// <summary>Nothing about it changed, so the row on screen can stay. One with buttons can't: they belong to the read that made them.</summary>
+    public bool SaysTheSame(SkillRow other) => IsSame(other) && Description == other.Description && Enabled == other.Enabled && !HasActions && !other.HasActions;
 
     public string ToggleName => $"{(IsExpanded ? "Collapse" : "Expand")} {Name}";
 
@@ -49,10 +55,26 @@ public sealed partial class SkillListViewModel : ViewModelBase
 
     public string? EmptyText => Rows.Count != 0 ? null : _rows.Count == 0 ? "No skills reported." : "No matching skills.";
 
+    /// <summary>
+    /// The skills reported now. An agent can report the same ones at every turn: a row that's still true stays, unfolded if it
+    /// was, and a list that's the same leaves the scrolling and the filter being typed alone.
+    /// </summary>
     public void Show(SkillCatalog catalog, Func<SkillAction, SkillButton>? button = null)
     {
-        _rows = [.. catalog.Skills.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Select(s => new SkillRow(
-            s, Source(s), button is null || s.Project || s.Actions is null ? [] : [.. s.Actions.Select(button)]))];
+        var shown = _rows.ToLookup(row => row.Name, StringComparer.Ordinal);
+        SkillRow[] rows = [.. catalog.Skills.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Select(s =>
+        {
+            var source = Source(s);
+            IReadOnlyList<SkillButton> actions = button is null || s.Project || s.Actions is null ? [] : [.. s.Actions.Select(button)];
+            var row = new SkillRow(s, source, actions);
+            var was = shown[s.Name].FirstOrDefault(row.IsSame);
+            return was is null ? row : was.SaysTheSame(row) ? was : new SkillRow(s, source, actions, was.IsExpanded);
+        })];
+        if (_rows.Count > 0 && rows.SequenceEqual(_rows))
+        {
+            return;
+        }
+        _rows = rows;
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(EmptyText));
     }

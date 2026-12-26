@@ -651,6 +651,13 @@ public sealed class AppServices : IAsyncDisposable
     private readonly HashSet<IAgentSkills> _changingSkills = [];
     internal event Action<IAgentSkills>? SkillProfileChanged;
 
+    /// <summary>An agent's own skills or plugins changed: the next read is a new one, and its tabs have a change waiting.</summary>
+    internal void OnSkillProfileChanged(IAgentSkills provider)
+    {
+        SkillCatalogs.Forget(provider);
+        SkillProfileChanged?.Invoke(provider);
+    }
+
     internal async Task ChangeSkillsAsync(IAgentSkills provider, SkillQuery query, SkillAction action)
     {
         if (!_changingSkills.Add(provider))
@@ -660,8 +667,7 @@ public sealed class AppServices : IAsyncDisposable
         try
         {
             await Task.Run(() => provider.ApplyAsync(query, action, CancellationToken.None));
-            SkillCatalogs.Forget(provider);
-            SkillProfileChanged?.Invoke(provider);
+            OnSkillProfileChanged(provider);
         }
         finally
         {
