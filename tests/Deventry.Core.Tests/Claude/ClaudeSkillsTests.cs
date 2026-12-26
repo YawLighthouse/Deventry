@@ -73,13 +73,12 @@ public sealed class ClaudeSkillsTests : IDisposable
         Assert.Equal("user", options.SettingSources);
         Assert.Equal("--verbose", args[^1]);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""
-            {"apiKeyHelper":"existing helper","env":{"AWS_REGION":"region"},"skillOverrides":{"old":"name-only","deploy":"off","pack:lint":"off"}}
+            {"apiKeyHelper":"existing helper","env":{"AWS_REGION":"region"},"skillOverrides":{"old":"name-only","deploy":"off"}}
             """), JsonNode.Parse(options.Settings!)));
         Assert.Equal(own.Settings, ClaudeCodeSessionStarter.Options(launch with { Skills = new() }).Settings);
     }
 
     [Theory]
-    [InlineData("--plugin-dir")]
     [InlineData("--settings=other.json")]
     [InlineData("--setting-sources")]
     public void An_extra_argument_cannot_silently_replace_skill_settings(string flag)
@@ -90,7 +89,73 @@ public sealed class ClaudeSkillsTests : IDisposable
     }
 
     [Fact]
-    public async Task The_user_inventory_is_not_a_session_and_only_unique_personal_and_attached_skills_get_local_switches()
+    public void A_plugin_folder_among_the_extra_arguments_loads_beside_the_attached_ones()
+    {
+        var plugin = Folder("my plugin");
+        _temp.Write(Path.Combine("my plugin", ".claude-plugin", "plugin.json"), """{"name":"pack"}""");
+        var launch = new AgentLaunch { WorkingDirectory = _temp.Path, ExtraArguments = ["--plugin-dir", "mine"], Skills = new() { Plugins = [plugin] } };
+        var args = ClaudeArguments.ForStreamingSession(ClaudeCodeSessionStarter.Options(launch));
+        Assert.Equal([plugin, "mine"], args.Index().Where(a => a.Index > 0 && args[a.Index - 1] == "--plugin-dir").Select(a => a.Item));
+    }
+
+    [Fact]
+    public async Task A_personal_skill_goes_by_its_folder_as_Claude_Code_names_it_and_one_reached_by_a_link_is_listed()
+    {
+        var (provider, query) = Profile();
+        _temp.Write(Path.Combine("profile", "skills", "deploy", "SKILL.md"), "---\nname: Ship it\ndescription: Deploy\n---");
+        _temp.Write(Path.Combine("dotfiles", "lint-all", "SKILL.md"), "---\nname: other\n---");
+        using var link = FolderLinks.Create(_temp.Combine("profile", "skills", "lint"), Folder("dotfiles/lint-all"));
+        _launcher.Respond = _ => new(0, "[]", "");
+
+        var catalog = await provider.ListAsync(query, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["deploy", "lint"], catalog.Skills.Select(s => s.Name).Order());
+        Assert.All(catalog.Skills, s => Assert.Equal(new SkillAction(SkillOperation.DisableSkill, s.Name, Local: true), Assert.Single(s.Actions!)));
+    }
+
+    [Fact]
+    public async Task A_projects_linked_skills_are_skipped_and_said_to_be_but_a_link_to_the_project_isnt_one()
+    {
+        var (provider, query) = Profile();
+        _temp.Write(Path.Combine("project", ".claude", "skills", "build", "SKILL.md"), "");
+        _temp.Write(Path.Combine("elsewhere", "SKILL.md"), "");
+        using var inside = FolderLinks.Create(_temp.Combine("project", ".claude", "skills", "sneaky"), Folder("elsewhere"));
+        using var toProject = FolderLinks.Create(_temp.Combine("shortcut"), Folder("project"));
+        _launcher.Respond = _ => new(0, "[]", "");
+
+        var catalog = await provider.ListAsync(query with { Folder = _temp.Combine("shortcut") }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("build", Assert.Single(catalog.Skills).Name);
+        Assert.Contains("Skipped linked skill folders", catalog.Notice);
+    }
+
+    [Fact]
+    public async Task Claude_Codes_own_built_in_parts_arent_listed_as_plugins()
+    {
+        var (provider, query) = Profile();
+        _launcher.Respond = _ => new(0, """
+            [{"id":"cc-plugin-verbs@builtin","version":"unknown","scope":"user","enabled":true},{"id":"pack@store","scope":"user","enabled":true}]
+            """, "");
+        Assert.Equal("pack@store", Assert.Single((await provider.ListAsync(query, TestContext.Current.CancellationToken)).Plugins!).Id);
+    }
+
+    [Fact]
+    public async Task A_refused_plugin_change_says_why()
+    {
+        var (provider, query) = Profile();
+        _launcher.Respond = spec => spec.Arguments switch
+        {
+            ["plugin", "list", "--json"] => new(0, "[]", ""),
+            ["plugin", "marketplace", "list", "--json"] => new(0, """[{"name":"store"}]""", ""),
+            _ => new(1, """{"command":"install","outcome":"failed"}""", "\u001b[31m✘ Plugin \"pack\" not found in marketplace \"store\".\u001b[39m\n"),
+        };
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            provider.ApplyAsync(query, new(SkillOperation.InstallPlugin, "pack@store"), TestContext.Current.CancellationToken));
+        Assert.Equal("fake-claude plugin install failed: Plugin \"pack\" not found in marketplace \"store\".", failure.Message);
+    }
+
+    [Fact]
+    public async Task The_user_inventory_is_not_a_session_and_only_unique_personal_skills_get_local_switches()
     {
         var (provider, query) = Profile();
         var plugin = Folder("my plugin");
@@ -124,7 +189,9 @@ public sealed class ClaudeSkillsTests : IDisposable
         Assert.Equal("Deploy", deploy.Description);
         Assert.Equal(new SkillAction(SkillOperation.EnableSkill, "deploy", Local: true), Assert.Single(deploy.Actions!));
         var lint = Assert.Single(catalog.Skills, s => s.Plugin == "pack@inline");
-        Assert.Equal(new SkillAction(SkillOperation.DisableSkill, "pack:lint", Local: true), Assert.Single(lint.Actions!));
+        Assert.Equal("pack:lint", lint.Name);
+        // Claude Code's skillOverrides doesn't reach a plugin's skills.
+        Assert.Null(lint.Actions);
         Assert.Null(Assert.Single(catalog.Skills, s => s.Plugin == "tools@store").Actions);
         Assert.Null(Assert.Single(catalog.Skills, s => s.Project).Actions);
         Assert.All(catalog.Skills.Where(s => s.Name == "shared"), s => Assert.Null(s.Actions));

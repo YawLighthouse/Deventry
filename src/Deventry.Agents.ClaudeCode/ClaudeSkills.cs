@@ -5,6 +5,7 @@ using Deventry.Core.Accounts;
 using Deventry.Core.Agents;
 using Deventry.Core.Claude;
 using Deventry.Core.Diffs;
+using Deventry.Core.Files;
 using Deventry.Core.Json;
 using Deventry.Core.Processes;
 using Deventry.Core.Protocol;
@@ -22,7 +23,7 @@ internal sealed class ClaudeSkills(AgentContext context, ClaudeCodeRuntime runti
     public string? Profile => runtime.Variables?.Invoke().GetValueOrDefault(ConfigVariable)
         ?? context.Environment?.Current?.GetValueOrDefault(ConfigVariable)
         ?? Environment.GetEnvironmentVariable(ConfigVariable) ?? runtime.Auth?.ConfigDirectory;
-    public string SourceHint => $"{ClaudeSkillSources.Layout} Disable hides a skill by name in future tabs. Enable restores Claude Code's own choice.";
+    public string SourceHint => $"{ClaudeSkillSources.Layout} Disable hides a personal skill in future tabs. Enable restores Claude Code's own choice.";
 
     public string? ValidateSource(string path, bool plugin)
     {
@@ -58,7 +59,8 @@ internal sealed class ClaudeSkills(AgentContext context, ClaudeCodeRuntime runti
         }
         if (query.Folder is { } project)
         {
-            Read(Path.Combine(project, ".claude"), "Claude Code", project: true);
+            // How the user reached the project is their own choice: only links inside it are skipped.
+            Read(Path.Combine(RealPath.Resolve(project), ".claude"), "Claude Code", project: true);
         }
         foreach (var folder in query.Preferences.Plugins.Distinct(ChangedFiles.PlatformPathComparer))
         {
@@ -70,7 +72,8 @@ internal sealed class ClaudeSkills(AgentContext context, ClaudeCodeRuntime runti
             }
             var id = $"{manifest.Name}@inline";
             plugins.Add(new(id, "Attached in Deventry", Version: manifest.Version));
-            Read(folder, "Attached plugin", local: true, owner: id, prefix: manifest.Name);
+            // skillOverrides doesn't reach a plugin's skills, an attached one's included: detaching it is what leaves them out.
+            Read(folder, "Attached plugin", owner: id, prefix: manifest.Name);
         }
 
         var canInstall = false;
@@ -118,16 +121,18 @@ internal sealed class ClaudeSkills(AgentContext context, ClaudeCodeRuntime runti
             {
                 return;
             }
-            var found = SkillFiles.Read(root, source, project, cancellationToken);
+            var found = SkillFiles.Read(root, source, project, cancellationToken, followLinks: local);
             if (found.Notice is { } notice)
             {
                 notes.Add(notice);
             }
             foreach (var entry in found.Skills)
             {
-                var name = prefix is null || entry.Name.StartsWith($"{prefix}:", StringComparison.Ordinal) ? entry.Name : $"{prefix}:{entry.Name}";
+                // Claude Code names a skill by its folder, whatever its header says, and a plugin's by its header.
+                var name = prefix is null ? Path.GetFileName(Path.GetDirectoryName(entry.Path))!
+                    : entry.Name.StartsWith($"{prefix}:", StringComparison.Ordinal) ? entry.Name : $"{prefix}:{entry.Name}";
                 var skill = entry with { Name = name, Plugin = owner, Enabled = pluginOff ? false : null };
-                if (local && SkillCli.IsId(prefix is null ? name : name[(prefix.Length + 1)..]))
+                if (local && SkillCli.IsId(name))
                 {
                     var off = disabled.Contains(name);
                     skill = skill with
@@ -157,6 +162,11 @@ internal sealed class ClaudeSkills(AgentContext context, ClaudeCodeRuntime runti
             foreach (var item in group)
             {
                 var id = item.GetString("id")!;
+                if (id.EndsWith("@builtin", StringComparison.OrdinalIgnoreCase))
+                {
+                    // A part of Claude Code itself, which it lists among the user's plugins. Nobody installed it.
+                    continue;
+                }
                 var scope = item.GetString("scope")!;
                 var project = scope is "project" or "local";
                 if (project && (query.Folder is null || !ChangedFiles.PlatformPathComparer.Equals(query.Folder, item.GetString("projectPath"))))

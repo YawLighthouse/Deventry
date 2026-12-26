@@ -46,7 +46,7 @@ Installed **Plugins** appear below the skill list. Choose **Hide skills and plug
 | [Codex](https://developers.openai.com/codex/skills/) | A folder of skills, not a whole local plugin. | `.agents/skills` from the working folder up to the repository root |
 | [Claude Code](https://code.claude.com/docs/en/skills) | A [plugin](https://code.claude.com/docs/en/plugins) with `.claude-plugin/plugin.json`, not a loose skills folder. | `.claude/skills` |
 
-Project skills are read-only here. Selecting another project changes the list, not the folders you've attached. The agent decides what to load, including how it handles [folder trust](../permissions/folder-trust.md) and your organization's rules.
+Project skills are read-only here. Deventry doesn't follow links inside a project, so a skill folder that's a link isn't listed, though the agent may still load it. Selecting another project changes the list, not the folders you've attached. The agent decides what to load, including how it handles [folder trust](../permissions/folder-trust.md) and your organization's rules.
 
 ## Apply a change
 
@@ -58,7 +58,7 @@ In an idle Codex tab, choose **Reload** in **Skills**, or **Reload in** followed
 
 ## Enable or disable a skill
 
-Use a skill's **Disable** or **Enable** in Settings when available. For Claude Code, **Disable** hides an eligible personal or attached skill in future Deventry tabs. **Enable** removes that restriction and leaves the decision to Claude Code.
+Use a skill's **Disable** or **Enable** in Settings when available. For Claude Code, **Disable** hides one of your personal skills in future Deventry tabs. To leave out an attached plugin's skills, detach the plugin. **Enable** removes that restriction and leaves the decision to Claude Code.
 
 Copilot changes a skill by name across projects. Codex changes a personal skill by its file path. Both change the agent's shared settings and ask first. You won't see a switch for every skill: a name can match several sources, or a plugin or your organization can control the skill.
 

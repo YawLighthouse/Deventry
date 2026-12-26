@@ -1127,7 +1127,8 @@ items:
     docs: https://code.claude.com/docs/en/plugins/cli-reference
     test: ClaudeSkillsTests
     # One absolute path per trusted local plugin. Never substitute --add-dir, --plugin-url or a persistent installation.
-    # Conflicting extra arguments are refused, including --bare, --safe-mode and --disable-slash-commands.
+    # Conflicting extra arguments are refused, including --bare, --safe-mode and --disable-slash-commands. The user's own
+    # --plugin-dir isn't one: both load, and the same folder twice loads once (checked with 2.1.356).
   - id: "skillOverrides"
     kind: field
     status: documented
@@ -1135,7 +1136,8 @@ items:
     docs: https://code.claude.com/docs/en/skills
     test: ClaudeSkillsTests
     # Merge name: "off" into --settings. Clearing a choice leaves the inherited state, never forces "on".
-    # Marketplace plugin skills are exempt. Only personal and explicitly attached plugin skills get a switch.
+    # Plugin skills are exempt, a --plugin-dir one's too, under any spelling (checked with 2.1.356). Only personal skills get
+    # a switch, by their folder's name: the header's name doesn't hide one.
   - id: "plugin list --json"
     kind: command
     status: documented
@@ -1144,7 +1146,7 @@ items:
     test: ClaudeSkillsTests
     fallback: "Read-only installed array, without --available, in Deventry's utility folder. On failure keep local headers only, without plugin actions."
     # id, scope, enabled, version, installPath, readFromFolder, folderVersion, projectPath, errors, errorDetails and requiredByOrganization.
-    # @inline, @skills-dir, @synced and @builtin aren't marketplace installations. Re-list before acting on a unique user installation.
+    # @builtin is a part of Claude Code and isn't listed. @inline, @skills-dir and @synced aren't marketplace installations. Re-list before acting on a unique user installation.
     # readFromFolder marks a plugin loaded in place from a directory marketplace: it gets no Update and shows Up to date, at folderVersion.
   - id: "plugin marketplace list --json"
     kind: command

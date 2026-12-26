@@ -23,8 +23,7 @@ internal static class ClaudeSkillSources
         {
             var flag = argument.Split('=', 2)[0];
             if (flag is "--setting-sources" or "--safe-mode" or "--bare" or "--disable-slash-commands"
-                || flag == "--settings" && (preferences.Disabled.Count > 0 || options.Settings is not null)
-                || flag is "--plugin-dir" or "--plugin-url" && preferences.Plugins.Count > 0)
+                || flag == "--settings" && (preferences.Disabled.Count > 0 || options.Settings is not null))
             {
                 throw new InvalidOperationException($"Remove {flag} from Claude Code's extra arguments before using Skills & plugins.");
             }
@@ -50,12 +49,8 @@ internal static class ClaudeSkillSources
             }
         }
 
-        var disabled = preferences.Disabled.Where(name => name.Split(':') switch
-        {
-            [var simple] => SkillCli.IsId(simple),
-            [var plugin, var skill] => names.Contains(plugin) && SkillCli.IsId(skill),
-            _ => false,
-        }).ToArray();
+        // Claude Code hides personal, project and bundled skills by name. A plugin's stay whatever this says.
+        var disabled = preferences.Disabled.Where(SkillCli.IsId).ToArray();
         return options with
         {
             PluginDirectories = [.. options.PluginDirectories, .. paths],
